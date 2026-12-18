@@ -2,101 +2,111 @@
 
 ## Resumen
 
-Stable Diffusion 1.5, 4-step (XRT) es un paquete de pesos empaquetados en formato `.xrt` para el runtime propietario XRT, derivado de tres modelos de código abierto: el denoiser y el lector de prompts de Stable Diffusion 1.5, el adaptador de pocos pasos LCM-LoRA para SD 1.5 y el codificador/decodificador ligero TAESD. No se trata de un modelo nuevo entrenado desde cero, sino de una conversión y cuantización de pesos existentes a un contenedor específico de un runtime móvil, con el objetivo de ejecutar generación de imágenes de 512x512 en cuatro pasos sobre hardware de telefonía (GPU Mali-G77 y CPU ARM).
+Stable Diffusion 1.5 LCM empaquetado para el runtime XRT (extensión `.xrt`) es una conversión de tres modelos existentes — el denoiser de Stable Diffusion 1.5, el adaptador few-step LCM-LoRA para SD 1.5 y el autoencoder ligero TAESD — en un único archivo autocontenido por nivel de cuantización. Lo publica el usuario XformAI-india y su propósito es ejecutar generación texto-a-imagen en 4 pasos de muestreo sobre hardware modesto, incluidos teléfonos móviles con GPU Mali, sin necesidad de cargar por separado el pipeline completo.
 
-El repositorio está publicado por XformAI-india y etiquetado explícitamente como material interno y privado ("Internal test files", "Private: not for release"), a la espera de revisar las licencias de todos los modelos fuente. La licencia declarada es "other", heredando las condiciones de cada modelo original, y no se especifican idiomas, pipeline ni métricas de calidad más allá de una comparación de fidelidad (PSNR) entre anchos de bits.
+El repositorio ofrece seis anchos de bits (16, 8, 6, 5, 4 y 3) que van de 1,97 GB a 589 MB, cada uno con el lector de prompt, el denoiser, el decoder, el encoder y la configuración del sampler unidos en un solo archivo. El pack de 8 bits (1,12 GB) es el que descarga la aplicación asociada. La relevancia actual es la reducción de huella para inferencia local en dispositivos de gama media, con métricas publicadas de PSNR frente al pack de 16 bits y tiempos medidos en un Dimensity 1200.
 
-Es relevante ahora únicamente como referencia técnica para quienes trabajen con el runtime XRT o estudien estrategias de cuantización agresiva (de 16 a 3 bits) en modelos de difusión para dispositivos móviles. No es un modelo apto para producción general ni para uso comercial sin revisión legal previa.
+No se trata de un modelo entrenado desde cero: hereda pesos de SD 1.5 y de LCM-LoRA, y la licencia de cada modelo fuente sigue aplicando, según indica el propio autor, que además advierte de que no ha revisado dichas licencias.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusión latente (denoiser UNet de SD 1.5) con adaptador LCM-LoRA integrado y VAE ligero TAESD |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen; resolución de 512x512, 4 pasos de muestreo) |
-| Tipos de cuantización | 16, 8, 6, 5, 4 y 3 bits (denoiser, prompt reader, decoder y encoder por separado) |
-| Idiomas soportados | no disponible (los prompts se procesan vía el lector de prompts de SD 1.5, orientado a inglés) |
-| Licencia | other (cada modelo fuente conserva la licencia de su editor) |
-| Formato de pesos | `.xrt` (packs propietarios del runtime XRT), no safetensors ni GGUF |
+| Arquitectura | Difusión latente (U-Net denoiser de Stable Diffusion 1.5) con adaptador LCM-LoRA integrado en los pesos y autoencoder TAESD |
+| Parametros totales | No disponible (no se indica el número de parámetros; el denoiser de 3 bits ocupa 467.887.232 bytes) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica (modelo texto-a-imagen; el lector de prompt es el tokenizador/encoder de SD 1.5) |
+| Tipos de cuantizacion | 16, 8, 6, 5, 4 y 3 bits (en 3 bits los bloques de atención se mantienen a 4 bits) |
+| Idiomas soportados | No disponible (prompts en inglés en los ejemplos publicados) |
+| Licencia | other (la licencia de cada modelo fuente sigue aplicando; el autor indica que no las ha revisado) |
+| Formato de pesos | `.xrt` (packs del runtime XRT; partes internas `prompt`, `denoiser`, `decoder`, `encoder`, `sampler`) |
+
+Tamaños de los packs publicados:
+
+| Archivo | Tamano | Denoiser | Lector de prompt, decoder y encoder |
+|---|---|---|---|
+| `StableDiffusion-1.5-LCM-q16.xrt` | 1,97 GB | 16 bits | 16 bits |
+| `StableDiffusion-1.5-LCM-q8.xrt` | 1,12 GB | 8 bits | 16 bits |
+| `StableDiffusion-1.5-LCM-q6.xrt` | 910 MB | 6 bits | 6 bits |
+| `StableDiffusion-1.5-LCM-q5.xrt` | 792 MB | 5 bits | 5 bits |
+| `StableDiffusion-1.5-LCM-q4.xrt` | 674 MB | 4 bits | 4 bits |
+| `StableDiffusion-1.5-LCM-q3.xrt` | 589 MB | 3 bits (atención a 4 bits) | 3 bits |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Stable Diffusion 1.5: un denoiser UNet que opera en espacio latente, un lector de prompts (text encoder) y un VAE. Sobre el denoiser se ha fusionado (antes del redondeo) el adaptador LCM-LoRA de latent-consistency, que permite generar imágenes en muy pocos pasos (4 en este caso) en lugar de los 20-50 habituales. El codificador y decodificador latentes se sustituyen por los de TAESD, mucho más pequeños (2.5 MB en 16 bits), lo que reduce drásticamente el peso del VAE a costa de cierta fidelidad de reconstrucción.
+El modelo es una conversión, no un entrenamiento nuevo. El denoiser y el lector de prompt provienen de `stable-diffusion-v1-5/stable-diffusion-v1-5`; el adaptador few-step es `latent-consistency/lcm-lora-sdv1-5`, cuyos pesos se suman al denoiser de precisión completa antes del redondeo en los packs de 16 y 8 bits; y el decoder y el encoder de imagen son los de `madebyollin/taesd`, un autoencoder reducido. Con LCM-LoRA integrado, la generación se realiza en 4 pasos de muestreo en lugar de los 20-50 habituales de SD 1.5.
 
-No hay entrenamiento nuevo ni datos de entrenamiento propios: el proceso consiste en empaquetar los checkpoints originales en archivos `.xrt` y aplicar cuantización post-entrenamiento. Los packs de 16 y 8 bits provienen directamente de los checkpoints (el denoiser de 8 bits se rehízo desde el checkpoint de precisión completa), mientras que los de 6, 5, 4 y 3 bits se redondearon a partir de los valores de 16 bits. Un pack de menos de 8 bits se expande a bytes al abrirse, por lo que solo ahorra tamaño de descarga y almacenamiento, no memoria ni tiempo de ejecución. El denoiser de 16 bits solo funciona en CPU, ya que los kernels GPU del runtime operan sobre bytes.
+Los packs de 6, 5, 4 y 3 bits se obtienen redondeando los valores de 16 bits. En el pack de 3 bits, los bloques de atención se mantienen a 4 bits porque, según el autor, no soportan 3 bits; esa corrección se aplicó el 2026-12-07 con `requantize_pack.py --wider attentions=4` y añade 33 MB al archivo. El runtime abre cada parte con una sintaxis del tipo `StableDiffusion-1.5-LCM-q8.xrt#denoiser`. Un detalle técnico relevante: un pack de menos de 8 bits se ensancha a bytes al abrirse, por lo que ahorra tamaño de descarga y almacenamiento, pero no memoria ni tiempo de ejecución.
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen a 512x512 en 4 pasos de muestreo.
-- Ejecución en dispositivos móviles mediante el runtime XRT (CPU y GPU Mali-G77).
-- Selección de ancho de bits por componente (denoiser, prompt reader, decoder, encoder) y mezcla de anchos, por ejemplo denoiser de 8 bits con el resto en 16 bits.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente generativo de imágenes.
-- Capacidades multilingües: no documentadas; hereda el comportamiento del text encoder de SD 1.5.
-- Sin modo thinking, visión, audio ni otras capacidades especiales.
+- Generación texto-a-imagen en 512x512 con 4 pasos de muestreo (configuración LCM).
+- Inferencia en CPU y en GPU; el denoiser de 16 bits solo funciona en CPU porque los kernels de GPU operan sobre bytes.
+- Ejecución en dispositivos móviles: el autor reporta pruebas en un Dimensity 1200 con GPU Mali-G77.
+- Empaquetado autocontenido: un solo archivo incluye lector de prompt, denoiser, decoder, encoder y ajustes del sampler.
+- Selección de ancho de bits para equilibrar tamaño de descarga y fidelidad de la imagen.
+- No se documentan tool calling, soporte de agentes, modo de razonamiento, visión ni audio.
 
 ## Casos de uso
 
-- Pruebas de integración del runtime XRT: el paquete sirve para validar que el motor carga correctamente los cuatro componentes (prompt, denoiser, decoder, encoder) y el archivo `sampler.txt` en un dispositivo móvil.
-- Evaluación de cuantización en difusión: comparar la fidelidad (PSNR) y el tiempo de inferencia entre los packs de 16, 8, 6, 5, 4 y 3 bits sobre el mismo hardware para decidir qué ancho usar en un producto.
-- Prototipado de generación de imágenes en Android: con el denoiser de 8 bits y GPU activa se generan dos imágenes en unos 20 s en un Dimensity 1200, suficiente para demos internas.
-- Investigación sobre adaptadores de pocos pasos: estudiar cómo se comporta LCM-LoRA fusionado en los pesos del denoiser tras redondeo a distintos anchos.
-- Benchmarking de decodificadores ligeros: medir el impacto de TAESD frente a un VAE completo en calidad y memoria en entornos con 2-3 GB de RAM.
-- Validación de licencias y cadena de custodia: usar el paquete como caso de estudio para revisar la compatibilidad de licencias de SD 1.5, LCM-LoRA y TAESD antes de publicar derivados.
+- Generación de imágenes en aplicaciones móviles: el pack de 8 bits (1,12 GB) está pensado para la app asociada; en el Dimensity 1200 con GPU activada generó dos imágenes en 20,1 s y 18,6 s con un pico de memoria de 3,1 GB, lo que lo hace viable en teléfonos de gama media.
+- Prototipado rápido en portátil sin GPU dedicada: el pack de 8 bits mantiene la escena y la calidad del de 16 bits (27 dB de PSNR en portátil) con la mitad de tamaño, adecuado para iterar prompts en local.
+- Distribución con ancho de banda limitado: el pack de 6 bits (910 MB) conserva la escena con diferencias pequeñas de detalle (22-24 dB en portátil), útil cuando el tamaño de descarga es la restricción principal.
+- Aplicaciones de bajo consumo de almacenamiento: el pack de 4 bits (674 MB) produce una imagen limpia pero distinta de la referencia (15-16 dB), aceptable en escenarios donde prima el tamaño y no la fidelidad exacta.
+- Inferencia en CPU en entornos sin GPU: el pack de 16 bits solo corre en CPU; en el Dimensity 1200 tardó 50 s por imagen con 2,1 GB de pico de memoria, útil para pruebas de referencia o validación.
+- Integración en pipelines de generación por lotes con 4 pasos: al usar LCM-LoRA, cada imagen requiere solo 4 pasos de denoising, lo que reduce el coste por imagen frente a SD 1.5 estándar en cualquier hardware compatible con el runtime XRT.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados son de fidelidad y velocidad en hardware concreto (portátil sin especificar y teléfono Dimensity 1200 con Mali-G77), a 512x512, 4 pasos y dos prompts. La "cercanía" es PSNR frente a la imagen de 16 bits en la misma máquina.
+El autor publica métricas de fidelidad (PSNR frente a la imagen de 16 bits) y tiempos medidos en un Dimensity 1200 (Mali-G77), 512x512, 4 pasos, con dos prompts ("a red apple on a wooden table", "a lighthouse on a cliff at sunset"):
 
-| Bits | Cercanía portátil | Cercanía teléfono | CPU teléfono | GPU teléfono | Memoria pico (CPU / GPU) | Valoración visual |
+| Bits | Portatil, fidelidad | Telefono, fidelidad | CPU telefono | GPU telefono | Memoria pico telefono (CPU / GPU) | Valoracion visual |
 |---|---|---|---|---|---|---|
-| 16 | - | - | 50 s | no usada | 2.1 GB | referencia |
-| 8 | 27 dB | 25-27 dB | 25 s | 17 s | 1.4 / 2.3 GB | misma escena y calidad |
-| 6 | 22-24 dB | 23-26 dB | 40 s | 21 s | 2.2 GB | misma escena, pequeñas diferencias |
-| 5 | 20 dB | 20-22 dB | 42 s | 21 s | 2.0 GB | misma escena, composición algo distinta |
-| 4 | 15-16 dB | 17-18 dB | 40 s | 21 s | 1.9 GB | imagen limpia pero distinta |
-| 3 | 11-13 dB | 13-15 dB | 41 s | 21 s | 1.8 GB | lavada y grisácea |
+| 16 | - | - | 50 s | no usada | 2,1 GB | referencia |
+| 8 | 27 dB | 25-27 dB | 25 s | 17 s | 1,4 / 2,3 GB | misma escena, misma calidad |
+| 6 | 22-24 dB | 23-26 dB | 40 s | 21 s | 2,2 GB | misma escena, diferencias pequenas de detalle |
+| 5 | 20 dB | 20-22 dB | 42 s | 21 s | 2,0 GB | misma escena, la composicion cambia un poco |
+| 4 | 15-16 dB | 17-18 dB | 40 s | 21 s | 1,9 GB | imagen limpia pero distinta |
+| 3 | 11-13 dB | 13-15 dB | 41 s | 21 s | 1,8 GB | lavada y gris |
 
-En la app con GPU activa, el denoiser de 8 bits generó dos imágenes en 20.1 s y 18.6 s con 3.1 GB de memoria pico. No hay resultados de benchmarks estándar de calidad de imagen (FID, CLIP score) en la información disponible.
+Notas del autor sobre estas mediciones: los tiempos de CPU de las filas posteriores son más lentos que en un teléfono en reposo porque el dispositivo se calentó durante la prueba (35-41 C); los tiempos de GPU para 6, 5, 4 y 3 bits requieren el runtime del 2026-12-06 o posterior; y los packs de 3 bits se incluyen por completitud, con imágenes pobres. No se publican benchmarks estándar (FID, CLIP score, MMLU, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: entre 1.4 y 3.1 GB de memoria pico según ancho y si se usa CPU o GPU; el pack de 16 bits necesita unos 2.1 GB solo en CPU.
-- GPU recomendadas: no hay recomendaciones oficiales; los datos publicados corresponden a una Mali-G77 integrada en un Dimensity 1200. No se documenta soporte para A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: no confirmado; el runtime XRT está orientado a móvil y no se mencionan backends de escritorio con CUDA.
-- Opciones de despliegue: exclusivamente el runtime XRT (versión de 2026-12-06 o posterior para los packs de 6, 5, 4 y 3 bits en GPU). No compatible con vLLM, llama.cpp, Ollama ni TGI, que no soportan el formato `.xrt`.
-- Latencia y throughput: 17-21 s por imagen en GPU móvil y 25-50 s en CPU móvil, según el ancho; dos imágenes en ~20 s en la app con el pack de 8 bits.
+- VRAM/memoria: el pack de 16 bits usa 2,1 GB de pico en CPU en el Dimensity 1200; el de 8 bits, 1,4 GB en CPU y 2,3 GB en GPU; el de 6 bits, 2,2 GB; el de 5 bits, 2,0 GB; el de 4 bits, 1,9 GB; el de 3 bits, 1,8 GB. En la app con el pack de 8 bits, el pico fue de 3,1 GB.
+- GPU recomendadas: no se especifican modelos de escritorio; el autor solo documenta ejecución en GPU Mali-G77 (Dimensity 1200). El denoiser de 16 bits no usa GPU.
+- GPU de consumo: no hay datos publicados sobre RTX 4090, RTX 3090 u otras; el foco está en móvil y portátil.
+- Despliegue: runtime XRT (los `.xrt` se abren con él); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
+- Latencia y throughput: en el Dimensity 1200, 17-21 s por imagen en GPU (8 bits: 17 s; 6-3 bits: 21 s) y 25-50 s en CPU; en la app con 8 bits, 20,1 s y 18,6 s para dos imágenes. No hay datos de throughput en GPU de escritorio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Pasos | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / resolucion | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Stable Diffusion 1.5, 4-step (XRT) | Difusión latente + LCM-LoRA + TAESD | 4 | `.xrt` | other (heredada) | Repo privado, no para publicación |
-| stable-diffusion-v1-5/stable-diffusion-v1-5 | Difusión latente | 20-50 | safetensors/diffusers | CreativeML OpenRAIL-M | Público en Hugging Face |
-| latent-consistency/lcm-lora-sdv1-5 | Adaptador LoRA de pocos pasos | 4-8 | safetensors (LoRA) | OpenRAIL-M (heredada) | Público en Hugging Face |
-| madebyollin/taesd | VAE ligero | no aplica | safetensors | MIT (según repo) | Público en Hugging Face |
+| Stable Diffusion 1.5 LCM (XRT, este) | No disponible; packs de 589 MB a 1,97 GB | 512x512, 4 pasos | PSNR 11-27 dB segun bits; 17-50 s en Dimensity 1200 | other (licencias de fuentes sin revisar) | Hugging Face, formato `.xrt` |
+| Stable Diffusion 1.5 original | ~860 M en U-Net (no confirmado en la info) | 512x512, 20-50 pasos | No disponible en esta ficha | CreativeML OpenRAIL-M (segun el modelo fuente) | Hugging Face, safetensors |
+| LCM-LoRA SD 1.5 | Adaptador LoRA sobre SD 1.5 | 512x512, 4 pasos | No disponible en esta ficha | No disponible en esta ficha | Hugging Face |
+| TAESD | Autoencoder reducido | Decodificacion de latentes | No disponible en esta ficha | No disponible en esta ficha | Hugging Face |
 
-La comparación directa con otros modelos de difusión de tamaño similar no está disponible en la información proporcionada, ya que no se publican parámetros totales ni métricas de calidad estándar.
+La comparativa se limita a los modelos fuente citados por el autor; no hay datos de benchmarks que permitan comparar rendimiento frente a alternativas como SDXL-Turbo o SD 1.5 con otros adaptadores few-step.
 
 ## Limitaciones y advertencias
 
-- Repositorio marcado como interno y privado: el autor indica explícitamente que no debe publicarse hasta revisar las licencias de todos los modelos fuente.
-- Licencia "other" con condiciones heredadas de SD 1.5, LCM-LoRA y TAESD; el uso comercial requiere revisión legal caso por caso.
-- El pack de 3 bits produce imágenes "lavadas y grisáceas"; el de 4 bits genera una imagen limpia pero distinta de la referencia, no fiel a la composición original.
-- Un pack de menos de 8 bits se expande a bytes al abrirse: no reduce memoria ni tiempo, solo tamaño en disco y descarga.
-- El denoiser de 16 bits solo funciona en CPU; los kernels GPU operan únicamente sobre bytes.
-- Dependencia total del runtime XRT: sin él, los archivos `.xrt` no son utilizables con herramientas estándar.
-- Riesgo de sesgos y alucinaciones visuales heredado de SD 1.5, incluidos sesgos demográficos y culturales del dataset original.
-- Sin datos de idiomas soportados ni de calidad en prompts no ingleses.
-- No hay métricas de calidad estándar (FID, CLIP score) ni evaluación humana sistemática.
-- El rendimiento medido corresponde a un único dispositivo (Dimensity 1200) con el teléfono calentándose durante la prueba, por lo que los tiempos de CPU de las últimas filas son peores que en frío.
+- Licencias sin revisar: el autor advierte explícitamente de que no ha revisado la licencia de cada modelo fuente; cada una sigue aplicando a estos archivos, lo que supone un riesgo para uso comercial.
+- El pack de 3 bits produce imágenes lavadas y grises; el propio autor recomienda usar 4 bits o más cuando haya espacio.
+- Los packs de menos de 8 bits se ensanchan a bytes al abrirse: ahorran descarga y almacenamiento, no memoria ni tiempo.
+- El denoiser de 16 bits solo corre en CPU; los kernels de GPU trabajan sobre bytes.
+- Los tiempos de GPU para 6, 5, 4 y 3 bits exigen el runtime del 2026-12-06 o posterior; antes, esos packs corrían en CPU.
+- El pack de 3 bits corregido (atención a 4 bits) solo se ha probado en portátil, no en teléfono ni en la app.
+- La app lista el modelo como un conjunto fijo de archivos; los demás anchos no se probaron en ella.
+- Riesgo de alucinación visual y sesgos: no hay información publicada sobre sesgos ni sobre fidelidad semántica de los prompts; las métricas son PSNR frente a la referencia de 16 bits, no evaluaciones de calidad percibida.
+- Resolución limitada a 512x512 en las pruebas; no se documenta soporte de otras resoluciones.
+- Idioma: los prompts de prueba están en inglés; no se documenta comportamiento multilingüe.
+- Repositorio con 0 descargas y 1 like en el momento de la consulta; ecosistema y soporte comunitario muy limitados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/XformAI-india/StableDiffusion-1.5-LCM-xrt
-- Modelo base: https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5
-- Adaptador LCM-LoRA: https://huggingface.co/latent-consistency/lcm-lora-sdv1-5
-- VAE ligero TAESD: https://huggingface.co/madebyollin/taesd
-- Paper de LCM-LoRA: no disponible en la información proporcionada
-- Blog o demo del runtime XRT: no disponible en la información proporcionada
+- Hugging Face: https://huggingface.co/XformAI-india/StableDiffusion-1.5-LCM-xrt
+- Modelo fuente (denoiser y lector de prompt): https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5
+- Adaptador few-step: https://huggingface.co/latent-consistency/lcm-lora-sdv1-5
+- Autoencoder ligero: https://huggingface.co/madebyollin/taesd

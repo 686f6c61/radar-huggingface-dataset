@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mradermacher/L3.1-Suze-Vume-2-calc-GGUF",
+  "slug": "mradermacher-l3-1-suze-vume-2-calc-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/L3.1-Suze-Vume-2-calc-GGUF",
+  "created_at": "2024-09-29T01:38:39.000Z",
+  "updated_at": "2026-12-18T08:17:42.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "mergekit",
+    "merge",
+    "en",
+    "base_model:djuna/L3.1-Suze-Vume-2-calc",
+    "base_model:quantized:djuna/L3.1-Suze-Vume-2-calc",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 99,
+  "trending_score": 0,
+  "parameters": 8030261312,
+  "parameters_human": "8.03B",
+  "storage_bytes": 82806145120,
+  "storage_human": "82.8 GB",
+  "context_length": 131072,
+  "base_model": "djuna/L3.1-Suze-Vume-2-calc",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

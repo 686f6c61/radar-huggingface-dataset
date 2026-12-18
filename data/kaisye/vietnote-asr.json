@@ -5,7 +5,7 @@
   "author": "Kaisye",
   "url": "https://huggingface.co/Kaisye/vietnote-asr",
   "created_at": "2026-11-23T17:01:55.000Z",
-  "updated_at": "2026-11-25T10:19:56.000Z",
+  "updated_at": "2026-12-17T18:24:34.000Z",
   "license": "cc-by-nc-sa-4.0",
   "license_family": "non-commercial",
   "pipeline_tag": "automatic-speech-recognition",
@@ -17,6 +17,7 @@
   "tags": [
     "sherpa-onnx",
     "onnx",
+    "zipformer2-transducer",
     "speech",
     "asr",
     "streaming",

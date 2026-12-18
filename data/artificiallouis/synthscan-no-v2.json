@@ -5,7 +5,7 @@
   "author": "artificiallouis",
   "url": "https://huggingface.co/artificiallouis/SYNTHSCAN-NO-v2",
   "created_at": "2026-12-17T07:36:14.000Z",
-  "updated_at": "2026-12-17T07:42:51.000Z",
+  "updated_at": "2026-12-17T08:17:25.000Z",
   "license": "synthscan-research",
   "license_family": "unknown",
   "pipeline_tag": "text-classification",
@@ -15,6 +15,7 @@
     "nn"
   ],
   "tags": [
+    "deprecated",
     "synthscan",
     "research",
     "ai-text-detection",

@@ -2,79 +2,84 @@
 
 ## Resumen
 
-`Riksarkivet/yolo26s-handwritten-regions-2` es un modelo de segmentación de instancias basado en YOLO26s (variante small) desarrollado por los Archivos Nacionales de Suecia (Riksarkivet) para detectar y segmentar regiones de texto en documentos manuscritos históricos. No es un modelo de lenguaje ni un OCR completo: es el primer eslabón de una cadena HTR (Handwritten Text Recognition) que separa regiones de texto en una página, para después segmentar líneas dentro de cada región y finalmente transcribirlas con un modelo HTR.
+Riksarkivet/yolo26s-handwritten-regions-2 es un modelo de segmentacion de instancias basado en YOLO26s, desarrollado por los Archivos Nacionales de Suecia (Riksarkivet) dentro del proyecto Swedish Lion. Su tarea es localizar y delimitar regiones de texto en documentos historicos manuscritos, con una unica clase etiquetada como "textregion". No es un modelo de lenguaje: es un componente de vision por computador pensado para encadenarse dentro de un pipeline de reconocimiento de texto manuscrito (HTR).
 
-Su relevancia radica en que forma parte del ecosistema "Swedish Lion", una iniciativa de digitalización masiva de fondos manuscritos suecos y fineses. El modelo se entrenó con un conjunto anotado de 31 000 páginas (aproximadamente 1,7 millones de líneas) procedente de los Archivos Nacionales de Suecia, el Archivo Municipal de Estocolmo, los Archivos Nacionales de Finlandia y la sociedad Jämtlands läns fornskriftssällskap. Se distribuye con licencia CC BY 4.0, lo que permite uso comercial con atribución, y el repositorio ocupa unos 0,1 GB.
+El modelo resuelve el primer paso de un flujo HTR en tres etapas: primero segmenta regiones de texto en la pagina, despues segmenta lineas dentro de cada region y finalmente pasa esas lineas a un modelo de transcripcion. Se entrena sobre un corpus anotado de aproximadamente 31 000 paginas (alrededor de 1,7 millones de lineas) de escritura manuscrita historica sueca, compilado por los Archivos Nacionales de Suecia, el Archivo Municipal de Estocolmo, los Archivos Nacionales de Finlandia y Jamtlands lans fornskriftssallskap.
+
+Su relevancia actual radica en que forma parte de una infraestructura abierta (licencia AGPL-3.0) para digitalizacion masiva de fondos historicos, con integracion documentada en el paquete HTRflow y el modelo complementario Swedish Lion Libre. El repositorio ocupa aproximadamente 0,1 GB y el modelo esta publicado en formato de pesos de Ultralytics (.pt).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO26s (segmentación de instancias, Ultralytics) |
+| Arquitectura | YOLO26s (segmentacion de instancias, Ultralytics) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión) |
+| Longitud de contexto | no aplica (modelo de vision) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (etiqueta de clase única: `textregion`) |
-| Licencia | CC BY 4.0 |
-| Formato de pesos | no disponible en la model card (pesos Ultralytics `.pt` según el ejemplo de uso) |
+| Idiomas soportados | no disponible (el modelo segmenta regiones, no reconoce texto) |
+| Licencia | AGPL-3.0 |
+| Formato de pesos | .pt (Ultralytics PyTorch) |
+| Clases | 1: "textregion" |
+| Tamano del repositorio | ~0,1 GB |
+| Pipeline | image-segmentation |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una red YOLO26s de segmentación de instancias, una variante small de la familia YOLO26 de Ultralytics. Produce máscaras de segmentación y cajas delimitadoras para una única clase, `textregion`, aplicada a regiones de texto en documentos manuscritos de escritura continua (running-text). La model card remite a `config.json` y `args.yaml` del repositorio para los hiperparámetros exactos de arquitectura y entrenamiento, que no se detallan en el texto.
+El modelo utiliza la arquitectura YOLO26s en su variante de segmentacion de instancias, implementada en el repositorio Ultralytics. Produce, por cada region detectada, cajas delimitadoras y mascaras de segmentacion asociadas a la clase unica "textregion". Los detalles de configuracion de la red estan en el archivo config.json del repositorio y los hiperparametros de entrenamiento en args.yaml.
 
-El entrenamiento se realizó sobre un corpus de 31 000 páginas anotadas a nivel de región (aproximadamente 1,7 millones de líneas) compilado por los Archivos Nacionales de Suecia, el Archivo Municipal de Estocolmo, los Archivos Nacionales de Finlandia y Jämtlands läns fornskriftssällskap. No se indica en la información disponible el número de épocas, el esquema de aumento de datos ni si hubo fases de ajuste fino adicionales. La evaluación se publica en el archivo `results.csv` del repositorio.
+El entrenamiento se realizo sobre un conjunto de datos con anotaciones de regiones compilado por varias instituciones archivisticas nordicas: 31 000 paginas y aproximadamente 1,7 millones de lineas de escritura manuscrita historica. No se especifica en la informacion disponible el numero de tokens ni si hubo fases de ajuste adicionales, al no tratarse de un modelo de lenguaje. Los resultados de evaluacion del entrenamiento se publican en el archivo results.csv del repositorio.
 
 ## Capacidades
 
-- Segmentación de instancias de regiones de texto en documentos manuscritos históricos (clase única `textregion`).
-- Detección de cajas delimitadoras y máscaras de segmentación por región.
-- Integración en pipelines HTR de varias etapas: segmentación de regiones, segmentación de líneas y transcripción.
-- Compatible con el ecosistema Ultralytics (carga mediante `YOLO(...)` y ejecución con `model(img)`).
-- Uso previsto con el paquete HTRflow, según la model card.
-- No soporta generación de texto, tool calling, agentes, visión general ni capacidades multilingües: es exclusivamente un modelo de segmentación visual.
+- Segmentacion de instancias de regiones de texto en documentos manuscritos historicos, con una unica clase ("textregion").
+- Deteccion de cajas delimitadoras y mascaras por region, accesibles mediante los objetos `boxes` y `masks` de Ultralytics.
+- Integracion como primera etapa de un pipeline HTR de tres pasos (regiones, lineas, transcripcion).
+- Uso documentado con el paquete HTRflow y el modelo Swedish Lion Libre.
+- No realiza reconocimiento de texto (OCR/HTR) ni generacion de texto.
+- No dispone de tool calling, razonamiento multi-paso ni capacidades multilingues en el sentido de un LLM.
 
 ## Casos de uso
 
-- Digitalización de fondos de archivo: segmentar automáticamente las regiones de texto de páginas manuscritas escaneadas antes de pasarlas a un modelo de segmentación de líneas y a un modelo HTR, reduciendo el trabajo manual de anotación en proyectos de digitalización masiva.
-- Pipeline HTR completo con HTRflow: usar el modelo como primera etapa del flujo documentado por Riksarkivet (regiones → líneas → transcripción), aprovechando la integración con el paquete HTRflow y el modelo Swedish Lion Libre.
-- Procesamiento de corpus históricos suecos y fineses: aplicar el modelo a documentos de los archivos participantes (Suecia, Estocolmo, Finlandia, Jämtland) para los que el entrenamiento cubre la distribución de escritura y maquetación.
-- Extracción de regiones para OCR posterior: aislar regiones de texto en páginas con múltiples columnas, anotaciones marginales o mezcla de texto e imágenes, de modo que las etapas siguientes trabajen solo sobre las zonas relevantes.
-- Investigación en HTR: servir como componente base reproducible (licencia CC BY 4.0) para experimentos de segmentación de regiones en escritura histórica, comparando variantes del pipeline.
-- Preprocesado en proyectos de humanidades digitales: generar máscaras de región para indexación, recorte o visualización de documentos manuscritos en visores web.
-- Automatización de control de calidad: detectar páginas sin regiones de texto o con segmentaciones anómalas antes de enviarlas a la etapa de transcripción.
+- Digitalizacion masiva de fondos archivisticos: el modelo localiza las regiones de texto en cada pagina escaneada de un lote de decenas de miles de documentos, permitiendo despues segmentar lineas y transcribir con un modelo HTR.
+- Pipeline HTR completo con HTRflow: se encadena este modelo como etapa de segmentacion de regiones, seguido de un segmentador de lineas y de Swedish Lion Libre para la transcripcion, tal como documenta el autor.
+- Procesamiento de documentos con multiples columnas o bloques de texto: la segmentacion por instancias delimita cada region de forma independiente, lo que facilita separar columnas, marginalia y notas antes de la transcripcion.
+- Extraccion de estructura de pagina para catalogacion: las cajas y mascaras generadas permiten registrar la geometria de las regiones de texto y asociarla a metadatos de la pagina en un sistema de gestion archivistica.
+- Preprocesado para busqueda y recuperacion en archivos historicos: al aislar regiones de texto se reduce el ruido de sellos, bordes y elementos decorativos antes de pasar las imagenes a un motor de transcripcion.
+- Investigacion en HTR historico: el modelo sirve como linea base reproducible (licencia abierta, pesos publicos) para comparar estrategias de segmentacion de regiones en corpus manuscritos nordicos.
+- Automatizacion de flujos de conservacion y acceso: la deteccion de regiones permite generar recortes y miniaturas por bloque de texto para visores web de documentos historicos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card remite al archivo `results.csv` del repositorio para las métricas de entrenamiento y evaluación, pero los valores no aparecen en el texto proporcionado.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor remite al archivo results.csv del repositorio para consultar las metricas de entrenamiento y evaluacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; por el tamaño del repositorio (0,1 GB) y la variante small de YOLO26, es previsible que quepa en GPU de consumo, pero no hay cifras confirmadas.
+- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de un modelo YOLO en variante "s" y con un repositorio de ~0,1 GB, es previsible que quepa en GPU de consumo, aunque no se confirma con datos del autor.
 - GPU recomendadas: no disponible.
-- Cabe en GPU de consumo: no confirmado en la información disponible.
-- Opciones de despliegue: Ultralytics (carga con `YOLO('path/to/model.pt')`), integración con HTRflow; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de segmentación).
+- Compatibilidad con GPU de consumo: no disponible (no se especifica).
+- Opciones de despliegue: Ultralytics (PyTorch) mediante `YOLO('model.pt')`; integracion en HTRflow. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de modelos comparables en la información disponible. Como referencia cualitativa, el propio ecosistema Swedish Lion incluye el modelo Swedish Lion Libre para la etapa HTR, pero no se dispone de especificaciones ni métricas de ese modelo en la información proporcionada para establecer una comparación cuantitativa.
+No se dispone de datos de rendimiento ni de especificaciones de modelos comparables en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible. Como referencia cualitativa, el propio autor menciona Swedish Lion Libre como modelo complementario dentro del mismo pipeline (transcripcion de lineas), no como alternativa a esta etapa de segmentacion.
 
 ## Limitaciones y advertencias
 
-- Modelo de dominio muy específico: entrenado para regiones de texto en manuscritos históricos suecos y fineses; su rendimiento fuera de ese dominio (impresos, otros idiomas, otras maquetaciones) no está documentado.
-- Clase única (`textregion`): no distingue tipos de región (títulos, márgenes, tablas, etc.).
-- No es un OCR: no transcribe texto; requiere etapas posteriores del pipeline.
-- Riesgo de alucinación no aplica en el sentido de generación de texto, pero sí puede producir segmentaciones erróneas (regiones omitidas o falsos positivos) que propaguen errores a las etapas siguientes.
-- Licencia CC BY 4.0: permite uso comercial con atribución; es necesario citar a The Swedish National Archives según el BibTeX de la model card.
-- Los hiperparámetros y métricas exactas están en archivos externos (`config.json`, `args.yaml`, `results.csv`) no incluidos en la información proporcionada.
-- La model card contiene una referencia a "YOLOv9" en un comentario del código de ejemplo, lo que puede ser un residuo y no debe interpretarse como la arquitectura real (la model card indica Yolo26s).
-- Descargas muy bajas (11) y 0 likes en el momento de la consulta: ecosistema de uso todavía reducido.
+- Licencia AGPL-3.0: impone obligaciones de copyleft en red; para uso comercial en productos propietarios conviene revisar el cumplimiento legal antes de integrarlo.
+- El modelo solo segmenta regiones de texto; no transcribe ni interpreta el contenido, por lo que requiere etapas adicionales (segmentacion de lineas y HTR) para obtener texto.
+- Entrenado con escritura manuscrita historica sueca y nordica: su comportamiento en otros idiomas, alfabetos o tipografias impresas no esta documentado.
+- No se publican metricas de precision/recall ni benchmarks en la model card; el rendimiento real debe validarse con results.csv y con datos propios.
+- Riesgo de detecciones erroneas en paginas con ruido, sellos, encuadernaciones o layouts atipicos, no cuantificado en la informacion disponible.
+- Sesgos derivados del corpus de entrenamiento (instituciones y fondos concretos); no se documentan analisis de sesgo.
+- El codigo de ejemplo de la model card menciona "YOLOv9" en un comentario, aunque el modelo es YOLO26s; es una inconsistencia documental a tener en cuenta.
+- No se especifican versiones minimas de Ultralytics ni requisitos de entorno para reproducir la inferencia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Riksarkivet/yolo26s-handwritten-regions-2
-- Configuración del modelo: https://huggingface.co/Riksarkivet/yolo26s-handwritten-regions-2/blob/main/config.json
-- Hiperparámetros de entrenamiento: https://huggingface.co/Riksarkivet/yolo26s-handwritten-regions-2/blob/main/args.yaml
+- Modelo en Hugging Face: https://huggingface.co/Riksarkivet/yolo26s-handwritten-regions-2
+- Configuracion del modelo: https://huggingface.co/Riksarkivet/yolo26s-handwritten-regions-2/blob/main/config.json
+- Hiperparametros de entrenamiento: https://huggingface.co/Riksarkivet/yolo26s-handwritten-regions-2/blob/main/args.yaml
 - Resultados de entrenamiento: https://huggingface.co/Riksarkivet/yolo26s-handwritten-regions-2/blob/main/results.csv
-- Ultralytics (software): https://github.com/ultralytics
+- Ultralytics: https://github.com/ultralytics

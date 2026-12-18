@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Llama-3-8B-Instruct-v0.1-16K-QLoRA-Merged-GGUF",
+  "slug": "mradermacher-llama-3-8b-instruct-v0-1-16k-qlora-merged-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Llama-3-8B-Instruct-v0.1-16K-QLoRA-Merged-GGUF",
+  "created_at": "2024-12-31T09:34:21.000Z",
+  "updated_at": "2026-12-18T10:31:20.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "text-generation-inference",
+    "unsloth",
+    "llama",
+    "trl",
+    "sft",
+    "en",
+    "base_model:Ayush-1722/Llama-3-8B-Instruct-v0.1-16K-QLoRA-Merged",
+    "base_model:quantized:Ayush-1722/Llama-3-8B-Instruct-v0.1-16K-QLoRA-Merged",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 83,
+  "trending_score": 0,
+  "parameters": 8030261248,
+  "parameters_human": "8.03B",
+  "storage_bytes": 71820229248,
+  "storage_human": "71.8 GB",
+  "context_length": 16384,
+  "base_model": "Ayush-1722/Llama-3-8B-Instruct-v0.1-16K-QLoRA-Merged",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

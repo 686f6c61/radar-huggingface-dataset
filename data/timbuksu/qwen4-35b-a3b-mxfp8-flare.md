@@ -1,93 +1,107 @@
 # timbuksu/Qwen4-35B-A3B-MXFP8-FLARE
 
 ## Resumen
+`timbuksu/Qwen4-35B-A3B-MXFP8-FLARE` es un export empaquetado para el runtime Flare del modelo `Qwen4-35B-A3B` en cuantización MXFP8, con un drafter de difusión por bloques `DFlash2` para decodificación especulativa. Lo publica el usuario `timbuksu` sobre dos checkpoints base: su propia versión calibrada `Qwen4-35B-A3B-MXFP8-Calibrated` y el drafter `RadixArk/Qwen4-35B-A3B-Dflash2`. El objetivo es servir el modelo en una única GPU NVIDIA Blackwell de 96 GiB (`SM120` / `gb202`, como la RTX PRO 6000 Blackwell) con concurrencia 32 y contexto de 1.048.576 tokens.
 
-Qwen4-35B-A3B-MXFP8-FLARE es un runtime core empaquetado y firmado para el modelo Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) con 35 mil millones de parametros totales y 3 mil millones activos por token. Lo publica el usuario timbuksu a partir de dos artefactos previos: el checkpoint cuantizado en MXFP8 de eidonix y el drafter de difusion por bloques DFlash2 de RadixArk. El resultado es un paquete listo para servir con Flare, un motor de inferencia nativo en Rust que ejecuta kernels CUDA precompilados y grafos CUDA capturados sin runtime de Python ni compilacion en caliente.
+El paquete no es un checkpoint convencional en safetensors o GGUF, sino un conjunto de "runtime cores" firmados con Ed25519 que se ejecutan mediante el comando `flare run`. Incluye dos ramas: `gb202`, que mantiene en BF16 exacto las 40 capas de atención densa, GDN y proyecciones de expertos compartidos (mayor calidad y mejor tool calling), y `gb202-fast`, que cuantiza esas capas densas en MXFP8 (mayor throughput). El repositorio ocupa 164,7 GB e incluye grafos CUDA precompilados para modo especulativo y no especulativo.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un caso poco habitual de empaquetado de inferencia: pesos MXFP8, tablas de embeddings n-gram en FP8 servidas desde disco o RAM del host, y decodificacion especulativa con un drafter de difusion por bloques. Por otro, ilustra las limitaciones de estos artefactos tan especializados: el paquete solo funciona en una GPU NVIDIA Blackwell SM120 de 96 GiB (RTX PRO 6000), no es cargable por Transformers, vLLM, SGLang ni llama.cpp, y el propio autor reconoce que el rendimiento en servicio aun no se ha medido.
-
-El contexto declarado alcanza 1.048.576 tokens, la concurrencia maxima es 32 y el pipeline es image-text-to-text, por lo que el modelo admite entrada de imagen ademas de texto. La licencia es Apache-2.0, heredada del modelo base Qwen.
+Su relevancia es práctica: demuestra una receta de cuantización calibrada W8A8 MXFP8 con evaluación de divergencia KL frente al profesor BF16 en seis dominios, además de una integración de decodificación especulativa con DFlash2 que multiplica el throughput de decodificación en un solo GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion QSA, hiper-conexiones, torre de vision y tabla de embeddings n-gram PLE (engram) |
-| Parametros totales | 35B (denominacion del modelo base) |
-| Parametros activos | 3B (top-8 de 256 expertos por capa, 40 capas) |
-| Longitud de contexto | 1.048.576 tokens |
-| Tipos de cuantizacion | MXFP8 (E4M3 + escalas E8M0 de grupo 32) en expertos enrutados y atencion densa; FP8_E4M3_GLOBAL en la tabla PLE; BF16 en capas densas 0-3, indexadores QSA, embeddings, lm_head, normas, hiper-conexiones y torre de vision; KV cache FP8 E4M3 con claves selectoras BF16 |
+| Arquitectura | Transformer MoE (con capas GDN, QSA indexers, hyper-connections y torre de visión) |
+| Parametros totales | 35B (según el nombre del modelo; no se detalla el desglose en la model card) |
+| Parametros activos | 3B (según el nombre del modelo; no se detalla en la model card) |
+| Longitud de contexto | 1.048.576 tokens (configurado en los grafos CUDA) |
+| Tipos de cuantizacion | MXFP8 (W8A8), FP8_E4M3_GLOBAL para la tabla PLE de n-gramas; capas densas en BF16 en la rama `gb202` |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (runtime core propietario de Flare, no cargable por frameworks estandar) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Runtime cores firmados de Flare (no safetensors ni GGUF estándar) |
 
 ## Arquitectura y entrenamiento
+El modelo base es un transformer de mezcla de expertos (MoE) de 35B parámetros totales con 3B activos, según la nomenclatura del repositorio. La model card menciona componentes específicos: capas GDN, indexadores QSA (`index_qk_proj`), hyper-connections, una torre de visión y una tabla PLE (n-gram) de 19,07 GiB en precisión FP8_E4M3_GLOBAL que se mantiene fuera de la VRAM de la GPU (en disco por defecto o en RAM de host con `--embedding-table-storage ram`). Las embeddings, el `lm_head` objetivo, las normas y la torre de visión se conservan en BF16.
 
-El modelo base es un transformer MoE con 40 capas y 256 expertos por capa, de los que se activan los 8 mejores por token, lo que da 3B parametros activos sobre 35B totales. Incorpora atencion QSA con indexadores `index_qk_proj`, hiper-conexiones y una tabla de embeddings n-gram PLE (engram) en la capa 1 de 19,07 GiB en FP8. La torre de vision justifica el pipeline image-text-to-text. El paquete FLARE no reentrena nada: es una exportacion del checkpoint MXFP8 de eidonix con el drafter DFlash2 de RadixArk, preparada con `ignition export` sobre una RTX PRO 6000 Blackwell.
-
-La innovacion tecnica principal es la decodificacion especulativa con un drafter de difusion por bloques de 5 capas causales que propone hasta 7 tokens por ronda, verificados contra el `lm_head` exacto en BF16 del modelo objetivo. El runtime Flare sirve 120 grafos CUDA capturados (5.678 kernels en 3.753 modulos) desde Rust, con kernels precompilados y sin compilacion en tiempo de ejecucion. La tabla PLE queda fuera de la VRAM de la GPU y se sirve desde disco por defecto o desde RAM del host con `--embedding-table-storage ram`. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni las etapas de RLHF o DPO del modelo base.
+La cuantización es MXFP8 W8A8 calibrada (no RTN) sobre el checkpoint `Qwen4-35B-A3B-MXFP8-Calibrated`, con evaluación de divergencia KL de vocabulario completo (248.320 tokens) sobre 65.536 tokens de retención disjunta en seis dominios. La decodificación especulativa usa el drafter `DFlash2` de RadixArk, un modelo de difusión por bloques, con `--mtp-draft-tokens 7` por defecto y grafos no especulativos incluidos (`--include-no-mtp`). No se detallan en la información disponible el número de tokens de entrenamiento del modelo base ni si hubo RLHF o DPO.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento multi-turno con ventana de contexto de hasta 1.048.576 tokens.
-- Entrada de imagen y texto (pipeline image-text-to-text), con concurrencia de imagen de 4.
-- Mezcla de expertos con 3B parametros activos, orientada a throughput alto en una sola GPU.
-- Decodificacion especulativa integrada (hasta 7 tokens borrador por ronda) y grafos no especulativos alternativos mediante `--include-no-mtp`.
-- Servicio concurrente de hasta 32 peticiones simultaneas con chunk de prefill de 4096 tokens.
-- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Modo de razonamiento explicito (etiquetas think): no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento, con modo de razonamiento extenso (la evaluación de "Reasoning" usa 4K tokens con etiquetas think).
+- Generación de código (evaluado en el dominio Code con KLD y Top-1%).
+- Comprensión de imágenes: pipeline `image-text-to-text` con torre de visión en BF16 y `image_concurrency = 4`.
+- Tool calling / function calling: la rama `gb202` se presenta como la de mayor fidelidad para tool calling agéntico; se evalúa con el formato `<tool_call>` sobre datos Glaive.
+- Contexto largo: ventana de 1.048.576 tokens con presupuesto KV de 54,54 GiB (`gb202`) o 55,65 GiB (`gb202-fast`) en 96 GiB.
+- Decodificación especulativa con DFlash2 (hasta 7 tokens de borrador por paso) y posibilidad de desactivarla en el arranque.
+- Servicio concurrente: `max_concurrency = 32`, `prefill_chunk_size = 4096`.
+- Idiomas soportados: no disponible.
 
 ## Casos de uso
-
-- Servicio de inferencia de largo contexto en una sola GPU: con 1.048.576 tokens de ventana, el modelo puede procesar documentos completos, bases de codigo o historiales extensos sin trocear, aprovechando el prefill por chunks de 4096 tokens y la concurrencia de 32.
-- Analisis de documentos con imagenes: al ser image-text-to-text, permite extraer y razonar sobre tablas, diagramas o capturas dentro de un mismo flujo, con hasta 4 imagenes concurrentes.
-- Despliegue on-premise con huella de VRAM fija: el core ocupa 38,89 GiB fijos mas KV cache, lo que facilita el dimensionamiento en un nodo con RTX PRO 6000 Blackwell de 96 GiB y evita sorpresas de memoria en produccion.
-- Backend de agentes con decodificacion especulativa: el drafter DFlash2 reduce el coste por token generado en cargas de salida larga, adecuado para pipelines de agentes que encadenan muchas llamadas cortas.
-- Prototipado de investigacion en cuantizacion MXFP8: el paquete documenta la receta completa (capas BF16 sensibles, expertos MXFP8, KV cache FP8) y sirve como referencia reproducible para experimentos de cuantizacion en Blackwell.
-- Evaluacion de motores de inferencia alternativos: util para comparar Flare frente a vLLM o SGLang sobre el mismo modelo base, aunque el artefacto no sea portable entre motores.
+- Servicio de inferencia en un solo GPU Blackwell de 96 GiB: el paquete está optimizado para `gb202` con TP=1, de modo que un único acelerador sirve el modelo con 32 peticiones concurrentes y 1M de contexto sin sharding.
+- Atención al cliente con contexto largo: la ventana de 1.048.576 tokens permite mantener historiales extensos y documentos de referencia en el mismo prompt, con un presupuesto KV de más de 5 millones de tokens agregados.
+- Asistentes agénticos con tool calling: la rama `gb202` conserva en BF16 las proyecciones densas y logra el mejor Top-1% en el dominio Tools (83,22% frente a 81,42% de la referencia RTN), lo que la hace adecuada para pipelines que encadenan llamadas a herramientas.
+- Análisis de documentos e imágenes: el pipeline image-text-to-text con torre de visión en BF16 permite extraer información de capturas, diagramas o páginas escaneadas junto a texto largo.
+- Generación de código en producción: el dominio Code alcanza 95,50% de Top-1% en `gb202`; el throughput de decodificación de 353,1 tok/s (437,5 tok/s en modo razonamiento) con DFlash2 reduce la latencia percibida en autocompletado y revisión de código.
+- Evaluación de cuantización para investigación: las métricas KLD y Top-1% por dominio frente al profesor BF16 permiten comparar recetas de cuantización (RTN frente a calibrada, BF16 denso frente a MXFP8 denso) con metodología reproducible.
+- Despliegue con memoria limitada: la tabla PLE de 19,07 GiB puede quedar en disco o en RAM de host, lo que reduce la VRAM ocupada a 38,71-39,82 GiB y deja margen para el caché KV y otras cargas.
 
 ## Benchmarks y rendimiento
+Calidad frente al profesor BF16 exacto (`Qwen/Qwen4-35B-A3B`), evaluación W8A8 MXFP8 de vocabulario completo sobre 65.536 tokens retenidos en 6 dominios:
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que el throughput en servicio y la paridad de generacion en vivo no se han medido todavia sobre este core exportado. Solo se documentan datos de preparacion: 120 grafos CUDA capturados, 5.678 kernels en 3.753 modulos, 791/791 kernels ajustados y 155/155 compilaciones de forward completadas.
+| Dominio / metrica (↓ KLD, ↑ Top-1%) | `eidonix` RTN (referencia) | `gb202-fast` | `gb202` |
+|---|---|---|---|
+| KLD medio 6 dominios | 0,15482 | 0,14348 (-7,3%) | 0,12957 (-16,3%) |
+| KLD mediano 6 dominios | 0,00999 | 0,00834 (-16,5%) | 0,00638 (-36,1%) |
+| KLD P95 6 dominios | 0,6112 | 0,5616 (-8,1%) | 0,4931 (-19,3%) |
+| Top-1% medio 6 dominios | 90,52% | 91,05% (+0,53 pp) | 91,74% (+1,22 pp) |
+| WikiText-2 (test, 16,4k) KLD / Top-1% / PPL | 0,04546 / 91,85% / 6,0385 | 0,04302 / 92,24% / 6,0244 | 0,03531 / 92,92% / 6,0016 |
+| General Chat KLD / Top-1% | 0,09272 / 91,24% | 0,08199 / 91,99% | 0,07307 / 92,71% |
+| Code KLD / Top-1% | 0,09390 / 94,64% | 0,08491 / 94,84% | 0,06726 / 95,50% |
+| Reasoning (4K etiquetas think) KLD / Top-1% | 0,06998 / 94,07% | 0,06058 / 94,97% | 0,04920 / 95,17% |
+| Tools (`<tool_call>`, Glaive all-token) KLD / Top-1% | 0,49771 / 81,42% | 0,47129 / 81,79% | 0,44929 / 83,22% |
+| Long ArXiv (4K) KLD / Top-1% | 0,32335 / 85,01% | 0,30249 / 85,35% | 0,27796 / 86,29% |
+
+Rendimiento en NVIDIA RTX PRO 6000 Blackwell (`SM120` / `gb202`):
+
+| Rama | VRAM cargada | Presupuesto KV (96 GiB) | Prefill (~20K) | Decode c=1 (DFlash2 / sin MTP) |
+|---|---|---|---|---|
+| `gb202` | 39,82 GiB | 54,54 GiB (5,16M tokens) | 27.851 tok/s | 353,1 (razonamiento 437,5) / 151,0 tok/s |
+| `gb202-fast` | 38,71 GiB | 55,65 GiB (5,27M tokens) | 30.416 tok/s | 323,8 (razonamiento 399,1) / 170,7 tok/s |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM fija del core: 38,89 GiB (37.844,86 MiB de pesos y constantes, 1.232 MiB de pool de captura de grafos, 574,07 MiB de tensores auxiliares y 140,42 MiB de E/S de grafos y estado persistente), mas la KV cache correspondiente a la concurrencia y el contexto utilizados.
-- GPU soportada: una unica NVIDIA Blackwell SM120 (`gb202`) de 96 GiB, como la RTX PRO 6000 Blackwell Server Edition. No cabe en una RTX 5090 de 32 GiB.
-- Almacenamiento: el repo pesa 60,5 GB; la tabla PLE de 19,07 GiB se sirve desde disco por defecto o desde RAM del host con `--embedding-table-storage ram`, lo que exige memoria del sistema adicional.
-- Despliegue: exclusivamente mediante el runtime Flare (`flare run`). No es cargable por vLLM, SGLang, llama.cpp, Ollama, TGI ni Transformers; para esos motores debe usarse el checkpoint fuente `eidonix/Qwen4-35B-A3B-MXFP8`.
-- Latencia y throughput: no disponibles; no medidos sobre este core.
-- Arranque desatendido: requiere aprobar explicitamente el publisher `timbuksu` y la huella SHA-256 de su clave de firma Ed25519.
+- GPU objetivo: NVIDIA Blackwell `SM120` / `gb202` con 96 GiB (RTX PRO 6000 Blackwell), en configuración TP=1.
+- VRAM cargada: 39,82 GiB (`gb202`) o 38,71 GiB (`gb202-fast`), más el caché KV (54,54-55,65 GiB disponibles en 96 GiB).
+- La tabla PLE de 19,07 GiB se mantiene fuera de la VRAM (disco por defecto o RAM de host con `--embedding-table-storage ram`).
+- No cabe en GPU de consumo (RTX 4090 de 24 GiB, RTX 5090 de 32 GiB): la VRAM cargada supera los 38 GiB incluso sin caché KV.
+- Despliegue: exclusivamente mediante el runtime Flare (`flare run`), con grafos CUDA empaquetados; no se indican opciones para vLLM, llama.cpp, Ollama o TGI.
+- Concurrencia configurada: 32 peticiones, `prefill_chunk_size = 4096`, `image_concurrency = 4`, contexto 1.048.576.
+- Latencia y throughput: prefill de 27.851-30.416 tok/s para ~20K tokens; decodificación de 151-170,7 tok/s sin especulación y 323,8-437,5 tok/s con DFlash2 según rama y modo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Despliegue |
+| Modelo | Parametros | Contexto | Cuantizacion / formato | Licencia | Rendimiento destacado |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-MXFP8-FLARE (este) | 35B totales, 3B activos | 1.048.576 | MXFP8, FP8, BF16 mixto | Apache-2.0 | Solo Flare en SM120 de 96 GiB |
-| eidonix/Qwen4-35B-A3B-MXFP8 | 35B totales, 3B activos | no disponible | MXFP8 (ModelOpt) | Apache-2.0 | Frameworks estandar que carguen ModelOpt |
-| RadixArk/Qwen4-35B-A3B-Dflash2 | 35B totales, 3B activos | no disponible | no disponible | no disponible | Drafter para decodificacion especulativa |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales, 3B activos | no disponible | BF16 original | Apache-2.0 | Transformers, vLLM, SGLang, llama.cpp |
-
-La comparativa de rendimiento frente a alternativas no esta disponible: no hay benchmarks publicados para este core ni datos numericos de los modelos de referencia en la informacion proporcionada.
+| `timbuksu/Qwen4-35B-A3B-MXFP8-FLARE` | 35B MoE (3B activos) | 1.048.576 | MXFP8 + runtime Flare | Apache 2.0 | KLD medio 0,12957; Top-1% 91,74% (`gb202`) |
+| `eidonix/Qwen4-35B-A3B-MXFP8` | 35B MoE (3B activos) | no disponible | MXFP8 RTN sin calibrar | no disponible | KLD medio 0,15482; Top-1% 90,52% (referencia) |
+| `timbuksu/Qwen4-35B-A3B-MXFP8-Calibrated` | 35B MoE (3B activos) | no disponible | MXFP8 calibrado | no disponible | Checkpoint fuente de la rama `gb202-fast` |
+| `RadixArk/Qwen4-35B-A3B-Dflash2` | no disponible | no disponible | Drafter de difusión por bloques | no disponible | Drafter especulativo usado por este paquete |
 
 ## Limitaciones y advertencias
-
-- Portabilidad nula: el artefacto solo funciona con el runtime Flare y una GPU SM120 de 96 GiB; no es cargable por Transformers, vLLM, SGLang ni llama.cpp.
-- Rendimiento no verificado: el autor declara que el throughput en servicio y la paridad de generacion no se han medido sobre este core exportado.
-- Requisito de memoria del host: usar la tabla PLE en RAM exige alojar 19,07 GiB adicionales fuera de la GPU; en modo disco, la latencia de acceso depende del almacenamiento.
-- Firma y confianza: el arranque interactivo exige aceptar manualmente el publisher y su clave; el modo desatendido requiere pasar flags `--dangerously-*`, lo que traslada la responsabilidad de verificacion al operador.
-- Sesgos y alucinacion: no disponible en la informacion proporcionada; se heredan los del modelo base Qwen4-35B-A3B, no documentados aqui.
-- Idiomas: no disponible; no se declara cobertura linguistica en la model card.
-- Licencia: Apache-2.0 heredada del modelo base, sin restricciones adicionales declaradas por el empaquetador, aunque conviene revisar los terminos del checkpoint fuente de eidonix.
-- Madurez: 0 descargas y 0 likes en el momento de la consulta, publicacion reciente y sin validacion comunitaria; tratarlo como artefacto experimental.
+- El paquete solo es ejecutable con el runtime Flare y requiere GPU Blackwell `SM120` / `gb202` de 96 GiB; no hay pesos estándar en safetensors ni GGUF para otros runtimes.
+- Los runtime cores están firmados con Ed25519; el arranque desatendido exige aprobar explícitamente el publicador `timbuksu` y su huella de clave, lo que implica confiar en el autor del repositorio.
+- La evaluación de calidad se limita a divergencia KL y Top-1% frente al profesor BF16 sobre tokens retenidos; no sustituye a benchmarks de tarea (MMLU, HumanEval, GSM8K), que no se han publicado.
+- La fila "Tools" de la tabla de calidad incluye tokens de esquemas JSON de herramientas y retornos, con una perplejidad BF16 de 131,8; la model card advierte que esa métrica no aísla el comportamiento real de tool calling.
+- La cuantización MXFP8 introduce divergencia frente al modelo BF16, especialmente en dominios de contexto largo (Long ArXiv, KLD 0,27796 en la mejor rama) y en Tools.
+- No se detallan sesgos conocidos, cobertura de idiomas ni riesgos de alucinación en la información disponible.
+- El repositorio ocupa 164,7 GB, por lo que el almacenamiento y la descarga son considerables.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y el drafter tienen sus propias condiciones que deben verificarse por separado.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/timbuksu/Qwen4-35B-A3B-MXFP8-FLARE
-- Checkpoint fuente MXFP8: https://huggingface.co/eidonix/Qwen4-35B-A3B-MXFP8
+- Repositorio Hugging Face: https://huggingface.co/timbuksu/Qwen4-35B-A3B-MXFP8-FLARE
+- Modelo base (Qwen): https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Drafter DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Runtime de inferencia: NVIDIA/hyperflare-inference (commit 4a1a5cc1)
-- Kernels: local-inference-lab/flashinfer (commit 0c7f0878)
-- Recetas: local-inference-lab/hyperflare-recipes (commit 6a411e94), issues #165 y #202
+- Checkpoint calibrado: https://huggingface.co/timbuksu/Qwen4-35B-A3B-MXFP8-Calibrated
+- Rama BF16 densa del checkpoint calibrado: https://huggingface.co/timbuksu/Qwen4-35B-A3B-MXFP8-Calibrated/tree/bf16-dense
+- Variante WARMIND DUO: https://huggingface.co/timbuksu/Qwen4-35B-A3B-MXFP8-WARMIND-DUO-FLARE
+- Referencia RTN: https://huggingface.co/eidonix/Qwen4-35B-A3B-MXFP8

@@ -2,85 +2,99 @@
 
 ## Resumen
 
-Aybars-Bilge-27B-Translate-GGUF es una conversión no oficial a formato GGUF del modelo de traducción Bilge-gemma3-27b-translate, desarrollado por TÜBİTAK BİLGEM (el centro de investigación y desarrollo de tecnologías de la información del consejo científico y tecnológico de Turquía). El modelo original se construye sobre Google Gemma 3 y está especializado en traducción bidireccional entre turco e inglés. Esta conversión, publicada por el usuario independiente aybarsayan, permite ejecutar el modelo en hardware de consumo mediante llama.cpp y herramientas compatibles, sin necesidad de GPUs de datacenter.
+Aybars-Bilge-27B-Translate-GGUF es una conversión no oficial a formato GGUF del modelo de traducción BILGEM-AI/Bilge-gemma3-27b-translate, desarrollado por TÜBİTAK BİLGEM (Turquía) y construido sobre Google Gemma 3. El modelo está especializado en traducción turco-inglés e inglés-turco, con especial énfasis en conocimiento específico del turco: entidades nombradas, términos locales, títulos y textos legales. La conversión, realizada por el usuario independiente aybarsayan, permite ejecutar el modelo localmente con llama.cpp, LM Studio u Ollama sin necesidad de parches.
 
-El modelo cuenta con aproximadamente 27.000 millones de parámetros (27.009.346.304 según los metadatos del Hub) y está pensado exclusivamente para tareas de traducción, no como modelo generalista. La conversión incluye dos cuantizaciones: Q8_0 (28,7 GB) y Q4_K_M (16,6 GB), esta última diseñada para caber en GPUs de 24 GB de VRAM. El repositorio ocupa 45,3 GB en total.
+La relevancia de esta ficha radica en que permite desplegar un modelo de traducción de 27.000 millones de parámetros en hardware de consumo (la cuantización Q4_K_M, de 16,6 GB, cabe en una GPU de 24 GB). El autor ha publicado una evaluación independiente de 12 pruebas con resultados medibles frente a modelos del mismo tamaño como Gemma 3 27B, Qwen 27B y TranslateGemma 27B, lo que facilita la comparación objetiva.
 
-La relevancia de esta ficha reside en que ofrece una vía práctica para desplegar un modelo de traducción turco-inglés de gran tamaño en entornos locales, algo poco habitual dada la escasez de modelos especializados de alta calidad para ese par de idiomas. No obstante, conviene subrayar que se trata de una conversión de terceros, no avalada ni soportada por TÜBİTAK BİLGEM ni por Google, y que la licencia impone restricciones de uso adicionales.
+El modelo tiene 27.009.346.304 parámetros, soporta únicamente turco e inglés, y se distribuye bajo los términos de uso de Gemma más condiciones adicionales de TÜBİTAK Bilge.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivado de Gemma 3; detalles de la arquitectura base no disponibles) |
-| Parametros totales | 27.009.346.304 (~27B) |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | no disponible en la información proporcionada (el ejemplo de despliegue usa `-c 8192`) |
-| Tipos de cuantizacion | Q8_0 (8 bit, 28,7 GB) y Q4_K_M (4 bit, 16,6 GB) |
-| Idiomas soportados | turco (tr) e inglés (en) |
-| Licencia | gemma-terms-of-use-and-bilge-additional-terms (Gemma Terms of Use + Gemma Prohibited Use Policy + TÜBİTAK Bilge Additional Terms) |
-| Formato de pesos | GGUF (llama.cpp); el modelo base original está en safetensors bf16 |
+| Arquitectura | Transformer derivado de Gemma 3 (no se detalla la configuración interna) |
+| Parametros totales | 27.009.346.304 |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la información proporcionada (el ejemplo de llama-server usa `-c 8192`) |
+| Tipos de cuantizacion | Q8_0 (8 bits, 28,7 GB) y Q4_K_M (4 bits, 16,6 GB) |
+| Idiomas soportados | Turco (tr) e inglés (en) |
+| Licencia | gemma-terms-of-use-and-bilge-additional-terms (Gemma Terms of Use, Gemma Prohibited Use Policy y términos adicionales de TÜBİTAK Bilge) |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base Bilge-gemma3-27b-translate más allá de que deriva de Google Gemma 3, un transformer decoder-only. Tampoco se especifican el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o ajuste supervisado específico para traducción. El modelo base fue desarrollado por TÜBİTAK BİLGEM y está especializado en traducción turco-inglés.
+El modelo base es BILGEM-AI/Bilge-gemma3-27b-translate, desarrollado por TÜBİTAK BİLGEM sobre Google Gemma 3. Se trata de un transformer denso de 27.000 millones de parámetros especializado en traducción entre turco e inglés. La model card de esta conversión no proporciona detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO; esa información correspondería a la model card del modelo original.
 
-En cuanto a esta conversión concreta, los pesos originales en bf16 safetensors (descargados el 11 de diciembre de 2026) se convirtieron con `convert_hf_to_gguf.py` de llama.cpp (build 13043, commit `6606b17dd`) y se cuantizaron con `llama-quantize`. Solo se convirtió el modelo de texto. No se realizó ningún fine-tuning ni modificación adicional de los pesos; la única alteración es el cambio de formato y la cuantización. El tokenizador es el de Gemma 3 y la plantilla de chat (formato Gemma 3) está embebida en el archivo GGUF.
+La innovación destacable de esta ficha es la conversión a GGUF realizada de forma independiente: los archivos funcionan con llama.cpp estándar sin parches, emplean el tokenizador de Gemma 3 y llevan incrustada la plantilla de chat en formato Gemma 3. El autor señala que la cuantización Q4_K_M y la Q8_0 obtienen resultados casi idénticos en la prueba de entidades nombradas (43,6 % frente a 43,2 %), aunque en frases individuales pueden aparecer diferencias (por ejemplo, el título "How to Train Your Dragon 2" se traduce correctamente como "Ejderhanı Nasıl Eğitirsin 2" en Q8 y de forma errónea como "Nasıl Ejderhanı Eğitirsin 2" en Q4).
 
 ## Capacidades
 
-- Traducción bidireccional turco-inglés (EN→TR y TR→EN) mediante un prompt de instrucción explícito.
-- Generación de texto conversacional en formato chat (pipeline `text-generation`, tag `conversational`).
-- Traducción de cadenas de interfaz de producto, correos electrónicos, reseñas y expresiones idiomáticas (según el conjunto de prueba del autor de la conversión).
-- Funciona con llama.cpp estándar sin necesidad de parches, y por tanto con herramientas compatibles como LM Studio u Ollama.
-- Compatible con endpoints estilo OpenAI (`/v1/chat/completions`) a través de `llama-server`.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento en la información disponible.
-- Capacidad multilingüe limitada a turco e inglés.
+- Traducción bidireccional turco-inglés e inglés-turco mediante instrucciones en lenguaje natural.
+- Traducción de entidades nombradas, títulos y términos locales con conocimiento específico del turco.
+- Traducción de textos legales manteniendo la integridad de las cifras (prueba de ida y vuelta TR→EN→TR).
+- Traducción de turco otomano a turco moderno.
+- Manejo de modismos y referencias culturales.
+- Conversación multi-turno (etiqueta `conversational` en los metadatos del Hub).
+- Compatible con endpoints y con la API de chat de llama-server (`/v1/chat/completions`).
+- No se mencionan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento explícito en la información disponible.
 
 ## Casos de uso
 
-- Traducción de documentación técnica EN→TR: el modelo acepta párrafos completos con la instrucción "Translate the following segment into Turkish, without additional explanation" y devuelve solo la traducción, lo que facilita su integración en pipelines de localización automatizados.
-- Localización de interfaces de producto: el autor de la conversión validó el modelo con cadenas de UI de producto, un escenario donde la coherencia terminológica y la brevedad de las salidas son críticas.
-- Traducción de correos electrónicos y comunicaciones corporativas TR↔EN: con decodificación greedy (temperatura 0) el modelo produce salidas deterministas y estables, adecuadas para flujos de revisión humana posteriores.
-- Traducción de reseñas y contenido generado por usuarios: el conjunto de prueba del autor incluye reseñas, lo que sugiere un rendimiento funcional en texto informal y coloquial.
-- Traducción de expresiones idiomáticas y modismos: el modelo maneja modismos como "Break a leg!" → "Başarılar!", útil en subtitulado o adaptación de contenido cultural.
-- Despliegue local en estaciones de trabajo con GPU de 24 GB: la cuantización Q4_K_M (16,6 GB) permite ejecutar el modelo en una RTX 4090 o similar, sin depender de servicios en la nube, lo que resulta relevante para datos sensibles que no deben salir de la organización.
-- Glosarios técnicos especializados: existe un dataset complementario (Makhendis-Bilge-Imalat-Ceviri-Seti) con 809 términos EN→TR de manufactura (defectos de moldeo por inyección, defectos de pintura, componentes de moldes) diseñado para este modelo, lo que permite construir flujos de traducción técnica con terminología controlada.
+- Traducción de documentación técnica y cadenas de interfaz de producto entre turco e inglés: el modelo se ha validado con cadenas de UI, correos y reseñas, y el prompt recomendado ("Translate the following segment into Turkish, without additional explanation.") produce salidas limpias sin explicaciones adicionales.
+- Localización de contenidos legales: la prueba de ida y vuelta TR→EN→TR con 50 artículos legales obtiene 0,98 manteniendo las cifras intactas, lo que lo hace adecuado para borradores de contratos y textos normativos donde los números no pueden alterarse.
+- Traducción de nombres propios y títulos de obras: lidera la prueba de entidades nombradas (EA-MT, 1.375 frases) con 43,6 % frente al 33,0 % de Gemma 3 27B, por lo que es útil en catálogos, bibliotecas y fichas de producto con nombres propios.
+- Digitalización y modernización de textos en turco otomano: obtiene 34,7 % en la conversión de palabras otomanas a turco moderno (300 casos), por delante de Gemma 3 (31,0 %) y TranslateGemma (29,3 %).
+- Despliegue en estaciones de trabajo sin GPU de gama alta: la cuantización Q4_K_M (16,6 GB) cabe en una GPU de 24 GB y funciona con llama.cpp, LM Studio u Ollama, lo que permite traducción local sin enviar datos a servicios en la nube.
+- Traducción de correos y comunicaciones internas: el modelo maneja modismos (88,1 % en la prueba de modismos y cultura) y produce salidas no vacías ni corruptas (0 fallos en 60 frases de comprobación con Q8_0).
+- Integración en pipelines de traducción por lotes: mediante `llama-server` con `-c 8192 --jinja` y temperatura 0 se obtiene un comportamiento determinista y reproducible para procesar volúmenes de texto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor de la conversión realizó únicamente una comprobación funcional (sanity check): ejecutó el archivo Q8_0 en llama.cpp sobre 60 frases EN↔TR de su propio conjunto de prueba (cadenas de UI de producto, correos, reseñas e idiomas) y obtuvo 0 salidas vacías o corruptas. El propio autor advierte que esto no es un benchmark de calidad, sino solo una verificación de que la conversión funciona. Para resultados de calidad remite a la model card del modelo original.
+Evaluación independiente de 12 pruebas realizada por el autor de la conversión con estos archivos GGUF, con modelos del mismo tamaño ejecutados localmente, los mismos prompts, temperatura 0 y jueces LLM ciegos cuando no era posible una puntuación basada en reglas.
+
+| Prueba | BİLGE (este GGUF) | Modelos del mismo tamaño |
+|---|---|---|
+| Traducción de entidades nombradas (EA-MT, 1.375 frases) | 43,6 % (Q4_K_M) · 43,2 % (Q8_0) | Gemma 3 27B 33,0 % · Qwen3.8 27B 32,2 % · TranslateGemma 27B 28,8 % |
+| Ida y vuelta de artículo legal TR→EN→TR con cifras intactas (50) | 0,98 (Q4_K_M) | Gemma 3 0,96 · Qwen3.5 0,96 · TranslateGemma 0,86 |
+| Palabra en turco otomano → turco moderno (300) | 34,7 % (Q4_K_M) | Gemma 3 31,0 % · Qwen3.8 29,3 % · TranslateGemma 29,3 % |
+| Traducción general, 60 textos, juez ciego (1-5) | 3,95 (Q8_0) | TranslateGemma 4,20 · Qwen3.5 4,17 · Gemma 3 4,03 |
+| Modismos y cultura (63) | 88,1 % (Q4_K_M) | TranslateGemma 94,4 % · Qwen3.8 88,1 % · Gemma 3 87,3 % |
+
+Resumen del autor: el modelo es más fuerte donde importa el conocimiento específico del turco (nombres, títulos, términos locales, cifras en textos legales) y queda por detrás de TranslateGemma en texto cotidiano y modismos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: Q8_0 requiere 28,7 GB (32 GB o más de VRAM, o descarga parcial a CPU); Q4_K_M requiere 16,6 GB y cabe en una GPU de 24 GB.
-- GPU recomendadas: para Q4_K_M, una RTX 4090 (24 GB) o A100/H100 de 40-80 GB; para Q8_0, A100 40 GB, H100 o GPUs de 32 GB o más.
-- Cabe en GPU de consumo: sí, la cuantización Q4_K_M en GPUs de 24 GB (RTX 3090, RTX 4090); la Q8_0 no cabe íntegra en 24 GB.
-- Opciones de despliegue: llama.cpp (`llama-server`), LM Studio, Ollama y cualquier herramienta compatible con GGUF. El ejemplo del autor usa `llama-server -m ... -ngl 99 -c 8192 --jinja`.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: 16,6 GB con Q4_K_M; 28,7 GB con Q8_0.
+- Q4_K_M cabe en una GPU de 24 GB (el autor lo indica explícitamente).
+- Q8_0 requiere 32 GB o más de VRAM, o bien ejecutar parte del modelo en CPU.
+- GPU recomendadas: cualquier GPU con 24 GB o más para Q4_K_M (por ejemplo, RTX 3090, RTX 4090, A5000); para Q8_0 se necesitan GPUs de 32 GB o más (A100 40 GB, H100, RTX 6000 Ada).
+- Opciones de despliegue: llama.cpp (sin parches, con `--jinja` y `-ngl 99`), LM Studio (búsqueda por `Aybars-Bilge-gemma3-27b-translate-GGUF`), Ollama (`ollama run hf.co/aybarsayan/Aybars-Bilge-gemma3-27b-translate-GGUF:Q4_K_M`).
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada, por lo que no es posible establecer una comparativa rigurosa con alternativas de la misma categoría (traducción turco-inglés de ~27B). Se indica "no disponible". Como referencia contextual, el modelo base Bilge-gemma3-27b-translate (safetensors bf16) sería la alternativa directa en formato no cuantizado, pero no se dispone de sus métricas de rendimiento en esta información.
+| Modelo | Parámetros | Idiomas | Licencia | Disponibilidad | Rendimiento relativo |
+|---|---|---|---|---|---|
+| Aybars-Bilge-27B-Translate-GGUF | 27,0 B | tr, en | Gemma Terms + términos adicionales Bilge | GGUF en HF (conversión no oficial) | Mejor en entidades nombradas (43,6 %), textos legales (0,98) y turco otomano (34,7 %) |
+| Gemma 3 27B | 27 B | multilingüe | Gemma Terms of Use | Pesos oficiales en HF | 33,0 % en entidades nombradas, 0,96 en legal, 31,0 % en otomano |
+| TranslateGemma 27B | 27 B | multilingüe | No disponible en la información proporcionada | No disponible en la información proporcionada | 28,8 % en entidades nombradas, 4,20 en traducción general, 94,4 % en modismos |
+| Qwen 27B (referido como Qwen3.8 / Qwen3.5 en la evaluación) | 27 B | multilingüe | No disponible en la información proporcionada | No disponible en la información proporcionada | 32,2 % en entidades nombradas, 4,17 en traducción general, 88,1 % en modismos |
 
 ## Limitaciones y advertencias
 
-- Conversión no oficial: no está creada, aprobada, probada, certificada ni soportada por TÜBİTAK, TÜBİTAK BİLGEM ni Google. El autor lo declara explícitamente.
-- Especialización estrecha: el modelo está diseñado para traducción turco-inglés; no debe esperarse un comportamiento generalista ni capacidades de razonamiento, código o matemáticas.
-- Idiomas limitados a tr y en; no se documenta soporte para otras lenguas.
-- Riesgo de alucinación y de traducciones incorrectas no cuantificado: el sanity check del autor solo verifica que no hay salidas vacías o corruptas, no la calidad de las traducciones.
-- Sesgos: no se documentan sesgos conocidos en la información disponible, pero al derivar de Gemma 3 hereda los sesgos del modelo base, no evaluados aquí.
-- Restricciones de licencia: se aplican la Sección 3.2 de los Gemma Terms of Use (incluida la Gemma Prohibited Use Policy) y las restricciones de uso aceptable de la Sección 3 de los TÜBİTAK Bilge Additional Terms. Cualquier redistribución debe transmitir estas restricciones a los destinatarios.
-- Longitud de contexto no documentada: el ejemplo de despliegue usa 8192 tokens, pero no se confirma el máximo soportado.
-- Marcas registradas: Gemma es una marca de Google LLC; el uso del nombre no implica endorsement.
-- En producción, conviene validar la calidad de traducción con un conjunto propio antes de sustituir un sistema existente, dado que no hay benchmarks publicados.
+- Conversión no oficial: no está hecha, aprobada, probada, certificada ni soportada por TÜBİTAK, TÜBİTAK BİLGEM ni Google.
+- Restricciones de licencia: se aplican los Gemma Terms of Use, la Gemma Prohibited Use Policy y los términos adicionales de TÜBİTAK Bilge; las restricciones de uso de dichos términos son de aplicación a estos archivos.
+- Solo soporta turco e inglés; no hay evidencia de capacidades multilingües más allá de ese par.
+- Queda por detrás de TranslateGemma en traducción general (3,95 frente a 4,20) y en modismos y cultura (88,1 % frente a 94,4 %).
+- La cuantización Q4 puede degradar frases individuales aunque las métricas agregadas sean casi idénticas a Q8 (ejemplo del título "How to Train Your Dragon 2").
+- La longitud de contexto no está documentada en la información disponible; el ejemplo de despliegue usa 8.192 tokens.
+- No se han documentado sesgos específicos ni tasas de alucinación en la información proporcionada.
+- El modelo está orientado a traducción; no se documentan capacidades de tool calling, agentes ni visión.
 
 ## Enlaces
 
-- Repositorio Hugging Face (esta conversión): https://huggingface.co/aybarsayan/Aybars-Bilge-27B-Translate-GGUF
-- Modelo base original: https://huggingface.co/BILGEM-AI/Bilge-gemma3-27b-translate
+- Repositorio Hugging Face: https://huggingface.co/aybarsayan/Aybars-Bilge-27B-Translate-GGUF
+- Modelo base: https://huggingface.co/BILGEM-AI/Bilge-gemma3-27b-translate
+- Evaluación independiente (código, datos y salidas): https://github.com/aybarsayan/bilge-testleri
+- Vídeo de la evaluación (en turco): https://www.youtube.com/watch?v=Eq4Uchj-iC4
 - Licencia Bilge: https://bilge.gov.tr/license
-- Gemma Prohibited Use Policy: https://ai.google.dev/gemma/prohibited_use_policy
-- Dataset complementario de glosario EN→TR de manufactura: https://huggingface.co/datasets/makhendis/Makhendis-Bilge-Imalat-Ceviri-Seti
-- Perfil del autor del dataset: https://huggingface.co/makhendis
-- llama.cpp (herramienta de conversión y ejecución): no se proporciona URL en la información disponible; el proyecto es de código abierto en GitHub.

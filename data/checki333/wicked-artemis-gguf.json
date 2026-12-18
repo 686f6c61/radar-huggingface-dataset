@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "checki333/Wicked-Artemis-GGUF",
+  "slug": "checki333-wicked-artemis-gguf",
+  "author": "checki333",
+  "url": "https://huggingface.co/checki333/Wicked-Artemis-GGUF",
+  "created_at": "2026-12-17T21:45:08.000Z",
+  "updated_at": "2026-12-17T22:53:01.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "en",
+    "base_model:checki333/Wicked-Artemis",
+    "base_model:quantized:checki333/Wicked-Artemis",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 30697345596,
+  "parameters_human": "30.70B",
+  "storage_bytes": 169360186624,
+  "storage_human": "169.4 GB",
+  "context_length": 262144,
+  "base_model": "checki333/Wicked-Artemis",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,88 +2,89 @@
 
 ## Resumen
 
-`zombie9/ghibli-qwen-edit-lora` es un LoRA de edición de imagen (paired image-edit) entrenado sobre el modelo base `Qwen/Qwen-Image-Edit-2511`, que redibuja una fotografía en un estilo anime de inspiración Ghibli (pintura manual, cel shading suave) preservando personas, pose, ropa y composición. Lo publica el usuario `zombie9` en Hugging Face con librería `diffusers` y licencia `other`.
+`zombie9/ghibli-qwen-edit-lora` es un LoRA de edicion de imagen por pares (paired image-edit) entrenado sobre el modelo base Qwen-Image-Edit-2511. Su funcion es redibujar una fotografia en un estilo anime de inspiracion Ghibli, manteniendo las personas, la pose, la ropa y la composicion original. Lo publica el usuario zombie9 en Hugging Face bajo la libreria diffusers, con un tamano de repositorio de 0,9 GB y 26 descargas en el momento de la consulta.
 
-El adaptador se entrenó con 400 pares foto original / foto estilizada (200 paisajes de viaje y 200 fotos de personas en plano frontal) usando `musubi-tuner` en modo paired edit, 1600 pasos, rango/alpha 32/32 y learning rate 5e-5. Se distribuye en dos checkpoints: uno en bf16 (590 MB) y otro cuantizado en FP8 e4m3 (295 MB), con un repo total de 0,9 GB.
+El LoRA se entreno con 400 pares foto-estilizado (200 paisajes de viaje y 200 fotos de personas en viaje, con 1-2 personas y encuadre frontal) mediante musubi-tuner en modo de edicion por pares, con rango/alpha 32/32, tasa de aprendizaje 5e-5 y 1600 pasos totales (4 epocas). Se distribuyen dos checkpoints: uno en bf16 (590 MB) y otro cuantizado en FP8 e4m3 (295 MB).
 
-Es relevante porque demuestra un flujo reproducible de destilación de estilo sobre un modelo de edición de imagen grande: una única instrucción fija funciona como prompt de edición, y el LoRA puede aplicarse tanto en `diffusers` como en `stable-diffusion.cpp` (validado en una RTX 4060 Ti de 8 GB) o ComfyUI, lo que permite ejecutarlo en hardware de consumo.
+Es relevante para desarrolladores e investigadores interesados en transferencia de estilo controlada y en pipelines de edicion de imagen con modelos de difusion de ultima generacion, especialmente porque incluye una receta de inferencia validada y soporte documentado para diffusers, ComfyUI y stable-diffusion.cpp en GPUs de consumo de 8 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre modelo de difusión de edición de imagen (Qwen-Image-Edit-2511) |
-| Parametros totales | No disponible (LoRA de rango 32, alpha 32; tamaño de fichero 590 MB en bf16) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (no es un modelo de texto; resolución de trabajo 768x1024) |
-| Tipos de cuantizacion | bf16 y FP8 (e4m3) en el LoRA; el modelo base se usa en FP8 o GGUF Q4_K_M |
-| Idiomas soportados | No disponibles (la instrucción de edición está en inglés) |
-| Licencia | other (uso personal / no comercial según la model card) |
-| Formato de pesos | safetensors (adaptador LoRA) |
+| Arquitectura | LoRA (adapter de bajo rango) sobre el modelo de difusion Qwen-Image-Edit-2511 |
+| Parametros totales | no disponible (rango/alpha del LoRA: 32/32) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (no aplica a un modelo de difusion) |
+| Tipos de cuantizacion | bf16 y FP8 (e4m3) en los checkpoints del LoRA; el modelo base admite FP8 y GGUF Q4_K_M |
+| Idiomas soportados | no disponible (las instrucciones de edicion se documentan en ingles) |
+| Licencia | other (uso personal y no comercial segun la model card) |
+| Formato de pesos | safetensors (bf16 y FP8) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un LoRA de edición de imagen por pares, no un modelo completo. Se aplica sobre `Qwen/Qwen-Image-Edit-2511` con rango 32 y alpha 32, entrenado con `musubi-tuner` en modo paired edit (`--model_version edit-2511`), con el dataset de control/target y una instrucción fija como caption. La configuración de entrenamiento fue: learning rate 5e-5, 4 épocas equivalentes a 1600 pasos, precisión bf16, semilla 42, bucket de 768, resolución de control 1024, base en FP8 con `blocks_to_swap 16` y optimizador `adamw8bit`. La pérdida media final (`avr_loss`) fue de 0,0448.
+El artefacto es un LoRA de edicion de imagen por pares aplicado sobre Qwen-Image-Edit-2511, un modelo de difusion para edicion de imagenes. El entrenamiento se realizo con musubi-tuner en modo de edicion por pares (control/target), usando `--model_version edit-2511`, un dataset de 400 pares foto-estilizado y una instruccion fija como caption. Los hiperparametros documentados son rango/alpha 32/32, learning rate 5e-5, 4 epocas equivalentes a 1600 pasos, precision bf16, semilla 42, bucket de 768, resolucion de control 1024, base en FP8 con `blocks_to_swap 16` y optimizador adamw8bit. La perdida media final reportada es 0,0448.
 
-El dataset consta de 400 pares foto -> estilizada: 200 paisajes de viaje y 200 fotos de viaje con personas (1-2 personas, frontal). Los objetivos estilizados se generaron con un modelo de edición de imagen usando una instrucción fija, que después se reutiliza literalmente en inferencia. La receta de inferencia validada es: fuerza de LoRA 1.0, 20 pasos, `true_cfg_scale` 3.0, semilla 7 y la instrucción fija como prompt, con negative prompt `pale colors, washed out, oversaturated, neon, dull, grey, blurry`.
+Los datos de entrenamiento se generaron con un modelo de edicion de imagen aplicando una instruccion fija: 200 paisajes de viaje y 200 fotos de personas en viaje (1-2 personas, encuadre frontal), y las imagenes objetivo estilizadas se produjeron por lotes con esa misma instruccion. La receta de inferencia validada por el autor es: fuerza de LoRA 1.0, 20 pasos, true CFG 3.0, semilla 7 y la instruccion fija textual.
 
 ## Capacidades
 
-- Edición de imagen por pares: redibuja una foto de entrada manteniendo personas, pose, ropa y composición.
-- Transferencia de estilo a anime de inspiración Ghibli (colores planos suaves, cel shading, luz cálida).
-- Funciona con una instrucción fija en inglés, validada de forma literal.
-- Soporta negative prompt para controlar saturación, palidez y desenfoque.
-- Integración con `diffusers` (`QwenImageEditPlusPipeline` + `load_lora_weights`).
-- Integración con `stable-diffusion.cpp` (GGUF del base + LoRA) para VRAM baja.
-- Integración con ComfyUI (`LoraLoaderModelOnly` + `TextEncodeQwenImageEditPlus` + `KSampler`).
-- No es un modelo de texto: no tiene tool calling, agentes ni capacidades multilingües propias.
+- Edicion de imagen por pares: transforma una foto de entrada en una version redibujada en estilo anime hand-painted de inspiracion Ghibli.
+- Preservacion de estructura: mantiene personas, pose, ropa y composicion de la foto original.
+- Transferencia de estilo controlada mediante una instruccion fija en ingles y un negative prompt especifico.
+- Integracion con diffusers mediante `QwenImageEditPlusPipeline` y `load_lora_weights`.
+- Compatibilidad con ComfyUI (`LoraLoaderModelOnly`, `TextEncodeQwenImageEditPlus`, `KSampler`).
+- Compatibilidad con stable-diffusion.cpp para entornos de baja VRAM usando el modelo base en GGUF Q4_K_M.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, tool calling ni agentes; es exclusivamente un adaptador de edicion de imagen.
 
 ## Casos de uso
 
-- Estilización de fotos de viaje: aplicar el LoRA sobre fotos de paisajes para obtener ilustraciones estilo anime manteniendo la composición original; el entrenamiento incluyó 200 paisajes de viaje, por lo que es el dominio mejor cubierto.
-- Retratos y fotos familiares estilizados: redibujar fotos de 1-2 personas en plano frontal conservando pose y ropa; la model card indica que funciona mejor con sujetos claros y que la identidad es aproximada.
-- Generación de avatares e ilustraciones para perfiles: usar la receta validada (20 pasos, CFG 3.0, semilla 7) para producir variantes consistentes de una misma foto.
-- Prototipado de pipelines de edición de imagen en `diffusers`: cargar el LoRA sobre el base en FP8 con `enable_sequential_cpu_offload()` para experimentar en una sola GPU de consumo.
-- Despliegue en hardware limitado: ejecutar el flujo con `stable-diffusion.cpp` y GGUF Q4_K_M del base, validado en una RTX 4060 Ti de 8 GB con ~6 minutos por imagen.
-- Flujos en ComfyUI: incorporar el LoRA en un grafo de edición de imagen con `LoraLoaderModelOnly` a fuerza 1.0 para producción creativa iterativa.
-- Investigación de destilación de estilo: reutilizar la receta (400 pares, 1600 pasos, rango 32) como plantilla para entrenar LoRAs de estilo sobre otros modelos de edición.
+- Redibujado estilizado de fotos de viaje: aplicar el LoRA con la instruccion fija convierte una foto de paisaje en una ilustracion anime manteniendo la composicion, util para proyectos creativos personales.
+- Retratos y fotos familiares con estilo anime: el LoRA preserva pose y ropa en fotos de 1-2 personas con encuadre frontal, adecuado para avatares o recuerdos estilizados (con identidad aproximada).
+- Prototipado de pipelines de edicion de imagen: sirve como ejemplo reproducible de entrenamiento de un LoRA paired-edit con musubi-tuner sobre Qwen-Image-Edit-2511, incluida la receta de hiperparametros.
+- Evaluacion de transferencia de estilo en investigacion: permite comparar tecnicas de edicion por pares y medir fidelidad estructural frente a estilizacion.
+- Despliegue en GPU de consumo: con stable-diffusion.cpp y el base en GGUF Q4_K_M funciona en una RTX 4060 Ti de 8 GB a unos 6 minutos por imagen, viable para experimentacion local.
+- Flujos en ComfyUI: integrable en grafos de edicion de imagen para usuarios que ya trabajan con Qwen-Image-Edit-2511 y quieren anadir el estilo Ghibli como capa LoRA.
+- Generacion de material visual para proyectos no comerciales: ilustraciones estilizadas para blogs personales, maquetas o presentaciones, respetando la restriccion de uso no comercial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta métricas de entrenamiento (`avr_loss` final de 0,0448) y un tiempo de inferencia aproximado de ~6 minutos por imagen en una RTX 4060 Ti de 8 GB con `stable-diffusion.cpp` y base GGUF Q4_K_M.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el flujo con `diffusers` usa el base en FP8 con `enable_sequential_cpu_offload()`, lo que reduce el pico de VRAM.
-- GPU recomendadas: no disponibles; la model card valida una RTX 4060 Ti de 8 GB con `stable-diffusion.cpp` y `--offload-to-cpu`.
-- Cabe en GPU de consumo: sí, al menos en una RTX 4060 Ti de 8 GB usando el base GGUF Q4_K_M y el LoRA.
-- Opciones de despliegue: `diffusers` (`QwenImageEditPlusPipeline`), `stable-diffusion.cpp` (`sd-cli`) y ComfyUI.
-- Latencia y throughput: ~6 minutos por imagen en RTX 4060 Ti 8 GB con `stable-diffusion.cpp` y Q4_K_M; no se reportan latencias para `diffusers` ni ComfyUI.
-- Resolución de trabajo validada: 768x1024 (alto x ancho) con 20 pasos y CFG 3.0.
+- VRAM estimada para inferencia: no disponible de forma directa; el autor valida ejecucion en una RTX 4060 Ti de 8 GB con el modelo base en GGUF Q4_K_M y `--offload-to-cpu`.
+- GPU recomendadas: no se documentan modelos de gama alta; la unica GPU validada explicitamente es la RTX 4060 Ti de 8 GB. Para el pipeline diffusers con el base en FP8 se sugiere `enable_sequential_cpu_offload()`.
+- Cabe en GPU de consumo: si, validado en RTX 4060 Ti 8 GB mediante stable-diffusion.cpp.
+- Opciones de despliegue: diffusers (`QwenImageEditPlusPipeline`), ComfyUI y stable-diffusion.cpp. No se documenta vLLM, Ollama ni TGI (no aplican a un modelo de difusion).
+- Latencia y throughput estimados: aproximadamente 6 minutos por imagen en RTX 4060 Ti 8 GB con stable-diffusion.cpp y base Q4_K_M; no se documenta latencia para diffusers ni ComfyUI.
+- Resolucion de salida de la receta validada: 768x1024 (o 1024x768) con 20 pasos y true CFG 3.0.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de comparativas publicadas en la información proporcionada. Como referencia estructural, el LoRA se apoya en `Qwen/Qwen-Image-Edit-2511` como modelo base, pero no se han encontrado en la información disponible alternativas comparables con métricas para contrastar.
+No se dispone de datos de modelos comparables en la informacion proporcionada. El unico punto de referencia documentado es el modelo base Qwen-Image-Edit-2511, sobre el que se aplica este LoRA.
 
 | Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `zombie9/ghibli-qwen-edit-lora` | LoRA de edición de imagen | No disponible (rango 32) | No aplica | other (no comercial) | Hugging Face |
-| `Qwen/Qwen-Image-Edit-2511` | Modelo base de edición de imagen | No disponible | No disponible | No disponible | Hugging Face |
-| Alternativas de LoRA de estilo | No disponible | No disponible | No disponible | No disponible | No disponible |
+| zombie9/ghibli-qwen-edit-lora | LoRA de edicion de imagen | no disponible (rango 32/32) | no aplica | other (no comercial) | Hugging Face, diffusers |
+| Qwen/Qwen-Image-Edit-2511 | Modelo base de edicion de imagen | no disponible | no aplica | no disponible | Hugging Face |
+| Alternativas de LoRA de estilo anime | no disponible | no disponible | no aplica | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia `other` con uso personal / no comercial según la model card; revisar los términos antes de cualquier uso comercial.
-- Estilo inspirado en anime pintado a mano clásico; el autor declara no estar afiliado a Studio Ghibli.
-- La identidad de las personas es aproximada: las caras se estilizan y no se garantiza un parecido fiel.
-- Funciona mejor en fotos de viaje y familiares con sujetos claros; el dataset de entrenamiento se limitó a 1-2 personas en plano frontal.
-- El prompt de edición está en inglés y la receta validada usa una instrucción fija literal; no se documenta comportamiento con instrucciones variables ni en otros idiomas.
-- Riesgo de artefactos en escenas complejas, grupos grandes o sujetos no frontales, dado el dominio acotado del dataset (400 pares).
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia comunitaria de robustez en producción.
-- No se han publicado benchmarks cuantitativos de calidad de edición ni de fidelidad de identidad.
+- Licencia `other` con restriccion explicita de uso personal y no comercial segun la model card; revisar los terminos antes de cualquier despliegue comercial.
+- La model card indica que el estilo esta inspirado en anime hand-painted clasico y no tiene afiliacion con Studio Ghibli; posibles riesgos de marca o derechos de estilo en uso publico.
+- La identidad facial es aproximada: las caras se estilizan y no se garantiza el parecido con la persona original.
+- Funciona mejor en fotos de viaje y familiares con sujetos claros; se desconoce el comportamiento en escenas con muchas personas, grupos grandes o encuadres no frontales.
+- El entrenamiento se hizo con solo 400 pares y una instruccion fija; desviarse del prompt o del negative prompt validados puede degradar el resultado.
+- Riesgo de artefactos y alucinacion visual propio de los modelos de difusion: detalles inventados en fondos, manos o ropa.
+- No hay informacion sobre sesgos demograficos ni sobre el rendimiento con distintos tonos de piel o tipos de cuerpo.
+- La receta de inferencia validada depende de parametros concretos (fuerza 1.0, 20 pasos, CFG 3.0, semilla 7); cambios en ellos pueden alterar la fidelidad estructural.
+- El repositorio tiene pocas descargas (26) y ningun "like", por lo que la validacion comunitaria es practicamente inexistente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/zombie9/ghibli-qwen-edit-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen-Image-Edit-2511
-- Base FP8 en diffusers citado en la model card: https://huggingface.co/milan33/Qwen-Image-Edit-2511-FP8-Diffusers
+- Base FP8 en diffusers citada en la model card: https://huggingface.co/milan33/Qwen-Image-Edit-2511-FP8-Diffusers
+- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la informacion disponible.

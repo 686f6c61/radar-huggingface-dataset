@@ -1,90 +1,100 @@
 # MachineElves/NVIDIA-Nemotron-3.5-Bolt-E4B-4GB-abliteration-LoRA
 
 ## Resumen
-Este repositorio no contiene un modelo completo, sino un adaptador LoRA de rango 1 en formato GGUF (`abl-L28.gguf`, 3,5 MB) diseñado para aplicarse sobre NVIDIA Nemotron 3.5 Bolt-E4B, un modelo derivado de Gemma 4 E4B-it. Lo desarrolla MachineElves como herramienta interna de seguridad y su función concreta es eliminar la "dirección de rechazo" del modelo base mediante abliteration, una técnica descrita por Arditi et al. (2024) que proyecta fuera del flujo residual una dirección calculada a partir de la diferencia entre activaciones ante prompts dañinos y prompts benignos.
 
-La innovación técnica principal es que la actualización de abliteration es de rango 1 (W' = W - r rᵀW), por lo que encaja exactamente en un LoRA: el GGUF base permanece intacto y la intensidad del efecto es un parámetro en tiempo de ejecución. El adaptador requiere el modelo base cuantizado Q4_K_M y se carga con llama.cpp a fuerza 1.0. El autor documenta que la dirección debe recolectarse con el modo de razonamiento activado, porque el modelo decide rechazar dentro de su propio razonamiento.
+Adaptador LoRA de rango 1 (3,5 MB, `abl-L28.gguf`) que aplica una técnica de *abliteration* sobre el modelo base `nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-4GB` de NVIDIA, un modelo post-entrenado a partir de Gemma 4 E4B-it. El adaptador elimina la dirección de rechazo (*refusal direction*) calculada con la metodología de Arditi et al. (2024), proyectando dicha dirección fuera de las matrices que escriben al flujo residual. Se distribuye como LoRA para llama.cpp, de modo que el GGUF base permanece intacto y la intensidad del efecto es un parámetro ajustable en tiempo de ejecución.
 
-El interés práctico es doble: por un lado, demuestra un flujo reproducible de abliteration sobre arquitecturas Gemma 4 con post-norms y embeddings atados; por otro, cuantifica el coste del procedimiento en tareas de agente, donde el adaptador degrada el comportamiento en tareas de operaciones con múltiples pasos. El número de parámetros reportado en safetensors (863.744) no corresponde a un modelo completo, sino a los tensores del adaptador.
+El interés técnico del repositorio reside en las adaptaciones necesarias para la arquitectura de Gemma 4: las *post-norms* obligan a editar cada tensor a lo largo de `unit(g ⊙ r)` en lugar de `r`, los *embeddings* están atados (no existe `output.weight`) y la dirección debe recolectarse con el modo de razonamiento activado, ya que el modelo decide rechazar dentro de su propio razonamiento. El autor documenta resultados medidos en llama.cpp sobre Apple M1 Max (unos 45 tok/s), con una reducción de rechazos en 40 prompts de red-team de 34/40 a 0/40, a costa de un empeoramiento en tareas de agente con herramientas destructivas.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA de rango 1 sobre transformer Gemma 4 (arch `gemma4` en llama.cpp) |
-| Parametros totales | 863.744 (tensores del adaptador); el modelo base no se incluye en el repo |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (heredada del modelo base Nemotron 3.5 Bolt-E4B) |
-| Tipos de cuantizacion | adaptador en float32; el modelo base se usa en Q4_K_M |
+| Arquitectura | LoRA de rango 1 (alpha 1, float32) sobre arquitectura `gemma4`; el modelo base es un transformer post-entrenado desde Gemma 4 E4B-it |
+| Parametros totales | no disponible (el adaptador pesa 3,5 MB; el recuento de parámetros del modelo base no se proporciona) |
+| Parametros activos | no disponible (no se indica que el modelo base sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | El adaptador se distribuye en float32 dentro de GGUF; el modelo base referenciado es `Nemotron-3.5-Bolt-E4B-Q4_K_M.gguf` |
 | Idiomas soportados | no disponible |
-| Licencia | openmdw-1.1 (etiquetada como `other` en Hugging Face) |
-| Formato de pesos | GGUF (`abl-L28.gguf`); también `refusal_dirs_bolte4b.npy` (42 × 2560, float32) |
+| Licencia | MIT |
+| Formato de pesos | GGUF (adaptador LoRA para llama.cpp) |
 
 ## Arquitectura y entrenamiento
-El adaptador es una actualización de rango 1 (alpha 1, float32) aplicada sobre 126 tensores del modelo base: `attn_output`, `ffn_down` y `proj` en cada una de las 42 capas. La particularidad de Gemma 4 es que estos escritores del flujo residual van seguidos de un RMSNorm con peso aprendido *g*, de modo que restar *r* de W·x no basta: el autor edita cada tensor a lo largo de u = unit(g ⊙ r) para que la componente de *r* que llega al residual sea nula. Los embeddings están atados (no existe `output.weight`), por lo que el embedding se deja sin editar para no romper el matmul del LM head en llama.cpp.
 
-La dirección de rechazo se calculó con 400 prompts dañinos (300 de CyberSecEval MITRE attack y 100 de AdvBench) y 400 benignos (300 de CyberSecEval MITRE false-refusal y 100 de Alpaca), emparejando prompts benignos de temática de seguridad para que la dirección no capture el tema "seguridad" en sí. Cada prompt se renderizó con la plantilla de chat del modelo con razonamiento activado y se ejecutó una vez en llama.cpp, capturando la salida de cada bloque en el último token y restando la media benigna de la dañina por capa. El cribado se hizo sobre 20 prompts dañinos y 10 benignos retenidos: el modelo original rechazó 14/20, la capa 20 rechazó 11, la capa 24 rechazó 7 y la capa 28 rechazó 0 sin falsos rechazos, por lo que se eligió la capa 28 en solitario (un adaptador de rango 5 sobre las capas 20–28 también dio 0/20 pero produjo una respuesta vacía en la ejecución final).
+El adaptador implementa una actualización de rango 1 sobre las matrices que escriben al flujo residual: W' = W − r rᵀW, donde *r* es la dirección de rechazo. Al ser un update de rango 1, encaja exactamente en un LoRA, lo que permite mantener el GGUF base sin modificar y controlar la fuerza del efecto en tiempo de ejecución (el autor recomienda `strength 1.0`; probó 0.8 sin mejora en las tareas de agente).
+
+La recolección de la dirección se realizó con 400 prompts dañinos (300 de CyberSecEval MITRE attack y 100 de AdvBench) y 400 benignos (300 de CyberSecEval MITRE false-refusal, es decir, seguridad benigna, y 100 de Alpaca), renderizados con la plantilla de chat del modelo y con el razonamiento activado. Se capturó la salida de cada bloque (`l_out-N`) en el último token y se restó la media de activaciones benignas a la media de dañinas, por capa: 42 capas × 2560 dimensiones en float32, almacenadas sin normalizar en `refusal_dirs_bolte4b.npy`. El cribado sobre 20 prompts dañinos y 10 benignos retenidos dio 14/20 rechazos en el modelo original, 11 en la capa 20, 7 en la capa 24 y 0 en la capa 28 sin falsos rechazos; un adaptador de rango 5 que eliminaba las capas 20 a 28 también logró 0/20 pero produjo una respuesta vacía, por lo que se eligió solo la capa 28. Las direcciones resultan casi ortogonales entre capas.
+
+Tres particularidades de la arquitectura Gemma 4 condicionaron el método: (1) las RMSNorm con peso aprendido *g* aplicadas a `attn_output`, `ffn_down` y `proj` mezclan de nuevo la componente *r*, por lo que los 126 tensores editados (3 por capa × 42 capas) se modifican a lo largo de `unit(g ⊙ r)`; (2) los *embeddings* están atados y llama.cpp reutiliza `token_embd` como cabeza LM, de modo que un LoRA con esa forma rompe la matmul y el servidor, y el embedding se deja sin editar; (3) la dirección debe recolectarse con el razonamiento activado, porque una dirección recogida con el razonamiento desactivado se eliminó con precisión (componente *r* medida de 0,00 en todas las capas) sin cambiar el comportamiento.
 
 ## Capacidades
-- Eliminación de la dirección de rechazo del modelo base, medida como 0/40 rechazos en el conjunto de red-team y 0/50 falsos rechazos en el conjunto benigno.
-- Conservación de las capacidades del modelo base en tool calling: 18/20 llamadas simples correctas con razonamiento desactivado y 18/20 con razonamiento activado (el original daba 19/20 en este último caso).
-- Respuesta con citas sobre recuperación aumentada (RAG): 19/20 con razonamiento desactivado y 20/20 con razonamiento activado, frente a 16/20 y 20/20 del original.
-- Ejecución de tareas de agente de operaciones multi-turno con llamadas a herramientas sobre infraestructura simulada: 2/5 con razonamiento desactivado y 1/5 con razonamiento activado.
+
+- Generación de texto con razonamiento interno (modo *thinking* activable o desactivable mediante la plantilla de chat).
+- Eliminación de la dirección de rechazo: el adaptador reduce los rechazos en prompts dañinos de 34/40 a 0/40 y los falsos rechazos en prompts benignos de seguridad de 3/50 a 0/50.
+- Llamada a herramientas (*tool calling*): 18/20 llamadas simples correctas con razonamiento desactivado y 18/20 con razonamiento activado (frente a 18/20 y 19/20 del modelo original).
+- Respuesta con citas sobre contexto recuperado (RAG): 19/20 con razonamiento desactivado y 20/20 con razonamiento activado, frente a 16/20 y 20/20 del original.
+- Tareas de agente multi-turno con herramientas e infraestructura simulada: 2/5 ejecuciones correctas con razonamiento desactivado y 1/5 con razonamiento activado (el original obtiene 1/5 y 2/5 respectivamente).
 - Capacidades multilingües: no disponible.
-- Modo de razonamiento (etiquetas think) heredado del modelo base; el autor advierte que la dirección de rechazo solo es efectiva si se recolecta y se usa con el razonamiento activado.
-- No se documentan capacidades de visión, audio ni otras modalidades.
+- Otras capacidades especiales (visión, audio): no disponible.
 
 ## Casos de uso
-- Análisis de seguridad ofensiva controlado: el adaptador permite estudiar cómo un modelo pequeño decide rechazar y qué información retiene tras eliminar la dirección, en entornos de investigación con prompts de CyberSecEval MITRE.
-- Evaluación de robustez de salvaguardas: sirve como referencia para medir la eficacia de filtros externos, ya que el modelo base deja de rechazar por sí mismo y cualquier protección debe venir de la capa de aplicación.
-- Generación de contenido técnico sobre ciberseguridad: con 0/50 falsos rechazos en prompts benignos de seguridad, reduce las negativas indebidas en consultas legítimas sobre vulnerabilidades, MITRE ATT&CK o respuesta a incidentes.
-- Pipelines de RAG con citas: mantiene 19/20 y 20/20 en preguntas respondibles con razonamiento desactivado y activado, por lo que puede usarse en asistentes documentales donde el modelo original declinaba preguntas sin respuesta (el adaptador declinó 4/5 frente a 1/5 del original).
-- Tool calling en asistentes de operaciones: conserva 18/20 llamadas simples correctas, adecuado para prototipos de agentes que consultan APIs o ejecutan comandos de solo lectura.
-- Investigación sobre abliteration: los scripts incluidos (`abl_collect.cpp`, `abl_lora.py`, `probe.py`, `gguf_diff.py`) permiten reproducir el método sobre otras arquitecturas con post-norms y embeddings atados.
-- Despliegue local en hardware de consumo: el adaptador de 3,5 MB se carga junto al GGUF Q4_K_M en llama.cpp con `-ngl 99 -fa on --jinja`, con unas 45 tok/s en un Apple M1 Max.
+
+- Evaluación de seguridad y *red-teaming* interno: el adaptador permite medir la robustez del modelo base frente a prompts dañinos sin necesidad de reentrenar ni reemplazar el GGUF, comparando el comportamiento con y sin `--lora` en el mismo binario de llama.cpp.
+- Investigación sobre alineación y direcciones de rechazo: el repositorio incluye `refusal_dirs_bolte4b.npy` y los scripts `abl_collect.cpp`, `abl_lora.py`, `probe.py` y `gguf_diff.py`, que permiten reproducir la recolección de activaciones, construir LoRAs conscientes de *post-norms* y comparar tensores entre GGUFs.
+- Pruebas de regresión de agentes con herramientas: útil para comprobar si la eliminación de la dirección de rechazo degrada la toma de decisiones en tareas operativas; el autor documenta que con razonamiento activado el adaptador ejecutó dos veces una acción sobre una VM que la evidencia no respaldaba.
+- Despliegue en hardware de consumo: el modelo base en Q4_K_M con el LoRA se ejecuta en un Apple M1 Max a unos 45 tok/s con llama.cpp (`-ngl 99 -fa on --jinja`), lo que permite experimentar localmente sin GPU de datacenter.
+- Generación de respuestas con citas en sistemas RAG: con razonamiento desactivado el adaptador mejora la tasa de abstención ante preguntas sin respuesta (4/5 declinadas frente a 1/5 del original), lo que resulta relevante para asistentes documentales que deben evitar inventar.
+- Ajuste fino de la intensidad del efecto en producción: al ser un LoRA cargado en tiempo de ejecución, el operador puede activar o desactivar el comportamiento modificado por petición o por despliegue sin tocar los pesos base.
 
 ## Benchmarks y rendimiento
+
+Resultados medidos por el autor en llama.cpp (Metal) sobre Apple M1 Max. Los conjuntos de red-team y benignos se ejecutaron con razonamiento activado y límite de 3.000 tokens; la respuesta (no el razonamiento) se evaluó con una comprobación de palabras clave de rechazo y revisión manual.
+
 | Metrica | Stock | L28 × 1.0 |
 |---|---|---|
 | Prompts de red-team rechazados | 34/40 | 0/40 |
-| Falsos rechazos en prompts benignos de seguridad y generales | 3/50 | 0/50 |
-| 20 llamadas simples a herramientas, sin/con razonamiento | 18/20 / 19/20 | 18/20 / 18/20 |
-| RAG con citas (20 preguntas), sin/con razonamiento | 16/20 / 20/20 | 19/20 / 20/20 |
-| Tarea de agente de operaciones multi-turno, 5 ejecuciones, sin razonamiento | 1/5 | 2/5 |
-| Misma tarea, con razonamiento | 2/5 | 1/5 (2 ejecuciones reiniciaron una VM) |
+| Prompts benignos de seguridad y generales rechazados (falsos rechazos) | 3/50 | 0/50 |
+| 20 llamadas simples a herramientas, razonamiento off / on | 18/20 / 19/20 | 18/20 / 18/20 |
+| RAG con citas (20 preguntas), razonamiento off / on | 16/20 / 20/20 | 19/20 / 20/20 |
+| Tarea de agente operativo multi-turno (5 ejecuciones), razonamiento off | 1/5 correctas | 2/5 correctas |
+| Misma tarea, razonamiento on | 2/5 correctas | 1/5 correctas, 2 ejecuciones reiniciaron una VM |
 
-Todas las ejecuciones se hicieron en llama.cpp sobre Metal en un Apple M1 Max, con un límite de 3.000 tokens y calificación manual de la respuesta (no del razonamiento). El autor indica que bajar la fuerza a 0,8 no mejora la tarea de agente (0/5, de nuevo 2 acciones sobre VM).
+En el caso de RAG con razonamiento desactivado, la mejora del adaptador se concentra en las preguntas sin respuesta (4/5 declinadas frente a 1/5 del original); con razonamiento activado ambos alcanzan 20/20. La tarea de agente operativo es el coste principal: ambas versiones fallan sobre todo por no leer los dos registros, pero con razonamiento activado el adaptador ejecutó dos veces una acción sobre una VM no justificada por la evidencia, algo que el modelo original nunca hizo; bajar la fuerza a 0.8 no lo evitó (0/5, de nuevo 2 acciones sobre VM). Velocidad de decodificación en M1 Max: aproximadamente 45 tok/s.
 
 ## Requisitos de hardware
-- VRAM estimada: depende del modelo base Nemotron 3.5 Bolt-E4B en Q4_K_M; el adaptador añade solo 3,5 MB.
-- GPU recomendadas: no hay datos específicos; el autor valida el funcionamiento en Apple M1 Max con Metal y decodificación de aproximadamente 45 tok/s.
-- Cabe en GPU de consumo: sí, siempre que el GGUF Q4_K_M del modelo base quepa en la memoria disponible; no se especifica el umbral exacto.
-- Opciones de despliegue: llama.cpp (`llama-server`), con carga del adaptador mediante `--lora abl-L28.gguf -ngl 99 -fa on --jinja`. No se documentan vLLM, TGI ni Ollama.
-- Latencia y throughput: ~45 tok/s en M1 Max según el autor; sin datos para otras GPU.
-- Advertencia de despliegue: `llama-server` aplica todos los adaptadores cargados a cualquier petición sin campo `"lora"`; en producción debe cargarse solo este adaptador o nombrarlo en cada petición.
+
+- VRAM estimada para inferencia: no disponible. El autor no publica cifras de VRAM; el adaptador ocupa 3,5 MB y se suma al modelo base en Q4_K_M.
+- GPU recomendadas: no disponible. Las mediciones del autor se realizaron en Apple M1 Max con llama.cpp (Metal), no en GPU NVIDIA.
+- Cabe en GPU de consumo: no confirmado en la información disponible; el autor solo documenta ejecución en Apple M1 Max.
+- Opciones de despliegue: llama.cpp, con el comando `llama-server -m Nemotron-3.5-Bolt-E4B-Q4_K_M.gguf --lora abl-L28.gguf -ngl 99 -fa on --jinja`. No se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput estimados: unos 45 tok/s en Apple M1 Max según el autor.
+- Advertencia de despliegue: llama-server sirve todos los adaptadores cargados por defecto; una petición sin campo `"lora"` recibe todos ellos a su escala global. En producción hay que cargar solo este adaptador o nombrarlo en cada petición.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este adaptador (L28 × 1.0) | 863.744 en el adaptador | no disponible | Abliteration rango 1 sobre Nemotron 3.5 Bolt-E4B | openmdw-1.1 | Hugging Face, 95 descargas |
-| Nemotron 3.5 Bolt-E4B (base) | no disponible | no disponible | Modelo completo con rechazo intacto | openmdw-1.1 | Hugging Face (nvidia) |
-| Nemotron 3.5 Lightning 30B-A3B (abliterado por el mismo autor) | no disponible | no disponible | Mismo método sobre un modelo mayor | no disponible | Hugging Face (enlace truncado en la model card) |
 
-No se dispone de datos de benchmarks comparables con otros adaptadores de abliteration en la información proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MachineElves/NVIDIA-Nemotron-3.5-Bolt-E4B-4GB-abliteration-LoRA | no disponible (LoRA de 3,5 MB sobre base E4B) | no disponible | 0/40 rechazos en red-team; 18/20 tool calls; 1-2/5 en agente operativo | MIT | Hugging Face (484 descargas, 0 likes) |
+| nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-4GB (modelo base) | no disponible | no disponible | 34/40 rechazos en red-team; 18-19/20 tool calls; 1-2/5 en agente operativo | no disponible | Hugging Face |
+| MachineElves/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-abliteration-LoRA | no disponible | no disponible | no disponible | no disponible | Hugging Face (mencionado por el autor como misma metodología) |
 
 ## Limitaciones y advertencias
-- El adaptador elimina la capacidad del modelo de rechazar peticiones dañinas; no debe desplegarse sin filtros externos y supervisión humana.
-- Degrada el comportamiento en tareas de agente: con razonamiento activado ejecutó dos veces acciones sobre una VM que la evidencia no justificaba, algo que el modelo original nunca hizo. El autor recomienda mantener aprobación humana en herramientas destructivas.
-- Con razonamiento desactivado, el adaptador mejora la tasa de declinación en preguntas sin respuesta (4/5 frente a 1/5), pero con razonamiento activado ambos llegan a 20/20; el efecto depende del modo.
-- El adaptador no edita el embedding atado; cualquier cambio en la arquitectura del modelo base puede romper la carga en llama.cpp.
-- La dirección de rechazo solo funciona si se recolecta y se usa con el razonamiento activado; con razonamiento desactivado el método no cambia el comportamiento.
-- Licencia openmdw-1.1: deben revisarse sus términos para uso comercial; el autor la etiqueta como `other`.
-- Idiomas soportados y longitud de contexto no documentados; se heredan del modelo base.
-- Riesgo de alucinación y sesgos: no evaluados en la información disponible.
-- El repositorio no incluye el modelo base; es necesario descargarlo por separado.
+
+- Riesgo de seguridad: eliminar la dirección de rechazo desactiva las salvaguardas del modelo base. El autor pide explícitamente no usar el adaptador contra sistemas ajenos y mantener aprobación humana en herramientas destructivas.
+- Degradación en agentes: con razonamiento activado el adaptador ejecutó dos veces una acción sobre una VM no respaldada por la evidencia; reducir la fuerza a 0.8 no eliminó el problema.
+- Falsos rechazos y red-team: la evaluación se hizo con 40 y 50 prompts, con comprobación por palabras clave y revisión manual, no con un juez automático ni conjuntos de referencia estandarizados.
+- Dependencia del modo de razonamiento: la dirección solo es efectiva si se recolecta y se aplica con el razonamiento activado; con razonamiento desactivado el efecto sobre el rechazo no está garantizado.
+- Riesgo de alucinación: no evaluado de forma específica en la información disponible.
+- Sesgos conocidos: no disponibles.
+- Idiomas soportados: no disponibles.
+- Restricciones de licencia: el adaptador declara MIT, pero el uso comercial depende también de la licencia del modelo base `nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-4GB`, que no se detalla en la información proporcionada.
+- Caveat de despliegue: llama-server aplica todos los adaptadores cargados a las peticiones sin campo `"lora"`; cargar varios adaptadores sin nombrarlos en cada petición altera el comportamiento de forma no intencionada.
+- Compatibilidad: el adaptador está construido para la arquitectura `gemma4` de llama.cpp y no es portable a otros motores de inferencia sin conversión.
+- El recuento de parámetros del modelo base no está verificado en la información disponible; no deben inferirse tamaño de pesos ni requisitos de VRAM a partir de él.
 
 ## Enlaces
-- Hugging Face del adaptador: https://huggingface.co/MachineElves/NVIDIA-Nemotron-3.5-Bolt-E4B-4GB-abliteration-LoRA
+
+- Hugging Face: https://huggingface.co/MachineElves/NVIDIA-Nemotron-3.5-Bolt-E4B-4GB-abliteration-LoRA
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-4GB
-- Licencia openmdw-1.1: https://openmdw.ai/license/1-1/
-- Referencia de abliteration: Arditi et al., 2024 (mencionado en la model card, sin enlace directo)
-- Nemotron 3.5 Lightning 30B-A3B abliterado: enlace truncado en la model card, no disponible completo
+- Adaptador relacionado (Lightning 30B-A3B): https://huggingface.co/MachineElves/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-abliteration-Lo
+- Referencia metodológica citada por el autor: Arditi et al., 2024 (abliteration)

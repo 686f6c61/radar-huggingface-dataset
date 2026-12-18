@@ -2,105 +2,95 @@
 
 ## Resumen
 
-Frankenstein es un modelo de lenguaje experimental construido por Sentovara (proyecto liderado por Jonathan Harriss) mediante una variante extrema de model stitching: ensambla bloques de capas procedentes de diez familias de modelos abiertos distintos, conectados por nueve "junts" (una matriz y un offset cada uno) calculados en un unico paso de forma cerrada. No se ejecuto ningun paso de entrenamiento ni se modifico ningun peso donante. El objetivo no es superar a los modelos donantes, sino demostrar que es posible hacer fluir informacion a traves de representaciones internas incompatibles sin entrenamiento.
+Frankenstein es un modelo de lenguaje experimental creado por Sentovara (liderado por Jonathan Harriss, con documentación asistida por Claude de Anthropic) que ensambla bloques de capas procedentes de diez familias distintas de modelos abiertos de aproximadamente 6-8 mil millones de parámetros. La técnica empleada es una forma extendida de model stitching: diez donantes y nueve uniones (joints), donde cada unión es una matriz más un offset calculados en un único paso en forma cerrada, sin ningún paso de entrenamiento y sin modificar los pesos originales de los donantes.
 
-El modelo ocupa 15,8 GB en disco y combina aproximadamente 7600 millones de parametros donantes mas los nueve junts. La primera capa (lectura del texto) proviene de ibm-granite/granite-3.0-8b-base y la ultima (escritura de la respuesta) de Qwen/Qwen2.5-7B; entre medias se intercalan bloques de Falcon-7B, Pythia-6.9B, OLMo-2-7B, Mistral-7B-v0.3, RedPajama-INCITE-7B, Amber y OpenLLaMA-7B.
+El modelo resultante combina unos 7.600 millones de parámetros de donantes más las nueve uniones, ocupando 15,8 GB en disco. La primera capa lee el texto con el tokenizador de granite-3.0-8b-base y la última escribe la respuesta con el vocabulario de Qwen2.5-7B. Su relevancia es fundamentalmente metodológica: demuestra que es posible encadenar representaciones de modelos con tokenizadores, dimensiones y vocabularios distintos mediante transformaciones lineales cerradas, aunque el rendimiento queda por debajo de cualquiera de sus donantes por separado.
 
-Es relevante como prueba de concepto de interoperabilidad entre arquitecturas y como material de investigacion sobre representaciones internas y alineacion de espacios latentes, no como modelo listo para produccion: rinde por debajo de cada uno de sus donantes y carece de instruction tuning.
+No es un modelo pensado para producción: carece de instrucción tuning, es débil en aritmética, repite texto y su generación es lenta porque reprocesa el contexto por los diez bloques en cada token nuevo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer ensamblado por stitching de capas de 10 familias distintas (no es un transformer homogeneo) |
-| Parametros totales | ~7,6 mil millones de parametros donantes + 9 junts (matriz + offset cada uno) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible; los junts se calcularon con frases de hasta 64 tokens |
-| Tipos de cuantizacion | no disponible (pesos safetensors en el repo; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | en (ingles) |
-| Licencia | Apache 2.0 (cada bloque donante conserva su licencia Apache 2.0 original; ver LICENSE y NOTICE) |
-| Formato de pesos | safetensors (carga mediante loader propio, no compatible con AutoModel) |
+| Arquitectura | Transformer decoder-only ensamblado por stitching de bloques de 10 modelos donantes |
+| Parámetros totales | ~7,6 mil millones de parámetros de donantes más 9 uniones |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible; las uniones se calcularon con frases de hasta 64 tokens |
+| Tipos de cuantización | No disponible (pesos en safetensors; el cargador propio requiere ~20 GB de VRAM) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache 2.0 (cada bloque donante conserva su licencia Apache 2.0 original) |
+| Formato de pesos | safetensors (15,8 GB en disco) |
 
 ## Arquitectura y entrenamiento
 
-Frankenstein no es un transformer convencional: es un ensamblaje de bloques de capas extraidos de diez modelos distintos. El bloque 1 (capas 0-9 de 40 de Granite-3.0-8B) procesa el texto de entrada; los bloques 2 a 9 toman dos capas cada uno de Falcon-7B, Pythia-6.9B, OLMo-2-7B, Mistral-7B-v0.3, RedPajama-INCITE-7B, Amber, OpenLLaMA-7B y Yi-6B; el bloque 10 (capas 21-27 de 28 de Qwen2.5-7B) genera la respuesta. Entre bloques se insertan nueve junts, cada uno compuesto por una matriz y un offset.
+El modelo es un transformer decoder-only construido por concatenación de rangos de capas de diez modelos: granite-3.0-8b-base (capas 0-9 de 40, lectura del texto), falcon-7b (8-9 de 32), pythia-6.9b (10-11 de 32), OLMo-2-1124-7B (12-13 de 32), Mistral-7B-v0.3 (14-15 de 32), RedPajama-INCITE-7B-Base (16-17 de 32), Amber (18-19 de 32), open_llama_7b (20-21 de 32), Yi-6B (22-23 de 32) y Qwen2.5-7B (21-27 de 28, escritura de la respuesta). Entre bloques consecutivos hay nueve uniones, cada una compuesta por una matriz y un offset calculados en un único paso en forma cerrada.
 
-La innovacion tecnica es el calculo de los junts en un unico paso de forma cerrada, sin retropropagacion ni ajuste fino: se estima la transformacion lineal (mas offset) que alinea el espacio de activaciones de la salida de un bloque con la entrada del siguiente, a partir de pares de activaciones sobre frases de hasta 64 tokens. No hubo RLHF, DPO ni instruction tuning de ningun tipo. El texto entra por el tokenizador del primer donante y sale por el vocabulario del ultimo, lo que implica una traduccion implicita de vocabularios en los extremos.
+No se ejecutó ningún paso de entrenamiento ni se modificó ningún peso donante. El texto entra por el tokenizador del primer donante y sale en el vocabulario del último. Las uniones se calcularon sobre frases de hasta 64 tokens, lo que limita la fidelidad de la composición a contextos cortos. El método completo está documentado en el archivo WRITEUP.md del repositorio.
 
 ## Capacidades
 
-- Generacion de texto fluido en ingles.
-- Retencion de hechos simples y de conocimiento factual basico ("The capital of France is" devuelve "Paris"; "Water is made of hydrogen and" devuelve "oxygen").
-- Razonamiento aritmetico debil (limitacion declarada por el autor).
-- Sin soporte documentado de tool calling ni function calling.
-- Sin soporte documentado de agentes ni razonamiento multi-paso.
-- Sin capacidades multimodales (vision, audio) ni modo thinking.
-- Multilingue: solo ingles.
-- Sin instruction tuning: no sigue instrucciones de forma fiable.
+- Generación de texto en inglés con fluidez básica.
+- Retención de hechos simples (por ejemplo, "The capital of France is" produce "Paris").
+- Capacidad de composición extremo a extremo entre tokenizadores y vocabularios distintos mediante las uniones lineales.
+- No dispone de instrucción tuning ni de modo de razonamiento.
+- No dispone de tool calling, function calling ni soporte de agentes.
+- No dispone de capacidades de visión, audio ni multimodalidad.
+- No dispone de capacidades multilingües más allá del inglés.
 
 ## Casos de uso
 
-- Investigacion sobre model stitching: permite estudiar como se alinean espacios latentes entre familias de modelos distintas sin coste de entrenamiento, usando los nueve junts como objeto de analisis.
-- Docencia y divulgacion: ejemplo reproducible de que la informacion puede atravesar representaciones internas heterogeneas, util en cursos de interpretabilidad y arquitecturas de LLM.
-- Experimentos de interoperabilidad de tokenizadores: el flujo de tokenizador del primer donante al vocabulario del ultimo sirve para estudiar traduccion entre vocabularios en el espacio de activaciones.
-- Pruebas de control y metodologia: el modelo incluye un control sin informacion (24,4% en ARC-Easy frente al 25% de azar) que sirve como referencia para validar disenos experimentales de stitching.
-- Reproduccion de resultados: el repositorio y el loader propio permiten replicar las cifras publicadas (ARC-Easy, PIQA y una comprobacion de proyecto de 600 preguntas) y auditar el metodo.
-- Generacion de texto exploratoria en entornos de investigacion: aceptable para frases cortas y hechos simples en ingles, siempre que no se requiera precision ni instrucciones.
+- Investigación sobre model stitching: el modelo sirve como referencia reproducible para estudiar cómo se alinean representaciones entre arquitecturas y tokenizadores distintos mediante transformaciones lineales cerradas, y para validar variantes del método con nuevos donantes.
+- Experimentos académicos de composición de modelos: permite analizar qué información sobrevive al cruzar fronteras entre familias (por ejemplo, comparar la contribución de cada bloque en tareas de ARC-Easy o PIQA usando el control sin información como línea base).
+- Docencia sobre arquitecturas transformer: el cargador propio del repositorio expone de forma explícita el flujo de capas y uniones, lo que resulta útil para ilustrar cómo se propaga una representación a través de bloques heterogéneos.
+- Validación de infraestructura de carga de modelos no estándar: el repositorio incluye un loader que no usa AutoModel, útil para probar pipelines de snapshot_download, safetensors y ejecución en GPU de ~20 GB.
+- Pruebas de control metodológico: el modelo incorpora un control "sin información" (el último donante recibe su propia señal media) que puede reutilizarse como referencia en experimentos de atribución de capacidades.
+- Generación de texto exploratoria en entornos de investigación: para completar frases cortas en inglés y observar el comportamiento de un modelo sin instrucción tuning, siempre con expectativas de calidad limitadas.
 
 ## Benchmarks y rendimiento
 
-| Test | Frankenstein | Control sin informacion | Azar | Donantes por separado |
+| Test | Frankenstein | Control sin información | Azar | Donantes solos |
 |---|---|---|---|---|
-| ARC-Easy (500 preguntas) | 47,8% | 24,4% | 25% | 65,4% - 80,8% |
-| PIQA (500 preguntas) | 63,2% | 52,0% | 50% | 73,6% - 80,0% |
-| Comprobacion de proyecto (600 preguntas) | 75,7% | 60,7% | 50% | 77,5% - 94,7% |
+| ARC-Easy (500 preguntas) | 47,8% | 24,4% | 25% | 65,4% a 80,8% |
+| PIQA (500 preguntas) | 63,2% | 52,0% | 50% | 73,6% a 80,0% |
+| Project check (600 preguntas) | 75,7% | 60,7% | 50% | 77,5% a 94,7% |
 
-El propio autor senala que el modelo puntua por debajo de cada uno de sus donantes: es una demostracion de que el metodo funciona, no un modelo mas capaz. No se han publicado otros resultados de benchmarks en la informacion disponible.
+El modelo puntúa por debajo de cada uno de sus donantes por separado. El autor lo presenta explícitamente como una demostración de que el método funciona, no como un modelo más potente. En el control, el último donante recibe su propia señal media, de modo que nada de los nueve donantes anteriores llega a la salida.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 20 GB en el formato publicado (15,8 GB de pesos en safetensors mas overhead de activaciones y del loader).
-- GPU recomendadas: A100 (40/80 GB), H100, L40S o cualquier GPU con 24 GB o mas; una RTX 4090 (24 GB) es el minimo practico en consumer.
-- No cabe en GPUs consumer de 8-16 GB en el formato actual; no se documentan cuantizaciones que lo reduzcan.
-- Despliegue: no es compatible con vLLM, TGI, llama.cpp ni Ollama, ya que no carga con AutoModel y requiere el loader propio del repositorio (`frankenstein.load`). Dependencias: torch, transformers y safetensors.
-- Latencia y throughput: el autor indica que la generacion es lenta porque el texto se relee a traves de los diez bloques para cada token nuevo; no se publican cifras de tokens por segundo.
+- VRAM estimada para inferencia: aproximadamente 20 GB según el autor (pesos en safetensors de 15,8 GB más overhead).
+- GPU recomendadas: A100 40 GB, H100, A6000 48 GB o similares con al menos 20 GB de VRAM.
+- GPU de consumo: no cabe en RTX 4090 (24 GB) con holgura; podría intentarse con cuantización, pero no hay datos publicados al respecto y el cargador propio no documenta soporte de cuantización.
+- Opciones de despliegue: no es compatible con AutoModel; requiere el loader propio del repositorio (`frankenstein.load(folder)`) con torch, transformers y safetensors. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el autor advierte de que la generación es lenta porque el texto se relee por los diez bloques para cada token nuevo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Frankenstein | ~7,6 B donantes + 9 junts | no disponible (junts calculados a 64 tokens) | Stitching de 10 familias sin entrenamiento | Apache 2.0 | Hugging Face, loader propio |
-| Qwen2.5-7B (donante) | 7,6 B | 32 K (segun model card del donante) | Transformer denso entrenado | Apache 2.0 | Hugging Face, ecosistema estandar |
-| Mistral-7B-v0.3 (donante) | 7,2 B | 32 K (segun model card del donante) | Transformer denso entrenado | Apache 2.0 | Hugging Face, ecosistema estandar |
-| Yi-6B (donante) | 6 B | 4 K (segun model card del donante) | Transformer denso entrenado | Apache 2.0 | Hugging Face, ecosistema estandar |
+| Frankenstein | ~7,6B (10 donantes + 9 uniones) | No disponible (uniones calculadas a 64 tokens) | ARC-Easy 47,8%; PIQA 63,2% | Apache 2.0 | Hugging Face, loader propio |
+| Qwen2.5-7B (donante) | 7B | 32K tokens (según el modelo original) | Superior a Frankenstein en ARC-Easy y PIQA (rango 65,4%-80,8% y 73,6%-80,0% para el conjunto de donantes) | Apache 2.0 | Hugging Face, transformers estándar |
+| Mistral-7B-v0.3 (donante) | 7B | 32K tokens (según el modelo original) | Incluido en el rango de donantes citado | Apache 2.0 | Hugging Face, transformers estándar |
+| granite-3.0-8b-base (donante) | 8B | No disponible en esta ficha | Incluido en el rango de donantes citado | Apache 2.0 | Hugging Face, transformers estándar |
 
-La comparativa relevante es contra sus propios donantes: cada uno supera a Frankenstein en ARC-Easy, PIQA y la comprobacion de proyecto, y todos cargan con herramientas estandar. Frankenstein solo es comparable en el eje metodologico, no en rendimiento.
+La comparativa relevante no es de rendimiento sino de propósito: Frankenstein es un artefacto de investigación, mientras que sus donantes son modelos base utilizables directamente con el stack estándar de transformers.
 
 ## Limitaciones y advertencias
 
-- Rendimiento inferior a todos sus donantes en los tres tests publicados.
-- Razonamiento aritmetico debil y tendencia a repetirse, segun el autor.
-- Sin instruction tuning: no responde de forma fiable a instrucciones.
-- Los junts se calcularon con frases de hasta 64 tokens; no hay garantia de comportamiento correcto con entradas mas largas.
-- Solo ingles.
-- Generacion lenta por relectura completa del texto a traves de los diez bloques en cada token.
-- No es compatible con AutoModel ni con los runners habituales (vLLM, TGI, llama.cpp, Ollama); requiere el loader del repositorio.
-- Riesgo de alucinacion alto y sin mitigaciones documentadas (no hay RLHF ni filtros).
-- Sesgos: no documentados por el autor; al heredar bloques de diez modelos distintos, los sesgos de cada donante pueden propagarse de forma no controlada.
-- Licencia Apache 2.0, pero cada bloque conserva la licencia de su donante; es obligatorio revisar LICENSE y NOTICE antes de cualquier uso, incluido el comercial.
-- Proyecto con 0 descargas y 0 likes en el momento de la consulta; sin mantenimiento ni comunidad documentados.
+- Rendimiento inferior a todos sus donantes en los benchmarks publicados; no debe usarse como sustituto de un modelo base convencional.
+- Sin instrucción tuning: no sigue instrucciones ni mantiene formatos de conversación.
+- Débil en aritmética y propenso a repetirse, según el propio autor.
+- Las uniones se calcularon con frases de hasta 64 tokens, por lo que la calidad fuera de ese rango no está garantizada.
+- Generación lenta: reprocesa el texto por los diez bloques en cada token nuevo.
+- No compatible con AutoModel ni con los runners estándar (vLLM, llama.cpp, Ollama, TGI); requiere el loader del repositorio.
+- Solo inglés; sin soporte multilingüe documentado.
+- Sin soporte de tool calling, agentes ni multimodalidad.
+- Licencia Apache 2.0, pero cada bloque donante conserva su licencia original; conviene revisar LICENSE y NOTICE antes de cualquier uso.
+- Riesgo de alucinación no evaluado formalmente; los benchmarks publicados son de opción múltiple y no miden fidelidad factual en generación abierta.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin validación comunitaria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Sentovara/Frankenstein
-- Donante 1: https://huggingface.co/ibm-granite/granite-3.0-8b-base
-- Donante 2: https://huggingface.co/tiiuae/falcon-7b
-- Donante 3: https://huggingface.co/EleutherAI/pythia-6.9b
-- Donante 4: https://huggingface.co/allenai/OLMo-2-1124-7B
-- Donante 5: https://huggingface.co/mistralai/Mistral-7B-v0.3
-- Donante 6: https://huggingface.co/togethercomputer/RedPajama-INCITE-7B-Base
-- Donante 7: https://huggingface.co/LLM360/Amber
-- Donante 8: https://huggingface.co/openlm-research/open_llama_7b
-- Donante 9: https://huggingface.co/01-ai/Yi-6B
-- Donante 10: https://huggingface.co/Qwen/Qwen2.5-7B
-- Write-up del metodo: anunciado como "en preparacion" en la model card, sin enlace publicado
+- Hugging Face: https://huggingface.co/Sentovara/Frankenstein
+- Writeup del método: https://huggingface.co/Sentovara/Frankenstein/blob/main/WRITEUP.md
+- Donantes citados: https://huggingface.co/ibm-granite/granite-3.0-8b-base, https://huggingface.co/tiiuae/falcon-7b, https://huggingface.co/EleutherAI/pythia-6.9b, https://huggingface.co/allenai/OLMo-2-1124-7B, https://huggingface.co/mistralai/Mistral-7B-v0.3, https://huggingface.co/togethercomputer/RedPajama-INCITE-7B-Base, https://huggingface.co/LLM360/Amber, https://huggingface.co/openlm-research/open_llama_7b, https://huggingface.co/01-ai/Yi-6B, https://huggingface.co/Qwen/Qwen2.5-7B

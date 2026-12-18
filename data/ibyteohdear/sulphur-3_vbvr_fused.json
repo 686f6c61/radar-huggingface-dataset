@@ -5,7 +5,7 @@
   "author": "ibyteohdear",
   "url": "https://huggingface.co/ibyteohdear/Sulphur-3_VBVR_FUSED",
   "created_at": "2026-11-23T04:11:28.000Z",
-  "updated_at": "2026-12-17T11:49:29.000Z",
+  "updated_at": "2026-12-17T18:00:01.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "image-to-video",
@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 4181,
+  "downloads_30d": 4370,
   "trending_score": 0,
   "parameters": 20111462920,
   "parameters_human": "20.11B",

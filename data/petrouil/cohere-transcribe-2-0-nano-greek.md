@@ -2,105 +2,111 @@
 
 ## Resumen
 
-Cohere Transcribe 2.0 Nano — Greek Enhanced es un ajuste fino del modelo de reconocimiento automático del habla CohereLabs/cohere-transcribe-2.0-nano, publicado por el usuario independiente Petrouil. Mantiene la arquitectura original de 456 millones de parámetros y el inventario de 14 idiomas, pero mejora de forma medible el rendimiento en griego: el WER macro sobre cuatro conjuntos de evaluación baja del 9,29 % al 8,44 % (una mejora relativa del 9,2 % sobre 10.062 clips y 19,04 horas de audio). No es un lanzamiento oficial de Cohere, sino un derivado independiente.
+Cohere Transcribe 2.0 Nano — Greek Enhanced es una adaptacion afinada del modelo de reconocimiento automatico del habla CohereLabs/cohere-transcribe-2.0-nano, publicada por el usuario Petrouil. Mantiene la arquitectura original FastConformer encoder-decoder de aproximadamente 456 millones de parametros, el inventario de 14 idiomas, la seleccion automatica de idioma y la carga estandar mediante Transformers, pero incorpora un ajuste especifico para mejorar la transcripcion en griego moderno.
 
-El modelo resuelve el problema de la transcripción precisa de griego en entornos donde un sistema grande no es viable: ofrece marcas de tiempo por palabra, selección automática de idioma y carga estándar con Transformers. Además del checkpoint principal en FP16 (873 MiB), el autor publica dos representaciones opcionales: una ruta de decodificación optimizada para CUDA (FastDecoder, 1,68× más rápida en GPU) y una versión ONNX INT4 de 465 MiB para CPU (2,08× más rápida, con una penalización de precisión medida de 9,76 % frente a 9,32 % de WER en una cohorte de 450 clips).
+El modelo resuelve la necesidad de transcripcion de voz precisa en griego sin sacrificar el rendimiento multilingue del modelo base. Se distribuye en tres variantes de inferencia derivadas de los mismos pesos: el checkpoint estandar en Transformers (almacenamiento FP16, ejecucion FP32), un decodificador optimizado FastDecoder solo para CUDA y un paquete ONNX cuantizado a INT4 para CPU. La version 1.1.0 anade registros de benchmarks verificados y un toolkit opcional (`cohere_nano_asr` 1.2.0) con segmentacion VAD de audio largo, vocabulario contextual y CLI.
 
-Es relevante ahora porque demuestra que un ajuste fino pequeño y bien evaluado sobre un modelo base compacto puede superar al original en un idioma concreto sin sacrificar el multilingüismo, y porque ofrece rutas de despliegue cuantizadas listas para producción en CPU y GPU. La licencia Apache 2.0 facilita su adopción comercial.
+Es relevante porque demuestra un flujo de trabajo reproducible de ajuste fino y cuantizacion sobre un modelo ASR pequeno, con documentacion tecnica publica y resultados medidos en conjuntos griegos (STOMA, VoxForge, Common Voice 17, FLEURS) e ingleses (LibriSpeech).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder para ASR (cohere_asr_v2) |
-| Parametros totales | 455.985.527 |
+| Arquitectura | FastConformer encoder-decoder (familia Cohere ASR v2) |
+| Parametros totales | 455.985.527 (~456 M) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP16 (almacenamiento) / FP32 (ejecución); ONNX INT4 (encoder, decoder y cache en 4 bits, activaciones en coma flotante) |
+| Longitud de contexto | no disponible (segmentacion VAD acotada en el toolkit para audio largo) |
+| Tipos de cuantizacion | FP16 (almacenamiento), FP32 (ejecucion), ONNX INT4 (cuantizacion parcial de pesos en rutas MatMul) |
 | Idiomas soportados | ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh (14 idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (checkpoint principal); ONNX (variante INT4) |
+| Formato de pesos | safetensors (Transformers), ONNX (bundle INT4) |
 
 ## Arquitectura y entrenamiento
 
-El modelo conserva la arquitectura cohere_asr_v2 del base Cohere Transcribe 2.0 Nano: un transformer encoder-decoder orientado a reconocimiento automático del habla, con 456 millones de parámetros y capacidad de emitir marcas de tiempo por palabra. El ajuste fino se realizó sobre el checkpoint CohereLabs/cohere-transcribe-2.0-nano y se evaluó con los conjuntos STOMA, VoxForge, Common Voice 17, FLEURS y LibriSpeech. El corpus de entrenamiento original de Cohere no está publicado, y el autor advierte que los conjuntos de evaluación reutilizados son datos de regresión históricos, no un benchmark ciego nuevo.
+El modelo hereda la arquitectura FastConformer encoder-decoder del modelo base CohereLabs/cohere-transcribe-2.0-nano, con aproximadamente 456 millones de parametros. Se trata de un modelo de reconocimiento automatico del habla que admite seleccion automatica de idioma, modos de transcripcion limpia y verbatim, y marcas de tiempo a nivel de palabra (estas ultimas requieren `torchaudio`).
 
-La innovación técnica destacable no está en el entrenamiento sino en las rutas de inferencia: el FastDecoder es una optimización del decodificador greedy que reutiliza los mismos pesos y toolkit, y la representación ONNX INT4 cuantiza encoder, decoder y cache a 4 bits manteniendo las activaciones en coma flotante. El autor validó el checkpoint público de extremo a extremo: los 10.062 clips se decodificaron desde el repositorio serializado con Transformers estándar en FP32, con WER idéntico al de referencia en todos los conjuntos y 10.061/10.062 cadenas de hipótesis idénticas (una diferencia de capitalización). No se documentan detalles sobre RLHF, DPO ni composición del dataset de ajuste.
+El ajuste se realizo sobre el modelo base utilizando conjuntos de datos griegos y multilingues: aangelakis/STOMA, google/fleurs, mozilla-foundation/common_voice_17_0 y openslr/librispeech_asr. No se dispone de informacion detallada sobre el numero de tokens de audio, la composicion exacta del dataset de ajuste ni si se aplicaron tecnicas de RLHF o DPO; estos datos no estan disponibles en la informacion proporcionada.
+
+Como innovacion tecnica destacable, el autor publica un repositorio de investigacion sobre cuantizacion (`cohere-nano-quantization-research`) con un preprint academico sobre auditoria de una correccion determinista W8A8 en un NPU embebido, un informe tecnico y un articulo de ingenieria. El toolkit opcional `cohere_nano_asr` 1.2.0 anade backends explicitos, transcripcion por lotes, vocabulario contextual, segmentacion VAD acotada para audio largo y diagnosticos offline. Las tres opciones distribuidas (Transformers estandar, FastDecoder y ONNX INT4) no son modelos entrenados por separado, sino representaciones y optimizaciones de inferencia sobre los mismos pesos.
 
 ## Capacidades
 
-- Transcripción de audio a texto en 14 idiomas, con especial refuerzo en griego.
-- Marcas de tiempo por palabra (word timestamps) en el checkpoint principal; la variante ONNX INT4 no las soporta.
-- Selección automática de idioma entre los 14 disponibles.
-- Carga estándar con la librería Transformers (pipeline automatic-speech-recognition).
-- Inferencia en CPU y GPU; ruta acelerada en CUDA mediante FastDecoder.
-- Representación cuantizada INT4 para despliegue en CPU con menor huella de memoria.
-- Compatibilidad con endpoints del Hub (tag endpoints_compatible).
-- No se documentan capacidades de tool calling, agentes, visión ni audio más allá de la transcripción.
+- Reconocimiento automatico del habla en 14 idiomas, con enfasis en griego moderno.
+- Seleccion automatica de idioma sin configuracion manual.
+- Modos de transcripcion limpia y verbatim.
+- Marcas de tiempo a nivel de palabra (requieren `torchaudio` en la ruta estandar).
+- Transcripcion por lotes mediante el toolkit `cohere_nano_asr`.
+- Vocabulario contextual para sesgar el reconocimiento hacia terminos especificos.
+- Segmentacion VAD acotada para procesar audio de larga duracion.
+- Diagnosticos offline y CLI en el toolkit opcional.
+- Inferencia en CPU (via ONNX INT4) y en GPU (via Transformers estandar o FastDecoder en CUDA).
+- No dispone de capacidades de vision, audio generativo, tool calling ni razonamiento multi-paso; es un modelo exclusivamente ASR.
 
 ## Casos de uso
 
-- Transcripción de reuniones y entrevistas en griego: el modelo emite marcas de tiempo por palabra, lo que permite generar subtítulos sincronizados y actas con referencias temporales en un solo paso.
-- Subtitulado automático de vídeo multilingüe: con 14 idiomas y selección automática de lengua, se puede procesar un catálogo con contenido en griego, inglés, español o francés sin cambiar de modelo.
-- Atención al cliente en griego: la variante ONNX INT4 de 465 MiB permite desplegar la transcripción en servidores CPU sin GPU dedicada, reduciendo coste por minuto de audio.
-- Archivado y búsqueda de audio histórico: la transcripción con timestamps facilita indexar grabaciones largas y localizar fragmentos por palabra clave.
-- Investigación lingüística sobre griego: el WER de 5,43 % en STOMA (hablantes en dominio) y 10,77 % en Common Voice 17 ofrece una base reproducible para estudios de variación dialectal.
-- Pipelines de accesibilidad: generación de transcripciones para vídeos y pódcasts en griego con despliegue en CPU mediante ONNX, integrable en flujos de publicación automatizados.
-- Evaluación comparativa de ASR: al mantener el inventario multilingüe y publicar rutas de inferencia separadas, sirve como referencia para medir el impacto de la cuantización INT4 en precisión (9,76 % frente a 9,32 % de WER en la cohorte de 450 clips).
+- Transcripcion de reuniones y llamadas en griego: el modelo puede convertir audio multi-hablante en texto con marcas de tiempo por palabra, lo que facilita la generacion de actas y la busqueda dentro de la grabacion.
+- Subtitulado automatico de video en griego: las marcas de tiempo a nivel de palabra permiten alinear subtitulos con precision sobre contenido audiovisual en griego moderno.
+- Atencion al cliente en centros de llamadas griegos: la transcripcion por lotes del toolkit y el vocabulario contextual permiten sesgar el reconocimiento hacia nombres de productos y terminologia interna.
+- Archivado y busqueda de audio historico: la segmentacion VAD acotada para audio largo hace viable procesar grabaciones extensas sin dividirlas manualmente, generando indices de texto consultables.
+- Investigacion linguistica y sociolinguistica: los resultados medidos en STOMA, VoxForge, Common Voice 17 y FLEURS permiten usar el modelo como linea base reproducible en estudios de variacion dialectal griega.
+- Despliegue en dispositivos sin GPU: el bundle ONNX INT4 de aproximadamente 465 MiB permite ejecutar transcripcion en CPU con un coste de almacenamiento un 46,7 % menor que el checkpoint estandar.
+- Evaluacion comparativa de cuantizacion: el repositorio de investigacion asociado y el preprint sobre correccion W8A8 en NPU embebido convierten al modelo en un caso de estudio para medir el impacto de la cuantizacion en ASR.
 
 ## Benchmarks y rendimiento
 
 Resultados declarados por el autor del modelo (no verificados de forma independiente):
 
-| Conjunto | WER (%) | Utterances |
-|---|---:|---:|
-| STOMA Greek test (hablantes en dominio) | 5,43 | 1.478 |
-| VoxForge Greek test | 9,99 | 674 |
-| Common Voice 17 Greek | 10,77 | 1.701 |
-| FLEURS Greek | 7,56 | 650 |
-| LibriSpeech test-clean | 2,37 | 2.620 |
-| LibriSpeech test-other | 4,41 | 2.939 |
+| Dataset | Metrica | Valor | Detalle |
+|---|---|---|---|
+| STOMA Greek test | WER | 5,43 | Convencional, 1.478 enunciados; hablantes in-domain |
+| VoxForge Greek test | WER | 9,99 | Convencional, 674 enunciados |
+| Common Voice 17 Greek | WER | 10,77 | Convencional, 1.701 enunciados |
+| FLEURS Greek | WER | 7,56 | Convencional, 650 enunciados |
+| LibriSpeech test-clean | WER | 2,37 | Convencional, 2.620 enunciados |
+| LibriSpeech test-other | WER | 4,41 | Convencional, 2.939 enunciados |
 
-Datos comparativos adicionales de la model card: el WER macro en griego sobre cuatro conjuntos baja del 9,29 % al 8,44 % respecto al Nano original; excluyendo STOMA, del 10,11 % al 9,44 %; Common Voice mejora del 12,26 % al 10,77 %. En la cohorte emparejada de 450 clips, el modelo alcanza 9,32 % en FP32 y 9,76 % en INT4, mientras que Cohere Transcribe 2B llega al 6,06 % en la misma cohorte.
+No se han publicado en la informacion disponible resultados comparativos frente al modelo base CohereLabs/cohere-transcribe-2.0-nano ni frente a otros modelos ASR.
 
 ## Requisitos de hardware
 
-- Checkpoint principal: 873 MiB en FP16; ejecución en FP32, por lo que la VRAM necesaria ronda 1,8-2 GB para los pesos, más memoria para activaciones y audio de entrada.
-- Variante ONNX INT4: 465 MiB, diseñada para CPU; no requiere GPU.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para el checkpoint principal (RTX 3060, RTX 4060, RTX 4090, A100, H100). FastDecoder requiere CUDA.
-- Cabe en GPU de consumo: sí, en tarjetas con 4 GB o más de VRAM.
-- Opciones de despliegue: Transformers (pipeline automatic-speech-recognition), ONNX Runtime para la variante INT4, FastDecoder sobre CUDA. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: FastDecoder ofrece 1,68× la velocidad del Nano original en GPU; la variante ONNX INT4 ofrece 2,08× la velocidad del Nano original en CPU. No se publican valores absolutos de latencia ni de throughput en clips por segundo.
+- VRAM estimada para inferencia: no disponible de forma explicita; el checkpoint estandar ocupa aproximadamente 873 MiB en disco (915.556.427 bytes) con almacenamiento FP16 y ejecucion FP32, por lo que la huella en memoria es del orden de 1-2 GB segun el backend.
+- GPU recomendadas: no se especifican modelos concretos; FastDecoder requiere CUDA. Cualquier GPU NVIDIA con soporte CUDA deberia ser suficiente dado el tamano del modelo.
+- Cabe en GPU consumer: si, dado el tamano de ~456 M de parametros; no se detallan modelos concretos.
+- Opciones de despliegue: Transformers estandar (CPU o GPU), FastDecoder (solo CUDA), ONNX INT4 (CPU), toolkit `cohere_nano_asr` 1.2.0 con CLI y diagnosticos offline.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | WER griego (cohorte 450 clips) | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| Cohere Transcribe 2.0 Nano — Greek Enhanced | 456 M | 14 | 9,32 % (FP32) / 9,76 % (INT4) | Apache 2.0 | Hugging Face |
-| Cohere Transcribe 2.0 Nano (base) | 456 M | 14 | 9,29 % macro en cuatro conjuntos (frente a 8,44 % del ajuste) | no disponible en la informacion proporcionada | Hugging Face |
-| Cohere Transcribe 2B | no disponible | no disponible | 6,06 % | no disponible en la informacion proporcionada | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Petrouil/cohere-transcribe-2.0-nano-greek | ~456 M | no disponible | WER 5,43 en STOMA Greek; 2,37 en LibriSpeech test-clean | Apache 2.0 | Hugging Face |
+| CohereLabs/cohere-transcribe-2.0-nano (modelo base) | ~456 M | no disponible | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | Hugging Face |
+| Otras alternativas ASR | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-El ajuste mejora al Nano original en griego (8,44 % frente a 9,29 % macro) y mantiene el inglés estable (2,37 % en test-clean). El modelo de 2B sigue siendo más preciso en la cohorte emparejada (6,06 % frente a 9,32 %), por lo que este lanzamiento se posiciona como una opción compacta y eficiente, no como un sustituto de sistemas mayores.
+No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa detallada con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Es un derivado independiente, no un lanzamiento oficial de Cohere; el soporte y las garantías dependen del autor.
-- Los conjuntos de evaluación son datos de regresión históricos reutilizados, no un benchmark ciego nuevo; los resultados no están verificados de forma independiente.
-- El corpus de entrenamiento original de Cohere no está publicado, lo que limita la reproducibilidad del ajuste.
-- La variante ONNX INT4 no emite marcas de tiempo y tiene una penalización de precisión medida (9,76 % frente a 9,32 % de WER en la cohorte de 450 clips).
-- El checkpoint principal almacena pesos en FP16 pero declara dtype float32; la carga estándar los expande a FP32, lo que aumenta el uso de memoria respecto al tamaño en disco.
-- No se documentan sesgos conocidos, tasas de alucinación ni limitaciones específicas de contexto o idioma más allá de las métricas publicadas.
-- Licencia Apache 2.0: permite uso comercial, pero al ser un derivado conviene revisar las condiciones del modelo base CohereLabs/cohere-transcribe-2.0-nano.
-- Solo 42 descargas y 0 likes en el momento de la ficha; madurez y mantenimiento del repositorio no están garantizados.
+- Los resultados de benchmarks estan declarados por el autor y marcados como no verificados de forma independiente.
+- El bundle ONNX INT4 aplica cuantizacion de 4 bits solo en rutas MatMul cubiertas; el resto de pesos y activaciones permanecen en punto flotante, por lo que no es un modelo uniformemente 4 bits.
+- El bundle ONNX INT4 tiene un coste de precision medido y carece de cabezas de alineacion, por lo que no ofrece marcas de tiempo a nivel de palabra.
+- FastDecoder solo funciona en CUDA; las marcas de tiempo en esa ruta se obtienen mediante el camino estandar.
+- El modelo esta especializado en ASR y no ofrece capacidades de generacion de texto, razonamiento, tool calling ni vision.
+- El rendimiento en griego varia segun el dominio y el hablante: el WER pasa de 5,43 en STOMA (hablantes in-domain) a 10,77 en Common Voice 17.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y los datasets de ajuste pueden tener condiciones adicionales que deben revisarse antes de produccion.
+- El preprint academico asociado es publico pero no ha sido revisado por pares.
+- No se dispone de informacion sobre sesgos demograficos, dialectales o de genero en el reconocimiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Petrouil/cohere-transcribe-2.0-nano-greek
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
-- LIMITATIONS.md (referenciado en la model card): no disponible como URL directa en la informacion proporcionada
-- BENCHMARKS.md (referenciado en la model card): no disponible como URL directa en la informacion proporcionada
-- evaluation/benchmarks.json (referenciado en la model card): no disponible como URL directa en la informacion proporcionada
+- Repositorio de investigacion sobre cuantizacion: https://github.com/PetrouilFan/cohere-nano-quantization-research
+- Preprint academico: https://github.com/PetrouilFan/cohere-nano-quantization-research/releases/download/v1.1.1/cohere_nano_preprint.pdf
+- Informe tecnico: https://github.com/PetrouilFan/cohere-nano-quantization-research/blob/v1.1.1/paper/technical_report.pdf
+- Articulo de ingenieria: https://github.com/PetrouilFan/cohere-nano-quantization-research/blob/v1.1.1/docs/ENGINEERING_ARTICLE.md
+- CHANGELOG del modelo: https://huggingface.co/Petrouil/cohere-transcribe-2.0-nano-greek/blob/main/CHANGELOG.md
 - Dataset STOMA: https://huggingface.co/datasets/aangelakis/STOMA
 - Dataset FLEURS: https://huggingface.co/datasets/google/fleurs
 - Dataset Common Voice 17: https://huggingface.co/datasets/mozilla-foundation/common_voice_17_0
-- Dataset LibriSpeech: https://huggingface.co/datasets/openslr/librispeech_asr
+- Dataset LibriSpeech ASR: https://huggingface.co/datasets/openslr/librispeech_asr

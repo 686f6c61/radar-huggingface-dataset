@@ -2,92 +2,96 @@
 
 ## Resumen
 
-KiranaKhata-4B es un modelo de lenguaje de 4.000 millones de parámetros derivado de Qwen/Qwen3-4B-Base mediante un proceso de adaptación de dominio realizado en la plataforma Adaption Labs para el concurso Adaptive Intelligence Challenge. Su propósito es convertir notas y transcripciones orales de tenderos de ultramarinos (kirana) escritas en una mezcla de código romanizado kannada-hindi-inglés en entradas contables JSON estructuradas con seis claves: customer, item, quantity, unit, amount y type.
+KiranaKhata-4B es un modelo de lenguaje de 4.000 millones de parámetros especializado en la extracción estructurada de registros contables a partir de notas y transcripciones de voz de tenderos de ultramarinos (*kirana*) en la India. Lo desarrolla Thaneesh V mediante la plataforma Adaption Labs, dentro de la Adaptive Intelligence Challenge, y parte del modelo base Qwen/Qwen3-4B-Base con licencia Apache 2.0.
 
-El modelo resuelve un problema muy concreto: la extracción estructurada de transacciones a partir de lenguaje natural ruidoso y multilingüe en un dominio comercial local. Fue entrenado con 1.802 ejemplos (800 semilla más expansión con Adaptive Data) durante 3 épocas y 69 pasos, con una pérdida de evaluación final de 1,343. Es relevante porque demuestra cómo un ajuste ligero sobre un modelo base pequeño y abierto puede especializarse en una tarea de extracción JSON con formato estricto sin perder capacidades generales.
+El modelo resuelve un problema concreto: convertir enunciados desordenados y con mezcla de idiomas (kannada romanizado, hindi e inglés, también conocido como hinglish) en arrays JSON de seis claves (`customer`, `item`, `quantity`, `unit`, `amount`, `type`) que representan transacciones de tipo `cash`, `udhaar` (crédito) o `jama` (pago recibido). Es relevante porque los pequeños comercios indios registran sus cuentas en papel o de viva voz, y automatizar esa digitalización requiere modelos capaces de manejar code-switching, palabras numéricas locales (*ondu*, *eradu*, *aadha*, *paav*) y pedidos con múltiples artículos.
+
+Se trata de un ajuste fino supervisado sobre Qwen3-4B-Base, con un dataset semilla de 800 filas ampliado a 1.802 ejemplos de entrenamiento. El autor reporta una tasa de victoria del 81,0 % frente al 19,0 % del modelo base en el benchmark AutoScientist de Adaption Labs.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3-4B-Base) |
+| Arquitectura | Transformer decoder-only (derivada de Qwen3-4B-Base) |
 | Parametros totales | 4.000 millones (4B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés (en), kannada (kn), hindi (hi); mezcla de código romanizada kannada-hindi-inglés |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (en), kannada (kn), hindi (hi); incluye mezcla code-switched hinglish y kannada romanizado |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | Safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-4B-Base, un transformer denso de 4.000 millones de parámetros, y se somete a una adaptación de dominio en Adaption Labs (run ID `adaption_qwen3_4b_base_kirana_khata_clean_800_r_88709c25`). El entrenamiento se realizó durante 3 épocas y 69 pasos, con una pérdida de evaluación final de 1,343.
+El modelo hereda la arquitectura transformer decoder-only de Qwen3-4B-Base, un modelo denso de 4.000 millones de parámetros. El ajuste fino se realizó mediante Adaption Labs con un run identificado como `adaption_qwen3_4b_base_kirana_khata_clean_800_r_88709c25`, durante 3 épocas y 69 pasos, con una pérdida de evaluación final de 1,343.
 
-El conjunto de datos semilla consta de 800 filas de enunciados romanizados de contabilidad kirana emparejados con matrices JSON estrictas. Cubre tres tipos de transacción (cash, udhaar y jama), palabras numéricas locales como ondu (1), eradu (2), mooru (3), aadha (0,5) y paav (0,25), y enunciados con múltiples productos y pagos divididos, con valores null para precios o nombres ausentes. La expansión con Adaptive Data llevó el total a 1.802 ejemplos, mezclando enunciados de dominio con instrucciones generales de replay para evitar el olvido catastrófico y reforzar el formato JSON estricto.
+El dataset de entrenamiento parte de 800 filas semilla con enunciados de tenderos en kannada-hindi-inglés romanizado emparejados con arrays JSON estrictos. Posteriormente se aplicó una expansión adaptativa de datos hasta alcanzar 1.802 ejemplos, mezclando enunciados del dominio con instrucciones de replay de dominio general para mitigar el olvido catastrófico y reforzar el formato JSON estricto. El dataset cubre tres tipos de transacción (`cash`, `udhaar`, `jama`), palabras numéricas locales (*ondu* = 1, *eradu* = 2, *mooru* = 3, *aadha* = 0,5, *paav* = 0,25), pedidos con múltiples artículos que deben dividirse en filas JSON separadas y campos ausentes representados como `null`. No se detalla en la información disponible si se emplearon técnicas de RLHF, DPO u otras etapas de alineación adicionales.
 
 ## Capacidades
 
-- Extracción estructurada de entidades a partir de texto romanizado en mezcla de código kannada-hindi-inglés.
-- Generación de matrices JSON con un esquema fijo de seis claves (customer, item, quantity, unit, amount, type).
-- Clasificación de transacciones en tres tipos: cash, udhaar (crédito) y jama (pago recibido o depósito).
-- Interpretación de palabras numéricas locales en kannada romanizado.
-- Descomposición de pedidos con varios productos en filas JSON independientes.
-- Manejo de pagos divididos y de campos ausentes mediante valores null.
-- Soporte multilingüe limitado a inglés, kannada y hindi, con énfasis en la variante romanizada.
-- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni visión.
+- Generación de texto y extracción estructurada de información en formato JSON con un esquema fijo de seis claves.
+- Procesamiento de lenguaje code-switched: kannada romanizado, hindi e inglés mezclados en una misma frase.
+- Interpretación de palabras numéricas locales del sur de la India (*ondu*, *eradu*, *mooru*, *aadha*, *paav*).
+- Segmentación de enunciados con múltiples artículos en filas JSON independientes.
+- Manejo de campos ausentes mediante valores `null` (por ejemplo, importe no mencionado o nombre de cliente omitido).
+- Clasificación de transacciones en tres categorías: efectivo (`cash`), crédito (`udhaar`) y pago recibido (`jama`).
+- Salida compatible con pipelines de extracción JSON y con text-generation-inference y endpoints compatibles.
+- No se documentan capacidades de tool calling, razonamiento multi-paso, visión, audio ni modo de pensamiento (etiquetas think) en la información disponible.
 
 ## Casos de uso
 
-- Digitalización de libretas de tenderos: el modelo convierte notas manuscritas transcritas o dictados orales en filas JSON listas para insertar en una base de datos de contabilidad, gracias a su esquema fijo de seis claves.
-- Automatización de crédito (udhaar) en comercio minorista: permite registrar de forma estructurada las deudas de clientes a partir de frases como las que un tendero pronuncia al vender fiado, clasificando cada entrada como udhaar.
-- Registro de cobros y depósitos: identifica transacciones de tipo jama e incorpora el importe recibido, facilitando la conciliación diaria de caja.
-- Integración en aplicaciones de punto de venta: el JSON de salida se puede consumir directamente en pipelines de facturación o en sistemas de inventario sin postprocesado adicional.
-- Análisis de ventas por producto: al separar pedidos multi-producto en filas independientes, permite agregar ventas por artículo (azúcar, cuajada, etc.) para informes de reposición.
-- Procesamiento de pedidos con pagos divididos: gestiona enunciados en los que un cliente paga parte en efectivo y parte a crédito, generando las filas correspondientes con el tipo adecuado.
-- Prototipado de asistentes de voz para comercio local: combinado con un sistema de reconocimiento de voz, extrae la transacción de una grabación en mezcla de código romanizada.
+- Digitalización de libros de cuentas de ultramarinos: el modelo recibe una transcripción de voz o una nota manuscrita transcrita como "Ramesh ko do kilo cheeni udhaar" y devuelve un array JSON con cliente, artículo, cantidad, unidad, importe y tipo de transacción, listo para insertarse en una base de datos o en una hoja de cálculo.
+- Aplicaciones móviles para tenderos: integrado en una app de facturación para pequeños comercios, el modelo permite al tendero dictar una venta o un pago y obtener el registro contable estructurado sin teclear campos manualmente.
+- Conciliación de créditos y pagos: al distinguir entre `udhaar` (crédito concedido) y `jama` (pago recibido), el modelo facilita el cálculo automático de saldos pendientes por cliente a partir de notas acumuladas.
+- Extracción de pedidos con varios artículos: cuando un cliente pide varios productos en una sola frase, el modelo divide la entrada en filas JSON separadas, lo que simplifica el inventariado y la facturación por línea.
+- Análisis de datos de comercio minorista: los registros JSON generados pueden agregarse para obtener estadísticas de productos más vendidos, volumen de crédito por cliente o distribución de tipos de transacción.
+- Integración en pipelines de automatización de back-office: la salida JSON estricta permite conectar el modelo a sistemas de contabilidad o ERP mediante parsers sin necesidad de post-procesado complejo.
+- Soporte multilingüe en atención al cliente: el modelo puede interpretar mensajes de clientes en hinglish o kannada romanizado para convertirlos en registros normalizados que alimenten sistemas de seguimiento de pedidos.
 
 ## Benchmarks y rendimiento
 
-Evaluación en el benchmark AutoScientist de Adaption Labs frente al modelo base sin entrenar:
+El autor reporta resultados del benchmark AutoScientist de Adaption Labs, comparando el modelo ajustado con el modelo base sin entrenar:
 
-| Modelo | AutoScientist Win Rate | Ganancia sobre la base |
+| Modelo | Tasa de victoria AutoScientist | Ganancia sobre el baseline |
 |---|---|---|
-| Qwen/Qwen3-4B-Base (base sin entrenar) | 19,0% | — |
-| KiranaKhata-4B (_88709c25) | 81,0% | +62,0 puntos porcentuales |
+| Qwen/Qwen3-4B-Base (baseline sin entrenar) | 19,0 % | — |
+| KiranaKhata-4B (`_88709c25`) | 81,0 % | +62,0 puntos porcentuales |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. La pérdida de evaluación final del entrenamiento fue de 1,343 tras 3 épocas y 69 pasos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; para un modelo denso de 4B en fp16 se sitúa habitualmente en torno a 8-9 GB, y en cuantizaciones de 4 bits alrededor de 2,5-3 GB, aunque estos valores no están confirmados por el autor.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada por el autor; por tamaño, un modelo de 4B suele caber en GPU de consumo con cuantización, pero no hay datos publicados.
-- Opciones de despliegue: no disponible (los pesos están en safetensors; no se documentan conversiones a GGUF ni integración con vLLM, Ollama o TGI).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en precisión completa (fp16/bf16): en torno a 8 GB para los 4.000 millones de parámetros, más overhead de activaciones y contexto.
+- En cuantización de 8 bits: aproximadamente 4-5 GB de VRAM; en 4 bits: aproximadamente 2,5-3 GB. Estas cifras son estimaciones basadas en el tamaño del modelo, no datos publicados por el autor.
+- GPU recomendadas para producción: NVIDIA A100, H100 o L40S para despliegues con concurrencia; RTX 4090 o RTX 3090 para inferencia de baja latencia en un único usuario.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más de VRAM en fp16, y en tarjetas de 4-6 GB si se cuantiza a 4 u 8 bits.
+- Opciones de despliegue: transformers (librería declarada), text-generation-inference (etiqueta `text-generation-inference`), endpoints compatibles; no se confirma soporte explícito de llama.cpp, Ollama o vLLM en la información disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| KiranaKhata-4B | 4B | no disponible | 81,0% win rate en AutoScientist | Apache 2.0 | Hugging Face (0 descargas, 0 likes) |
-| Qwen/Qwen3-4B-Base | 4B | no disponible | 19,0% win rate en AutoScientist | Apache 2.0 | Hugging Face (modelo base público) |
-| Alternativas de extracción JSON multilingüe | no disponible | no disponible | no disponible | no disponible | no disponible |
+| KiranaKhata-4B | 4B | No disponible | 81,0 % win rate AutoScientist frente a Qwen3-4B-Base | Apache 2.0 | Hugging Face (67 descargas) |
+| Qwen/Qwen3-4B-Base | 4B | No disponible en la información | 19,0 % win rate en el mismo benchmark | Apache 2.0 | Hugging Face |
+| Otros modelos de extracción JSON multilingüe para el dominio kirana | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La única comparación documentada es frente a su propio modelo base. No se dispone de datos de otros modelos comparables en la información proporcionada.
+La comparativa directa disponible se limita al modelo base Qwen3-4B-Base, sobre el que KiranaKhata-4B obtiene una ventaja de 62 puntos porcentuales en la tarea específica de extracción de registros. No se han identificado en la información proporcionada otros modelos comparables de la misma categoría (extracción estructurada multilingüe para comercio minorista indio).
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado en un dominio muy estrecho (contabilidad de tiendas kirana en mezcla de código romanizada); su rendimiento fuera de ese dominio no está documentado.
-- Riesgo de alucinación en campos ausentes: aunque el entrenamiento incluye valores null, no hay garantía de que el modelo no invente importes o nombres de cliente en entradas ambiguas.
-- Cobertura lingüística limitada a inglés, kannada y hindi; no se documenta soporte para otras lenguas ni para escritura kannada o devanagari no romanizada.
-- El conjunto de entrenamiento es pequeño (1.802 ejemplos), lo que puede limitar la generalización a vocabulario, productos o expresiones no vistas.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-4B-Base impone sus propias condiciones que deben verificarse.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de validación por parte de la comunidad ni de uso en producción.
-- No se documentan la longitud de contexto, los tipos de cuantización ni el pipeline de inferencia, lo que dificulta la planificación de despliegues.
-- Los resultados del benchmark AutoScientist son internos de Adaption Labs y no equivalen a benchmarks estándar de la industria.
+- El modelo está especializado en un dominio muy concreto (registros de ultramarinos kirana en kannada-hindi-inglés romanizado); su rendimiento fuera de ese dominio no está documentado y probablemente sea inferior al de un modelo generalista.
+- El ajuste fino sobre un dataset pequeño (1.802 ejemplos) puede provocar sobreajuste a los patrones del dataset y escasa generalización a vocabulario, nombres de productos o estructuras de frase no vistas durante el entrenamiento.
+- Riesgo de alucinación en campos numéricos e importes: el modelo podría inventar cantidades o precios cuando la entrada sea ambigua o incompleta, aunque el esquema contempla `null` para campos ausentes.
+- No se documentan evaluaciones de sesgo ni de robustez frente a entradas adversariales o malformadas.
+- La longitud de contexto no está especificada, por lo que no se puede garantizar el manejo de notas o transcripciones largas.
+- El modelo solo cubre tres idiomas (en, kn, hi) y en particular variantes romanizadas; no se ha evaluado en escritura kannada o devanagari nativa.
+- Aunque la licencia Apache 2.0 permite uso comercial, el modelo se distribuye como ajuste experimental de un challenge, con solo 67 descargas y sin validación externa conocida; para producción se recomienda evaluar exhaustivamente con datos propios.
+- No se confirma soporte de cuantizaciones GGUF ni de formatos de despliegue ligeros como Ollama, lo que puede limitar su uso en entornos locales sin GPU.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Thaneesh22/KiranaKhata-4B
-- Aplicación interactiva Ledger Extraction Studio: https://my-app-rbhgsf.adaptionlabs.app
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Base
+- Dataset: https://huggingface.co/datasets/Thaneesh22/Kirana-khata-multilingual-800
+- Aplicación interactiva (Ledger Extraction Studio): https://my-app-rbhgsf.adaptionlabs.app

@@ -2,115 +2,108 @@
 
 ## Resumen
 
-capyctl/gpt-oss-120b-MXFP4-FP8 es una cuantizacion derivada del modelo abierto gpt-oss-120b de OpenAI, publicada por el usuario capyctl bajo licencia Apache-2.0. No se trata de un modelo entrenado desde cero, sino de una conversion de pesos que conserva la arquitectura y el tokenizador del original y modifica unicamente el formato numerico de determinados tensores para reducir el ancho de banda de lectura durante la inferencia. El repositorio ocupa 64,3 GB y declara 59.498.263.872 parametros en safetensors.
+`capyctl/gpt-oss-120b-MXFP4-FP8` es una cuantización derivada del modelo `openai/gpt-oss-120b` de OpenAI, publicada por el usuario capyctl (el README interno hace referencia a shardiolabs). Se trata de una conversión reversible de los expertos MXFP4 originales a un layout Quark por experto, manteniendo escalas E8M0 y sesgos, y sustituyendo únicamente las 144 matrices de atención Q/K/V/O por FP8 E4M3 con una escala multiplicativa FP32 por canal de salida. No hay calibración ni fine-tuning: es una transformación puramente numérica de pesos.
 
-El cambio principal afecta a las 144 matrices de atencion Q/K/V/O, que pasan a FP8 E4M3 con una escala multiplicativa FP32 por canal de salida, mientras que los expertos MXFP4, las escalas E8M0 y los sesgos de experto se preservan en un layout Quark reversible por experto. El resto de componentes (cabeza de salida BF16, embeddings, routers, normas, sinks y otros sesgos) queda intacto. No hay calibracion ni fine-tuning: es una conversion puramente numerica.
+El objetivo es reducir el tráfico de lectura de pesos seleccionados por token en inferencia con vLLM, pasando de 5,003 GB/token a 4,049 GB/token (una reducción del 19,076 % según el autor). El modelo base es un transformer MoE de OpenAI con arquitectura GPT-OSS, y esta variante conserva arquitectura, tokenizador, cabeza de salida BF16, embeddings, routers, normas y demás sesgos sin cambios.
 
-La relevancia de esta ficha es doble. Por un lado, documenta una tecnica concreta de cuantizacion mixta (FP8 denso + MXFP4 en expertos) aplicada a un modelo MoE de gran tamano. Por otro lado, el autor publica mediciones de rendimiento y calidad comparadas con el checkpoint original de OpenAI, lo que permite evaluar el coste real de la conversion en terminos de velocidad y de degradacion en tareas de recuperacion.
+Es relevante porque demuestra una receta de cuantización mixta (MXFP4 en expertos + FP8 en atención) que mantiene calidad prácticamente idéntica al checkpoint original en las pruebas publicadas (GSM8K, HumanEval, tool calling) mientras mejora el rendimiento de decodificación en vLLM 0.32, especialmente en contextos largos (hasta 110k tokens).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (gpt_oss), segun modelo base openai/gpt-oss-120b |
-| Parametros totales | 59.498.263.872 (safetensors) |
-| Parametros activos | no disponible en la informacion proporcionada |
-| Longitud de contexto | 131.072 tokens (receta de despliegue probada) |
-| Tipos de cuantizacion | MXFP4 en expertos (E8M0 scales), FP8 E4M3 en matrices de atencion Q/K/V/O, BF16 en cabeza, embeddings, routers y normas |
+| Arquitectura | Transformer MoE (base GPT-OSS de OpenAI) |
+| Parametros totales | 59.498.263.872 (según metadatos del Hub; el nombre comercial indica 120B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 131.072 tokens (configuración de servicio probada) |
+| Tipos de cuantizacion | MXFP4 en expertos (con escalas E8M0), FP8 E4M3 en matrices de atención Q/K/V/O, BF16 en cabeza de salida y embeddings |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (layout Quark por experto), libreria vLLM |
+| Formato de pesos | safetensors (28.263 tensores de salida, 64.294.452.864 bytes de payload) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es gpt-oss-120b de OpenAI, un transformer con mezcla de expertos (MoE) cuyos expertos ya venian cuantizados en MXFP4 en el checkpoint original. Esta derivacion no reentrena ni ajusta el modelo: mantiene la arquitectura, el tokenizador y el template Harmony originales. La intervencion consiste en reempaquetar los expertos MXFP4 en un layout Quark reversible por experto (preservando pesos, escalas E8M0 y sesgos) y en convertir las 144 matrices de atencion Q/K/V/O a FP8 E4M3 con una escala FP32 por canal de salida.
+El modelo hereda la arquitectura GPT-OSS de OpenAI: un transformer con mezcla de expertos (MoE) en el que los expertos se almacenan en formato MXFP4 con escalas E8M0 y sesgos por experto. La conversión realizada por capyctl preserva esos expertos en un layout Quark reversible por experto, y solo modifica las 144 matrices densas de atención (Q, K, V y O) a FP8 E4M3, aplicando una escala FP32 por canal de salida calculada como `max(abs(weight))/448`, con clamping a [-448, 448] antes del cast a E4M3. No se ha realizado calibración, fine-tuning ni modificación de la cabeza de salida BF16, embeddings, routers, normas, sinks ni otros sesgos.
 
-El procedimiento de cuantizacion de atencion es determinista: la escala se calcula como `max(abs(weight))/448`, se clampea a un valor positivo FP32 minimo, los pesos se dividen por la escala, se clampean a [-448, 448] y se castean a E4M3. El autor reporta una auditoria exhaustiva en CPU sobre 687 tensores de origen y 28.263 tensores de salida: los 216 tensores de experto (peso, escala y sesgo empaquetados) se reconstruyen de forma byte-identica, los tensores retenidos quedan sin cambios y los bytes y escalas de atencion cumplen la regla de conversion. El payload total de tensores es de 64.294.452.864 bytes.
-
-La innovacion tecnica declarada es la reduccion del ancho de banda de lectura de pesos seleccionados por token, que pasa de 5.003 a 4.049 GB/token (de 5.002.907.904 a 4.048.545.024 bytes/token), un 19,076% menos. Esta cifra es una estimacion derivada de formas, no una medida de ancho de banda real ni una prediccion de velocidad. No se documenta uso de RLHF, DPO ni datos de entrenamiento adicionales, porque no los hay: es una conversion de pesos.
+El autor reporta una auditoría exhaustiva en CPU sobre 687 tensores de origen y 28.263 tensores de salida: los 216 tensores empaquetados de expertos (peso/escala/sesgo) se reconstruyen byte a byte, los tensores retenidos quedan inalterados y los bytes y escalas de atención coinciden con la regla de conversión. No hay información sobre el entrenamiento original del modelo base (número de tokens, composición del dataset, RLHF/DPO) en la documentación proporcionada.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno, heredadas del modelo base gpt-oss-120b.
-- Razonamiento con niveles de esfuerzo configurables (el autor menciona "low reasoning effort" en sus pruebas de generacion greedy).
-- Tool calling y function calling, mediante los parsers de herramientas de OpenAI GPT-OSS y el template Harmony.
-- Razonamiento multi-paso y uso como agente, sujeto a las capacidades del modelo base.
-- Generacion de codigo, evaluada con HumanEval en la model card.
-- Razonamiento matematico, evaluado con GSM8K en la model card.
-- Recuperacion y copia literal sobre documentos largos, evaluada con pruebas especificas a 111k tokens.
-- Capacidades multilingues: no disponibles en la informacion proporcionada (los tags de Hugging Face no listan idiomas).
-- Vision y audio: no disponibles en la informacion proporcionada.
+- Generación de texto conversacional y de código, con soporte de razonamiento (el README menciona el uso de la plantilla Harmony original y el modo de razonamiento de GPT-OSS).
+- Tool calling / function calling: las pruebas del autor reportan 30/30 en tareas de herramientas.
+- Razonamiento matemático: GSM8K con 239/250 en el checkpoint cuantizado.
+- Generación de código: HumanEval con 157/164.
+- Capacidad de recuperación y copia en contextos largos: pruebas a 111k tokens con 47/48 observaciones y 143/144 códigos (frente a 48/48 y 144/144 del original).
+- Multilingüe: no disponible (los idiomas no están declarados en los metadatos).
+- Modo de razonamiento de bajo esfuerzo (low reasoning effort) usado en las evaluaciones greedy.
 
 ## Casos de uso
 
-- Servicio de inferencia de alto rendimiento en vLLM: el modelo esta empaquetado para vLLM 0.32.0 con lineales densos Quark FP8 y expertos Marlin MXFP4, lo que permite desplegarlo con la receta probada por el autor (contexto 131.072, ocho secuencias, pool KV FP8 E4M3 de 8 GiB). Es adecuado cuando se busca reducir lecturas de pesos por token en un MoE grande sin cambiar el modelo base.
-- Atencion al cliente multi-turno con contexto largo: la ventana de 131.072 tokens permite mantener historiales extensos y documentos de referencia en la misma sesion, con decodificacion sostenida de unos 31,7 tokens/s a 110k tokens de contexto en la configuracion medida.
-- Generacion de codigo en pipelines: la evaluacion HumanEval (157/164 en ambos checkpoints) y el soporte de tool calling permiten integrarlo en flujos de asistencia a programacion y automatizacion de tareas de desarrollo.
-- Razonamiento matematico asistido: la puntuacion GSM8K (239/250) respalda su uso en resolucion de problemas aritmeticos y de varios pasos, siempre con verificacion posterior.
-- Recuperacion sobre documentos largos: las pruebas de retrieval a 111k tokens muestran 47/48 observaciones y 143/144 codigos correctos, con una regresion conocida en una de seis peticiones de una linea a 111k. Util para resumen y extraccion sobre corpus extensos, asumiendo esa limitacion.
-- Agentes con herramientas: el uso de los parsers de herramientas de OpenAI y del template Harmony facilita la integracion en orquestadores de agentes que ya soporten gpt-oss.
-- Despliegue en entornos con memoria unificada limitada: la receta con `expandable_segments:True` y carga lazy de safetensors alcanzo readiness en 480,64 segundos con un minimo de MemAvailable de 39.686.987.776 bytes, frente a 529,67 segundos y 25.940.623.360 bytes del checkpoint original en la misma configuracion.
+- Servicio de chat conversacional de largo contexto: el modelo soporta 131.072 tokens de ventana en vLLM, lo que permite gestionar conversaciones multi-turno con historial extenso y documentos adjuntos sin truncar.
+- Generación de código asistida en producción: con HumanEval 157/164 y soporte de tool calling, puede integrarse en pipelines de CI/CD para revisión, generación de tests o autocompletado con llamadas a herramientas.
+- Agentes multi-paso con function calling: las pruebas de herramientas (30/30) indican fiabilidad en la selección y ejecución de llamadas, adecuado para orquestación de agentes.
+- Razonamiento matemático y resolución de problemas: GSM8K 239/250 permite usar el modelo en tareas de cálculo estructurado y verificación de resultados.
+- Recuperación y copia sobre documentos largos (hasta 111k tokens): útil en tareas de extracción literal, resumen con citas o reescritura de pasajes extensos.
+- Despliegue en infraestructura con vLLM y FP8 KV cache: la receta probada (8 GiB de pool KV FP8 E4M3, 8 secuencias concurrentes) encaja en entornos de serving con GPUs de gran memoria.
+- Evaluación comparativa de cuantizaciones: sirve como referencia para estudiar el impacto de MXFP4+FP8 frente al checkpoint original en calidad y throughput.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido por el autor (tokens/s; c1 es decodificacion tras el primer token, c2/c4/c8 son agregados; las columnas largas son decodificacion de un solo flujo tras el primer token):
+Calidad (comparativa entre el checkpoint cuantizado "Keystone" y el original de OpenAI, ambos en vLLM 0.32, greedy, low reasoning effort, 8 peticiones concurrentes, tope de 32.768 tokens de salida):
 
-| Configuracion | c1 corto | c2 | c4 | c8 | 8k | 32k | 64k | 110k |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| CapyCTL, vLLM 0.32 | 45,345 | 66,911 | 88,191 | 112,054 | 43,848 | 40,259 | 35,882 | 31,735 |
-| OpenAI, vLLM 0.32 | 34,796 | 57,685 | 79,736 | 104,849 | 33,874 | 31,721 | 29,242 | 26,123 |
-| OpenAI publicado, vLLM 0.30 | 34,591 | 58,534 | 80,504 | 105,733 | 33,153 | 29,393 | 25,493 | 21,472 |
-
-Las filas de vLLM 0.32 usan expandable segments, carga lazy, contexto 131.072, ocho secuencias, pool KV FP8 E4M3 de 8 GiB, expertos Marlin, sin drafter, sin prefix caching y LMCache desactivado. Las ganancias declaradas son 30,3% en c1 corto, 6,9% en agregado c8 y 21,5% en decodificacion a 110k. El barrido de 28 celdas de longitud y concurrencia esta en `bench/final-matrix.json`; todas las celdas agregadas emparejadas del candidato son superiores, entre un 5,3% y un 29,6%. Son observaciones finitas, no cotas de incertidumbre.
-
-Calidad comparada (ambos checkpoints, misma configuracion):
-
-| Prueba | CapyCTL | OpenAI |
-|---|---:|---:|
+| Tarea | Keystone (cuantizado) | OpenAI (original) |
+|---|---|---|
 | GSM8K | 239/250 | 239/250 |
 | Tools | 30/30 | 30/30 |
 | HumanEval | 157/164 | 157/164 |
-| Retrieval (observaciones) | 47/48 | 48/48 |
-| Retrieval (codigos) | 143/144 | 144/144 |
+| Recuperación 111k (observaciones) | 47/48 | 48/48 |
 | Copia estricta | 100/100 | 100/100 |
 
-La receta publicada de vLLM 0.30 solo dispone de un cribado de calidad 50/30/50: GSM8K 48/50, tools 30/30 y HumanEval 49/50. El autor advierte que esa fila es una comparacion de configuracion de servicio, no un experimento aislado de version de motor, y que su TTFT en documentos largos incluye aciertos de cache y no debe compararse con prefill sin cache en 0.32.
+Rendimiento (tokens/s, mediana de tres rondas tras warm-up, tope de 512 tokens de finalización):
+
+| Configuración | Short c1 decode | c2 agregado | c4 agregado | c8 agregado | Decode 8k / 32k / 64k / 110k |
+|---|---:|---:|---:|---:|---|
+| Keystone · vLLM 0.32 | 45,345 | 66,911 | 88,191 | 112,054 | 43,848 / 40,259 / 35,882 / 31,735 |
+| OpenAI · vLLM 0.32 | 34,796 | 57,685 | 79,736 | 104,849 | 33,874 / 31,721 / 29,242 / 26,123 |
+| Publicado OpenAI · vLLM 0.30 | 34,591 | 58,534 | 80,504 | 105,733 | 33,153 / 29,393 / 25,493 / 21,472 |
+
+Ganancias reportadas del candidato: 30,3 % en short c1 decode, 6,9 % en c8 agregado y 21,5 % en decode a 110k. El barrido de 28 celdas longitud/concurrencia está en `bench/final-matrix.json`; todas las celdas agregadas emparejadas del candidato son superiores, entre un 5,3 % y un 29,6 %. El autor advierte que son observaciones finitas, no cotas de incertidumbre ni una promesa universal de velocidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el autor no publica una cifra de VRAM dedicada; reporta un minimo de memoria disponible del sistema de 39.686.987.776 bytes durante la ejecucion completa con el checkpoint candidato y un minimo de 41.606.955.008 bytes hasta alcanzar readiness. El repo en disco ocupa 64,3 GB.
-- GPU recomendadas: no disponibles en la informacion proporcionada. La receta usa expertos Marlin MXFP4 y lineales Quark FP8, lo que requiere soporte de estas rutas en vLLM 0.32.0.
-- Cabe en consumer GPU: no disponible. El autor no documenta ejecucion en GPUs de consumo; su receta usa memoria unificada y expandable segments.
-- Opciones de despliegue: vLLM 0.32.0 con lineales densos Quark FP8 y expertos Marlin MXFP4; requiere `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`, carga lazy de safetensors y registro del motor con `--approve-env PYTORCH_CUDA_ALLOC_CONF`. No se documentan otras rutas (llama.cpp, Ollama, TGI).
-- Latencia y throughput: decodificacion de 45,345 tokens/s en c1 corto y 31,735 tokens/s a 110k tokens de contexto en la configuracion medida. Readiness de 480,64 segundos con carga lazy y expandable segments. La carga eager por fichero y la lazy por defecto fallaron durante la lectura de shards antes de la asignacion de KV, chocando con el guard de 3 GiB de memoria disponible; las minimas retenidas fueron 2.867.150.848 y 1.277.296.640 bytes.
+- Tamaño del repositorio: 64,3 GB en disco; payload de tensores: 64.294.452.864 bytes.
+- Memoria disponible observada durante la carga: entre 49 y 51 GB en las 37 lecturas de shard, con un mínimo de 41.606.955.008 bytes hasta estar listo.
+- Receta probada: vLLM 0.32.0 con Quark FP8 en lineales densos, expertos Marlin MXFP4, `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`, carga lazy de safetensors, 131.072 de contexto, 8 secuencias, pool KV FP8 E4M3 de 8 GiB, sin prefix caching, sin drafter y LMCache desactivado.
+- Es obligatorio registrar `--approve-env PYTORCH_CUDA_ALLOC_CONF` en el motor; no eliminar la variable aunque el checkpoint quepa en disco.
+- Tiempo de readiness: 480,64 s para Keystone frente a 529,67 s para el OpenAI emparejado; MemAvailable mínimo de toda la ejecución: 39.686.987.776 bytes frente a 25.940.623.360 bytes.
+- GPU recomendadas: no disponible de forma explícita; por el tamaño (64 GB de pesos) se requiere hardware de gama alta tipo A100/H100 o superior, pero el README no lista modelos concretos.
+- Cabe en GPU de consumo: no disponible (el tamaño de pesos lo hace inviable en GPUs consumer típicas de 24 GB).
+- Opciones de despliegue: vLLM 0.32.0 (receta probada). No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ver tabla de benchmarks (45,3 tokens/s en decode c1 corto; 31,7 tokens/s a 110k en decodificación de un solo flujo).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Calidad (GSM8K/HumanEval/Tools) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| capyctl/gpt-oss-120b-MXFP4-FP8 | 59.498.263.872 | 131.072 (receta probada) | MXFP4 expertos + FP8 atencion, safetensors | Apache-2.0 | Conversion de pesos; +30,3% c1 corto y +21,5% a 110k frente al original en la misma configuracion |
-| openai/gpt-oss-120b | no disponible | no disponible | MXFP4 expertos, safetensors | Apache-2.0 | Modelo base; referencia de calidad y velocidad en las tablas del autor |
-| Alternativas de mismo tamano o tarea | no disponible | no disponible | no disponible | no disponible | No se proporcionan datos de otros modelos comparables en la informacion disponible |
+| capyctl/gpt-oss-120b-MXFP4-FP8 | 59,5B (metadatos; nombre 120B) | 131.072 | 239/250 · 157/164 · 30/30 | Apache-2.0 | Hugging Face (74 descargas) |
+| openai/gpt-oss-120b (original) | ~120B (nombre comercial) | 131.072 (config. probada) | 239/250 · 157/164 · 30/30 | Apache-2.0 | Hugging Face |
+| Publicado OpenAI · vLLM 0.30 | ~120B | 131.072 | screen 50/30/50: 48/50 · 49/50 · 30/30 | Apache-2.0 | Hugging Face |
+
+La diferencia clave frente al original es el rendimiento de decode (30,3 % en c1 corto, 21,5 % a 110k) con calidad equivalente en GSM8K, HumanEval y tools, a costa de una regresión menor en recuperación a 111k (47/48 frente a 48/48). No se dispone de comparativas con otros modelos de la misma categoría (por ejemplo, otros MoE de ~100B) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Regresion de recuperacion conocida: 47/48 observaciones y 143/144 codigos frente a 48/48 y 144/144 del original. El fallo se concentra en una de seis peticiones de una linea a 111k tokens (5/6, 17/18 codigos); ambos checkpoints pasan las seis pruebas de documento original a 111k y las 100/100 de copia estricta.
-- Las cifras de mejora de velocidad son observaciones finitas en un hardware y configuracion concretos, no cotas de incertidumbre ni una prediccion universal de rendimiento.
-- La reduccion de lectura de pesos (19,076%) es una estimacion derivada de formas que excluye trafico de KV y activaciones, padding, reutilizacion y cache; no es ancho de banda medido.
-- La receta de vLLM 0.30 publicada por OpenAI tiene prefix caching activado y KV automatico no confirmado como FP8, por lo que su comparacion con 0.32 no aisla la version del motor.
-- La ejecucion desde ruta local paso, pero el aprovisionamiento desde el Hub en la revision `628e2ca15177aaea61dfe8cb4fbe1be9737129dc` no se ha ejercitado.
-- La carga por defecto y la eager por fichero fallan por fragmentacion del allocator de CUDA; es necesario mantener expandable segments y carga lazy, y no eliminar la variable de entorno solo porque el checkpoint quepa en disco.
-- Sesgos conocidos: no disponibles en la informacion proporcionada; se heredan los del modelo base gpt-oss-120b.
-- Riesgo de alucinacion: no cuantificado en la informacion proporcionada; aplican las advertencias generales de los modelos de lenguaje.
-- Idiomas soportados: no disponibles; los tags de Hugging Face no listan idiomas, por lo que no se puede confirmar cobertura multilingue mas alla de la del modelo base.
-- Licencia Apache-2.0: permite uso comercial, pero el derivado conserva las obligaciones de atribucion y aviso de la licencia original.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 2026-11-22; no hay validacion independiente de las mediciones del autor.
+- Regresión de recuperación: en una de las seis peticiones de una línea a 111k, el cuantizado obtiene 5/6 (17/18 códigos) frente a 6/6 del original; ambos pasan los seis documentos originales a 111k y los 100/100 casos de copia estricta.
+- Los resultados de velocidad son observaciones finitas de un entorno concreto (vLLM 0.32, configuración fija) y no deben interpretarse como predicciones universales.
+- La carga puede fallar por fragmentación del allocator CUDA: con lazy loading por defecto y eager-per-file se alcanzó el límite de 3 GiB de memoria disponible durante la lectura de shards; es necesario `expandable_segments:True` más carga lazy.
+- La ejecución desde ruta local está probada, pero el aprovisionamiento desde el Hub en la revisión `628e2ca15177aaea61dfe8cb4fbe1be9737129dc` no se ha ejercitado.
+- No hay datos sobre sesgos, idiomas soportados ni comportamiento fuera de las tareas evaluadas.
+- El modelo base es de OpenAI y la licencia Apache-2.0 se hereda; no se indican restricciones adicionales para uso comercial, pero conviene verificar los términos del modelo base.
+- Los benchmarks de calidad se realizaron con razonamiento de bajo esfuerzo y generación greedy; otros modos pueden comportarse de forma distinta.
+- El nombre comercial "120b" no coincide con los 59,5B de parámetros reportados en los metadatos del Hub; no se aclara en la documentación la causa de la discrepancia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/capyctl/gpt-oss-120b-MXFP4-FP8
-- Modelo base: https://huggingface.co/openai/gpt-oss-120b
-- Revision del modelo base citada: `b5c939de8f754692c1647ca79fbf85e8c1e70f8a`
-- Revision de pesos citada: `628e2ca15177aaea61dfe8cb4fbe1be9737129dc`
-- Matriz de benchmarks del autor: `bench/final-matrix.json` (referenciada en la model card, no enlazada)
-- Papers, blogs, repos y demos adicionales: no disponibles en la informacion proporcionada.
+- [Hugging Face: capyctl/gpt-oss-120b-MXFP4-FP8](https://huggingface.co/capyctl/gpt-oss-120b-MXFP4-FP8)
+- [Modelo base: openai/gpt-oss-120b](https://huggingface.co/openai/gpt-oss-120b)
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.

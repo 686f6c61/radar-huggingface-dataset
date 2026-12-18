@@ -2,83 +2,91 @@
 
 ## Resumen
 
-`mradermacher/dust-research-v1-4b-GGUF` es un repositorio de cuantizaciones estáticas en formato GGUF del modelo base `Sandflow/dust-research-v1-4b`. Lo publica el usuario mradermacher, conocido en el ecosistema de Hugging Face por generar y distribuir cuantizaciones GGUF de modelos open source para su uso con llama.cpp y derivados. El repositorio no contiene el modelo original, sino conversiones de sus pesos a distintos niveles de precisión.
+dust-research-v1-4b es un modelo de la serie Sand3D, orientado a la generación de código CAD y a la conversión de texto e imagen a geometría 3D, desarrollado por Sandflow. Esta ficha cubre la versión cuantizada en GGUF publicada por mradermacher, que facilita su despliegue en entornos con recursos limitados mediante llama.cpp y herramientas compatibles.
 
-El interés de esta ficha radica en que permite ejecutar el modelo `dust-research-v1-4b` en hardware de consumo mediante cuantización, algo relevante para desarrolladores que quieren probar modelos de investigación de tamaño medio (la nomenclatura "4b" sugiere unos 4.000 millones de parámetros) sin infraestructura de GPU de datacenter. La información pública disponible es muy limitada: el repositorio no incluye model card detallada, licencia, idiomas ni datos de entrenamiento.
+El modelo base cuenta con aproximadamente 4.841 millones de parámetros (etiquetado como 4B) y está etiquetado en el Hub con los pipelines text-to-3d e image-to-3d. Su relevancia radica en combinar generación de código (incluido código CAD) con tareas de modelado 3D, un nicho poco cubierto por los modelos generalistas, y en ofrecer cuantizaciones estáticas desde Q2_K hasta f16 junto con suplementos multimodales mmproj.
 
-No se dispone de información sobre la arquitectura, el entrenamiento ni las capacidades del modelo base más allá de lo que indica su nombre y del listado de cuantizaciones generadas.
+La licencia es CC-BY-NC-4.0, lo que restringe el uso comercial. La información pública disponible sobre arquitectura interna, datos de entrenamiento y benchmarks es escasa, por lo que varios apartados de esta ficha se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (la nomenclatura del nombre sugiere ~4B, sin verificar) |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (modelo transformer, libreria transformers) |
+| Parametros totales | 4.841.450.496 (~4,84B) |
+| Parametros activos | no disponible (no consta como MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estáticas generadas con quantize_version 2, convert_type hf) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; mmproj Q8_0 y f16 |
+| Idiomas soportados | ingles (en) |
+| Licencia | cc-by-nc-4.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas); modelo base en formato transformers |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo base `Sandflow/dust-research-v1-4b` en los datos disponibles. El repositorio únicamente documenta el proceso de cuantización: conversión desde pesos en formato Hugging Face (`convert_type: hf`) con `quantize_version: 2` y tensores de salida cuantizados (`output_tensor_quantised: 1`). No hay datos sobre número de tokens de entrenamiento, composición del dataset, técnicas de alineación (RLHF, DPO) ni innovaciones técnicas.
+No se ha publicado informacion detallada sobre la arquitectura interna del modelo base (Sandflow/dust-research-v1-4b) en la informacion disponible. Los metadatos indican que es un modelo de tipo transformer compatible con la libreria transformers y que dispone de componentes multimodales (suplementos mmproj en las cuantizaciones GGUF), lo que sugiere capacidad de procesamiento de imagen ademas de texto.
 
-El único dato técnico verificable es el conjunto de cuantizaciones generadas, que cubre desde precisión completa en punto flotante de 16 bits (x-f16) hasta cuantizaciones de 2 bits (Q2_K) e IQ4_XS, pasando por los niveles K-quant estándar de llama.cpp. El tamaño total del repositorio es de 1,0 GB, lo que es coherente con un modelo de pocos miles de millones de parámetros distribuido en múltiples archivos GGUF.
+Tampoco se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Las etiquetas del modelo (image-to-3d, text-to-3d, 3d, code-generation, cad, sand3d) indican que el entrenamiento se ha orientado a tareas de generacion de codigo CAD y representaciones 3D, pero no se especifican detalles tecnicos del proceso.
 
 ## Capacidades
 
-No se dispone de información publicada sobre las capacidades del modelo base. No es posible confirmar ni descartar:
-
-- Generación de texto, razonamiento, código o matemáticas.
-- Soporte de tool calling o function calling.
-- Soporte de agentes o razonamiento multi-paso.
-- Capacidades multilingües.
-- Capacidades multimodales (visión, audio) o modos especiales de razonamiento.
-
-La única capacidad verificable es la de ejecución mediante el formato GGUF en motores compatibles con llama.cpp.
+- Generacion de codigo, con enfasis en codigo CAD y representaciones 3D (etiqueta code-generation y cad).
+- Generacion de geometria 3D a partir de texto (text-to-3d).
+- Generacion de geometria 3D a partir de imagen (image-to-3d), mediante los suplementos mmproj multimodales.
+- Conversacion multi-turno (etiqueta conversational en el Hub).
+- Compatibilidad con endpoints de inferencia (etiqueta endpoints_compatible).
+- Capacidad multimodal (texto e imagen) segun los ficheros mmproj incluidos.
+- Soporte de tool calling y function calling: no disponible.
+- Capacidades de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo ingles segun los metadatos.
 
 ## Casos de uso
 
-Dado que no hay información sobre las capacidades del modelo base, los casos de uso se limitan a escenarios genéricos de despliegue de modelos GGUF:
-
-- Inferencia local en CPU: las cuantizaciones Q4_K_M y Q3_K_M permiten ejecutar el modelo en equipos sin GPU dedicada mediante llama.cpp, útil para prototipado y pruebas de concepto.
-- Experimentación en GPU de consumo: las versiones Q5_K_M y Q6_K ofrecen un equilibrio entre calidad y uso de VRAM para tarjetas de gama media.
-- Integración en aplicaciones de escritorio: el formato GGUF es compatible con Ollama y llama.cpp, lo que facilita empaquetar el modelo en herramientas locales.
-- Evaluación comparativa de cuantizaciones: el repositorio incluye 12 niveles de cuantización, lo que permite medir el impacto de la precisión en la calidad de salida para este modelo concreto.
-- Servidores de bajo coste: las versiones de 2 y 3 bits reducen el requisito de memoria para despliegues con restricciones de recursos, a costa de degradación de calidad.
-- Investigación reproducible: al ser cuantizaciones estáticas generadas con un procedimiento documentado, sirven como referencia para comparar pipelines de cuantización.
-
-No es posible detallar casos de uso específicos por dominio (atención al cliente, generación de código, etc.) sin información sobre las capacidades del modelo.
+- Generacion de codigo CAD para diseno mecanico: el modelo puede producir scripts o codigo parametrizado a partir de descripciones en lenguaje natural, adecuado para prototipado rapido de piezas en entornos de diseno asistido.
+- Conversion de bocetos o imagenes a modelos 3D: gracias a las capacidades image-to-3d y a los suplementos mmproj, puede transformar imagenes de referencia en geometria 3D utilizable en pipelines de visualizacion o impresion 3D.
+- Prototipado de activos 3D en videojuegos y realidad aumentada: generacion rapida de mallas o representaciones 3D a partir de texto para iterar sobre conceptos antes de pasar a modelado manual.
+- Automatizacion de tareas de diseno parametrico: integracion en scripts que generen variaciones de piezas CAD a partir de plantillas y parametros descritos en texto.
+- Asistente conversacional especializado en diseno 3D: el modelo mantiene conversaciones multi-turno (etiqueta conversational) para refinar descripciones y ajustar el resultado generado.
+- Despliegue en entornos con recursos limitados: las cuantizaciones GGUF desde Q2_K (2,3 GB) hasta Q8_0 (5,3 GB) permiten ejecutar el modelo en estaciones de trabajo sin GPU de gran memoria, usando llama.cpp.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma verificable. El repositorio ocupa 1,0 GB en total entre todas las cuantizaciones, por lo que cada archivo individual es sustancialmente menor; sin embargo, no se debe inferir el tamaño del modelo a partir del recuento de parámetros sin verificar.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: previsiblemente sí para las cuantizaciones de menor precisión, dado el tamaño del repositorio, pero sin datos confirmados.
-- Opciones de despliegue: llama.cpp, Ollama y cualquier motor compatible con GGUF (por ejemplo, llama-cpp-python). No se ha confirmado compatibilidad con vLLM o TGI para este formato.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia segun cuantizacion (tamano del fichero GGUF, sin contar overhead de contexto): Q2_K ~2,3 GB; Q3_K_S ~2,4 GB; Q3_K_M ~2,7 GB; Q3_K_L ~2,9 GB; IQ4_XS ~3,0 GB; Q4_K_S ~3,0 GB; Q4_K_M ~3,2 GB; Q5_K_S ~3,5 GB; Q5_K_M ~3,6 GB; Q6_K ~4,1 GB; Q8_0 ~5,3 GB; f16 ~9,8 GB.
+- Suplementos multimodales mmproj adicionales: 0,5 GB (Q8_0) y 0,8 GB (f16).
+- Cabe en GPU de consumo: si, con cuantizaciones Q4_K_M o inferiores en tarjetas de 6-8 GB de VRAM (por ejemplo, RTX 3060, RTX 4060), y con Q8_0 o f16 en tarjetas de 12-16 GB (RTX 4070, RTX 4080).
+- GPU recomendadas para produccion: no disponible; el modelo es lo suficientemente pequeno para ejecutarse en GPUs de gama media como RTX 4090 o A10 sin problemas de memoria.
+- Opciones de despliegue: llama.cpp (formato GGUF nativo), Ollama, y cualquier runtime compatible con GGUF; el modelo base es compatible con transformers y con endpoints de inferencia (etiqueta endpoints_compatible).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de información sobre el modelo base ni sobre alternativas comparables de la misma categoría.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. La comparativa se limita a aspectos estructurales conocidos.
+
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| dust-research-v1-4b (GGUF) | ~4,84B | no disponible | text/image-to-3D, codigo CAD | cc-by-nc-4.0 | Hugging Face (GGUF) |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La licencia del modelo base no está disponible, por lo que no se puede confirmar si se permite uso comercial. Es imprescindible consultar el repositorio original `Sandflow/dust-research-v1-4b` antes de cualquier uso en producción.
-- No hay model card del modelo base en la información proporcionada: se desconocen sesgos, riesgos de alucinación, limitaciones de contexto e idioma.
-- Las cuantizaciones de baja precisión (Q2_K, Q3_K_S) degradan la calidad de salida de forma notable en la mayoría de modelos; no se han publicado evaluaciones específicas para este caso.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
-- El recuento de parámetros del nombre ("4b") no está verificado y no debe usarse para inferir requisitos de memoria.
-- Al tratarse de cuantizaciones estáticas generadas por un tercero, pueden existir diferencias de comportamiento respecto a los pesos originales en formato Hugging Face.
+- Licencia CC-BY-NC-4.0: prohibido el uso comercial sin autorizacion expresa; esto limita su integracion en productos o servicios de pago.
+- Idiomas: solo ingles segun los metadatos; el rendimiento en castellano no esta documentado y probablemente sea inferior.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; como modelo generativo de codigo y 3D, puede producir geometria o scripts invalidos que requieran validacion.
+- Longitud de contexto: no disponible, lo que impide evaluar su idoneidad para tareas con documentos o conversaciones largas.
+- Arquitectura y datos de entrenamiento no documentados: dificulta evaluar sesgos y comportamiento en dominios fuera del CAD y el 3D.
+- Las cuantizaciones de baja precision (Q2_K, Q3_K) pueden degradar la calidad; el propio autor recomienda Q4_K_S o Q4_K_M como equilibrio rapido y de calidad.
+- No se han publicado resultados de benchmarks que permitan verificar el rendimiento frente a alternativas.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/dust-research-v1-4b-GGUF
 - Modelo base: https://huggingface.co/Sandflow/dust-research-v1-4b
-- Resultado de búsqueda web no relacionado con el modelo (perfil de LinkedIn de Darin Thiessen): https://ca.linkedin.com/in/darin-thiessen-73612836
+- Pagina de descargas del autor: https://hf.tst.eu/model#dust-research-v1-4b-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Peticiones de modelos del autor: https://huggingface.co/mradermacher/model_requests
+- Empresa del autor: https://www.nethype.de/

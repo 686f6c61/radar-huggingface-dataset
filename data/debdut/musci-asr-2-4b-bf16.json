@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "debdut/musci-asr-2.4b-bf16",
+  "slug": "debdut-musci-asr-2-4b-bf16",
+  "author": "debdut",
+  "url": "https://huggingface.co/debdut/musci-asr-2.4b-bf16",
+  "created_at": "2026-12-18T09:56:38.000Z",
+  "updated_at": "2026-12-18T09:58:09.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "mlx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "musci",
+    "automatic-speech-recognition",
+    "custom_code",
+    "en",
+    "base_model:Musci-research/Musci-ASR-2.4B",
+    "base_model:finetune:Musci-research/Musci-ASR-2.4B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2418833792,
+  "parameters_human": "2.42B",
+  "storage_bytes": 4849299748,
+  "storage_human": "4.8 GB",
+  "context_length": null,
+  "base_model": "Musci-research/Musci-ASR-2.4B",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

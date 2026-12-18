@@ -2,96 +2,85 @@
 
 ## Resumen
 
-OpenPhysSymbol es una colección de dos adaptadores LoRA de 7B (etapa SFT y etapa GRPO) construida sobre el modelo base Qwen2.5-VL-7B-Instruct. Lo desarrolla el usuario 0xrushi como parte de un esfuerzo de reproducibilidad en torno al paper 2508.17380 (VIPER-R1), centrado en regresión simbólica de ecuaciones físicas a partir de gráficas y observaciones numéricas. El modelo resuelve el problema de extraer la ecuación subyacente que genera una serie de datos experimentales presentados como imagen y tabla de medidas.
+OpenPhysSymbol es un adaptador LoRA publicado por el usuario 0xrushi sobre el modelo base Qwen/Qwen2.5-VL-7B-Instruct, orientado a regresion simbolica de ecuaciones fisicas a partir de graficas y observaciones numericas. El repositorio contiene dos adaptadores entrenados en fases distintas (SFT y GRPO) bajo el nombre interno VIPER-R1, junto con scripts de verificacion y evaluacion reproducibles. El modelo resuelve el problema de inferir expresiones simbolicas (ecuaciones) desde datos visuales y medidas numericas, una tarea habitual en descubrimiento cientifico asistido por IA.
 
-Cada adaptador se distribuye en su propio subdirectorio (`sft` y `grpo`) dentro del mismo repositorio, con pesos, configuración, salidas de evaluación y verificador independientes. El adaptador SFT se seleccionó por validación en el paso 750 (tres épocas), mientras que el adaptador GRPO completó los 24 pasos configurados partiendo de la inicialización SFT. Ambos se entrenaron sobre el dataset OpenPhysSymbol, cuyo repositorio público en el Hub fue retirado por el autor, por lo que la evaluación fresca requiere una copia local del dataset exportado.
-
-La relevancia actual es doble: por un lado, demuestra un pipeline completo y verificable de ajuste fino con LoRA y GRPO sobre un VLM de 7B para una tarea científica concreta; por otro, publica resultados negativos y honestos (GRPO no superó a SFT en validación), algo poco habitual y valioso para quien evalúe recetas de RL sobre modelos visuales.
+El adaptador se entrena sobre el dataset OpenPhysSymbol, que contiene 5.000 sistemas simulados con imagenes PNG sin titulo, trayectorias de precision completa y prompts de medicion compactos. La relevancia actual radica en su enfoque de reproducibilidad: pesos, hashes SHA-256, configuraciones de evaluacion y verificadores estan publicados, lo que permite auditar los resultados de forma independiente. El modelo base tiene 7B parametros, arquitectura transformer multimodal con vision, y el adaptador ocupa aproximadamente 0,3 GB en el repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptadores LoRA (PEFT) sobre transformer multimodal Qwen2.5-VL-7B-Instruct; LoRA de lenguaje con rango 16 y LoRA de proyector con rango 32 |
-| Parametros totales | 7B en el modelo base; tamano del repo de adaptadores 0,3 GB |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del base Qwen2.5-VL-7B-Instruct) |
-| Tipos de cuantizacion | no disponible; el ejemplo de carga usa bfloat16 |
-| Idiomas soportados | en (ingles) |
+| Arquitectura | Transformer multimodal (Qwen2.5-VL-7B-Instruct) con adaptadores LoRA |
+| Parametros totales | 7B (modelo base); tamano del adaptador no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptadores PEFT), con configuracion y verificador por etapa |
+| Formato de pesos | safetensors (PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo no es un transformer entrenado desde cero, sino dos conjuntos de adaptadores LoRA sobre Qwen2.5-VL-7B-Instruct (revision `cc594898137f460bfe9f0759e9844b3ce807cfb5`). El adaptador de lenguaje tiene rango 16 y el del proyector multimodal rango 32. La etapa SFT se entrenó durante tres épocas (750 pasos) y se seleccionó por validación; la etapa GRPO partió de esa inicialización SFT y ejecutó los 24 pasos configurados, con 384 rollouts de entrenamiento sin clipping. Los pesos GRPO incluyen su inicialización SFT, por lo que no deben apilarse ambos adaptadores: se carga el base más uno de los dos.
+El modelo es un adaptador LoRA sobre Qwen2.5-VL-7B-Instruct (revision `cc594898137f460bfe9f0759e9844b3ce807cfb5`), un transformer multimodal con encoder de vision y decoder de lenguaje. El adaptador tiene rango 16 en el modulo de lenguaje y rango 32 en el proyector visual. Se publican dos variantes: una entrenada con SFT (tres epocas, 750 pasos, checkpoint seleccionado por validacion) y otra inicializada desde el SFT y continuada con GRPO (24 pasos configurados, 384 rollouts de entrenamiento sin clipping). Ambas variantes son alternativas independientes: el adaptador GRPO ya incluye la inicializacion SFT y no deben apilarse.
 
-Los datos de entrenamiento provienen del dataset OpenPhysSymbol, con 5.000 sistemas simulados que incluyen PNG sin títulos, trayectorias en precisión completa, prompts compactos de medida, referencias, hashes y asignaciones de familia. El split `family_v2/train` contiene 4.000 sistemas, cada uno con dos gráficas y 100 observaciones redondeadas a cuatro cifras significativas. Los objetivos son únicamente ecuaciones y los tokens del prompt se excluyen de la pérdida. La evaluación se realizó sobre 128 casos fijos de `family_v2` de validación, con backend vLLM en la evaluación histórica y Transformers + PEFT en la inferencia portable fresca.
+El entrenamiento usa el split `family_v2/train` del dataset OpenPhysSymbol: 4.000 sistemas, cada uno con dos graficas y 100 observaciones redondeadas a cuatro cifras significativas. Los objetivos son solo ecuaciones, excluyendo los tokens del prompt de la funcion de perdida. La evaluacion se realiza sobre 128 casos fijos de validacion `family_v2`. El SFT obtiene un Jaccard estructural de 0,544996 y el GRPO de 0,543713 (diferencia emparejada de -0,001283, intervalo bootstrap del 95% de [-0,014469, 0,017204]), por lo que el GRPO no demuestra una mejora clara en validacion.
 
 ## Capacidades
 
-- Regresión simbólica de ecuaciones físicas a partir de imágenes de gráficas y observaciones numéricas.
-- Procesamiento image-text-to-text: acepta pares de gráfica y prompt de medidas.
-- Generación de expresiones simbólicas en formato de ecuación.
-- Razonamiento numérico sobre observaciones redondeadas a cuatro cifras significativas.
-- Verificación reproducible mediante el script incluido, con comprobación de SHA-256 del adaptador y revisión fijada del dataset.
-- Replay en CPU de las salidas guardadas para recalcular puntuaciones sin GPU.
-- No se documenta soporte de tool calling ni de agentes multi-paso en la información proporcionada.
-- Capacidades multilingües limitadas al inglés.
+- Regresion simbolica de ecuaciones fisicas a partir de graficas e imagenes.
+- Comprension de imagenes (image-text-to-text) con el modelo base Qwen2.5-VL-7B-Instruct.
+- Razonamiento numerico sobre observaciones con cuatro cifras significativas.
+- Generacion de expresiones simbolicas en formato de ecuacion.
+- Capacidades multilingues limitadas al ingles (`en`).
+- No se documenta soporte de tool calling, agentes ni modos de razonamiento extendido en la informacion disponible.
 
 ## Casos de uso
 
-- Extracción de leyes físicas a partir de datos experimentales: dado un gráfico y una tabla de medidas, el modelo propone la ecuación que las relaciona, útil en laboratorios que digitalizan cuadernos de prácticas.
-- Reproducibilidad de investigación en RL sobre VLMs: los adaptadores y el verificador permiten replicar la comparación SFT frente a GRPO con hashes y revisiones fijadas.
-- Docencia de física computacional: generar candidatos de ecuación para que el estudiante los contraste con el ajuste analítico.
-- Auditoría de pipelines de ajuste fino: el script de verificación sirve como plantilla para validar adaptadores PEFT con integridad criptográfica.
-- Análisis de series temporales experimentales: convertir observaciones numéricas con contexto visual en expresiones simbólicas interpretables.
-- Investigación sobre recetas de RL: el resultado negativo de GRPO (cambio emparejado de −0,001283) es un caso de estudio para calibrar presupuestos de entrenamiento.
-- Prototipado en entornos con una sola GPU: el tamaño de 7B en bfloat16 y el formato de adaptadores permiten iterar con recursos moderados.
+- Descubrimiento de leyes fisicas a partir de datos experimentales: el modelo recibe graficas y observaciones numericas y devuelve una ecuacion candidata, util en laboratorios que generan trayectorias simuladas o medidas de sensores.
+- Reproduccion y auditoria de resultados cientificos: los scripts de verificacion incluidos permiten recalcular puntuaciones sobre los 128 casos de validacion y comparar con los resultados publicados.
+- Docencia e investigacion en fisica computacional: el adaptador puede usarse para generar hipotesis simbolicas sobre sistemas simulados y contrastarlas con las referencias del dataset.
+- Evaluacion de metodos de regresion simbolica multimodal: el dataset y los adaptadores sirven como banco de pruebas reproducible para comparar tecnicas de SFT frente a RL (GRPO).
+- Analisis de graficas cientificas en pipelines de extraccion de conocimiento: el modelo base aporta vision y el adaptador especializa la salida hacia expresiones matematicas.
+- Prototipado de asistentes de analisis de datos fisicos: integrable via Transformers + PEFT en entornos de investigacion con GPU unica.
 
 ## Benchmarks y rendimiento
 
-| Etapa | Pasos | Jaccard estructural | Casos parseados | Cap hits |
-|---|---:|---:|---:|---:|
-| SFT | 750 (3 épocas) | 0,544996 | 128/128 | 0 |
-| GRPO | 24 de 24 | 0,543713 | 128/128 | 0 |
+| Modelo | Etapa | Jaccard estructural | Casos parseados | Cap hits |
+|---|---|---:|---:|---:|
+| OpenPhysSymbol (SFT) | SFT, 750 pasos | 0,544996 | 128/128 | 0 |
+| OpenPhysSymbol (GRPO) | GRPO, 24 pasos | 0,543713 | 128/128 | 0 |
 
-El cambio emparejado SFT→GRPO es de −0,001283, con intervalo bootstrap descriptivo por familia del 95 % de [−0,014469, 0,017204]. El autor indica que GRPO no mostró una ganancia clara de validación. No se publican resultados de MMLU, HumanEval ni GSM8K para estos adaptadores. El resultado de 0,886 de un ajustador de librería conocida no es una puntuación del modelo.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la informacion disponible. La comparacion numerica original de la Tabla 1 del paper no fue evaluada de forma independiente. Un resultado separado de 0,886 corresponde a un ajustador de libreria conocido y no es una puntuacion del modelo.
 
 ## Requisitos de hardware
 
-- El modelo base de 7B en bfloat16 requiere aproximadamente 14-16 GB de VRAM solo para pesos, más memoria para activaciones y el procesador visual.
-- GPU recomendadas: A100 o H100 para evaluación completa de 128 casos; RTX 4090 (24 GB) es suficiente para inferencia en bfloat16 con `device_map` en una sola GPU.
-- Cabe en GPU de consumo de gama alta con 24 GB; en tarjetas de 16 GB sería necesario cuantizar, aunque no se documentan recetas de cuantización.
-- Despliegue: Transformers + PEFT (portable, recomendado por el autor), vLLM (usado en la evaluación histórica) y el contenedor `unsloth/unsloth:latest` para el flujo de verificación.
-- El replay en CPU de las salidas guardadas funciona sin GPU; la inferencia fresca requiere GPU.
-- No se publican cifras de latencia ni throughput.
+- VRAM estimada: no disponible de forma explicita; el modelo base es de 7B parametros en bfloat16, lo que requiere aproximadamente 14-16 GB de VRAM para inferencia sin cuantizar, mas el adaptador LoRA (0,3 GB).
+- GPU recomendadas: el ejemplo de verificacion usa `--gpus all` en Docker con `unsloth/unsloth:latest`; no se especifican modelos concretos.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; por tamano del modelo base (7B), cabria en GPUs de 24 GB si se aplica cuantizacion, pero no se documenta.
+- Opciones de despliegue: Transformers + PEFT (inferencia portable fresca), vLLM (usado en la evaluacion historica), Docker con imagen `unsloth/unsloth:latest`.
+- Latencia y throughput: no disponibles. La evaluacion historica uso vLLM y la inferencia portable usa Transformers + PEFT, por lo que las diferencias de backend deben reportarse.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| OpenPhysSymbol (SFT/GRPO) | 7B (adaptadores) | no disponible | Regresión simbólica física | apache-2.0 | Hugging Face |
-| Qwen2.5-VL-7B-Instruct (base) | 7B | no disponible | VLM generalista | apache-2.0 | Hugging Face |
-| VIPER-R1 (checkpoint del paper) | no disponible | no disponible | Regresión simbólica física | no disponible | checkpoint liberado por los autores |
-
-No se dispone de datos comparativos de rendimiento entre estos modelos en la información proporcionada; la comparación se limita a categoría, licencia y disponibilidad.
+No se dispone de datos de modelos comparables en la informacion proporcionada. El modelo es un adaptador especializado sobre Qwen2.5-VL-7B-Instruct; no se han publicado comparativas con otras alternativas de regresion simbolica multimodal en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El dataset público fue retirado del Hub: la evaluación fresca exige una copia local exportada con `release_manifest.json` y shards Parquet.
-- GRPO no superó a SFT en validación; el intervalo de confianza incluye el cero, por lo que no hay evidencia de mejora.
-- El split de test de `visibility_v5` no es held-out para estos modelos porque las asignaciones entre configuraciones difieren.
-- El veredicto de la Table 1 del paper original sigue siendo inconclusivo según el autor.
-- El heatmap de oclusión de títulos evalúa el checkpoint de los autores, no estos adaptadores; la auditoría de intervención sobre los adaptadores no se ha realizado.
-- Solo soporta inglés.
-- Riesgo de alucinación de términos o coeficientes en las ecuaciones generadas, inherente a la generación simbólica.
-- No se documentan sesgos específicos ni evaluación de robustez fuera del dominio físico simulado.
-- Las diferencias de backend (vLLM frente a Transformers + PEFT) deben reportarse al comparar resultados.
-- No se incluyen trazas de sesiones de agente ni credenciales en la release.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Riesgo de alucinacion: no cuantificado; el modelo genera ecuaciones simbolicas que pueden no corresponder a la fisica subyacente.
+- Limitaciones de idioma: solo ingles (`en`).
+- Restricciones de licencia: Apache 2.0, permite uso comercial; el modelo base Qwen2.5-VL-7B-Instruct tiene su propia licencia que debe respetarse.
+- El GRPO no demuestra mejora sobre SFT en validacion (diferencia -0,001283, intervalo que cruza cero).
+- Los adaptadores no deben apilarse: el GRPO incluye la inicializacion SFT.
+- El split de test de `visibility_v5` no es held-out para estos modelos porque las asignaciones entre configuraciones difieren; debe usarse `family_v2` para evaluar.
+- El mapa de calor de oclusion de titulos prueba el checkpoint liberado por los autores, no estos adaptadores; la auditoria de intervencion sobre estos adaptadores no se ha realizado.
+- La comparacion numerica original de la Tabla 1 no fue evaluada de forma independiente.
+- La evaluacion historica uso vLLM y la inferencia portable usa Transformers + PEFT; las diferencias de backend deben reportarse.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/0xrushi/OpenPhysSymbol
-- Space interactivo: https://huggingface.co/spaces/0xrushi/repro-2508.17380-viper-r1
+- Dataset OpenPhysSymbol: https://huggingface.co/datasets/Neurips-2026-MLIntern-Repro/OpenPhysSymbol
+- Repositorio VIPER-R1 (adaptadores SFT y GRPO): https://huggingface.co/0xrushi/VIPER-R1
+- Space interactivo: https://huggingface.co/spaces/Neurips-2026-MLIntern-Repro/repro-2508.17380-viper-r1
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct
-- Paper de referencia: arXiv 2508.17380 (VIPER-R1)

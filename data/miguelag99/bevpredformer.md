@@ -2,94 +2,91 @@
 
 ## Resumen
 
-BEVPredFormer es un modelo de visión por computador para conducción autónoma desarrollado por Miguel Antunes-García y colaboradores (Universidad de Alcalá, según la afiliación del paper TGRIP). Se trata del baseline de la red TGRIP: la misma arquitectura sin la rama semántica de guiado textual. El modelo predice instancias futuras de vehículos en representación BEV (bird's-eye view) a partir de una secuencia multi-cámara de nuScenes (3 fotogramas pasados, 6 cámaras).
+BEVPredFormer es un modelo de visión por computador para conducción autónoma desarrollado por Miguel Antunes-García y colaboradores (Universidad de Alcalá, según la afiliación del paper TGRIP). Predice instancias futuras de vehículos en representación Bird's-Eye View (BEV) a partir de un barrido multicámara de nuScenes (3 fotogramas pasados, 6 cámaras), resolviendo el problema de la predicción de movimiento e instancias en entornos de tráfico.
 
-El modelo resuelve el problema de la predicción de instancias y movimiento de vehículos en entornos de conducción autónoma, generando mapas BEV con segmentación binaria, centerness, offsets y flujo óptico. Su relevancia radica en servir como referencia reproducible para comparar el enfoque text-guided de TGRIP frente a una línea base puramente visual, con una rejilla BEV de 100 m x 100 m a 0,5 m/celda (200 x 200).
+Se trata del baseline del paper TGRIP: la misma red sin la rama semántica guiada por texto que sí incorpora la versión completa. El checkpoint corresponde a la configuración de largo alcance, con una rejilla BEV de 100 m × 100 m a 0,5 m/celda (200 × 200). El modelo tiene 111.566.052 parámetros y se distribuye en formato safetensors bajo licencia MIT.
 
-Cuenta con aproximadamente 111,6 millones de parámetros, se distribuye en formato safetensors con licencia MIT y está pensado para ejecutarse dentro del entorno específico del repositorio TGRIP, que requiere operadores CUDA personalizados.
+Es relevante porque sirve como referencia reproducible para evaluar el impacto de la supervisión semántica con modelos visión-lenguaje en tareas de predicción de instancias, y porque su licencia permisiva y su tamaño moderado lo hacen accesible para investigación en predicción de movimiento en BEV.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red BEV multi-cámara con predicción de instancias y flujo (baseline de TGRIP, sin rama semántica) |
+| Arquitectura | Red de predicción de instancias en BEV (baseline de TGRIP, sin rama semántica) |
 | Parametros totales | 111.566.052 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión; entrada de 3 fotogramas pasados x 6 cámaras) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de visión, no lingüístico) |
+| Idiomas soportados | no disponible (modelo de visión, sin capacidades lingüísticas) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (librería tgrip, PyTorch Model Hub Mixin) |
 
 ## Arquitectura y entrenamiento
 
-BEVPredFormer es el baseline de TGRIP, es decir, la misma red sin la rama semántica que en TGRIP supervisa las características BEV con semántica de instancias generada por un modelo visión-lenguaje. La entrada es un barrido multi-cámara de nuScenes con 3 fotogramas pasados y 6 cámaras, y la salida es un tensor BEV con los canales `binimg` (segmentación), `centerness`, `offsets` y `flow`, cada uno con forma (B, T, C, H, W). La rejilla BEV cubre 100 m x 100 m a 0,5 m/celda (200 x 200).
+BEVPredFormer es el baseline de TGRIP: la misma red de predicción de instancias en BEV sin la rama semántica que, durante el entrenamiento de la versión completa, supervisa las características BEV con semántica de instancias generada por un modelo visión-lenguaje. En esta versión esa rama no existe, ni en entrenamiento ni en inferencia.
 
-El post-procesado de instancias utiliza NMS con kernel 9 y umbral de confianza 0,1, valores almacenados en `config.json` bajo `postproc_kwargs`. La red emplea operadores CUDA personalizados (MultiScaleDeformableAttention y spconv), por lo que requiere el entorno Docker + uv del repositorio TGRIP para su ejecución. No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, composición del dataset ni si se empleó RLHF/DPO (no aplica a un modelo de visión).
+El modelo procesa un barrido multicámara de nuScenes (3 fotogramas pasados, 6 cámaras) y produce mapas BEV de segmentación (`binimg`), centerness, offsets y flujo (`flow`), cada uno con forma (B, T, C, H, W). La rejilla BEV cubre 100 m × 100 m a 0,5 m/celda (200 × 200). El postprocesado de instancias usa NMS con kernel 9 y umbral de confianza 0,1, valores almacenados en `config.json` bajo `postproc_kwargs`. La red depende de operadores CUDA personalizados (MultiScaleDeformableAttention y spconv), por lo que requiere el entorno TGRIP (Docker + uv) para ejecutarse. No se dispone de detalles sobre el número de tokens de entrenamiento ni sobre la composición exacta del dataset más allá de nuScenes.
 
 ## Capacidades
 
-- Predicción de instancias futuras de vehículos en representación BEV a partir de secuencias multi-cámara.
-- Segmentación binaria de instancias (`binimg`), centerness, offsets y flujo óptico (`flow`) en la rejilla BEV.
-- Procesamiento de barridos multi-cámara de nuScenes (6 cámaras, 3 fotogramas pasados).
-- Predicción de movimiento a futuro condicionada por egomoción futura (`future_egomotion`).
-- No dispone de capacidades de generación de texto, tool calling, agentes ni multilingües al no ser un modelo lingüístico.
-- No dispone de rama semántica en inferencia (es el baseline sin guiado textual).
+- Predicción de instancias futuras de vehículos en representación BEV a partir de entrada multicámara.
+- Detección de objetos en BEV (pipeline `object-detection`).
+- Predicción de movimiento mediante mapas de flujo (`flow`).
+- Segmentación binaria en BEV (`binimg`), centerness y offsets para postprocesado de instancias.
+- Procesamiento de secuencias temporales de 3 fotogramas y 6 cámaras (nuScenes).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente de visión.
+- No dispone de modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Predicción de trayectorias de vehículos en conducción autónoma: el modelo genera mapas BEV con instancias y flujo que permiten anticipar el movimiento de vehículos circundantes, útil para planificación de rutas y evitación de colisiones.
-- Línea base de investigación para comparar enfoques text-guided: al ser el baseline de TGRIP, permite medir la ganancia de la rama semántica frente a una red puramente visual en el mismo dataset (nuScenes).
-- Evaluación reproducible en nuScenes val: el checkpoint incluye configuración de post-procesado y scripts de validación (`eval_baseline`), lo que facilita replicar los resultados publicados (IoU 43,50; VPQ 35,65 en long range).
-- Sistemas de percepción en vehículos autónomos: la salida BEV con segmentación, centerness y offsets puede integrarse en pipelines de detección y seguimiento de instancias.
-- Análisis de flujo y movimiento en escenas urbanas: el canal `flow` permite estimar dinámica de escena para módulos de predicción de intenciones.
-- Investigación académica en representaciones BEV: el modelo sirve como punto de partida para experimentos con rejillas BEV de 100 m x 100 m y resoluciones de 0,5 m/celda.
-- Desarrollo de módulos de post-procesado: los parámetros NMS (kernel 9, umbral 0,1) y la estructura de salida permiten experimentar con técnicas de agrupación de instancias.
+- Predicción de trayectorias de vehículos en planificación de conducción autónoma: el modelo genera mapas de flujo e instancias futuras en BEV que un planificador puede consumir para anticipar movimientos de vehículos cercanos en un radio de 100 m.
+- Evaluación comparativa de baselines en investigación: al ser el baseline oficial de TGRIP, permite medir de forma reproducible la ganancia de la rama semántica guiada por texto frente a la red sin ella.
+- Detección y seguimiento de objetos en BEV para percepción multicámara: la salida de segmentación, centerness y offsets se postprocesa con NMS (kernel 9, umbral 0,1) para obtener instancias de vehículos.
+- Desarrollo de sistemas de alerta de colisión: la predicción de instancias futuras a largo alcance (rejilla de 100 m) permite identificar vehículos que entrarán en la trayectoria del ego-vehículo.
+- Generación de datos sintéticos de ocupación BEV para entrenamiento de otros módulos: los mapas de flujo y segmentación pueden usarse como pseudoetiquetas en pipelines de percepción.
+- Benchmarking de operadores CUDA personalizados: el modelo sirve para validar implementaciones de MultiScaleDeformableAttention y spconv en entornos Docker con uv.
+- Investigación en predicción de instancias en nuScenes: punto de partida para experimentos de ablación sobre supervisión semántica y representaciones BEV.
 
 ## Benchmarks y rendimiento
 
 Resultados publicados en la model card sobre nuScenes val:
 
-| Setting | IoU | VPQ |
-|---|---|---|
+| Configuracion | IoU | VPQ |
+|---|---:|---:|
 | Long range | 43.50 | 35.65 |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, al no tratarse de un modelo lingüístico.
+No se han publicado en la información disponible resultados comparativos con otros modelos en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el tamaño del repo es de 0,4 GB, lo que sugiere que los pesos en safetensors ocupan del orden de cientos de MB.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 111,5 M de parámetros en fp32 los pesos ocupan aproximadamente 0,45 GB, a lo que hay que sumar activaciones de la rejilla BEV 200 × 200 y los mapas multicámara.
 - GPU recomendadas: no disponible; el modelo requiere operadores CUDA personalizados (MultiScaleDeformableAttention y spconv), por lo que necesita GPU NVIDIA compatible con CUDA.
-- Cabe en consumer GPU: no disponible; no se especifican requisitos mínimos, aunque el tamaño de pesos (111,6 M de parámetros) es compatible con GPUs de consumo, sujeto a la memoria necesaria para las activaciones BEV y los operadores personalizados.
-- Opciones de despliegue: entorno TGRIP (Docker + uv) con el repositorio oficial; carga mediante `TGRIPModel.from_pretrained("miguelag99/BEVPredFormer")` desde la librería `tgrip`.
-- Latencia y throughput estimados: no disponible.
+- Cabe en GPU de consumo: previsiblemente sí en tarjetas con suficiente VRAM para las activaciones (no se especifica el mínimo), pero no hay datos confirmados.
+- Opciones de despliegue: entorno TGRIP (Docker + uv) con la librería `tgrip`; carga mediante `TGRIPModel.from_pretrained("miguelag99/BEVPredFormer")`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos comparativos con otros modelos de predicción de instancias BEV (por ejemplo, variantes de BEVFormer o enfoques text-guided similares). La única comparación disponible es interna al paper TGRIP, donde BEVPredFormer actúa como baseline frente a la versión completa con rama semántica.
+No se dispone de datos de modelos comparables en la información proporcionada. El único punto de comparación documentado es la versión completa de TGRIP (con rama semántica), cuyos resultados no se incluyen en esta ficha.
 
-| Modelo | Parametros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (nuScenes val) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BEVPredFormer (baseline) | 111.566.052 | 3 fotogramas x 6 camaras, BEV 100 m x 100 m | IoU 43,50 / VPQ 35,65 (nuScenes val, long range) | MIT | Hugging Face |
-| TGRIP (version completa) | no disponible | misma entrada, con rama semantica | no disponible en la informacion | no disponible | repositorio GitHub |
-| Otros modelos BEV | no disponible | no disponible | no disponible | no disponible | no disponible |
+| BEVPredFormer (baseline TGRIP) | 111.566.052 | no aplica | IoU 43.50, VPQ 35.65 | MIT | Hugging Face |
+| TGRIP completo | no disponible | no aplica | no disponible | no disponible | repo del paper |
+| Otros modelos BEV | no disponible | no aplica | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Es un baseline sin rama semántica: no incorpora el guiado textual de TGRIP, por lo que su rendimiento es inferior al de la versión completa en el mismo escenario.
-- Dependencia de operadores CUDA personalizados (MultiScaleDeformableAttention y spconv): no se ejecuta en entornos sin GPU NVIDIA compatible ni fuera del entorno TGRIP (Docker + uv).
-- Entrenado y evaluado exclusivamente en nuScenes: el dominio de aplicación está restringido a escenas de ese dataset (6 cámaras, 3 fotogramas pasados); no hay evidencia de generalización a otros datasets o configuraciones de sensores.
-- Sin información sobre sesgos: no se han documentado sesgos conocidos en la información disponible.
-- Riesgo de alucinación: no aplica en el sentido lingüístico, pero sí existe riesgo de predicciones erróneas de instancias o flujo en escenas fuera de distribución.
-- Restricciones de licencia: licencia MIT, permite uso comercial con atribución; sin embargo, el uso de nuScenes está sujeto a los términos del dataset.
-- Sin datos de cuantización ni de despliegue en formatos alternativos (GGUF, ONNX, etc.): el checkpoint solo se distribuye en safetensors para la librería `tgrip`.
-- No se dispone de información sobre latencia, throughput ni requisitos mínimos de VRAM, lo que dificulta la planificación de producción.
+- Sesgos conocidos: no disponibles; el modelo se entrena exclusivamente con nuScenes, por lo que su generalización a otras ciudades, sensores o condiciones de iluminación no está documentada.
+- Riesgo de alucinación: no aplica en el sentido lingüístico, pero sí existe riesgo de predicciones de instancias falsas positivas, mitigado parcialmente por el umbral de confianza 0,1 y el NMS con kernel 9.
+- Limitaciones de contexto o idioma: no es un modelo de lenguaje; no procesa texto ni tiene capacidades multilingües. El alcance espacial está limitado a la rejilla BEV de 100 m × 100 m.
+- Restricciones de licencia: licencia MIT, permisiva para uso comercial, con la obligación de mantener el aviso de copyright.
+- Caveats para producción: requiere operadores CUDA personalizados y el entorno TGRIP (Docker + uv); no es un checkpoint autónomo en PyTorch estándar. La rama semántica del paper no está incluida en este checkpoint. El número de descargas (36) y likes (0) indica un uso muy limitado y poca validación comunitaria.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/miguelag99/BEVPredFormer
-- Paper (arXiv): https://arxiv.org/abs/2607.04812
-- Repositorio GitHub: https://github.com/miguelag99/TGRIP
-- Publicación en Image and Vision Computing: https://www.sciencedirect.com/science/article/pii/S0262885626004075
-- DOI: https://doi.org/10.1016/j.imavis.2026.106300
-- Diagrama de arquitectura: https://raw.githubusercontent.com/miguelag99/TGRIP/main/docs/architecture.png
+- [Hugging Face: miguelag99/BEVPredFormer](https://huggingface.co/miguelag99/BEVPredFormer)
+- [Paper TGRIP (arXiv:2607.04812)](https://arxiv.org/abs/2607.04812)
+- [Repositorio GitHub TGRIP](https://github.com/miguelag99/TGRIP)
+- [Artículo en Image and Vision Computing (ScienceDirect)](https://www.sciencedirect.com/science/article/pii/S0262885626004075)
+- [Diagrama de arquitectura](https://raw.githubusercontent.com/miguelag99/TGRIP/main/docs/architecture.png)

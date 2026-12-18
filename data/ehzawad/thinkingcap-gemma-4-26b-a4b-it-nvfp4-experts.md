@@ -2,93 +2,87 @@
 
 ## Resumen
 
-ThinkingCap-gemma-4-26B-A4B-it-NVFP4-experts es una versión cuantizada a NVFP4 (FP4 de NVIDIA, 4 bits) del modelo bottlecapai/ThinkingCap-gemma-4-26B-A4B-it, un modelo de arquitectura Mixture of Experts (MoE) construido sobre la familia Gemma 4 de Google. La cuantización ha sido realizada por el usuario ehzawad mediante compressed-tensors y llm-compressor, y está empaquetada para su uso con vLLM. El modelo base combina capacidades de razonamiento ("thinking"), uso agéntico y procesamiento de imagen y texto (pipeline image-text-to-text).
+ThinkingCap-gemma-4-26B-A4B-it-NVFP4-experts es una cuantizacion en NVFP4 (formato de 4 bits con escalado por bloques) de los expertos de un modelo MoE derivado de la familia Gemma 4, publicada por el usuario ehzawad sobre el modelo base bottlecapai/ThinkingCap-gemma-4-26B-A4B-it. El nombre indica una arquitectura de mezcla de expertos con 26.000 millones de parametros totales y aproximadamente 4.000 millones de parametros activos por token, orientada a tareas de razonamiento, agentes y entrada imagen-texto.
 
-El nombre indica 26B parámetros totales con 4B activos por token (A4B), aunque los safetensors del repositorio reportan 16.552.535.856 parámetros reales, una discrepancia que conviene tener en cuenta. El repositorio pesa 20,3 GB y está pensado para servir el modelo en hardware NVIDIA con soporte de FP4, reduciendo los requisitos de VRAM frente a la versión en BF16.
-
-La relevancia de esta ficha es doble: por un lado, muestra el estado de las técnicas de cuantización de precisión ultra-baja (NVFP4) aplicadas a modelos MoE multimodales; por otro, su licencia es estrictamente de investigación y no comercial, y el acceso está restringido (gated), lo que limita su uso en producción. Es un artefacto técnico para experimentación, no un modelo listo para despliegue comercial.
+La relevancia de esta publicacion es fundamentalmente tecnica: demuestra un flujo de cuantizacion con compressed-tensors y llm-compressor para ejecutar un MoE de gran tamano en vLLM con precision de 4 bits en los expertos, reduciendo el peso del repositorio a 20,3 GB. No obstante, la licencia es estrictamente de investigacion y no comercial (ehzawad-research-noncommercial-1.0), el acceso esta restringido y el recuento de parametros no esta verificado por Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) basada en Gemma 4, transformer multimodal |
-| Parametros totales | 16.552.535.856 (según safetensors); el nombre indica 26B |
-| Parametros activos | 4B (según nomenclatura A4B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (4 bits, formato NVIDIA), empaquetado con compressed-tensors |
-| Idiomas soportados | no disponible |
-| Licencia | ehzawad-research-noncommercial-1.0 (solo investigación, no comercial) |
-| Formato de pesos | safetensors (compressed-tensors), pensado para vLLM |
-| Modalidad | image-text-to-text (visión y lenguaje) |
+| Arquitectura | Mezcla de expertos (MoE) basada en Gemma 4, con cuantizacion NVFP4 en los expertos |
+| Parametros totales | 26B (segun el nombre del modelo; recuento no verificado) |
+| Parametros activos | Aproximadamente 4B (segun el sufijo A4B del nombre; no verificado) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | NVFP4 (4 bits) en expertos, mediante compressed-tensors y llm-compressor; etiqueta global de 8 bits |
+| Idiomas soportados | No disponibles |
+| Licencia | ehzawad-research-noncommercial-1.0 (solo investigacion, no comercial) |
+| Formato de pesos | safetensors |
+| Libreria de inferencia | vLLM |
+| Modalidad | image-text-to-text (entrada de imagen y texto) |
+| Tamano del repositorio | 20,3 GB |
+| Acceso | Restringido (gated), requiere aceptar condiciones en Hugging Face |
 | Modelo base | bottlecapai/ThinkingCap-gemma-4-26B-A4B-it |
-| Librería de inferencia | vLLM |
-| Acceso | Restringido (gated) |
-| Tamaño del repositorio | 20,3 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE de la familia Gemma 4 con capacidades multimodales (entrada de imagen y texto). La nomenclatura A4B indica que, de los 26B parámetros nominales, se activan aproximadamente 4B por token, lo que reduce el coste computacional de inferencia manteniendo una capacidad de representación alta. Los safetensors del repositorio cuantizado reportan 16,55B parámetros, posiblemente por el empaquetado FP4 y la forma en que se contabilizan los expertos.
+El modelo sigue una arquitectura de mezcla de expertos (MoE) de la familia Gemma 4, con 26.000 millones de parametros totales y aproximadamente 4.000 millones activos por token, lo que permite un coste computacional por token propio de un modelo de 4B manteniendo la capacidad representacional de uno de 26B. Esta version concreta no es un entrenamiento nuevo, sino una cuantizacion post-entrenamiento de los pesos de los expertos del modelo base bottlecapai/ThinkingCap-gemma-4-26B-A4B-it al formato NVFP4, realizada con las herramientas compressed-tensors y llm-compressor y empaquetada para su ejecucion en vLLM.
 
-Esta versión concreta no ha sido reentrenada: es una cuantización post-entrenamiento a NVFP4 realizada con llm-compressor y el formato compressed-tensors. No se dispone de información sobre el dataset de entrenamiento del modelo base, el número de tokens, ni si hubo RLHF, DPO u otras fases de alineamiento. Tampoco se documentan innovaciones técnicas específicas de esta variante más allá del propio esquema de cuantización FP4, que reduce el peso de los expertos a 4 bits para abaratar el almacenamiento y la inferencia en GPUs NVIDIA compatibles.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si el modelo base empleo RLHF, DPO u otras tecnicas de alineamiento. Tampoco se detallan innovaciones tecnicas especificas mas alla de la propia cuantizacion NVFP4 de los expertos y de la orientacion del modelo base a cargas de trabajo agenticas y de razonamiento, segun las etiquetas de la model card.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: el nombre "ThinkingCap" sugiere un modo de razonamiento extendido (etiquetas think), aunque no se documenta explícitamente en la información disponible.
-- Procesamiento de imagen y texto: pipeline image-text-to-text, por lo que acepta imágenes junto a instrucciones textuales.
-- Uso agéntico: la model card incluye la etiqueta "agentic", lo que apunta a soporte para flujos multi-paso.
-- Posible soporte de tool calling / function calling: no confirmado en la información disponible.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales (visión, audio, thinking mode): visión confirmada; audio y modo thinking no confirmados.
+- Generacion de texto conversacional en formato multi-turno.
+- Procesamiento de entradas multimodales imagen-texto (pipeline image-text-to-text).
+- Razonamiento y modo de pensamiento, segun las etiquetas "thinkingcap" y "agentic" del modelo base.
+- Soporte previsto para cargas de trabajo agenticas y razonamiento multi-paso, por las etiquetas del modelo base.
+- Inferencia optimizada mediante vLLM con pesos cuantizados NVFP4 en los expertos.
+- Capacidades multilingues: no disponibles (no se especifican idiomas).
+- Soporte de tool calling o function calling: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigación en cuantización FP4: servir el modelo con vLLM en GPUs NVIDIA con soporte NVFP4 para medir la degradación de calidad frente al modelo base en BF16. Es adecuado porque el artefacto está empaquetado específicamente para ese stack.
-- Evaluación de modelos MoE multimodales: comparar el rendimiento de un MoE con 4B activos frente a modelos densos de tamaño similar en tareas de imagen y texto, dentro de un entorno de laboratorio.
-- Prototipado de asistentes con visión: construir demos que reciban una imagen y una pregunta y generen una respuesta razonada, aprovechando la modalidad image-text-to-text.
-- Experimentos de razonamiento agéntico: probar cadenas de pasos con el modelo como planificador en entornos controlados, dado el etiquetado "agentic".
-- Estudio de eficiencia de memoria: medir la VRAM ocupada por un MoE de 16,5B parámetros en FP4 frente a su versión BF16, útil para investigar despliegues en hardware limitado.
-- Benchmarking de pipelines vLLM: validar la integración de pesos compressed-tensors y NVFP4 en versiones recientes de vLLM y documentar latencias y throughput.
-- Docencia y formación: usar el modelo como ejemplo práctico de cuantización de precisión ultra-baja en cursos de ingeniería de IA.
+- Investigacion academica sobre cuantizacion de MoE: el modelo sirve como referencia reproducible para estudiar el impacto de NVFP4 en los expertos de un MoE de 26B con 4B activos, comparando calidad frente al modelo base en tareas de razonamiento.
+- Evaluacion de despliegues en vLLM: permite medir throughput y latencia de un MoE cuantizado a 4 bits en GPUs con soporte NVFP4, con un repositorio de solo 20,3 GB que cabe en una unica GPU de 24 GB en configuraciones adecuadas.
+- Prototipado de asistentes multimodales en laboratorio: al aceptar imagen y texto, puede usarse para experimentos de descripcion de imagenes o preguntas visuales en entornos de investigacion no comerciales.
+- Experimentos de agentes y razonamiento multi-paso: las etiquetas agentic y thinkingcap sugieren su uso en pipelines de investigacion que requieran planificacion y uso de herramientas, siempre en ambito no comercial.
+- Benchmarking de tecnicas de compresion: comparar la degradacion de calidad de NVFP4 frente a otras cuantizaciones (por ejemplo, 8 bits o FP8) sobre el mismo modelo base.
+- Validacion de infraestructura de inferencia: probar integraciones de compressed-tensors y llm-compressor en pipelines de despliegue antes de aplicar la misma receta a modelos con licencia comercial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio pesa 20,3 GB, por lo que se necesita al menos ~21-24 GB de VRAM para cargar los pesos, más overhead de KV cache y activaciones.
-- GPU recomendadas: GPUs NVIDIA con soporte de FP4 (arquitecturas Blackwell, como B200) para aprovechar NVFP4; en GPUs Ampere o Hopper puede requerirse de-cuantización o soporte parcial.
-- ¿Cabe en GPU de consumo? Posiblemente en RTX 4090 (24 GB) si el runtime soporta el formato, aunque el margen es ajustado y depende de la longitud de contexto.
-- Opciones de despliegue: vLLM (soporte nativo declarado); llama.cpp y Ollama no están confirmados para NVFP4.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el repositorio pesa 20,3 GB, por lo que se necesita al menos ese espacio en memoria de GPU para cargar los pesos, mas la memoria para la cache KV y activaciones; la cifra exacta no esta disponible.
+- GPU recomendadas: no disponible en la informacion proporcionada; la cuantizacion NVFP4 requiere GPUs con soporte para ese formato (generaciones recientes de NVIDIA), aunque no se especifica un modelo concreto.
+- Cabe en GPU de consumo: no confirmado; con 20,3 GB de pesos, solo cabria en GPUs de consumo con 24 GB o mas si la cache KV y el overhead lo permiten, dato no disponible.
+- Opciones de despliegue: vLLM (libreria declarada en la model card); no se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ThinkingCap-gemma-4-26B-A4B-it-NVFP4-experts | 16,55B (nominal 26B) | 4B | no disponible | Research non-commercial | Gated |
-| bottlecapai/ThinkingCap-gemma-4-26B-A4B-it (base) | 26B | 4B | no disponible | no disponible | Público en HF |
-| Gemma 4 (familia base de Google) | variable | variable | no disponible | Términos Gemma | Público en HF |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| ThinkingCap-gemma-4-26B-A4B-it-NVFP4-experts | 26B totales / ~4B activos (no verificado) | No disponible | Research non-commercial 1.0 | Gated en Hugging Face |
+| bottlecapai/ThinkingCap-gemma-4-26B-A4B-it (modelo base) | 26B totales / ~4B activos (no verificado) | No disponible | No disponible | No disponible |
+| Otros MoE de tamano similar | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de rendimiento para establecer una comparación cuantitativa con alternativas.
+No se dispone de datos de rendimiento ni de especificaciones detalladas de alternativas comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia estrictamente de investigación y no comercial: prohibido el uso en productos o servicios comerciales.
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face para descargar los pesos.
-- Cuantización FP4: puede degradar la calidad respecto al modelo base en tareas sensibles, especialmente razonamiento matemático y generación de código.
-- Compatibilidad de hardware limitada: NVFP4 requiere GPUs NVIDIA con soporte específico; en otras GPUs el rendimiento puede ser deficiente o el modelo no cargar.
-- Riesgo de alucinación: inherente a los modelos generativos; no se documentan mitigaciones específicas.
-- Sesgos: no documentados, pero heredados del modelo base y de sus datos de entrenamiento.
-- Idiomas y contexto: no disponibles, lo que impide planificar despliegues multilingües o de contexto largo con garantías.
-- Discrepancia de parámetros: el nombre indica 26B y los safetensors 16,55B; conviene verificar el conteo real antes de dimensionar hardware.
-- Repositorio con pocas descargas (42) y sin likes: poca validación comunitaria; usar con cautela en entornos de producción.
+- Licencia estrictamente no comercial y solo para investigacion (ehzawad-research-noncommercial-1.0): no apta para uso en produccion ni en productos comerciales.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el modelo.
+- El recuento de parametros no esta verificado por Hugging Face; el tamano de 26B totales y 4B activos proviene del nombre del modelo y debe tratarse como no confirmado.
+- La cuantizacion NVFP4 en los expertos puede introducir degradacion de calidad frente al modelo base; no se han publicado evaluaciones que lo cuantifiquen.
+- No se especifican idiomas soportados, longitud de contexto ni datos de sesgos.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; como todo modelo generativo, requiere validacion en aplicaciones criticas.
+- El modelo es una cuantizacion de terceros (usuario ehzawad) sobre un modelo base de bottlecapai; la trazabilidad y el soporte dependen de esos publicadores.
+- No hay informacion sobre tool calling, agentes en produccion ni requisitos exactos de hardware, por lo que cualquier despliegue debe validarse empiricamente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ehzawad/ThinkingCap-gemma-4-26B-A4B-it-NVFP4-experts
 - Modelo base: https://huggingface.co/bottlecapai/ThinkingCap-gemma-4-26B-A4B-it
-- llm-compressor: https://github.com/vllm-project/llm-compressor
-- compressed-tensors: https://github.com/neuralmagic/compressed-tensors
-- vLLM: https://github.com/vllm-project/vllm

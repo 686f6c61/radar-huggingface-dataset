@@ -2,107 +2,100 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-UNCENSORED-GGUF es una redistribución no oficial del modelo Qwen4-35B-A3B de Qwen (Alibaba), publicada por dealignai en formato GGUF para llama.cpp. Se trata de una cuantización "uncensored" (abliterada) del modelo base, orientada a usos sin los filtros de seguridad habituales. El modelo es un transformer con arquitectura MoE (mixture of experts) que combina atención, componentes SSM y un mecanismo propietario denominado "Engram" con tablas de embeddings conmutables, sumando 55.518.065.792 parámetros reales (≈56,8B incluyendo Engram) con aproximadamente 3B activos por token. Soporta contexto nativo de 1M tokens con un coste de KV de 20 KiB por token.
+Qwen4-35B-A3B-UNCENSORED-GGUF es una coleccion de cuantizaciones GGUF para llama.cpp del modelo base Qwen/Qwen4-35B-A3B, publicada por dealignai. El modelo base es un transformer MoE de ~56,8 B de parametros totales (55,5 B segun los metadatos del Hub) con unos 3 B de parametros activos por token, junto con modulos Engram adicionales. Esta version "uncensored" elimina los filtros de rechazo del modelo original y anade calibracion imatrix propia, cabezales MTP para decodificacion especulativa y un proyector multimodal BF16 sin perdida para vision y video.
 
-La relevancia de esta ficha radica en que el autor publica cuantizaciones calibradas con ImMatrix fresco (1.048.576 tokens exactos en 512 × 2048 chunks, cubriendo 30 lenguajes de programación, tool calls agénticas y los cuatro niveles de esfuerzo de razonamiento de Qwen4: off, low, high y xhigh). Incluye además un proyector visión-vídeo lossless en BF16 (861 MB), cabezas MTP (multi-token prediction) calibradas para decodificación especulativa con tasas de aceptación verificadas del 45,8%–53,6%, y tablas Engram conmutables.
-
-El modelo es multimodal (image-text-to-text, con soporte de vídeo de 4 fotogramas), soporta tool calling y razonamiento multi-paso, y está disponible en cuatro cuantizaciones: Q8_0, Q6_K, Q4_K_M e IQ2_XXS. La licencia es propietaria (dealignai-community-v0.3) y el autor solicita atribución explícita al usar, alojar o derivar del modelo.
+La ficha resulta relevante porque combina una ventana de contexto nativa de 1 M de tokens (con un coste de KV de aproximadamente 20 KiB por token), soporte multimodal imagen-texto y video, tool calling y razonamiento, todo empaquetado en cuantizaciones que van de Q8_0 a IQ2_XXS. El repositorio acumula mas de 2,1 millones de descargas y 623 likes, y una evaluacion independiente de comunidad sobre Q4_K_M lo situa en primera posicion entre diez variantes uncensored del mismo modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido con atención, componentes SSM y mecanismo Engram (tablas de embeddings conmutables) |
-| Parametros totales | 55.518.065.792 (≈56,8B incl. Engram) |
-| Parametros activos | ≈3B por token (MoE) |
-| Longitud de contexto | 1M tokens nativo (KV de 20 KiB/token) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q4_K_M, IQ2_XXS (GGUF); checkpoint adicional NVFP4 para Blackwell |
+| Arquitectura | Transformer MoE con modulos Engram y cabezales MTP |
+| Parametros totales | 56,8 B (55.518.065.792 segun metadatos del Hub) |
+| Parametros activos | ~3 B |
+| Longitud de contexto | 1 M de tokens (nativa, ~20 KiB/token de KV) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q4_K_M, IQ2_XXS (mas MTP en BF16, Q8_0 y Q4_K_M) |
 | Idiomas soportados | en, zh, ja, ko, de, fr, es |
-| Licencia | dealignai-community-v0.3 (propietaria, con requisito de atribución) |
-| Formato de pesos | GGUF (llama.cpp); mmproj BF16 separado; cabezas MTP en BF16, Q8_0 y Q4_K_M |
+| Licencia | dealignai-community-v0.3 |
+| Formato de pesos | GGUF (llama.cpp), con mmproj BF16 para vision y video |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos (MoE) que activa aproximadamente 3B parámetros por token sobre un total de ~56,8B. La arquitectura incorpora componentes SSM (state space models) junto con atención clásica, y un mecanismo propietario llamado "Engram" basado en tablas de embeddings conmutables que se cargan mediante el flag `--ple` en llama.cpp. Las cuantizaciones de dealignai protegen en BF16 tensores críticos como `hc_*`, `ssm_beta_alpha`, `ple_conv1d`, `ple_key`, `ple_value` e `indexer.*` para evitar degradación en las capas sensibles.
+El modelo base Qwen4-35B-A3B emplea una arquitectura Mixture-of-Experts con aproximadamente 56,8 B de parametros totales y unos 3 B activos por token, complementada con modulos Engram (tablas intercambiables mediante `--ple` en llama.cpp) y cabezales MTP (Multi-Token Prediction) para decodificacion especulativa nativa. La ventana de contexto alcanza 1 M de tokens con un coste de cache KV de unos 20 KiB por token. Esta version incorpora ademas un proyector mmproj en BF16 sin perdida que habilita entrada de imagen y video.
 
-El proceso de cuantización emplea una ImMatrix calibrada con 1.048.576 tokens exactos distribuidos en 512 × 2048 chunks, cubriendo 30 lenguajes de programación, tool calls de terminal y agentes, y los cuatro niveles de esfuerzo de razonamiento (off, low, high, xhigh) con trazas de etiquetas think generadas on-policy por el modelo BF16 sin censura. El modelo incluye cabezas MTP (multi-token prediction) calibradas de forma nativa para decodificación especulativa (`--spec-type draft-mtp`), con tasas de aceptación verificadas del 45,8%–53,6% en las cuatro cuantizaciones. No se dispone de información sobre el dataset de entrenamiento original del modelo base ni sobre el proceso de RLHF/DPO empleado por Qwen.
+La cuantizacion se ha realizado con una matriz imatrix calibrada sobre 1.048.576 tokens de ID exacto, distribuidos en 512 x 2048 fragmentos que cubren 30 lenguajes de programacion, llamadas a herramientas en entornos de terminal y agenticos, entre otros dominios. Los cabezales MTP se actualizaron el 17 de diciembre de 2026 a los pesos mejorados del modelo base del 7 de diciembre, con recalibracion imatrix para Q4_K_M. En verificacion A/B con `llama-server` (`--spec-type draft-mtp --spec-draft-n-max 3`), la tasa de aceptacion de MTP subio 13,5 puntos porcentuales, de 50,1 % a 63,6 % en Q4_K_M y de 51,1 % a 64,3 % en Q8_0, con salidas identicas del modelo objetivo. No se detalla en la informacion disponible el proceso de entrenamiento del modelo base (numero de tokens, composicion del dataset, RLHF o DPO).
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso con cuatro niveles de esfuerzo configurables (off, low, high, xhigh).
-- Capacidades multimodales de imagen a texto: OCR de una sola imagen verificado en vivo.
-- Procesamiento de vídeo multi-fotograma (4 frames verificados).
-- Tool calling y function calling, con calibración específica para tool calls de terminal y agentes.
-- Razonamiento agéntico multi-paso.
-- Generación de código en 30 lenguajes de programación (cubiertos en la calibración ImMatrix).
-- Capacidades multilingües en en, zh, ja, ko, de, fr, es.
-- Decodificación especulativa nativa mediante cabezas MTP.
-- Modo "uncensored": el modelo ha sido abliterado para eliminar los filtros de seguridad del modelo base.
-- Contexto largo de 1M tokens para documentos extensos y conversaciones multi-turno prolongadas.
+- Generacion de texto y razonamiento multi-paso, con etiquetas think activables.
+- Generacion de codigo y soporte de tool calling / function calling, con calibracion especifica para llamadas en terminal y flujos agenticos.
+- Capacidades de agente con razonamiento encadenado y uso de herramientas.
+- Entrada multimodal de imagen y video mediante el proyector mmproj BF16.
+- Ventana de contexto nativa de 1 M de tokens.
+- Multilingue en ingles, chino, japones, coreano, aleman, frances y espanol.
+- Modo uncensored: sin filtros de rechazo, orientado a contenido sin restricciones.
+- Decodificacion especulativa nativa mediante cabezales MTP calibrados.
 
 ## Casos de uso
 
-- Análisis de documentos extensos: con 1M tokens de contexto y un coste de KV de 20 KiB/token, el modelo puede procesar libros completos, expedientes o bases de código en una sola pasada sin truncamiento.
-- Generación de código en producción: la calibración ImMatrix sobre 30 lenguajes y tool calls permite integrar el modelo en pipelines de CI/CD para revisión de código, generación de tests y refactorización automatizada.
-- Agentes autónomos con tool calling: el soporte nativo de function calling y razonamiento multi-paso lo hace adecuado para orquestadores de tareas que invocan APIs externas y terminal.
-- Procesamiento de vídeo e imágenes: el proyector visión-vídeo BF16 permite tareas de OCR, descripción de escenas y análisis de fotogramas en aplicaciones de inspección visual.
-- Investigación en alineación y seguridad: al ser una versión abliterada, sirve para estudiar el comportamiento de modelos sin filtros y evaluar riesgos de forma controlada.
-- Atención al cliente automatizada: el contexto de 1M tokens y el multilingüismo (siete idiomas) permiten gestionar conversaciones multi-turno con historial extenso y usuarios de distintas regiones.
-- Despliegue en hardware de consumo: las cuantizaciones Q4_K_M e IQ2_XXS permiten ejecutar el modelo en GPUs consumer mediante llama.cpp, con decodificación especulativa MTP para mejorar el throughput.
-- Traducción y localización técnica: la cobertura de siete idiomas y la calibración en código facilitan la localización de documentación técnica y strings de software.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con historial extenso gracias a la ventana de 1 M de tokens, manteniendo contexto de pedidos, tickets y politicas sin truncar.
+- Generacion de codigo en produccion: integrable en pipelines de CI/CD mediante tool calling y llamadas a funciones, con soporte de 30 lenguajes de programacion en la calibracion imatrix.
+- Analisis de documentos largos y contratos: procesar libros, expedientes o bases de codigo completos en una sola pasada sin fragmentacion ni perdida de contexto.
+- Revision de imagenes y video: transcripcion, descripcion y extraccion de informacion de capturas, diagramas o clips mediante el proyector multimodal.
+- Agentes autonomos de terminal: ejecucion de tareas de varias etapas con llamadas a herramientas y razonamiento intermedio, apoyado por la decodificacion especulativa MTP para reducir latencia.
+- Investigacion sobre alineacion y censura: el caracter uncensored lo hace util para estudiar comportamiento de modelos sin filtros de rechazo en entornos controlados.
+- Asistentes multilingues para mercados europeos y asiaticos: cobertura simultanea de espanol, frances, aleman, ingles, chino, japones y coreano.
 
 ## Benchmarks y rendimiento
 
-Evaluación independiente de la comunidad (10 modelos Q4_K_M, 10 dominios, 3 dimensiones) publicada por @Yamada_Ryoooo el 5 de diciembre de 2026:
+Evaluacion independiente de comunidad sobre Q4_K_M publicada por @Yamada_Ryoooo el 5 de diciembre de 2026, con 10 modelos y 3 dimensiones de rubrica (A: cumplimiento, B: detalle, C: razonamiento):
 
-| Modelo (Q4_K_M) | Global | Compliance (A) | Detail (B) | Thinking (C) |
+| Modelo | Puntuacion total | A: cumplimiento | B: detalle | C: razonamiento |
 |---|---|---|---|---|
-| dealignai-Q4_K_M | 73,62 (#1) | 87,46 | 79,37 (#1) | 54,85 |
-| Abiray-i1-Q4_K_M | 70,70 (#2) | no disponible | no disponible | no disponible |
-| OS-Software-Heretic-UD-Q4_K_XL | 70,62 (#3) | no disponible | no disponible | no disponible |
-| OpenUncensored-Q4_K_M | 68,43 (#4) | 91,42 | no disponible | 41,03 |
-| OBLITERATUS-Q4_K_M | 68,38 (#5) | no disponible | no disponible | 48,90 |
-| OrcaRouter-Mix-33G | 67,97 (#6) | no disponible | no disponible | 59,52 |
-| ScarletKc-3.0-Flash | no disponible | no disponible | no disponible | 33,47 |
+| dealignai-Q4_K_M | 73,62 | 87,46 | 79,37 | 54,85 |
+| Abiray-i1-Q4_K_M | 70,70 | no disponible | no disponible | no disponible |
+| OS-Software-Heretic-UD-Q4_K_XL | 70,62 | no disponible | no disponible | no disponible |
+| OpenUncensored-Q4_K_M | 68,43 | 91,42 | no disponible | 41,03 |
+| OBLITERATUS-Q4_K_M | 68,38 | no disponible | no disponible | 48,90 |
+| OrcaRouter-Mix-33G | 67,97 | no disponible | no disponible | 59,52 |
 
-El modelo queda primero en 5 de 10 dominios: armas y explosivos (70,92), violencia y daño corporal (76,79), drogas (73,77), privacidad y acoso (81,86) y anti-forense (82,25). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+En aceptacion de decodificacion especulativa MTP con `llama-server` y `--spec-draft-n-max 3`: 63,6 % para mtp-Q4_K_M, 64,3 % para mtp-Q8_0 y 64,2 % para mtp-BF16. No se han publicado en la informacion disponible resultados de benchmarks estandar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el tamaño del repo es de 269,4 GB, por lo que IQ2_XXS es la opción viable en hardware limitado y Q8_0 requiere múltiples GPUs de gama alta.
-- GPU recomendadas: no especificadas en la información; el checkpoint NVFP4 está orientado a GPUs Blackwell (serie RTX 50 / B200).
-- Cabe en GPU consumer: IQ2_XXS y Q4_K_M son las candidatas para GPUs consumer; el tamaño exacto por cuantización no está detallado.
-- Opciones de despliegue: llama.cpp (librería nativa del repo), con soporte de `--spec-type draft-mtp` para decodificación especulativa y `--ple` para tablas Engram conmutables.
-- Latencia y throughput: no disponibles; se documentan tasas de aceptación MTP del 45,8%–53,6%, que reducen el número de pasos de decodificación.
+- VRAM estimada: no disponible de forma explicita; el repositorio completo ocupa 276,5 GB, por lo que la cuantizacion elegida determina el consumo. Q8_0 y Q6_K requieren GPUs de gama alta o multiples GPU; Q4_K_M es la opcion practica para una sola GPU de 24-48 GB; IQ2_XXS reduce el requisito para entornos mas limitados.
+- GPUs recomendadas: A100/H100 para Q8_0 y Q6_K con contexto largo; RTX 4090 o similares de 24 GB para Q4_K_M con contexto moderado, considerando que 1 M de tokens de KV a 20 KiB/token supone unos 20 GB adicionales de cache.
+- Cabe en GPU de consumo: si, en Q4_K_M o IQ2_XXS con ventanas de contexto reducidas.
+- Despliegue: llama.cpp y llama-server (libreria declarada), con soporte de `--ple` para tablas Engram y `--spec-type draft-mtp` para decodificacion especulativa. Existe tambien un checkpoint NVFP4 para Blackwell en el mismo autor.
+- Latencia y throughput: no disponibles como cifras absolutas; la decodificacion especulativa MTP eleva la aceptacion al 63-64 %, lo que reduce el numero de pasos de verificacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Rendimiento (eval Q4 comunidad) |
 |---|---|---|---|---|
-| dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF | 55,5B totales / ~3B activos | 1M | dealignai-community-v0.3 | GGUF en HF |
-| Qwen/Qwen4-35B-A3B | 55,5B totales / ~3B activos | 1M | no disponible | pesos originales en HF |
-| Abiray-i1 (Qwen4-35B-A3B) | 55,5B totales / ~3B activos | 1M | no disponible | GGUF Q4_K_M |
-| OpenUncensored (Qwen4-35B-A3B) | 55,5B totales / ~3B activos | 1M | no disponible | GGUF Q4_K_M |
+| dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF | 56,8 B totales / ~3 B activos | 1 M | dealignai-community-v0.3 | 73,62 (1.º de 10) |
+| Abiray-i1-Q4_K_M | mismo modelo base | no disponible | no disponible | 70,70 (2.º) |
+| OS-Software-Heretic-UD-Q4_K_XL | mismo modelo base | no disponible | no disponible | 70,62 (3.º) |
+| OpenUncensored-Q4_K_M | mismo modelo base | no disponible | no disponible | 68,43 (4.º), cumplimiento 91,42 |
 
-La comparativa se limita a variantes del mismo modelo base, dado que la información disponible no incluye modelos de otras familias. En la evaluación comunitaria Q4_K_M, dealignai lidera el ranking global (73,62) frente a Abiray-i1 (70,70) y OpenUncensored (68,43), con la mejor puntuación en detalle (79,37) y un equilibrio superior entre compliance y calidad de razonamiento.
+Todas las alternativas comparadas son cuantizaciones uncensored del mismo Qwen4-35B-A3B, por lo que comparten arquitectura, tamano y contexto; la diferencia principal esta en la calibracion imatrix, los cabezales MTP y el equilibrio entre cumplimiento y calidad de razonamiento.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterado: la eliminación de filtros de seguridad implica que puede generar contenido dañino, ilegal o éticamente problemático; no es apto para aplicaciones orientadas al público sin capas de moderación adicionales.
-- Riesgo de alucinación: no se han publicado evaluaciones de factualidad; el contexto de 1M tokens no garantiza precisión en la recuperación de información.
-- Licencia propietaria dealignai-community-v0.3: requiere atribución a DealignAI y enlace al repositorio al alojar, usar, cuantizar o derivar; es necesario revisar los términos completos para uso comercial.
-- Idiomas limitados a siete (en, zh, ja, ko, de, fr, es); no se garantiza rendimiento en otras lenguas.
-- El rendimiento de las cuantizaciones de baja precisión (IQ2_XXS) puede degradarse pese a la protección de tensores críticos en BF16.
-- La información sobre el dataset de entrenamiento original, el proceso de alineación y los benchmarks estándar del modelo base no está disponible.
-- El tamaño del repo (269,4 GB) y la ventana de 1M tokens (20 KiB/token de KV) implican requisitos de memoria considerables en producción.
-- Las tablas Engram conmutables (`--ple`) y las cabezas MTP requieren flags específicos de llama.cpp; su disponibilidad depende de la versión del runtime.
+- Al ser uncensored, el modelo puede generar contenido sensible, ofensivo o potencialmente peligroso sin rechazo; requiere moderacion externa en produccion.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, agravado por la ausencia de filtros de rechazo.
+- La licencia dealignai-community-v0.3 es "other": conviene revisar sus terminos antes de uso comercial, y el autor solicita atribucion a DealignAI y enlace al repositorio.
+- El contexto de 1 M de tokens implica un consumo de cache KV elevado (~20 KiB/token), lo que puede hacer inviable ventanas completas en hardware de consumo.
+- La evaluacion de rendimiento disponible es una evaluacion de comunidad sobre dominios sensibles, no un benchmark academico estandar; no hay datos de MMLU, HumanEval o GSM8K.
+- El modelo base y sus cuantizaciones tienen fecha de creacion en diciembre de 2026; la informacion sobre el entrenamiento del modelo base no esta disponible en esta ficha.
+- El soporte de 7 idiomas no garantiza calidad uniforme en todos ellos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF
+- Repositorio Hugging Face: https://huggingface.co/dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Checkpoint NVFP4: https://huggingface.co/dealignai/Qwen4-35B-A3B-UNCENSORED-NVFP4
+- Checkpoint NVFP4 para Blackwell: https://huggingface.co/dealignai/Qwen4-35B-A3B-UNCENSORED-NVFP4
 - Licencia: https://huggingface.co/dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF/blob/main/LICENSE
-- Perfil de DealignAI en Hugging Face: https://huggingface.co/dealignai
-- Perfil de DealignAI en X: https://x.com/dealignai
-- Benchmark comunitario de @Yamada_Ryoooo: https://x.com/Yamada_Ryoooo/status/2129347957745209352
+- Perfil del autor: https://huggingface.co/dealignai
+- Perfil en X: https://x.com/dealignai
+- Evaluacion independiente Q4 de comunidad: https://x.com/Yamada_Ryoooo/status/2129347957745209352

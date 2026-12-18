@@ -2,97 +2,102 @@
 
 ## Resumen
 
-Glassnet-readable-13wire es un modelo de lenguaje a nivel de palabra desarrollado por blueprint-ai-hq-main, un proyecto de investigación centrado en la interpretabilidad mecanística. Su particularidad no es el rendimiento, sino la transparencia estructural: la predicción de cada palabra se calcula como una suma exacta de contribuciones de conceptos con nombre, y la capa de respuesta se poda para que cada palabra conserve únicamente las conexiones (wires) imprescindibles. El resultado es una mediana de 13 wires por palabra (p90 de 15, máximo de 17) sobre un total de 42 conceptos.
+`glassnet-readable-13wire` es un modelo de lenguaje a nivel de palabra desarrollado por `blueprint-ai-hq-main` que prioriza la interpretabilidad sobre el rendimiento bruto. Su mecanismo de respuesta es una suma exacta de contribuciones de conceptos con nombre: cada palabra del vocabulario (6.256 entradas) se predice combinando un subconjunto reducido de 42 conceptos, con una mediana de 13 "cables" activos por palabra (p90 de 15, maximo de 17). El 68,66% de los pesos de la capa de respuesta son exactamente cero.
 
-El modelo es deliberadamente pequeño: 2.558.714 parámetros, vocabulario de 6.256 palabras y una ventana de contexto de 64 tokens. No es un asistente conversacional ni un modelo de propósito general; es un artefacto de investigación para estudiar hasta qué punto se puede mantener la legibilidad de un modelo sin sacrificar demasiada precisión. Se distribuye como un fichero NPZ de 8,92 MB que se carga con NumPy, sin dependencias de frameworks de deep learning.
+El modelo tiene 2.558.714 parametros, una ventana de contexto de 64 tokens y se distribuye como un unico fichero `.npz` de 8,92 MB cargable con NumPy puro, sin dependencias de frameworks de deep learning. No es un asistente conversacional: es un modelo de investigacion disenado para estudiar transparencia mecanistica y sparsity en capas de salida.
 
-Su relevancia actual radica en la línea de trabajo sobre modelos interpretables por diseño (concept-bottleneck, sparse wiring). Frente al modelo denso de 42 conceptos, que obtiene 0,6068 de precisión en las mismas ventanas, este checkpoint alcanza 0,5584 tras un recorte que cuesta 1,19 puntos. La poda se realizó sin reentrenamiento, usando únicamente los pesos, lo que refuerza la honestidad metodológica del resultado.
+Su relevancia actual radica en que documenta de forma explicita el coste de la interpretabilidad: frente al brazo denso de 42 cables (0,6068 de precision en ventanas retenidas), este checkpoint obtiene 0,5584, una perdida de aproximadamente 4,9 puntos por la sparsity estructural mas 1,19 puntos adicionales por el recorte posterior al entrenamiento. Ademas, publica una auditoria que cuantifica cuando una activacion "ruidosa" de un concepto resulta enganosa (18,1% de las ranuras en este fichero).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de lenguaje a nivel de palabra con cuello de botella de conceptos (concept-bottleneck) y proyección dispersa top-k; implementado en NumPy |
+| Arquitectura | Modelo de lenguaje a nivel de palabra con cuello de botella de conceptos (concept bottleneck) y capa de respuesta dispersa |
 | Parametros totales | 2.558.714 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 64 tokens (ventana a nivel de palabra) |
-| Tipos de cuantizacion | no disponible (pesos almacenados como arrays NumPy en NPZ) |
-| Idiomas soportados | no disponible (vocabulario de 6.256 palabras, idioma no declarado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 64 tokens |
+| Tipos de cuantizacion | No disponible (pesos en precision nativa NumPy, fichero `.npz`) |
+| Idiomas soportados | No disponible (vocabulario de 6.256 palabras, idioma no declarado) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | NPZ (NumPy, fichero `readable_text_13wire_mass90.npz`, 8,92 MB) |
+| Formato de pesos | NumPy `.npz` (8,92 MB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una red de conceptos con dos etapas: una proyección de embeddings de palabra hacia 42 conceptos con nombre mediante una transformación afín seguida de sigmoide, y una capa de respuesta lineal que combina esos conceptos para producir logits por palabra. La predicción es, por tanto, una suma exacta de contribuciones de conceptos, lo que permite atribuir cada respuesta a un conjunto identificable de wires. La capa de respuesta se poda por palabra conservando el número mínimo de wires cuyos pesos absolutos cubren el 90% del peso total absoluto de esa palabra (mínimo 1, sin tope), lo que deja un 68,66% de los pesos de respuesta exactamente a cero.
+La arquitectura es un transformer o red de proyeccion a nivel de palabra con un cuello de botella de 42 conceptos con nombre. La inferencia se reduce a tres operaciones: embedding de los IDs de entrada, proyeccion lineal a activaciones de concepto con sigmoide (`concept.W`, `concept.b`), y proyeccion lineal final a logits sobre el vocabulario (`answer.W`, `answer.b`). La capa de respuesta es dispersa: cada palabra conserva solo los cables cuyo peso absoluto cubre el 90% de su peso total absoluto (minimo 1, sin limite superior), lo que produce la mediana de 13 cables por palabra.
 
-El modelo parte del checkpoint `ours30topk20_s0_best`, entrenado con una proyección dura top-20 durante 30 épocas. Sobre él se aplicó un único paso post-entrenamiento de poda, sin reentrenamiento. La poda se eligió tras medir en datos de retención y utiliza solo los pesos, no las etiquetas, por lo que no introduce información de test en la construcción del wiring. El coste medido del recorte es de 1,19 puntos de precisión (0,5703 antes, 0,5584 después) sobre las mismas ventanas. El modelo es de una sola semilla; la rama top-20 sin podar dispone de dos semillas (58,67% y 58,37%, media 58,52 ±0,15), con brechas emparejadas de -5,13 y -4,72 frente a la rama densa, lo que sitúa el coste de la legibilidad en este número de wires en aproximadamente 4,9 ±0,3 puntos, más 1,2 adicionales por el recorte.
+El checkpoint deriva de `ours30topk20_s0_best`, entrenado 30 epocas con una proyeccion top-20 dura. Sobre ese modelo se aplico un unico paso posterior al entrenamiento: recorte de cables por palabra segun el criterio de masa del 90%, sin reentrenamiento. El coste medido de ese recorte es de 1,19 puntos de precision (0,5703 antes, 0,5584 despues) sobre las mismas ventanas. La proyeccion se calculo unicamente a partir de los pesos, sin usar etiquetas, por lo que no se filtra informacion de test en el cableado.
+
+Los nombres de concepto superan la auditoria de honestidad de etiquetas en 26 de 26 casos dentro de esta familia de brazos, y la auditoria se mantiene con 10 y 20 cables. El modelo se entreno con una sola semilla; el brazo top-20 sin recortar tiene dos semillas con 58,67% y 58,37% (58,52 +/- 0,15), con brechas emparejadas de -5,13 y -4,72 frente al brazo denso.
 
 ## Capacidades
 
-- Predicción de palabra enmascarada a nivel de palabra: dado un contexto de hasta 64 tokens, estima la palabra en posiciones enmascaradas.
-- Atribución exacta por concepto: cada logit es una suma de contribuciones de conceptos con nombre, lo que permite auditar qué conceptos sostienen cada respuesta.
-- Legibilidad estructural: mediana de 13 wires por palabra (p90 15, máximo 17) sobre 42 conceptos, con un 68,66% de pesos de respuesta a cero.
-- Auditabilidad de etiquetas: los nombres de concepto superan la auditoría de honestidad de etiquetas en 26 de 26 casos en esta familia de ramas, y la auditoría se mantiene con 10 y 20 wires.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multimodales.
-- No es multilingüe declarado ni conversacional; no mantiene diálogo.
+- Prediccion de la siguiente palabra a nivel de palabra sobre un vocabulario de 6.256 entradas y ventanas de 64 tokens.
+- Relleno de posiciones enmascaradas (masked prediction) evaluado sobre 1.500 ventanas y 1.259 posiciones enmascaradas.
+- Trazabilidad exacta de la prediccion: cada logit es una suma de contribuciones de conceptos con nombre, auditable individualmente.
+- Analisis de sparsity: permite medir cuantas contribuciones son necesarias para explicar el 90% del peso de una respuesta (mediana de 5 conceptos en este fichero).
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No dispone de modo de pensamiento, vision ni audio.
+- Capacidades multilingues: no disponibles; el vocabulario y el idioma de entrenamiento no se declaran.
 
 ## Casos de uso
 
-- Investigación en interpretabilidad: analizar qué conceptos contribuyen a cada predicción de palabra y cómo se distribuye el peso entre wires, gracias a la suma exacta y a la poda por umbral de masa.
-- Auditoría de nombres de concepto: verificar que las etiquetas de los 42 conceptos describen de forma honesta lo que el modelo aprende, usando la auditoría 26/26 como referencia metodológica.
-- Estudio de compromisos precisión-legibilidad: comparar este checkpoint podado con la rama densa (0,6068) y la top-20 sin podar (0,5703) para cuantificar el coste de la transparencia estructural.
-- Docencia y divulgación: un modelo de 2,5 M de parámetros cargable con NumPy en una sola línea permite explicar mecanismos de atención conceptual y dispersión sin infraestructura de GPU.
-- Reproducibilidad de experimentos: el fichero incluye hash SHA-256 y todas las mediciones están publicadas en el repositorio, lo que facilita replicar el recorte y las evaluaciones.
-- Pruebas de metodología de poda sin reentrenamiento: el procedimiento de conservar el mínimo de wires que cubren el 90% de la masa absoluta es reutilizable como técnica de evaluación en otros modelos con cuello de botella de conceptos.
+- Investigacion en interpretabilidad mecanistica: el modelo permite estudiar la relacion entre activacion de un concepto y su contribucion real a la prediccion, comparando el brazo denso de 42 cables con los brazos dispersos de 20, 13 y 10 cables.
+- Auditoria de honestidad de etiquetas de conceptos: los 26 nombres de concepto se validan con una auditoria reproducible (`tools/audit_activation_vs_contribution.py`), util para metodologias de evaluacion de explicabilidad.
+- Educacion y divulgacion: el fichero `.npz` de 8,92 MB se carga con una expresion NumPy de tres lineas, lo que permite mostrar en un cuaderno el calculo completo de un logit sin frameworks de deep learning.
+- Estudio de sparsity en capas de salida: el modelo cuantifica el coste en precision de recortar cables (1,19 puntos por el recorte de masa 0,90; aproximadamente 4,9 puntos por la sparsity estructural frente al denso), como referencia para diseno de arquitecturas interpretables.
+- Reproduccion de experimentos: el repositorio incluye codigo, tests y todas las mediciones, con hash SHA-256 del fichero (`d26eceebda251d7fa643eaebfc6a9f76ad1f8c28d6b8a3b94c446e514c408f47`) para verificar integridad.
+- Analisis de fiabilidad de explicaciones: la tabla de auditoria (0,48% de conceptos ruidosos enganosos en el denso frente a 18,1% en este fichero) sirve como caso de estudio sobre cuando una activacion alta no implica relevancia causal.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor |
 |---|---|
-| Precision enmascarada en retencion (1.500 ventanas, 1.259 posiciones) | 0,5584 |
-| Precision antes del recorte (misma ventana) | 0,5703 |
-| Coste del recorte | 1,19 puntos |
-| Modelo denso de 42 conceptos (referencia) | 0,6068 |
-| Rama top-20 sin podar, semilla 1 | 58,67% |
-| Rama top-20 sin podar, semilla 2 | 58,37% |
-| Media top-20 sin podar | 58,52 ±0,15 |
-| Brecha emparejada frente a denso (semilla 1) | -5,13 puntos |
-| Brecha emparejada frente a denso (semilla 2) | -4,72 puntos |
-| Coste de legibilidad a este numero de wires | 4,9 ±0,3 puntos |
+| Precision enmascarada retenida (1.500 ventanas, 1.259 posiciones) | 0,5584 |
+| Precision antes del recorte (top-20 sin recortar, misma ventana) | 0,5703 |
+| Precision del brazo denso de 42 cables (misma ventana) | 0,6068 |
+| Cables por palabra (mediana / p90 / maximo) | 13 / 15 / 17 |
+| Pesos de respuesta exactamente cero | 68,66% |
+| Ranuras de concepto ruidosas enganosas (200 ventanas retenidas) | 148 de 817 (18,1%) |
+| Brazo denso: ranuras ruidosas enganosas | 5 de 1.043 (0,48%) |
+| Brazo top-20 entrenado: ranuras ruidosas enganosas | 98 de 817 (12,0%) |
+| Brazo top-10 entrenado: ranuras ruidosas enganosas | 168 de 693 (24,2%) |
+| Auditoria de honestidad de etiquetas | 26 de 26 |
 
 No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el modelo completo ocupa 8,92 MB en NPZ y se evalúa con NumPy; no requiere GPU.
-- VRAM estimada: prácticamente nula; cabe en memoria RAM de cualquier equipo convencional.
-- GPU recomendadas: no aplica; cualquier GPU es sobredimensionada para 2,5 M de parámetros.
-- Cabe en cualquier GPU de consumo e incluso en entornos sin GPU (Raspberry Pi, portátiles básicos).
-- Opciones de despliegue: carga directa con NumPy mediante `np.load` sobre el fichero NPZ; no hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI, dado el formato y el tamaño.
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño, la latencia esperada es de microsegundos a milisegundos por ventana en CPU.
+- VRAM estimada para inferencia: inferior a 100 MB; el fichero de pesos ocupa 8,92 MB y la inferencia se ejecuta con operaciones NumPy sobre matrices de 6.256 x 42 y 42 x 6.256 aproximadamente.
+- GPU recomendadas: no requiere GPU; cualquier CPU es suficiente. El modelo es compatible con cualquier entorno que ejecute NumPy.
+- Cabe en cualquier GPU consumer y en CPU sin aceleracion.
+- Opciones de despliegue: carga directa con `numpy.load` sobre el fichero `.npz`; no hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precision retencion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Precision retenida | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| glassnet-readable-13wire | 2.558.714 | 64 tokens | 0,5584 | AGPL-3.0 | Hugging Face (NPZ) |
-| glassnet denso 42 conceptos | no disponible | 64 tokens | 0,6068 | no disponible | Referencia interna del proyecto |
-| glassnet top-20 sin podar | no disponible | 64 tokens | 0,5703 (media 58,52%) | no disponible | Referencia interna del proyecto |
+| glassnet-readable-13wire (este) | 2.558.714 | 64 tokens | 0,5584 | AGPL-3.0 | Hugging Face, `.npz` |
+| glassnet brazo denso 42 cables | No disponible | 64 tokens | 0,6068 | AGPL-3.0 (mismo proyecto) | Repositorio del proyecto |
+| glassnet top-20 entrenado | No disponible | 64 tokens | 0,5703 | AGPL-3.0 (mismo proyecto) | Repositorio del proyecto |
+| glassnet top-10 entrenado | No disponible | 64 tokens | No disponible | AGPL-3.0 (mismo proyecto) | Repositorio del proyecto |
 
-No se dispone de comparación con modelos externos de la misma categoría en la información proporcionada.
+No se dispone de informacion sobre modelos comparables de otros proyectos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación, no un asistente: no mantiene conversaciones ni sigue instrucciones.
-- Ventana de contexto muy corta (64 tokens a nivel de palabra) y vocabulario cerrado de 6.256 palabras.
-- Precisión modesta (0,5584) y coste de legibilidad significativo frente al modelo denso (aproximadamente 4,9 ±0,3 puntos más 1,2 por el recorte).
-- Resultado de una sola semilla para este checkpoint; la variabilidad entre semillas de la rama top-20 es de ±0,15 puntos.
-- Idioma no declarado; no hay evidencia de capacidades multilingües.
-- Licencia AGPL-3.0: el uso comercial exige cumplir las obligaciones de copyleft de la AGPL, incluida la distribución del código fuente si se ofrece como servicio en red.
-- Riesgo de alucinación no evaluado en la información disponible; al ser un modelo de palabra enmascarada, el modo de fallo es la predicción incorrecta, no la generación libre.
-- No apto para producción como sistema de generación de texto: su valor es metodológico y de auditoría.
+- Es un modelo de investigacion a nivel de palabra con vocabulario de 6.256 palabras y ventana de 64 tokens; no puede mantener una conversacion ni comportarse como asistente.
+- En este fichero, aproximadamente uno de cada seis conceptos con activacion alta (18,1%) no contribuye a la palabra elegida, porque su cable fue recortado; la metrica honesta es `activacion x peso`, no la activacion sola.
+- El efecto de conceptos ruidosos enganosos depende del numero de cables muertos, no del momento del recorte, por lo que es una propiedad general de capas de respuesta dispersas.
+- El modelo se entreno con una unica semilla; la variabilidad entre semillas del brazo top-20 sin recortar es de +/-0,15 puntos.
+- La precision de 0,5584 es sustancialmente inferior a la del brazo denso (0,6068): la legibilidad tiene un coste medido de aproximadamente 4,9 puntos por sparsity estructural mas 1,19 puntos por el recorte de masa 0,90.
+- La licencia AGPL-3.0 impone obligaciones de copyleft para uso en red y distribucion; debe revisarse antes de cualquier uso comercial o integracion en productos propietarios.
+- El idioma de entrenamiento y la composicion del dataset no se declaran, por lo que no se puede evaluar el sesgo linguistico ni cultural.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; el modelo predice palabras por suma de contribuciones de concepto, sin mecanismo de absteccion declarado.
+- No hay soporte de tool calling, agentes ni razonamiento multi-paso.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/blueprint-ai-hq-main/glassnet-readable-13wire
-- Repositorio con código, tests y mediciones: https://github.com/blueprint-ai-hq-git/glassnet
+- Hugging Face: https://huggingface.co/blueprint-ai-hq-main/glassnet-readable-13wire
+- Repositorio del proyecto (codigo, tests y mediciones): https://github.com/blueprint-ai-hq-git/glassnet

@@ -2,48 +2,48 @@
 
 ## Resumen
 
-Pocket TTS speaker voices es un repositorio de ficheros de voz de referencia (voice prompts) para el sistema de síntesis de voz Pocket TTS, desarrollado por Kyutai. Cada fichero `<speaker>.safetensors` contiene un único tensor `audio_prompt` de forma `[1, T, 1024]` en precisión F32, que corresponde a los latentes Mimi de una grabación corta proyectados al espacio del modelo de flujo de Pocket TTS, replicando el formato de los ficheros de prompt nativos del propio sistema.
+`simanlaci/pocket-tts-speaker-voices` es un repositorio de ficheros de *voice prompt* (indicaciones de voz) para el modelo de síntesis de voz Pocket TTS de Kyutai, no un modelo de lenguaje ni un sistema TTS completo. Cada fichero `<speaker>.safetensors` contiene un único tensor `audio_prompt` de forma `[1, T, 1024]` en precisión F32: son los latentes Mimi de una grabación corta proyectados al espacio del modelo de flujo de Pocket TTS, exactamente en el mismo formato que emplean los ficheros de prompt propios de Pocket TTS.
 
-El repositorio lo publica el usuario simanlaci bajo licencia CC0-1.0 y no contiene pesos de un modelo de lenguaje ni de un modelo generativo completo, sino material auxiliar de condicionamiento acústico. Su función es proporcionar voces de referencia listas para usar con Pocket TTS, de modo que un desarrollador pueda fijar la identidad vocal de la síntesis sin necesidad de grabar ni procesar su propio audio de referencia.
+El repositorio está publicado por el usuario `simanlaci` bajo licencia CC BY-NC 4.0 y etiquetado con el pipeline `text-to-speech`. En el momento de la consulta registra 0 descargas y 0 likes, con un tamaño de repositorio de 0.0 GB, lo que indica que es un espacio de trabajo personal de reciente creación (diciembre de 2026) más que un recurso consolidado.
 
-En el momento de la consulta el repositorio no registra descargas ni likes, su tamaño es de 0.0 GB y la única voz documentada en la model card es `philip.safetensors`, derivada de la grabación `voices/david_cole.flac` del proyecto Voice-Zero (una lectura de LibriVox de David Cole, del volumen *Celebration of Dialects and Accents, Vol 1*, pista 11). No se dispone de información sobre arquitectura, tamaño de parámetros ni contexto del modelo Pocket TTS subyacente en la información proporcionada.
+Su relevancia es acotada pero concreta: permite reutilizar voces ya preparadas en formato compatible con Pocket TTS sin tener que generar los latentes Mimi desde cero, algo útil para prototipar o para clonar/transferir un timbre concreto en pipelines de TTS. Al ser un artefacto derivado de un dataset con licencia no comercial, arrastra restricciones de uso comercial que conviene revisar antes de integrarlo en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio contiene tensores de prompt de voz, no un modelo completo; el sistema destino es Pocket TTS de Kyutai, arquitectura no detallada en la información disponible) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los tensores se almacenan en F32) |
-| Idiomas soportados | no disponible |
-| Licencia | CC0-1.0 |
-| Formato de pesos | safetensors (un tensor `audio_prompt` de forma `[1, T, 1024]`, F32, por fichero) |
+| Arquitectura | No es un modelo: ficheros de voice prompt (tensores de latentes Mimi proyectados al espacio del modelo de flujo de Pocket TTS) |
+| Parametros totales | No disponible (no aplica; el tensor tiene forma `[1, T, 1024]` en F32, con `T` variable según la longitud de la grabación) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (no aplica a un fichero de prompt de voz) |
+| Tipos de cuantizacion | No disponible; los tensores se distribuyen en F32 |
+| Idiomas soportados | No disponible en el repositorio; el único fichero documentado proviene de Expresso, dataset en inglés |
+| Licencia | CC BY-NC 4.0 (no comercial) |
+| Formato de pesos | Safetensors (`.safetensors`), con un tensor `audio_prompt` `[1, T, 1024]` F32 |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ningún modelo: contiene ficheros de condicionamiento para Pocket TTS. Cada fichero `<speaker>.safetensors` almacena un tensor `audio_prompt` de forma `[1, T, 1024]` en F32. Según la model card, ese tensor son los latentes Mimi de una grabación corta proyectados al espacio del modelo de flujo de Pocket TTS, exactamente igual que los ficheros de prompt propios del sistema. La dimensión 1024 corresponde al canal de representación latente y `T` a la longitud temporal de la secuencia de latentes, que depende de la duración del audio de origen.
+El repositorio no contiene un modelo entrenado, sino artefactos de condicionamiento para Pocket TTS. Según la model card, cada fichero `<speaker>.safetensors` almacena un tensor `audio_prompt` con forma `[1, T, 1024]` en F32 que corresponde a los latentes Mimi de una grabación corta, proyectados al espacio de entrada del modelo de flujo de Pocket TTS. Es el mismo esquema que usan los ficheros de prompt nativos de Pocket TTS, por lo que estos ficheros son intercambiables con ellos.
 
-El único fichero documentado, `philip.safetensors`, se genera a partir de `voices/david_cole.flac` del proyecto Voice-Zero, una lectura de dominio público de LibriVox (David Cole, *Celebration of Dialects and Accents, Vol 1*, pista 11). No se especifica en la información disponible el procedimiento exacto de extracción de latentes Mimi ni la proyección al espacio del flow model, más allá de la descripción general de la model card. No hay datos sobre número de tokens de entrenamiento, composición del dataset ni etapas de RLHF/DPO, porque no se trata de un modelo entrenado.
+El único fichero documentado es `philip.safetensors`, construido a partir de `expresso/ex04-ex03_default_002_channel2_239s.wav` del repositorio `kyutai/tts-voices`, es decir, el hablante `ex03` del dataset Expresso en una conversación relajada. El autor aplica un posprocesado concreto: acorta a 0.25 s todas las pausas superiores a 0.3 s, de modo que el prompt resultante conserva el ritmo conversacional del clip original sin silencios largos. No se documenta ningún entrenamiento adicional, ajuste fino ni proceso de destilación sobre Pocket TTS.
 
 ## Capacidades
 
-- Proporciona voces de referencia para el sistema de síntesis de voz Pocket TTS de Kyutai.
-- Permite fijar una identidad vocal concreta en la generación de audio sin grabar audio propio.
-- Formato compatible con los ficheros de prompt nativos de Pocket TTS (tensor `audio_prompt` `[1, T, 1024]`, F32).
-- Voz documentada: `philip`, derivada de una lectura de LibriVox en dominio público.
-- No incluye capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni agentes: es material auxiliar de TTS.
-- No se documentan capacidades multilingües ni modos especiales (thinking, audio bidireccional, etc.).
+- Proporciona una voz de referencia (prompt de audio) para Pocket TTS, el modelo TTS de Kyutai, en el formato nativo de sus ficheros de prompt.
+- Permite condicionar la síntesis de Pocket TTS con el timbre y el estilo del hablante `ex03` de Expresso, con ritmo conversacional por el recorte de pausas aplicado.
+- Los tensores se almacenan en F32 y en safetensors, formato directamente cargable por la librería `pocket-tts`.
+- No incluye capacidades de generación de texto, razonamiento, código, tool calling, agentes ni visión: es un artefacto de audio.
+- No se documenta soporte multilingüe; la única fuente es un dataset en inglés.
+- No se documentan modos especiales (thinking, streaming, clonación zero-shot adicional) más allá del propio uso como prompt de voz.
 
 ## Casos de uso
 
-- Síntesis de voz con identidad fija en aplicaciones de lectura en voz alta: cargar `philip.safetensors` como `audio_prompt` en Pocket TTS para narrar textos con una voz estable entre sesiones.
-- Generación de audiolibros y contenido narrado: la voz de origen es una lectura de LibriVox en dominio público, lo que facilita su uso en proyectos de narración sin fricciones de licencia.
-- Pruebas de integración de Pocket TTS: usar el fichero como prompt de referencia para validar que el pipeline de inferencia carga correctamente tensores `[1, T, 1024]` en F32.
-- Prototipado de asistentes de voz: emplear la voz como condicionamiento acústico en demos de conversión texto-a-voz antes de decidir si se graba una voz propia.
-- Evaluación comparativa de voces: combinar este fichero con otros prompts de voz para comparar timbres y estabilidad en el mismo sistema TTS.
-- Docencia y experimentación con modelos TTS open source: servir de ejemplo mínimo de cómo se estructura un prompt de voz para Pocket TTS (tensor único, latentes Mimi proyectados).
+- Prototipado rápido de TTS con Pocket TTS: cargar `philip.safetensors` como `audio_prompt` y sintetizar texto en inglés sin tener que grabar ni preprocesar una voz propia, útil para validar un pipeline antes de invertir en voces definitivas.
+- Evaluación comparativa de voces: usar este prompt junto a los prompts nativos de Pocket TTS para medir diferencias de naturalidad, prosodia y ritmo en un mismo texto de prueba.
+- Generación de audiolibros o narraciones no comerciales: el ritmo conversacional resultante del recorte de pausas encaja en contenido hablado informal, siempre que el uso respete la cláusula no comercial de CC BY-NC 4.0.
+- Pruebas de integración de la librería `pocket-tts`: verificar la carga de tensores safetensors `[1, T, 1024]` F32 y la compatibilidad con la API de prompts del modelo.
+- Investigación académica sobre condicionamiento de voz: analizar cómo un prompt derivado de Expresso con pausas normalizadas afecta a la prosodia generada, con fines de estudio y sin explotación comercial.
+- Demos y entornos de desarrollo internos: disponer de una voz fija y reproducible para pruebas de regresión de audio en CI, sin depender de grabaciones externas.
 
 ## Benchmarks y rendimiento
 
@@ -51,34 +51,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio solo contiene tensores de prompt de voz, no un modelo generativo.
-- GPU recomendadas: no disponible para este repositorio; dependerán de los requisitos de Pocket TTS, que no se detallan en la información proporcionada.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: el sistema destino es Pocket TTS (librería `pocket-tts`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de artefacto.
+- VRAM estimada: no disponible. Al tratarse de un tensor `[1, T, 1024]` en F32, el consumo del fichero es del orden de `T × 1024 × 4` bytes (unos 4 KB por paso temporal `T`), despreciable frente a la memoria que exige Pocket TTS en sí.
+- GPU recomendadas: no disponibles para este repositorio; dependen del modelo Pocket TTS que consuma el prompt, no del fichero de voz.
+- GPU de consumo: el fichero de prompt cabe en cualquier GPU (incluso CPU); la viabilidad en RTX 4090 u otras consumer depende exclusivamente de Pocket TTS.
+- Opciones de despliegue: carga mediante la librería `pocket-tts` (etiqueta `pocket-tts` del repositorio); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un artefacto de prompt de audio.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Repositorio | Tipo de artefacto | Formato | Licencia | Disponibilidad |
+| Recurso | Tipo | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| simanlaci/pocket-tts-speaker-voices | Prompts de voz para Pocket TTS | safetensors (`audio_prompt` `[1, T, 1024]`, F32) | CC0-1.0 | Hugging Face, 0 descargas |
-| Ficheros de prompt nativos de Pocket TTS (kyutai/pocket-tts) | Prompts de voz de referencia del sistema | safetensors (mismo esquema) | no disponible en la información proporcionada | Hugging Face |
-| Voice-Zero (OwenTyme) | Grabaciones de voz de origen (p. ej. `david_cole.flac`) | FLAC | no disponible en la información proporcionada | GitHub |
+| `simanlaci/pocket-tts-speaker-voices` | Voice prompt para Pocket TTS | Safetensors, tensor `audio_prompt` `[1, T, 1024]` F32 | CC BY-NC 4.0 | Público en HF, 0 descargas, 0 likes |
+| Prompts nativos de `kyutai/pocket-tts` | Voice prompt para Pocket TTS | Safetensors, mismo esquema | Según Pocket TTS (no disponible en la información) | Público en HF |
+| `kyutai/tts-voices` | Repositorio de voces fuente (incluye Expresso) | WAV y derivados | Según dataset de origen (Expresso: CC BY-NC 4.0) | Público en HF |
+| Dataset Expresso | Corpus de voz expresiva en inglés | Audio WAV | CC BY-NC 4.0 | Público |
 
-No se dispone de datos de rendimiento (MOS, latencia, similitud de voz) para establecer una comparación cuantitativa con alternativas.
+No se dispone de datos de rendimiento comparativo entre estas alternativas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje ni un TTS completo: es un conjunto de tensores de condicionamiento; sin Pocket TTS no produce audio.
-- Solo se documenta una voz (`philip`); el resto de posibles ficheros no aparecen descritos en la model card.
-- El repositorio figura con tamaño 0.0 GB y 0 descargas, por lo que la disponibilidad efectiva del fichero no está verificada.
-- La licencia CC0-1.0 afecta al repositorio; conviene comprobar por separado la licencia de Pocket TTS y de la grabación de origen (LibriVox) antes de un uso comercial.
-- No se documentan idiomas soportados ni sesgos de la voz; la calidad y el acento dependen del audio de origen.
-- No hay información sobre alucinaciones, restricciones de contexto ni caveats de producción del sistema TTS subyacente.
-- El campo de fecha de creación (2026-12-07) es posterior a la fecha habitual de consulta; verificar la integridad del repositorio antes de usarlo en producción.
+- Licencia CC BY-NC 4.0: prohíbe el uso comercial. Cualquier producto, servicio o demo monetizada que use `philip.safetensors` queda fuera de los términos, y la restricción se hereda del dataset Expresso.
+- Es un artefacto de voz, no un modelo: no genera texto, no razona y no sirve para tareas de NLP.
+- Solo se documenta un hablante (`philip.safetensors`); el resto de posibles ficheros del repositorio no aparecen descritos en la model card.
+- Idioma: la única fuente documentada es Expresso, en inglés; no hay evidencia de que la voz funcione bien con texto en castellano.
+- El posprocesado de pausas (recorte a 0.25 s de toda pausa mayor de 0.3 s) altera el ritmo original y puede no ser adecuado para estilos formales o narraciones lentas.
+- Repositorio con 0 descargas y 0 likes y tamaño de 0.0 GB: no hay validación comunitaria ni garantía de mantenimiento; conviene verificar la integridad de los ficheros antes de usarlos.
+- Riesgo de alucinación no aplica en el sentido habitual, pero sí existe riesgo de artefactos de audio o prosodia anómala al usar prompts derivados de grabaciones con ruido o recortes agresivos.
+- No se documentan requisitos de versión de la librería `pocket-tts` ni compatibilidad con versiones futuras del modelo.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/simanlaci/pocket-tts-speaker-voices
 - Pocket TTS (Kyutai): https://huggingface.co/kyutai/pocket-tts
-- Voice-Zero (OwenTyme): https://github.com/OwenTyme/voice-zero
+- Voces fuente de Kyutai: https://huggingface.co/kyutai/tts-voices
+- Dataset Expresso: https://speechbot.github.io/expresso/

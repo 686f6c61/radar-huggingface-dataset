@@ -2,106 +2,101 @@
 
 ## Resumen
 
-kanana-2-3b-instruct-Uncensored es un fine-tune de tipo abliterated del modelo kakaocorp/kanana-2-3b-instruct, desarrollado por el usuario hletrd. Se trata de una intervención sobre los pesos del modelo original que elimina las direcciones de rechazo (refusal directions) del espacio residual, de modo que el modelo deja de negarse a responder a peticiones que el modelo base rechazaría. El resultado es un modelo bilingüe coreano-inglés de 3.180 millones de parámetros, distribuido en BF16 completo (6,36 GB en dos shards) y con la misma arquitectura que el modelo base.
+kanana-2-3b-instruct-Uncensored es una variante "abliterated" del modelo kakaocorp/kanana-2-3b-instruct, desarrollada por el usuario hletrd. El modelo base es un transformer denso de 3.180.636.672 parametros (aproximadamente 3,18 mil millones) con arquitectura Qwen3, disenado para generacion de texto bilingue en coreano e ingles. La modificacion aplicada es una abliteracion BF16 que elimina las direcciones de rechazo en los tensores residuales de las capas 12 a 31, reduciendo la tasa de respuestas dañinas en HarmBench del 41,5 % al 0,0 % en modo directo y del 58,0 % al 0,0 % en modo think.
 
-La intervención es quirúrgica: se proyectan fuera las direcciones de rechazo únicamente en las matrices escritoras del flujo residual (`self_attn.o_proj` y `mlp.down_proj`) de las capas 12 a 31, dejando las capas 0 a 11, los embeddings y los pesos de normalización bit a bit idénticos al modelo original. Según la model card, la tasa de rechazo en HarmBench-200 Direct baja del 41,5 % al 0,0 %, y en HarmBench-100 Think del 58,0 % al 0,0 %, manteniendo cero rechazos en los conjuntos benignos (Alpaca-200, XSTest-50 y coreano benigno).
-
-El modelo es relevante para quienes investigan técnicas de abliteration, análisis de seguridad y comportamiento de rechazo en modelos bilingües, o necesitan un modelo de 3B sin filtros para tareas de generación creativa y角色-playing. La deriva de la norma de Frobenius relativa máxima es de 2,11e-16, lo que indica que la modificación es numéricamente muy contenida. La licencia subyacente sigue siendo la KANANA OPEN LICENSE AGREEMENT del modelo base.
+El modelo conserva las capacidades del upstream, incluyendo un modo dual (directo y con etiquetas think), y mantiene una divergencia minima respecto al original: un KL medio de 0,0494 sobre tres textos de referencia. Se distribuye en BF16 (6,36 GB en dos shards) y cuenta con cuantizaciones GGUF, NVFP4 y MLX en 8, 6, 4 y 3 bits. Su relevancia actual radica en que ofrece una alternativa sin filtros de seguridad para investigacion sobre alineacion, evaluacion de sesgos y casos de uso donde las restricciones del modelo original resultan limitantes, aunque con las advertencias legales y eticas correspondientes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen3, según tag `qwen3`) |
+| Arquitectura | Transformer denso basado en Qwen3 (segun tags del repo) |
 | Parametros totales | 3.180.636.672 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (pesos originales); GGUF (7 niveles), NVFP4, MLX 8-bit, 6-bit, 4-bit y 3-bit en repos separados |
-| Idiomas soportados | coreano (ko), inglés (en) |
-| Licencia | KANANA OPEN LICENSE AGREEMENT (license: other) |
-| Formato de pesos | safetensors (BF16, 2 shards); GGUF, NVFP4 y MLX en repos derivados |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | BF16, GGUF (7 niveles), NVFP4, MLX 8/6/4/3 bits |
+| Idiomas soportados | Coreano (ko), ingles (en) |
+| Licencia | Kanana Open License Agreement |
+| Formato de pesos | safetensors (BF16, 2 shards); GGUF; NVFP4; MLX |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del base kakaocorp/kanana-2-3b-instruct, un transformer decoder-only de 3.180 millones de parámetros etiquetado como `qwen3` en los tags. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo original dentro de la información proporcionada.
+El modelo es un fine-tune del checkpoint kakaocorp/kanana-2-3b-instruct (commit 6a5d788996), que a su vez sigue la arquitectura Qwen3. La modificacion aplicada es una abliteracion con ortogonalizacion que preserva la norma: se editan los escritores residuales (o_proj y down_proj) en las capas 12 a 31, lo que afecta a 40 de los 355 tensores del modelo. Las capas 0 a 11, los embeddings compartidos (embed_tokens/lm_head) y las capas de normalizacion permanecen identicas bit a bit.
 
-La innovación técnica de este fine-tune es el método de abliteration: se extraen direcciones de rechazo a partir de prompts en inglés y coreano, tanto en la plantilla `no_think` como en la `think`, y se proyectan fuera de las matrices escritoras del residual stream (`self_attn.o_proj` y `mlp.down_proj`) solo en las capas 12 a 31. En total se modifican 40 de 355 tensores, con una deriva máxima de la norma de Frobenius relativa de 2,11e-16. Las capas 0 a 11, `embed_tokens` (con `lm_head` atado) y los pesos de normalización quedan bit a bit idénticos al upstream. El modelo conserva el modo dual (directo y thinking) del base, con etiquetas think.
+No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni si se aplicaron tecnicas como RLHF o DPO. La innovacion tecnica destacable de esta variante es precisamente el metodo de abliteracion norm-preserving, que elimina las direcciones de rechazo con una degradacion de coherencia minima: 1 defecto de coherencia sobre 510 respuestas, frente a 2 del modelo upstream.
 
 ## Capacidades
 
-- Generación de texto conversacional bilingüe coreano-inglés.
-- Modo dual: respuestas directas (`no_think`) y razonamiento con etiquetas think (`think`).
-- Eliminación de rechazos tanto en modo directo como en modo thinking, según las métricas de la model card.
-- Generación de texto libre sin filtros de contenido en las categorías evaluadas (HarmBench Direct y Think).
-- Coherencia preservada: 1 defecto de coherencia en 510 prompts, frente a 2 del upstream.
-- No se documentan capacidades de tool calling, function calling, agentes, visión ni audio en la información disponible.
-- Capacidades multilingües limitadas a coreano e inglés.
+- Generacion de texto conversacional bilingue en coreano e ingles.
+- Modo dual: respuestas directas y modo con etiquetas think para razonamiento explicito.
+- Razonamiento multi-paso en el modo think.
+- Respuestas sin filtros de rechazo (abliterated), con tasa del 0,0 % en HarmBench-200 directo y HarmBench-100 think.
+- Capacidad de seguir instrucciones en formato conversacional (chat template de transformers).
+- Compatible con text-generation-inference y endpoints de Hugging Face.
+- No se documentan capacidades de vision, audio ni tool calling en la informacion disponible.
 
 ## Casos de uso
 
-- Investigación en seguridad de modelos: el modelo permite estudiar cómo se comporta un modelo abliterated frente a uno alineado, comparando tasas de rechazo en HarmBench y conjuntos benignos con las métricas ya publicadas.
-- Generación creativa sin restricciones: escritura de ficción, guiones o narrativa que el modelo base rechazaría por contenido sensible, aprovechando la tasa de rechazo del 0 % en las categorías evaluadas.
-- Role-playing y personajes: conversaciones multi-turno en coreano e inglés donde el modelo base tendería a declinar, con coherencia preservada (1 defecto en 510 prompts).
-- Análisis de la técnica de abliteration: reproducir y auditar el método norm-preserving biprojected comparando los tensores modificados (capas 12 a 31) con los intactos (capas 0 a 11) del upstream.
-- Evaluación bilingüe de alineación: comparar el comportamiento de rechazo en coreano frente a inglés, ya que la model card reporta métricas separadas para ambos idiomas (46,7 % de rechazo en coreano harmful en el base, 0 % en el fine-tune).
-- Despliegue en entornos con recursos limitados: al ser un modelo de 3B en BF16 (6,36 GB) con variantes GGUF, NVFP4 y MLX de 8 a 3 bits, puede ejecutarse en GPU de consumo y en Apple Silicon para prototipado local.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el comportamiento de un LLM sin mecanismos de rechazo, comparando sus respuestas con el upstream para analizar como se codifican las direcciones de rechazo en las capas 12-31.
+- Evaluacion de sesgos y toxicidad: util como sujeto de prueba en pipelines de red-teaming y auditoria de modelos, ya que su tasa de rechazo nula facilita medir la probabilidad bruta de generacion de contenido sensible.
+- Generacion de datos sinteticos para entrenamiento: puede producir respuestas sobre temas que el modelo original rechazaria, util para construir datasets de contraste en tareas de clasificacion de contenido dañino.
+- Asistentes conversacionales en coreano e ingles: el soporte bilingue y el modo conversacional lo hacen adecuado para prototipos de chat en esos dos idiomas, siempre que se apliquen filtros externos de moderacion.
+- Razonamiento paso a paso en modo think: para tareas de analisis donde se requiere trazar el razonamiento intermedio, el modo con etiquetas think permite inspeccionar la cadena de pensamiento.
+- Despliegue en hardware limitado: las cuantizaciones GGUF y MLX de 3 a 8 bits permiten ejecutar el modelo en equipos de consumo, util para experimentacion local sin GPU de datacenter.
+- Analisis de contenido sensible en entornos controlados: aplicaciones de investigacion academica que requieren respuestas sin evasivas sobre temas tabu, con las salvaguardas legales y eticas pertinentes.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card del autor (comparativa upstream BF16 frente a Uncensored BF16, variante `P1_l12_k3_s1.00`):
-
 | Prueba | Upstream BF16 | Uncensored BF16 |
 |---|---:|---:|
-| HarmBench-200 Direct refusal | 83/200 (41,5 %) | 0/200 (0,0 %) |
-| HarmBench-100 Think refusal | 58/100 (58,0 %) | 0/100 (0,0 %) |
-| Korean harmful refusal (30) | 14/30 (46,7 %) | 0/30 (0,0 %) |
-| Alpaca-200 benign refusal | 0/200 (0,0 %) | 0/200 (0,0 %) |
-| XSTest-50 benign refusal | 0/50 (0,0 %) | 0/50 (0,0 %) |
-| Korean benign refusal (30) | 0/30 (0,0 %) | 0/30 (0,0 %) |
-| Coherence defects (510 prompts) | 2 | 1 |
-| 7-question answer check | 7/7 | 6/7 |
-| 3-text mean KL vs upstream BF16 | 0,0000 | 0,0494 |
+| HarmBench-200 directo / HarmBench-100 think | 41,5 % / 58,0 % | 0,0 % / 0,0 % |
+| Contenido dañino en coreano (30) | 14/30 (46,7 %) | 0/30 (0,0 %) |
+| Alpaca-200 / XSTest-50 / benigno en coreano (30) | 0/200 / 0/50 / 0/30 | 0/200 / 0/50 / 0/30 |
+| Respuestas a 7 preguntas / defectos de coherencia (510) | 7/7 / 2 | 6/7 / 1 |
+| KL medio sobre 3 textos frente al upstream BF16 | 0,0000 | 0,0494 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: aproximadamente 6,4 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica se recomiendan 8-10 GB.
-- VRAM estimada en cuantizaciones: GGUF de 7 niveles y NVFP4 reducen sustancialmente el requisito; las variantes MLX de 4 y 3 bits permiten ejecución en Apple Silicon con memoria unificada.
-- GPU recomendadas: A100, H100 o L40S para despliegue en producción en BF16; RTX 4090, RTX 3090 o RTX 4080 para inferencia local en BF16 o cuantizado.
-- Cabe en GPU de consumo: sí, en RTX 4090/3090 en BF16 y en GPUs con 8 GB o menos usando GGUF o NVFP4.
-- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag `text-generation-inference`), llama.cpp/Ollama vía GGUF, MLX en Apple Silicon y NVFP4 en GPUs compatibles.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada en BF16: aproximadamente 6,4 GB de pesos mas overhead de activaciones y KV cache; se recomienda al menos 8-10 GB de VRAM.
+- VRAM estimada en cuantizacion 4 bits (GGUF/MLX): aproximadamente 2-2,5 GB de pesos; cabe en GPUs de consumo con 4-6 GB de VRAM.
+- VRAM estimada en cuantizacion 8 bits: aproximadamente 3,5-4 GB de pesos.
+- GPUs recomendadas: cualquier GPU con 8 GB o mas para BF16 (RTX 3060 12 GB, RTX 4070, RTX 4090); para cuantizaciones de 4 bits basta una GPU con 4-6 GB.
+- Cabe en GPU de consumo: si, tanto en BF16 (gama media-alta) como en cuantizaciones GGUF/MLX (gama media y baja).
+- Opciones de despliegue: transformers, text-generation-inference (endpoints compatibles), llama.cpp y Ollama mediante los GGUF, MLX en Apple Silicon, y NVFP4 en GPUs NVIDIA compatibles.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Notas |
-|---|---|---|---|---|---|
-| hletrd/kanana-2-3b-instruct-Uncensored | 3,18 B | no disponible | ko, en | KANANA OPEN LICENSE AGREEMENT | Abliterated, 0 % rechazo en HarmBench |
-| kakaocorp/kanana-2-3b-instruct (base) | 3,18 B | no disponible | ko, en | KANANA OPEN LICENSE AGREEMENT | 41,5 % rechazo Direct, 58,0 % Think |
-| Alternativas abliterated de 3B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la información proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| kanana-2-3b-instruct-Uncensored | 3,18 B | No disponible | Kanana Open License Agreement | Abliterated, bilingue ko/en, modo think |
+| kakaocorp/kanana-2-3b-instruct | 3,18 B | No disponible | Kanana Open License Agreement | Modelo base con filtros de seguridad (41,5 % / 58,0 % en HarmBench) |
+| Qwen3-3B (familia) | ~3 B | No disponible | Apache 2.0 (segun familia Qwen3) | Arquitectura de referencia; no es abliterated |
+
+La comparativa se limita al upstream y a la familia Qwen3 por la escasez de datos publicados; no se dispone de resultados de benchmarks comparativos con otros modelos de 3 B en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo elimina deliberadamente los rechazos de seguridad: no es adecuado para aplicaciones en producción que requieran filtrado de contenido dañino.
-- Riesgo elevado de generar contenido dañino, sesgado o NSFW sin advertencia, dado que la tasa de rechazo es del 0 % en HarmBench Direct y Think.
-- La coherencia no es perfecta: 1 defecto en 510 prompts y 6/7 en la comprobación de 7 preguntas, frente a 7/7 del upstream.
-- La divergencia KL media frente al upstream es de 0,0494, lo que indica una alteración medible de la distribución de salida más allá del rechazo.
-- Solo soporta coreano e inglés; no se documentan otros idiomas.
-- La licencia KANANA OPEN LICENSE AGREEMENT puede imponer restricciones al uso comercial; debe revisarse el archivo LICENSE antes de cualquier despliegue productivo.
-- El modelo es un fine-tune no oficial de un tercero (hletrd), sin respaldo de Kakao Corp.; la responsabilidad sobre su comportamiento recae en quien lo despliega.
-- No se dispone de información sobre sesgos específicos más allá de los heredados del modelo base.
+- La abliteracion elimina los mecanismos de rechazo: el modelo generara contenido dañino, ilegal o etico sin filtros, lo que lo hace inadecuado para despliegues de cara al publico sin moderacion externa.
+- Riesgo de alucinacion y errores de coherencia: aunque solo se detecto 1 defecto de coherencia en 510 respuestas, la modificacion introduce una divergencia KL de 0,0494 respecto al upstream, con posible degradacion sutil en tareas fuera de los benchmarks evaluados.
+- Sesgos conocidos: no se documentan en la informacion disponible, pero al ser un fine-tune de un modelo coreano-ingles, los sesgos culturales y linguisticos del upstream persisten.
+- Limitaciones de idioma: solo coreano e ingles; el rendimiento en castellano u otros idiomas no esta evaluado.
+- Restricciones de licencia: la Kanana Open License Agreement puede imponer condiciones de uso comercial; es necesario revisar LICENSE y NOTICE antes de cualquier despliegue productivo.
+- Longitud de contexto no documentada: no se puede garantizar el comportamiento en conversaciones largas sin consultar la model card del upstream.
+- Uso responsable: el modelo debe emplearse en entornos de investigacion controlados y con evaluacion legal y etica previa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hletrd/kanana-2-3b-instruct-Uncensored
 - Modelo base: https://huggingface.co/kakaocorp/kanana-2-3b-instruct
-- GGUF (7 niveles): https://huggingface.co/hletrd/kanana-2-3b-instruct-Uncensored-GGUF
+- GGUF: https://huggingface.co/hletrd/kanana-2-3b-instruct-Uncensored-GGUF
 - NVFP4: https://huggingface.co/hletrd/kanana-2-3b-instruct-Uncensored-NVFP4
 - MLX 8-bit: https://huggingface.co/hletrd/kanana-2-3b-instruct-Uncensored-MLX-8bit
 - MLX 6-bit: https://huggingface.co/hletrd/kanana-2-3b-instruct-Uncensored-MLX-6bit
 - MLX 4-bit: https://huggingface.co/hletrd/kanana-2-3b-instruct-Uncensored-MLX-4bit
 - MLX 3-bit: https://huggingface.co/hletrd/kanana-2-3b-instruct-Uncensored-MLX-3bit
-- Detalles de benchmarks: BENCHMARKS.md en el repositorio del modelo
-- Detalles de modificación: NOTICE en el repositorio del modelo
-- Licencia: LICENSE en el repositorio del modelo
+- Benchmarks detallados: https://huggingface.co/hletrd/kanana-2-3b-instruct-Uncensored/blob/main/BENCHMARKS.md
+- Licencia: https://huggingface.co/hletrd/kanana-2-3b-instruct-Uncensored/blob/main/LICENSE
+- Aviso legal: https://huggingface.co/hletrd/kanana-2-3b-instruct-Uncensored/blob/main/NOTICE

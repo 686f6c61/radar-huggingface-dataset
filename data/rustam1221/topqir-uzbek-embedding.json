@@ -1,0 +1,95 @@
+{
+  "schema": 2,
+  "id": "rustam1221/topqir-uzbek-embedding",
+  "slug": "rustam1221-topqir-uzbek-embedding",
+  "author": "rustam1221",
+  "url": "https://huggingface.co/rustam1221/topqir-uzbek-embedding",
+  "created_at": "2026-12-18T04:47:42.000Z",
+  "updated_at": "2026-12-18T05:02:36.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "sentence-similarity",
+  "library": "sentence-transformers",
+  "languages": [
+    "uz",
+    "ru",
+    "en"
+  ],
+  "tags": [
+    "sentence-transformers",
+    "onnx",
+    "safetensors",
+    "openvino",
+    "modernbert",
+    "feature-extraction",
+    "sentence-similarity",
+    "text-embeddings",
+    "retrieval",
+    "rag",
+    "semantic-search",
+    "matryoshka",
+    "knowledge-distillation",
+    "uzbek",
+    "uz",
+    "ru",
+    "en",
+    "dataset:Digitaluz/uzbek-language-corpus",
+    "dataset:miracl/miracl",
+    "arxiv:2612.01794",
+    "base_model:hotchpotch/bekko-embedding-v1-a25m",
+    "base_model:quantized:hotchpotch/bekko-embedding-v1-a25m",
+    "license:mit",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 11,
+  "trending_score": 0,
+  "parameters": 70745088,
+  "parameters_human": "70.7M",
+  "storage_bytes": 717663653,
+  "storage_human": "718 MB",
+  "context_length": null,
+  "base_model": "hotchpotch/bekko-embedding-v1-a25m",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Retrieval",
+      "dataset": "Belebele (uzn_Latn, question to passage)",
+      "metric": "Accuracy@1",
+      "value": 83.1
+    },
+    {
+      "task": "Retrieval",
+      "dataset": "Belebele (rus_Cyrl, question to passage)",
+      "metric": "Accuracy@1",
+      "value": 75
+    },
+    {
+      "task": "Retrieval",
+      "dataset": "Belebele (eng_Latn, question to passage)",
+      "metric": "Accuracy@1",
+      "value": 90.6
+    },
+    {
+      "task": "Retrieval",
+      "dataset": "Uzbek news retrieval",
+      "metric": "Accuracy@1",
+      "value": 77.7
+    }
+  ],
+  "sources": []
+}

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "asakr-ai/araseg-2026-knights-st",
+  "slug": "asakr-ai-araseg-2026-knights-st",
+  "author": "asakr-ai",
+  "url": "https://huggingface.co/asakr-ai/araseg-2026-knights-st",
+  "created_at": "2026-12-18T05:59:58.000Z",
+  "updated_at": "2026-12-18T06:01:48.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": null,
+  "languages": [
+    "ar"
+  ],
+  "tags": [
+    "onnx",
+    "safetensors",
+    "arabic",
+    "sentence-segmentation",
+    "token-classification",
+    "ensemble",
+    "ar",
+    "dataset:MBZUAI/AraSeg-2026-Shared-Task-PA",
+    "base_model:CAMeL-Lab/bert-base-arabic-camelbert-mix",
+    "base_model:quantized:CAMeL-Lab/bert-base-arabic-camelbert-mix",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 6820758967,
+  "storage_human": "6.8 GB",
+  "context_length": null,
+  "base_model": "aubmindlab/bert-large-arabertv02, CAMeL-Lab/bert-base-arabic-camelbert-mix, CAMeL-Lab/bert-base-arabic-camelbert-msa, UBC-NLP/ARBERTv2, aubmindlab/araelectra-base-discriminator",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,106 +2,107 @@
 
 ## Resumen
 
-ERNIE-5.5-Flash IQ3R-S es una cuantización del modelo `baidu/ERNIE-5.5-Flash-Preview-BF16` publicada por el usuario eniga, empaquetada en un contenedor propietario del servidor de inferencia Radiance, orientado exclusivamente a GPUs AMD con ROCm. No se trata de un modelo nuevo ni de un ajuste fino, sino de una conversión de pesos con calibración GPTQ que reduce el peso de 129 GB en BF16 a un contenedor de 129 GB con expertos en 3,17 bits medios (códigos trellis IQR) y tronco en int8. Sustituye a la versión anterior `eniga/ernie-5.5-flash-iqr-v4`, que se había generado sin calibración a partir de la release MXFP4.
+ERNIE-5.5-Flash IQ3R-S es una cuantización de precisión mixta del modelo base `baidu/ERNIE-5.5-Flash-Preview-BF16`, publicada por el usuario `eniga` en formato propietario Radiance (`.rad`). Se trata de un transformer MoE de 43 capas con 512 expertos enrutados (10 activos por token), tamaño oculto de 4096, seis capas de atención DSA y un drafter especulativo DSpark de 7 tokens. El contenedor ocupa 129,0 GB (120,1 GiB) y emplea códigos trellis IQR a 3 y 4 bits para los expertos enrutados, con una media de 3,17 bits por peso incluyendo escalas, más un tronco cuantizado a int8 (IQ8R).
 
-El modelo base es un transformer de tipo mezcla de expertos (MoE) con 43 capas, 512 expertos enrutados y 10 activos por token, tamaño oculto de 4096, seis capas de atención DSA y un drafter especulativo DSpark de 7 tokens. Solo soporta inglés y chino, y se distribuye bajo licencia Apache 2.0.
+El modelo está pensado exclusivamente para servir inferencia en GPUs AMD mediante el servidor Radiance (versión 2.6.0 o superior), con soporte de ROCm. No carga en transformers, vLLM ni llama.cpp, lo que lo convierte en una pieza muy especializada dentro del ecosistema de cuantizaciones para hardware AMD. Su relevancia actual radica en que demuestra que es posible comprimir un MoE de gran tamaño a ~3 bits por peso manteniendo una perplejidad dentro del 0,1 % del contenedor de referencia IQ8R con expertos MXFP4, y conservando capacidades de contexto largo de hasta 1.048.576 tokens.
 
-Su relevancia es acotada pero concreta: demuestra que es posible servir un MoE de gran tamaño en dos GPUs de consumo profesional AMD (R9700 de 32 GB) con expertos paginados en memoria de host, a costa de depender de un stack de software muy específico (Radiance 2.6.0 con dos pull requests pendientes de integrar) y de renunciar a transformers, vLLM y llama.cpp.
+La ficha describe tanto las características técnicas del contenedor como los resultados de calidad publicados por el autor (HumanEval+, LiveCodeBench, GSM8K y pruebas de contexto largo), así como los requisitos de despliegue y las limitaciones derivadas del formato propietario y de la licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con 6 capas de atencion DSA y drafter especulativo DSpark |
-| Parametros totales | no disponible (peso del contenedor: 129,0 GB / 120,1 GiB) |
-| Parametros activos | 10 expertos enrutados por token de 512 totales |
-| Longitud de contexto | 131.072 tokens (max-model-len configurado en Radiance) |
-| Tipos de cuantizacion | Expertos IQR trellis 3 bits (u3) y 4 bits (u4) selectivo, media 3,17 bits/peso; tronco IQ8R int8 grupo 256; MLA kv_b y rope en bf16; mixers f32; cabeza DSpark en bf16 |
-| Idiomas soportados | Ingles (en), chino (zh) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Contenedor Radiance `.rad` (no compatible con safetensors, GGUF ni transformers) |
+| Arquitectura | Transformer MoE con 43 capas, 512 expertos enrutados (10 activos por token), tamaño oculto 4096, 6 capas de atención DSA y drafter especulativo DSpark (7 tokens) |
+| Parametros totales | no disponible (el contenedor ocupa 129,0 GB / 120,1 GiB) |
+| Parametros activos | no disponible (10 expertos activos por token sobre 512 enrutados) |
+| Longitud de contexto | 1.048.576 tokens (YaRN ×16 sobre 65.536 posiciones entrenadas); el autor recomienda servir a 200.000 mientras el modelo sea preview |
+| Tipos de cuantizacion | Expertos enrutados: IQR trellis 3-bit (`u3`) y 4-bit (`u4`), media 3,17 bits por peso con escalas; tronco: IQ8R (int8, `fwht128`, grupo 256); pesos anchos en bf16/f32: MLA `kv_b`, proyecciones rope, mezcladores hyper-connection y cabeza Markov de DSpark |
+| Idiomas soportados | en, zh |
+| Licencia | apache-2.0 |
+| Formato de pesos | Contenedor Radiance `.rad` (`ernie55-iq3rs-dspark.rad`, 129,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base es un transformer MoE de 43 capas con 512 expertos enrutados, de los cuales 10 se activan por token, tamaño oculto de 4096, seis capas con atención DSA (atención dispersa latente) y un drafter especulativo DSpark de 7 tokens integrado en el contenedor. El modelo incluye cabezas de mezcla de hiperconexión, proyecciones MLA kv_b y rope, y una cabeza Markov para el drafter.
+El modelo base es un transformer de mezcla de expertos (MoE) con 43 capas, 512 expertos enrutados de los que 10 se activan por token, tamaño oculto de 4096 y seis capas de atención DSA. Incluye además un drafter especulativo DSpark de 7 tokens embebido en el contenedor, lo que permite decodificación especulativa sin un modelo auxiliar externo. La longitud de contexto se extiende a 1.048.576 tokens mediante YaRN ×16 sobre las 65.536 posiciones de entrenamiento originales del release BF16.
 
-El proceso de cuantización documentado por el autor es el siguiente: corpus de calibración de 150 prompts y unos 1,6 millones de caracteres (chat de no_robots y código fuente de la biblioteca estándar); Hessianos del tronco obtenidos en una pasada completa sobre el modelo (687 gramos); Hessianos de expertos registrados como flujos de activación en dos pasadas (capas 1-22 y 23-45) y reducidos por capa, de modo que los expertos con al menos 8192 filas reciben Hessiano propio y el resto usa el agrupado de su capa (56-86 expertos por rango y capa). La conversión se ejecutó en dos R9700 y tardó 7,5 horas. Los pesos del tronco del drafter (capas 43-45) no se calibraron porque el proceso de calibración rechaza la decodificación especulativa, y quedaron redondeados a vecino más cercano (31 pesos marcados como `radiance.rtn-without-calib`).
-
-Como innovación técnica destacable, el contenedor incluye decodificación especulativa con el drafter DSpark (7 tokens) y usa una rotación de Walsh-Hadamard de 128 puntos previa a los códigos trellis IQR, con GPTQ ajustado por capa o por experto. La calibración se realizó sobre los expertos en BF16, no sobre la release MXFP4, lo que según el autor mejora la perplejidad frente a la versión anterior.
+La cuantización se realizó con la receta `ernie55-iq3r-s` de Radiance, usando códigos trellis IQR tras una rotación Walsh-Hadamard de 128 puntos y ajuste GPTQ con Hessians por capa o por experto. Los expertos enrutados usan 3 bits (`u3`) en la mayoría de capas y 4 bits (`u4`) en la proyección down de la capa 1, en la down de las capas 33–37 y en todas las capas 38–42. El tronco se cuantizó a IQ8R (int8, `fwht128`, grupo 256) con Hessians registrados. La calibración se hizo con 150 prompts (~1,6 millones de caracteres) de chat de `no_robots` y código fuente de la biblioteca estándar; los Hessians de expertos se registraron en dos pasadas (capas 1–22 y 23–45) y se asignaron Hessians propios a los expertos que vieron al menos 8.192 filas (56–86 expertos por rango y capa). La conversión se ejecutó en dos R9700 y tardó 7,5 horas. No se calibraron `lm_head`, el compresor HCA, el router ni 31 pesos del tronco del drafter DSpark (capas 43–45), que quedan en RTN IQ8R.
 
 ## Capacidades
 
 - Generación de texto en inglés y chino.
-- Razonamiento con modo de pensamiento nativo: la plantilla de chat de ERNIE incluye etiquetas think y etiquetas tool_call, y Radiance devuelve el bloque de razonamiento como `reasoning_content`.
-- Llamada a herramientas (tool calling) mediante la plantilla nativa `<ernie:tool_call>`.
-- Razonamiento multi-paso y uso como agente, apoyado en el modo de pensamiento y en la ventana de 131.072 tokens.
-- Generación de código: el corpus de calibración incluye código fuente de la biblioteca estándar y el autor reporta resultados en GSM8K.
-- Decodificación especulativa integrada (DSpark, 7 tokens) para acelerar la generación.
-- No se documentan capacidades de visión, audio ni multimodalidad en la información disponible.
+- Razonamiento y resolución de problemas matemáticos (GSM8K).
+- Generación de código y tareas de programación competitiva (HumanEval+, LiveCodeBench).
+- Modo de razonamiento explícito con etiquetas think, activable o desactivable (los benchmarks se midieron con thinking off y thinking on según la tarea).
+- Decodificación especulativa integrada mediante el drafter DSpark de 7 tokens.
+- Manejo de contexto muy largo: hasta 1.048.576 tokens, con pruebas de recuperación de passphrases a 200.000 y 262.144 tokens y una generación completa con un prompt de 737.935 tokens.
+- Soporte de tool calling / function calling: no disponible (no se menciona en la información proporcionada).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no se menciona explícitamente).
+- Capacidades de visión o audio: no disponible.
 
 ## Casos de uso
 
-- Servicio de chat en producción sobre hardware AMD: el contenedor está pensado para desplegarse en dos R9700 con Radiance, con expertos paginados en memoria de host, lo que permite atender conversaciones multi-turno con 131.072 tokens de contexto en un rig de 64 GB de VRAM más 90 GB de RAM.
-- Asistente de código en pipelines internos: el modelo maneja inglés y chino y tiene modo de pensamiento, útil para revisión de parches y generación de tests en entornos donde el hardware es AMD y no se quiere depender de CUDA.
-- Agentes con tool calling: la plantilla nativa de ERNIE permite integrar el modelo en orquestadores de agentes que necesiten invocar funciones externas y encadenar pasos de razonamiento.
-- Procesamiento de documentos largos en chino e inglés: la ventana de 131.072 tokens y el caché KV en int8 permiten resumir o extraer información de contratos, informes técnicos o documentación extensa.
-- Evaluación comparativa de cuantizaciones: el autor publica métricas de perplejidad, KL y acuerdo top-1 frente a la referencia IQ8R, lo que lo hace útil como banco de pruebas para estudiar el impacto de la cuantización IQR en MoE.
-- Despliegue en clústeres ROCm: al requerir Radiance y ROCm, encaja en infraestructuras AMD ya existentes donde no se dispone de GPUs NVIDIA.
-- Inferencia de bajo presupuesto con decodificación especulativa: el drafter integrado de 7 tokens reduce la latencia en cargas interactivas sin necesidad de un modelo draft separado.
+- Asistente de programación en producción: el modelo obtiene 150/164 (91,5 %) en HumanEval+ y 33/40 (82,5 %) en LiveCodeBench, por lo que es adecuado para autocompletado, generación de funciones y resolución de problemas de código en pipelines de desarrollo con revisión humana.
+- Análisis de repositorios y documentación extensa: con 1.048.576 tokens de contexto y pruebas de recuperación de información a 262.144 tokens, puede ingerir bases de código completas o documentación técnica larga y responder preguntas sobre ella sin trocear el contenido.
+- Razonamiento matemático y tutoría: con 99/100 en GSM8K a temperatura 0, sirve para resolver problemas aritméticos y explicar el razonamiento paso a paso en inglés o chino.
+- Servicio de chat multilingüe (en/zh): el modelo está entrenado para inglés y chino, por lo que encaja en productos de atención al cliente o asistentes conversacionales dirigidos a esos dos mercados.
+- Evaluación de modelos y cuantizaciones: el contenedor incluye métricas de KL, perplejidad y acuerdo top-1 frente a la referencia IQ8R con expertos MXFP4, lo que lo convierte en una pieza útil para estudios comparativos de cuantización en GPUs AMD.
+- Despliegue en hardware AMD con ROCm: al estar empaquetado para Radiance y soportar `tp: 2` con colocación `expert_tiered`, permite servir el modelo en dos GPUs de 32 GB con expertos fijados en memoria host (86.016 MiB configurados, ~39 GiB por rango en uso).
+- Procesamiento de prompts muy largos en lote: la configuración de servicio admite `max-num-seqs: 4`, `max-num-batched-tokens: 2048` y caché de prefijos de 2048 MiB, adecuada para cargas con prompts de 400 a 20.000 tokens concurrentes.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card. La referencia de KL es el contenedor IQ8R con expertos MXFP4 de Baidu (`gostar77/ernie-5.5-flash-iq8r-dspark-radiance`), sobre 248 documentos y 102.296 posiciones de código, GSM8K y prosa técnica.
+Los datos publicados por el autor se midieron en Radiance 2.7.0 con temperatura 0 y la configuración de servicio indicada en la model card.
 
-| Metrica | IQ3R-S (desde BF16) | IQR-V4 u3 (desde MXFP4) |
+| Benchmark | Resultado | Condiciones |
 |---|---|---|
-| Perplejidad (referencia 3,931) | 3,935 (x1,001) | 4,005 (x1,019) |
-| KL media / mediana | 0,071 / 0,0076 | 0,055 / 0,0079 |
-| KL p99 / p99,9 | 1,24 / 4,54 | 0,89 / 3,13 |
-| Acuerdo top-1 | 93,0 % | 93,4 % |
-| GSM8K, 100 preguntas, temperatura 0 | 99 | 98 |
-
-El autor advierte que la comparación de KL favorece a la versión u3 porque la referencia usa expertos MXFP4 y el contenedor u3 se generó a partir de esos mismos expertos, mientras que IQ3R-S parte de BF16. En perplejidad, que no depende de la referencia, IQ3R-S queda a menos del 0,1 % de la referencia. En rendimiento de servicio, el autor afirma que IQ3R-S sirve entre un 30 % y un 50 % más de tokens por segundo que IQR-V4 en la misma configuración, aunque la tabla de rendimiento detallada está truncada en la información disponible.
+| HumanEval+ (164 tareas, pass@1) | 150/164 (91,5 %) | thinking off; en otras builds (2.7.0 y 2.8.0) se observó un rango de 149 a 153 |
+| LiveCodeBench (40 tareas medium y hard, pass@1) | 33/40 (82,5 %) | thinking on; medium 19/20, hard 14/20; 5 respuestas alcanzaron el límite de tokens razonando |
+| GSM8K (100 preguntas) | 99 | temperatura 0 |
+| Perplejidad frente a referencia IQ8R+MXFP4 (3,931) | 3,935 (×1,001) | corpus de 248 documentos y 102.296 posiciones de código, GSM8K y prosa técnica |
+| KL mean / median | 0,071 / 0,0076 | frente a la referencia IQ8R con expertos MXFP4 |
+| KL p99 / p99.9 | 1,24 / 4,54 | frente a la referencia IQ8R con expertos MXFP4 |
+| Acuerdo top-1 | 93,0 % | frente a la referencia IQ8R con expertos MXFP4 |
+| Contexto largo a 262.144 tokens | 5/5 passphrases encontradas | profundidades del 5 % al 95 % en un prompt de 188k tokens |
+| Contexto largo a 200.000 tokens | 5/5 en 14 ejecuciones completadas | builds 2.6.0, 2.7.0 y 2.8.0, con generaciones largas y prompts concurrentes de 400 a 20.000 tokens |
+| Contexto a 1.048.576 tokens | 1 prompt de 737.935 tokens completado | 1.981 s para responder en el equipo de prueba |
 
 ## Requisitos de hardware
 
-- VRAM: dos GPUs de 32 GB (el autor usa dos AMD Radeon AI PRO R9700 con límite de potencia de 210 W y sin peer-to-peer por PCIe). Con la configuración indicada, cada tarjeta aloja 15,3 GiB de expertos y el resto se sirve desde el pool de host por PCIe.
-- RAM de host: unos 90 GB libres; el pool de host reserva 86.016 MiB y cada rango usa aproximadamente 39 GiB de expertos fijados en memoria.
-- GPU recomendadas: AMD Radeon AI PRO R9700. No se documenta soporte para GPUs NVIDIA ni para GPUs de consumo AMD de gama baja.
-- No cabe en una única GPU de consumo convencional; el requisito mínimo documentado es de dos tarjetas de 32 GB más memoria de host.
-- Software: Radiance 2.6.0 o superior, con el parche de encadenamiento de ERNIE (PR #967) y el parche de conversión (PR #968) aplicados. El contenedor no carga en transformers, vLLM ni llama.cpp.
-- Opciones de despliegue: exclusivamente el servidor Radiance con configuración YAML (tp: 2, placement: expert_tiered, kv-cache-dtype: i8, max-num-seqs: 4, max-model-len: 131072, num-speculative-tokens: 7).
-- Latencia y throughput: el autor reporta entre un 30 % y un 50 % más de tokens por segundo que IQR-V4 con los mismos ajustes, pero no se incluyen cifras absolutas en la información disponible.
+- VRAM estimada para inferencia: el contenedor pesa 129,0 GB (120,1 GiB); con `tp: 2` y colocación `expert_tiered` se sirve en dos GPUs de 32 GB fijando expertos en memoria host (86.016 MiB configurados, ~39 GiB por rango en uso).
+- GPU recomendadas: el autor indica dos tarjetas de 32 GB (la conversión se hizo en dos R9700). No se especifican modelos concretos adicionales en la información disponible.
+- Compatibilidad con GPU de consumo: no disponible (no se indica si cabe en tarjetas consumer; el tamaño del contenedor y la necesidad de ROCm/Radiance lo hacen inviable en GPUs de consumo convencionales).
+- Opciones de despliegue: exclusivamente Radiance 2.6.0 o superior (probado en 2.6.0, 2.7.0 y 2.8.0) sobre GPUs AMD con ROCm. No carga en transformers, vLLM ni llama.cpp.
+- Configuración de servicio recomendada: `tp: 2`, `tp-wire: exact`, `placement: expert_tiered`, `host-pool-mib: 86016`, `kv-cache-dtype: i8`, `max-num-seqs: 4`, `max-model-len: 200000`, `max-num-batched-tokens: 2048`, `prefix-cache-mib: 2048`, `num-speculative-tokens: 7`, `draft-window: adaptive` y `busy-prefill-chunk: 128` (obligatorio en 2.7.0 y posteriores).
+- Latencia y throughput estimados: no se publican cifras de throughput; el único dato de latencia es 1.981 s para responder a un prompt de 737.935 tokens en el equipo de prueba.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Compatibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ERNIE-5.5-Flash IQ3R-S (este) | 512 expertos, 10 activos, 43 capas | 131.072 | IQR trellis 3,17 bits medios + tronco int8 | Apache 2.0 | Solo Radiance en AMD ROCm |
-| eniga/ernie-5.5-flash-iqr-v4 | Mismo modelo base | no disponible | IQR u3 desde MXFP4 | Apache 2.0 | Solo Radiance en AMD ROCm |
-| gostar77/ernie-5.5-flash-iq8r-dspark-radiance | Mismo modelo base | no disponible | IQ8R con expertos MXFP4 | no disponible | Radiance en AMD ROCm |
-| baidu/ERNIE-5.5-Flash-Preview-BF16 | Mismo modelo base | no disponible | BF16 | Apache 2.0 | transformers, vLLM y otros segun el autor |
+| eniga/ernie-5.5-flash-iq3r-s (este) | MoE, 43 capas, 512 expertos (10 activos), 129,0 GB en disco | 1.048.576 tokens (servido a 200.000) | HumanEval+ 91,5 %, LiveCodeBench 82,5 %, GSM8K 99/100; perplejidad 3,935 | apache-2.0 | Hugging Face, formato `.rad` para Radiance |
+| gostar77/ernie-5.5-flash-iq8r-dspark-radiance | Mismo modelo base, expertos MXFP4, tronco IQ8R | no disponible | Referencia de calidad: perplejidad 3,931 | no disponible en la información | Hugging Face, formato Radiance |
+| baidu/ERNIE-5.5-Flash-Preview-BF16 | Mismo modelo base en BF16 | 65.536 posiciones entrenadas, extendido a 1.048.576 con YaRN ×16 | No disponible en la información | no disponible en la información | Hugging Face |
 
-Las alternativas comparables son las otras cuantizaciones del mismo modelo base, ya que no se dispone de datos de modelos de otros fabricantes con los que contrastar parámetros, contexto y rendimiento en la información proporcionada.
+Nota: los tres modelos comparten el mismo modelo base; la comparativa se centra en el nivel de cuantización y el formato de despliegue, no en capacidades distintas.
 
 ## Limitaciones y advertencias
 
-- El contenedor solo carga en el servidor Radiance; no es utilizable en transformers, vLLM ni llama.cpp, lo que limita drásticamente su portabilidad.
-- Requiere Radiance 2.6.0 o superior y dos pull requests concretos (#967 y #968). Sin el parche de encadenamiento, el servidor se bloquea en pocas peticiones con tp: 2 y colectivos por memoria de host.
-- Solo soporta inglés y chino; no se documentan otros idiomas.
-- El corpus de calibración es pequeño (150 prompts, unos 1,6 millones de caracteres), lo que puede sesgar la cuantización hacia dominios de chat y código.
-- Los pesos del tronco del drafter (capas 43-45) no están calibrados y usan redondeo a vecino más cercano, lo que puede degradar la calidad de las sugerencias especulativas.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan evaluaciones de seguridad ni de sesgo.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y del software Radiance, ya que el contenedor depende de un servidor de terceros.
-- El rendimiento medido por el autor se obtuvo en un rig concreto (dos R9700, 210 W, sin P2P) y no necesariamente se reproduce en otras configuraciones.
-- La información sobre benchmarks de rendimiento absoluto está truncada en la model card disponible.
+- Formato propietario: el contenedor `.rad` solo funciona con Radiance 2.6.0 o superior en GPUs AMD con ROCm; no es compatible con transformers, vLLM ni llama.cpp.
+- En Radiance 2.7.0 y posteriores es obligatorio configurar `busy-prefill-chunk: 128` para evitar problemas conocidos.
+- El modelo es un preview y el autor recomienda servirlo a 200.000 tokens de contexto en lugar de los 1.048.576 máximos.
+- 31 pesos del tronco del drafter DSpark (capas 43–45) no tienen Hessian y quedan en RTN IQ8R, lo que puede degradar ligeramente la decodificación especulativa.
+- La calibración se hizo con un corpus pequeño (150 prompts, ~1,6 millones de caracteres de chat y código), por lo que el comportamiento fuera de esos dominios puede variar.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad factual ni de tasas de alucinación; como todo modelo generativo, puede producir contenido incorrecto.
+- Sesgos conocidos: no disponible (no se documentan sesgos en la información proporcionada).
+- Idiomas: solo inglés y chino; no se garantiza calidad en otros idiomas.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base `baidu/ERNIE-5.5-Flash-Preview-BF16`, cuya licencia no se detalla en la información disponible.
+- En HumanEval+ se observó variabilidad entre ejecuciones (149 a 153) por el orden de las sumas en punto flotante a temperatura 0 con varias secuencias en vuelo.
+- En LiveCodeBench, 5 de 40 respuestas alcanzaron el límite de tokens razonando, por lo que el 82,5 % infravalora ligeramente el rendimiento real.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/eniga/ernie-5.5-flash-iq3r-s
 - Modelo base: https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview-BF16
-- Version anterior: https://huggingface.co/eniga/ernie-5.5-flash-iqr-v4
-- Referencia IQ8R: https://huggingface.co/gostar77/ernie-5.5-flash-iq8r-dspark-radiance
+- Contenedor de referencia IQ8R con expertos MXFP4: https://huggingface.co/gostar77/ernie-5.5-flash-iq8r-dspark-radiance
 - Servidor Radiance: https://codeberg.org/StillDeadcode/radiance
-- Pull request #967 (encadenamiento ERNIE): https://codeberg.org/StillDeadcode/radiance/pulls/967
-- Pull request #968 (conversion): https://codeberg.org/StillDeadcode/radiance/pulls/968
+- Pull request #968 de Radiance (corrección de `rad-convert`): https://codeberg.org/StillDeadcode/radiance/pulls/968

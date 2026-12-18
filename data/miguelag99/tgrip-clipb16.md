@@ -2,95 +2,85 @@
 
 ## Resumen
 
-TGRIP-CLIPB16 es un checkpoint del modelo TGRIP (Text-Guided Approach to Vehicle Instance Prediction in Autonomous Driving), un sistema de vision por computador para conduccion autonoma desarrollado por Miguel Antunes-Garcia y colaboradores (Universidad de Alcala, segun la afiliacion habitual del grupo de investigacion en el paper). El modelo predice instancias futuras de vehiculos en representacion bird's-eye view (BEV) a partir de un barrido multicamara de nuScenes (3 fotogramas pasados, 6 camaras), resolviendo el problema de la prediccion de movimiento e instancias de vehiculos en entornos de conduccion autonoma.
+TGRIP-CLIPB16 es un checkpoint del modelo TGRIP (Text-Guided appRoach to vehIcle instance Prediction), una red de visión por computador para conducción autónoma desarrollada por Miguel Antunes-García y colaboradores de la Universidad de Alcalá, publicado en la revista Image and Vision Computing. El modelo predice instancias futuras de vehículos en representación BEV (bird's-eye view) a partir de un barrido multi-cámara de nuScenes (3 fotogramas pasados y 6 cámaras), resolviendo el problema de la predicción de movimiento e instancias en entornos de tráfico denso.
 
-La innovacion principal es el uso de supervisión semantica guiada por texto: durante el entrenamiento, una rama semantica supervisa las caracteristicas BEV con embeddings de un modelo vision-lenguaje (en esta variante, CLIP ViT-B/16). Esta rama no se utiliza en inferencia. El checkpoint tiene 150.253.284 parametros y un tamano de repositorio de 0,6 GB, con una rejilla BEV de 100 m x 100 m a 0,5 m/celda (200 x 200 celdas). Es relevante porque combina prediccion de instancias y movimiento vehicular con supervisión semantica de bajo coste computacional en inferencia, y se publica bajo licencia MIT con pesos en safetensors.
+La variante CLIPB16 se caracteriza por emplear embeddings visuales de CLIP ViT-B/16 como supervisión semántica de las características BEV durante el entrenamiento, mediante una rama semántica que no se utiliza en inferencia. El modelo opera sobre una rejilla BEV de 100 m x 100 m a 0,5 m/celda (200 x 200) y cuenta con 150.253.284 parámetros totales según los metadatos del Hub. Es relevante porque aborda la predicción de instancias futuras (no solo detección actual) combinando supervisión guiada por texto/visión-lenguaje con un pipeline de conducción autónoma de largo alcance.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red BEV multicamara con rama semantica de supervisión (CLIP-B/16 en entrenamiento); operadores CUDA personalizados MultiScaleDeformableAttention y spconv |
+| Arquitectura | Red BEV con rama semántica guiada por CLIP ViT-B/16 (supervisión en entrenamiento); operadores CUDA personalizados (MultiScaleDeformableAttention y spconv) |
 | Parametros totales | 150.253.284 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de visión, no de lenguaje); rejilla BEV de 100 m x 100 m a 0,5 m/celda (200 x 200) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (modelo de visión; el texto se emplea solo como supervisión durante el entrenamiento) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
-| Dataset | nuScenes |
-| Rejilla BEV | 100 m x 100 m a 0,5 m/celda (200 x 200) |
-| Entrada | 3 fotogramas pasados, 6 camaras |
-| Post-procesado de instancias | NMS kernel 5, umbral de confianza 0,1 (en `config.json`, `postproc_kwargs`) |
-| Libreria | tgrip (con `pytorch_model_hub_mixin` y `model_hub_mixin`) |
-| Tamano del repositorio | 0,6 GB |
+| Formato de pesos | safetensors (librería `tgrip`, con `pytorch_model_hub_mixin`) |
 
 ## Arquitectura y entrenamiento
 
-TGRIP es una red de prediccion de instancias y movimiento vehicular en BEV que procesa un barrido multicamara de nuScenes (3 fotogramas pasados, 6 camaras) y produce mapas BEV de segmentacion (`binimg`), centerness, offsets y flujo (`flow`), cada uno con forma (B, T, C, H, W). La red emplea operadores CUDA personalizados: MultiScaleDeformableAttention y spconv, lo que implica que la inferencia debe ejecutarse dentro del entorno TGRIP (repositorio con instalacion via Docker + uv).
+TGRIP procesa un barrido multi-cámara de nuScenes compuesto por 3 fotogramas pasados y 6 cámaras, y produce predicciones de instancias de vehículos en BEV. La red emplea operadores CUDA personalizados (MultiScaleDeformableAttention y spconv) para el procesamiento eficiente de las características BEV. Durante el entrenamiento, una rama semántica supervisa las características BEV con semántica BEV instance-aware generada por un modelo visión-lenguaje; en esta variante concreta, dicha supervisión se realiza con embeddings de `openai/clip-vit-base-patch16`. Esta rama semántica no se utiliza en inferencia, aunque sus pesos se incluyen en el checkpoint.
 
-Durante el entrenamiento, una rama semantica supervisa las caracteristicas BEV con semantica BEV consciente de instancias generada por un modelo vision-lenguaje. En esta variante, la supervisión se realiza con embeddings de `openai/clip-vit-base-patch16`. Los pesos de la rama semantica se incluyen en el checkpoint, pero la rama no se necesita en inferencia. No se dispone de informacion sobre el numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF/DPO en la informacion proporcionada.
+La salida del modelo (`out["bev"]`) incluye cuatro mapas por lote y fotograma: `binimg` (segmentación), `centerness`, `offsets` y `flow`, cada uno con forma (B, T, C, H, W). El post-procesado de instancias utiliza NMS con kernel 5 y umbral de confianza 0,1, valores almacenados en `config.json` bajo `postproc_kwargs`. No se dispone de información sobre el número de tokens de entrenamiento ni sobre el uso de RLHF/DPO (no aplica a un modelo de visión).
 
 ## Capacidades
 
-- Prediccion de instancias futuras de vehiculos en representacion bird's-eye view (BEV) a partir de entrada multicamara.
-- Prediccion de movimiento vehicular (mapa de flujo, `flow`).
-- Segmentacion BEV (`binimg`), centerness y offsets como salidas del modelo.
-- Procesamiento de barridos multicamara con contexto temporal (3 fotogramas pasados, 6 camaras).
-- Supervisión semantica guiada por texto durante entrenamiento (CLIP-B/16), no requerida en inferencia.
-- Post-procesado de instancias configurable (NMS kernel 5, umbral de confianza 0,1).
-- No es un modelo de lenguaje: no soporta generacion de texto, tool calling, agentes ni capacidades multilingues.
+- Predicción de instancias futuras de vehículos en BEV a partir de secuencias multi-cámara.
+- Segmentación BEV (`binimg`), centerness, offsets y flow como salidas del modelo.
+- Detección de objetos orientada a conducción autónoma (pipeline `object-detection`).
+- Predicción de movimiento (motion-prediction) e instancias (instance-prediction) en nuScenes.
+- Procesamiento de barridos de 3 fotogramas pasados y 6 cámaras con rejilla BEV de 100 m x 100 m.
+- Supervisión semántica guiada por CLIP ViT-B/16 durante el entrenamiento (no en inferencia).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (es un modelo de visión especializado).
 
 ## Casos de uso
 
-- Prediccion de trayectorias y ocupacion de vehiculos en planificacion de movimiento: el modelo genera mapas BEV de instancias y flujo a partir de 3 fotogramas y 6 camaras, adecuados para alimentar modulos de planificacion en vehiculos autonomos en entornos tipo nuScenes.
-- Percepcion BEV en sistemas de conduccion autonoma: la salida `binimg` de segmentacion BEV a 0,5 m/celda permite construir mapas de ocupacion de 100 m x 100 m para fusion con otros sensores.
-- Investigacion en prediccion de instancias vehiculares: el checkpoint permite reproducir los resultados del paper en nuScenes val (IoU 43,79, VPQ 36,58) mediante los scripts del repositorio.
-- Evaluacion comparativa de supervisión semantica guiada por texto: al incluir la rama semantica CLIP-B/16, sirve como referencia para estudiar el efecto de la supervisión VLM en tareas BEV.
-- Desarrollo de modulos de post-procesado de instancias: el checkpoint expone `postproc_kwargs` (NMS kernel 5, umbral 0,1) para experimentar con configuraciones de deteccion de instancias en BEV.
-- Integracion en pipelines de investigacion con nuScenes: los scripts `tgrip/val.py` permiten evaluar el modelo descargando pesos desde el Hub, util como baseline en experimentos de conduccion autonoma.
-- Prototipado de sistemas de alerta de trayectoria: el mapa de flujo predice el movimiento futuro de vehiculos, aplicable a sistemas de asistencia a la conduccion en escenarios de trafico denso.
+- Predicción de trayectorias de vehículos en sistemas ADAS: el modelo genera mapas de flow y centerness en BEV que permiten anticipar la posición futura de vehículos circundantes a partir de 3 fotogramas y 6 cámaras, adecuado para planificación de movimiento en entornos urbanos de nuScenes.
+- Percepción BEV en vehículos autónomos: la salida `binimg` proporciona segmentación BEV de vehículos en una rejilla de 100 m x 100 m, útil como entrada para módulos de planificación y control.
+- Investigación en predicción de instancias: el checkpoint sirve como referencia reproducible para evaluar VPQ e IoU en el conjunto de validación de nuScenes con el script `tgrip/val.py`.
+- Desarrollo de pipelines de conducción autónoma con supervisión visión-lenguaje: la rama semántica guiada por CLIP permite estudiar cómo la supervisión con embeddings de un VLM mejora las representaciones BEV.
+- Integración en sistemas de detección y seguimiento multi-objeto: las salidas de offsets y centerness permiten construir detecciones orientadas y asociarlas entre fotogramas mediante el flow predicho.
+- Benchmarking de modelos BEV de largo alcance: el checkpoint permite comparar configuraciones de supervisión semántica (CLIP-B/16 frente a otras variantes) sobre nuScenes val.
 
 ## Benchmarks y rendimiento
 
 Resultados publicados en la model card sobre nuScenes val:
 
 | Setting | IoU | VPQ |
-|---|---:|---:|
-| Long range | 43,79 | 36,58 |
+|---|---|---|
+| Long range | 43.79 | 36.58 |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible, al no tratarse de un modelo de lenguaje.
+No se han publicado resultados adicionales de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que no aplican a un modelo de visión especializado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 150.253.284 parametros y pesos en safetensors, el checkpoint ocupa 0,6 GB en disco, pero la VRAM depende de la resolucion de entrada multicamara (6 camaras, 3 fotogramas) y de los operadores CUDA personalizados.
-- GPU recomendadas: no disponible; el modelo requiere CUDA y operadores personalizados (MultiScaleDeformableAttention y spconv), por lo que se necesita una GPU NVIDIA compatible.
-- Cabe en consumer GPU: no disponible; no se especifica en la informacion proporcionada.
-- Opciones de despliegue: entorno TGRIP (Docker + uv) con el repositorio oficial; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este modelo de vision).
+- VRAM estimada para inferencia: no disponible de forma explícita; el tamaño del repositorio es de 0,6 GB, lo que sugiere que el checkpoint en precisión completa ocupa aproximadamente ese orden de magnitud, pero no se especifica el consumo en inferencia.
+- GPU recomendadas: no disponible; el modelo requiere operadores CUDA personalizados (MultiScaleDeformableAttention y spconv), por lo que necesita una GPU NVIDIA compatible con CUDA.
+- Cabe en GPU consumer: no disponible de forma explícita; con 150 M de parámetros es plausible en GPUs consumer con suficiente VRAM, pero no se confirma en la información proporcionada.
+- Opciones de despliegue: el modelo se ejecuta dentro del entorno TGRIP (Docker + uv) clonando el repositorio; se carga con `TGRIPModel.from_pretrained("miguelag99/TGRIP-CLIPB16")` desde la librería `tgrip`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la informacion proporcionada. El checkpoint pertenece a la categoria de prediccion de instancias y movimiento vehicular en BEV sobre nuScenes, pero no se incluyen metricas de alternativas como para establecer una comparativa cuantitativa fiable.
+No se han proporcionado datos de modelos comparables en la información disponible. La model card solo reporta resultados propios (IoU 43.79, VPQ 36.58 en nuScenes val, setting long range) sin tablas comparativas frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- Modelo especifico de vision para conduccion autonoma: no es un modelo de lenguaje ni un modelo multimodal generativo; no debe evaluarse con benchmarks de texto.
-- Requiere el entorno TGRIP con operadores CUDA personalizados (MultiScaleDeformableAttention y spconv); no funciona con una instalacion estandar de PyTorch.
-- La rama semantica CLIP-B/16 se incluye en los pesos pero no es necesaria en inferencia; su uso indebido en produccion anadiria coste innecesario.
-- Entrenado y evaluado sobre nuScenes; el rendimiento fuera de la distribucion de nuScenes (otras ciudades, condiciones meteorologicas o sensores) no esta documentado.
-- Los resultados publicados (IoU 43,79, VPQ 36,58 en nuScenes val) corresponden a la configuracion "Long range"; no se reportan resultados en otros settings.
-- Riesgo de alucinacion: no aplica en el sentido de modelos de lenguaje, pero si existe riesgo de predicciones erroneas de instancias y flujo en escenarios no vistos.
-- Sesgos conocidos: no disponible.
-- Restricciones de licencia: MIT, permite uso comercial con atribucion; el dataset nuScenes tiene sus propias condiciones de uso que deben respetarse.
-- Checkpoint con 0 descargas y 0 likes en el Hub en el momento de la consulta; es un artefacto de investigacion reciente, sin validacion de la comunidad.
-- El paper esta publicado en Image and Vision Computing (2027) y en arXiv (2607.04812); los identificadores son recientes y deben verificarse.
+- Modelo especializado en conducción autónoma sobre nuScenes; no es un modelo de propósito general ni de lenguaje.
+- Requiere operadores CUDA personalizados (MultiScaleDeformableAttention y spconv), lo que limita su despliegue a entornos con GPU NVIDIA y el entorno TGRIP (Docker + uv).
+- La rama semántica guiada por CLIP se usa solo en entrenamiento; sus pesos se incluyen en el checkpoint pero no son necesarios en inferencia, lo que puede confundir sobre el tamaño efectivo del modelo.
+- El post-procesado depende de parámetros fijos (NMS kernel 5, umbral de confianza 0,1) almacenados en `config.json`; cambiarlos afecta a las métricas.
+- No se dispone de información sobre sesgos, riesgo de alucinación (no aplica directamente) ni limitaciones de idioma.
+- Licencia MIT: permite uso comercial, pero se recomienda revisar los términos de nuScenes y de CLIP ViT-B/16 para los datos y pesos derivados.
+- El número de descargas (35) y likes (0) indica un modelo reciente y poco adoptado; no hay evidencia de validación en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/miguelag99/TGRIP-CLIPB16
 - Paper (arXiv): https://arxiv.org/abs/2607.04812
-- Paper (ScienceDirect): https://www.sciencedirect.com/science/article/pii/S0262885626004075
-- Codigo: https://github.com/miguelag99/TGRIP
+- Repositorio de código: https://github.com/miguelag99/TGRIP
+- Publicación en Image and Vision Computing: https://www.sciencedirect.com/science/article/pii/S0262885626004075
+- DOI: 10.1016/j.imavis.2026.106300
 - Diagrama de arquitectura: https://raw.githubusercontent.com/miguelag99/TGRIP/main/docs/architecture.png
-- Modelo CLIP utilizado en entrenamiento: https://huggingface.co/openai/clip-vit-base-patch16

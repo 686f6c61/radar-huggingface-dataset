@@ -5,7 +5,7 @@
   "author": "hletrd",
   "url": "https://huggingface.co/hletrd/Qwen4-35B-A3B-Uncensored-Aggressive-GGUF",
   "created_at": "2026-12-07T20:09:31.000Z",
-  "updated_at": "2026-12-09T18:36:15.000Z",
+  "updated_at": "2026-12-17T16:02:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -26,8 +26,8 @@
     "imatrix",
     "conversational"
   ],
-  "likes": 9,
-  "downloads_30d": 33490,
+  "likes": 10,
+  "downloads_30d": 49218,
   "trending_score": 0,
   "parameters": 55518065792,
   "parameters_human": "55.52B",
@@ -47,11 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "r/LocalLLaMA on Reddit: Qwen3.5-35B-A3B Uncensored (Aggressive) ...",
-      "url": "http://go/v1/AR5YAmyk2o52axu7zAEBY4KsZCblHlLEiKgMq2-TgmR1vz_kph_Kh1YVSgQ5eh_OrhdIqswGleG9zQzgzcuL9UzK6h0E3q2HswRiMj6Vupn-7Q10a5tyVmEVz2mRH1E9bi0cWtXJFCIrFqNeRUS7vJco0c5n9iId8K9gq61EZCMG0EgiSm83PcxfNOMkbLLusHLLQRo1c1L_Z1Kb0mOgerbxLCsKxpFy7ef1nrJ3BWN9S9i8T14gYo0PqFDtYoQNHvFE5kLMyOLF_DHWK1LIjhpO1hJ70S4M",
-      "snippet": "The one everyone's been asking for. Qwen3.5-35B-A3B Aggressive is out!"
-    }
-  ]
+  "sources": []
 }

@@ -2,104 +2,97 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-Basalt es un paquete de pesos autocontenido en formato `.basalt` para el motor de inferencia Basalt, derivado de los pesos oficiales de `deepseek-ai/DeepSeek-V4.1-Flash-1214`. Lo publica el usuario `jamessmhong` y no es un modelo entrenado desde cero: es una conversión y empaquetado del modelo base de DeepSeek en una única pieza de 359,9 GB que integra pesos cuantizados, proyector de visión y un drafter especulativo dentro del mismo fichero.
+DeepSeek-V4.1-Flash-1214-Basalt es un paquete de pesos cuantizados en formato `.basalt` del modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214`, publicado por el usuario jamessmhong para su uso con el motor de inferencia Basalt (versiones v0.7.3+ y v0.8.0+). El modelo base es un transformer de arquitectura Mixture of Experts (MoE) de DeepSeek, y estos packs incluyen la cuantización de los expertos en formatos de baja precisión (Unsloth UD-IQ2_XXS o AtomicChat AD-Q2_K) manteniendo el backbone denso en Q8_0 nativo, junto con el proyector de visión BF16, un drafter especulativo DSpark Q8_0 y un perfil de enrutamiento de expertos medido sobre 38,7 millones de lookups reales.
 
-El modelo subyacente es un transformer de arquitectura MoE (mixture of experts) con atención MLA (multi-head latent attention), hyper-connections y un compresor/indexador de MLA. La conversión emplea cuantización `AD-Q2_K` para los expertos, con capas críticas en `MXFP4` nativo y `Q2_K`/`Q3_K`, y restaura en precisión original las 80 matrices hyper-connection en `F32` y las 27 matrices del compresor/indexador MLA en `BF16`. El contexto declarado alcanza 1.048.576 tokens.
-
-Su relevancia es práctica: permite ejecutar un MoE de gran tamaño en configuraciones de GPU consumer o de gama alta combinadas (por ejemplo, una RTX 5070 Ti de 16 GB más una RTX 3090 Ti de 24 GB en modo peer) con decodificación especulativa, visión dinámica y contexto muy largo, todo desde un único fichero con verificación bit a bit frente a los shards GGUF de origen.
+La relevancia de esta publicación radica en que hace viable ejecutar un MoE de gran tamaño (el pack principal ocupa 310,2 GB) en hardware de consumo y estaciones de trabajo con 192-256 GB de RAM y GPUs de 16-24 GB, gracias al streaming de la matriz Engram desde NVMe (125,9 GiB sin ocupar RAM) y al enrutamiento de expertos guiado por perfil. El contexto soportado llega hasta 1.048.576 tokens, e incluye soporte de visión, tool calling paralelo y decodificación especulativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con MLA (multi-head latent attention), hyper-connections y compresor/indexador MLA |
+| Arquitectura | Mixture of Experts (MoE) transformer con MLA, hyper-connections y matriz Engram |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1.048.576 tokens (`--max-context`) |
-| Tipos de cuantizacion | `AD-Q2_K` (expertos; capas críticas en `MXFP4` nativo y `Q2_K`/`Q3_K`), `Q8_0` (drafter DSpark), `BF16` (proyector de visión y matrices MLA), `F32` (matrices hyper-connection), `Q5_K` (Engram widening de `per_layer_token_embd.weight`) |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | hasta 1.048.576 tokens (`--max-context`) |
+| Tipos de cuantizacion | UD-IQ2_XXS (expertos) + Q8_0 (backbone denso) + Q5_K (Engram); AD-Q2_K (expertos, capas críticas en MXFP4 + Q2_K/Q3_K) + Q5_K (Engram) |
+| Idiomas soportados | no disponible (el perfil de enrutamiento se midió con coreano e inglés, entre otros) |
 | Licencia | MIT |
-| Formato de pesos | `.basalt` (fichero único autocontenido de Basalt) |
-| Modelo base | `deepseek-ai/DeepSeek-V4.1-Flash-1214` |
-| Tamano del repositorio | 359,9 GB (335,22 GiB) |
-| SHA-256 del fichero | `fcc96b3099b66a5e7a4168b43dd64f025397c596fdf75699da3fdab718195256` |
-| Libreria | `basalt` |
+| Formato de pesos | `.basalt` (packs autocontenidos); proyector de visión `mmproj-DeepSeek-V4.1-Flash-1214-BF16.gguf`; drafter DSpark `Q8_0` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde al modelo base `DeepSeek-V4.1-Flash-1214`: un transformer de tipo mixture-of-experts con atención MLA, hyper-connections (`hc_attn_fn`, `hc_ffn_fn`) y un compresor/indexador MLA. La conversión a `.basalt` no reentrena el modelo; reorganiza y cuantiza los pesos oficiales. En concreto, restaura las 80 matrices hyper-connection en `F32` y las 27 matrices del compresor/indexador MLA en `BF16` directamente desde los pesos oficiales de DeepSeek, evitando la pérdida que introduciría `Q8_0`. También ensancha `per_layer_token_embd.weight` de `Q4_K` a `Q5_K` de forma sin pérdida (0-ULP, `qh=0`, exactitud bit a bit en coma flotante) para que las versiones de Basalt `v0.7.3+` y `v0.8.0+` lo lean de forma nativa con lecturas `O_DIRECT` desde SSD y sin sobrecoste de RAM.
+El modelo base sigue una arquitectura MoE con atención MLA (Multi-head Latent Attention), hyper-connections nativas en F32 (`hc_attn_fn`, `hc_ffn_fn`) y tensores compresor/indexer de MLA en BF16. Los packs conservan estas capas en precisión completa mientras cuantizan únicamente los expertos, lo que reduce el tamaño sin degradar las partes sensibles del modelo. La matriz de embeddings por capa (`per_layer_token_embd.weight`, 125,9 GiB, denominada Engram) se mantiene en Q5_K y se transmite por filas desde disco, con cero consumo de RAM.
 
-El empaquetado integra además el proyector de visión `mmproj-DeepSeek-V4.1-Flash-1214-BF16.gguf` (modo `--vision dynamic`) y un drafter DSpark `Q8_0` para decodificación especulativa (`--spec 5` o `6` por defecto). La conversión se verificó bit a bit frente a los shards GGUF de origen con `tools/convert/convert.py --verify`, y los expertos `AD-Q2_K` proceden de los pesos oficiales sin modificar, con una concordancia top-1 de código del 94,07 %. No hay información disponible sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
+No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base usó RLHF o DPO. Los packs incluyen un perfil de enrutamiento (`deepseek41-1214-40x384.prof`) generado a partir de 38.734.488 lookups reales de decodificación sobre matemáticas, Python, Rust, C#/MQL5, coreano e inglés; según el autor, este perfil eleva la cobertura estática top-9 de 5,72 % a 17,07 % (3,0×) y la top-67 de 32,40 % a 53,68 % sin impacto en calidad. También se incluye un drafter especulativo DSpark Q8_0 para decodificación especulativa (`--spec 6` recomendado en v0.8.0+).
 
 ## Capacidades
 
-- Generación de texto y razonamiento, con modo de pensamiento (`think=on`) medido en suites de problemas.
-- Razonamiento matemático y algorítmico de alta dificultad (suite AIME y algoritmos).
-- Capacidad de visión mediante el proyector `mmproj` embebido y `--vision dynamic`.
-- Parallel tool calling: la plantilla de chat actualizada de `DeepSeek-V4.1-Flash-1214` está embebida en el fichero.
-- Contexto largo de hasta 1.048.576 tokens, con prefill medido a 524.288 tokens de ventana.
-- Decodificación especulativa con drafter DSpark `Q8_0` embebido.
-- Ejecución multi-GPU en modo peer (Blackwell `sm_120` en solitario, o con segunda tarjeta Ada `sm_89` / Ampere `sm_86`/`sm_80`).
-- Capacidades multilingües: no disponible.
+- Generación de texto y razonamiento con modo de pensamiento (etiquetas think) activable.
+- Generación de código en múltiples lenguajes (se validó con Python, Rust y C#/MQL5).
+- Razonamiento matemático avanzado: el autor reporta 10/10 en un conjunto de 10 problemas difíciles de AIME y algoritmia con temperatura 0.
+- Soporte de visión mediante proyector `mmproj-DeepSeek-V4.1-Flash-1214-BF16.gguf` (`--vision dynamic`).
+- Tool calling paralelo: el pack embebe la plantilla de chat actualizada de DeepSeek-V4.1-Flash-1214.
+- Contexto largo de hasta 1.048.576 tokens, con configuración medida a 512K × 4 slots.
+- Decodificación especulativa con drafter DSpark Q8_0 integrado.
+- Ejecución multi-GPU en modo peer (Blackwell sm_120 nativo; Ada sm_89 y Ampere sm_86/sm_80 mediante flags de compilación).
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con historial extenso gracias a su ventana de hasta 1.048.576 tokens, manteniendo el contexto de toda la interacción sin truncar.
-- Generación de código en producción: soporta parallel tool calling y puede integrarse en pipelines que invocan herramientas o funciones, con una concordancia top-1 de código del 94,07 % en los pesos cuantizados.
-- Asistentes de razonamiento matemático: el modo `think=on` resolvió 23/23 problemas en la suite de pensamiento y 10/10 en la suite AIME y algoritmos a temperatura 0, adecuado para tutores o verificadores de problemas.
-- Análisis de documentos largos: con contexto de hasta 1M de tokens, sirve para resumir, extraer y responder preguntas sobre libros, expedientes o bases de código completas en una sola pasada.
-- Procesamiento de imágenes con visión dinámica: el proyector `mmproj` embebido permite describir imágenes, extraer texto de capturas o responder preguntas sobre diagramas en el mismo flujo de texto.
-- Despliegue en estaciones de trabajo con GPU mixtas: el modo peer permite ejecutar el modelo repartido entre una GPU consumer de 16 GB y una segunda tarjeta de 24 GB, sin spill a SSD, para prototipado e investigación local.
-- Agentes multi-paso: la combinación de tool calling paralelo, contexto largo y decodificación especulativa (42,38 tok/s de media) lo hace apto para agentes que encadenan llamadas a herramientas.
+- Razonamiento matemático y algorítmico de alta dificultad: el modelo resuelve problemas tipo AIME con modo de pensamiento activado; el autor reporta 10/10 en su suite de 10 problemas difíciles y 23/23 en una suite de 23 problemas, con tiempos de 188 s y 373,9 s respectivamente en el pack UD-IQ2_XXS.
+- Asistente de programación en producción: soporta tool calling paralelo y generación de código en varios lenguajes; puede integrarse en pipelines de revisión o generación de parches con la plantilla de chat oficial embebida.
+- Análisis de documentos extensos con visión: gracias al contexto de hasta 1.048.576 tokens y al proyector de visión, permite procesar repositorios completos, informes largos o capturas de pantalla en una sola ventana.
+- Despliegue en estación de trabajo con RAM limitada: el streaming de la matriz Engram desde NVMe permite servir el modelo con 192-256 GB de RAM y 16-24 GB de VRAM, adecuado para equipos con almacenamiento NVMe rápido.
+- Investigación sobre cuantización de MoE: los dos packs (UD-IQ2_XXS y AD-Q2_K) y el perfil de enrutamiento permiten comparar precisión y rendimiento entre configuraciones con el mismo motor.
+- Servicio multi-usuario con contexto largo: la configuración medida de 512K × 4 slots con KV en FP8 y 4 peticiones concurrentes (`--max-running 4`) sirve para cargas de trabajo con sesiones simultáneas de contexto muy largo.
+- Evaluación de decodificación especulativa: el drafter DSpark integrado permite medir el impacto de `--spec` (el autor reporta 42,4 tok/s sin especulación frente a 56,4 tok/s con `spec 5` en AD-Q2_K).
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor con `Basalt v0.7.3` (`-DPEER_AMPERE=ON`), Threadripper 3970X + RTX 5070 Ti 16 GB + RTX 3090 Ti 24 GB en modo peer:
+El autor publica mediciones propias en un equipo con Threadripper 3970X, RTX 5070 Ti 16 GB, RTX 3090 Ti 24 GB en modo peer y 256 GB de RAM:
 
-| Metrica | Resultado |
-|---|---|
-| Prefill en contexto largo (16K) | 2338,92 tok/s |
-| Decodificación especulativa (`specbench`, código / json / prosa) | 39,4 / 41,95 / 45,8 tok/s (media 42,38 tok/s) |
-| Suite de pensamiento (23 problemas, `think=on`) | 23/23 en 411 s (15.856 tokens) |
-| Suite AIME y algoritmos (10 problemas, `temperature=0`, `think=on`) | 10/10 en 852,3 s (41,12 tok/s efectivos) |
-| Concordancia top-1 de código (expertos `AD-Q2_K`) | 94,07 % |
-| Spill a SSD | Cero con `--gpu 0,1 --gpu-mode peer --max-context 524288 --kv fp8 --vision dynamic --spec 0` en GPU principal de 16 GB |
+| Pack y configuración | Contexto × slots | RAM usada (expertos) | specbench (code / json / prose) | Suite 23 problemas (think=on) | Suite 10 problemas AIME (temp=0) |
+|---|---:|---:|---:|---:|---:|
+| UD-IQ2_XXS (v0.8.0+, spec 6, perfil 1214, rp 0.10) | 512K × 4 | 124,4 GiB | 89,6 / 99,8 / 53,4 (media 80,9 tok/s) | 23/23 en 188 s | 10/10 en 373,9 s (78,5 tok/s ef.) |
+| AD-Q2_K (v0.7.3, spec 5) | 256K × 3 | ~168 GiB | 55,5 / 70,2 / 43,5 (media 56,4 tok/s) | 23/23 en 342 s | 10/10 en 527,6 s (53,6 tok/s ef.) |
+| AD-Q2_K (v0.7.3, spec 0, referencia) | 128K × 4 | ~168 GiB | 39,4 / 42,0 / 45,8 (media 42,4 tok/s) | 23/23 en 411 s | 10/10 en 852,3 s (41,1 tok/s ef.) |
 
 No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero completo ocupa 359,9 GB (335,22 GiB), por lo que la carga completa exige esa capacidad agregada; el autor demuestra ejecución sin spill a SSD con 16 GB (GPU principal) + 24 GB (segunda GPU) en modo peer usando `--kv fp8` y `--max-context 524288`.
-- GPU recomendadas: Blackwell (`sm_120`) en solitario; segunda tarjeta Ada (`sm_89`) o Ampere (`sm_86`/`sm_80`) en modo peer con `--gpu 0,1 --gpu-mode peer`.
-- GPU consumer: cabe en configuraciones multi-GPU consumer; el drafter DSpark `Q8_0` embebido (`--spec 5`) funciona en GPU principales de 24 GB o más.
-- Opciones de despliegue: motor Basalt `v0.7.3+` / `v0.8.0+` con el fichero `.basalt`; los pesos de origen están disponibles también como GGUF (`AtomicChat/DeepSeek-V4.1-Flash-1214-GGUF`, `AD-Q2_K`).
-- Latencia y throughput: prefill de 2338,92 tok/s en 16K; decodificación especulativa de 42,38 tok/s de media; 41,12 tok/s efectivos en la suite AIME.
+- VRAM: no se indica un mínimo explícito; el autor ejecuta con 16 GB + 24 GB en modo peer y reserva 256 MiB (`--vram-reserve-mib 256`).
+- RAM: 192-256 GB para el pack UD-IQ2_XXS con 40 GB de VRAM; 128 GB si se dispone de 64+ GB de VRAM; 256 GB para el pack AD-Q2_K.
+- Almacenamiento: NVMe con al menos 310,2 GB (UD-IQ2_XXS) o 359,9 GB (AD-Q2_K) para los packs, más el streaming de la matriz Engram de 125,9 GiB.
+- GPUs probadas: RTX 5070 Ti 16 GB (Blackwell sm_120) y RTX 3090 Ti 24 GB como peer; soporte de Ada (sm_89) y Ampere (sm_86/sm_80) mediante flags de compilación (`-DPEER_ADA=ON`, `-DPEER_AMPERE=ON`).
+- Despliegue: motor Basalt v0.7.3+ o v0.8.0+ (`bin/basalt serve`); no se mencionan otros motores (vLLM, llama.cpp, Ollama, TGI) compatibles con el formato `.basalt`.
+- Throughput medido: 80,9 tok/s de media en specbench con UD-IQ2_XXS y spec 6; 56,4 tok/s con AD-Q2_K y spec 5; 42,4 tok/s con AD-Q2_K sin especulación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-Basalt (este) | no disponible | 1.048.576 tokens | MIT | `.basalt` (359,9 GB) | Hugging Face (`jamessmhong`) |
-| `deepseek-ai/DeepSeek-V4.1-Flash-1214` (base oficial) | no disponible | no disponible | no disponible | pesos oficiales | Hugging Face (`deepseek-ai`) |
-| `AtomicChat/DeepSeek-V4.1-Flash-1214-GGUF` (`AD-Q2_K`) | no disponible | no disponible | no disponible | GGUF | Hugging Face (`AtomicChat`) |
+| Modelo | Pack / formato | Tamaño | Contexto | Rendimiento reportado | Licencia |
+|---|---|---:|---:|---|---|
+| DeepSeek-V4.1-Flash-1214-Basalt (UD-IQ2_XXS) | `.basalt` | 310,2 GB | hasta 1.048.576 | 80,9 tok/s medios; 23/23 y 10/10 en suites del autor | MIT |
+| DeepSeek-V4.1-Flash-1214-Basalt (AD-Q2_K) | `.basalt` | 359,9 GB | hasta 1.048.576 | 56,4 tok/s medios (spec 5); 23/23 y 10/10 | MIT |
+| DeepSeek-V4.1-Flash-1214-OpenUncensored-Basalt | `.basalt` | no disponible | no disponible | no disponible | no disponible |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | pesos oficiales | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks comparativos entre estas variantes en la información proporcionada. No hay datos de otros modelos de la misma categoría.
+No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; no hay documentación sobre sesgos del modelo base ni de la conversión.
-- Riesgo de alucinación: no cuantificado en la información disponible; el modo `think=on` y la temperatura 0 se usaron en las suites de evaluación, pero no hay estudio de tasas de alucinación.
-- Idiomas soportados: no disponible; no se declara cobertura multilingüe.
-- Restricciones de licencia: licencia MIT declarada en el repositorio; conviene verificar la licencia del modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214` antes de uso comercial, ya que no se detalla en la información proporcionada.
-- La cuantización `AD-Q2_K` introduce pérdida frente a los pesos originales (concordancia top-1 de código del 94,07 %), por lo que tareas sensibles a precisión numérica pueden degradarse.
-- El formato `.basalt` es específico del motor Basalt; no es portable a vLLM, llama.cpp u otros runners sin reconversión.
-- Requiere GPU Blackwell o configuración multi-GPU peer con tarjetas Ada/Ampere; no está pensado para una única GPU consumer de gama media.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria independiente.
-- El autor es un usuario individual (`jamessmhong`), no el equipo de DeepSeek; la verificación bit a bit es autoinformada.
+- Requiere el motor Basalt (v0.7.3+ o v0.8.0+); el formato `.basalt` no es compatible con motores estándar como vLLM, llama.cpp o TGI.
+- Los requisitos de RAM (192-256 GB) y almacenamiento NVMe (310-360 GB) excluyen su uso en equipos de consumo convencionales.
+- La cuantización de expertos a 2 bits (UD-IQ2_XXS, AD-Q2_K) puede introducir degradación de calidad no cuantificada en la información disponible; el autor afirma "zero quality impact" para el perfil de enrutamiento, pero no publica comparativas de perplejidad frente al modelo base.
+- El perfil de enrutamiento se midió sobre un conjunto concreto de dominios (matemáticas, Python, Rust, C#/MQL5, coreano, inglés); su eficacia en otros dominios o idiomas no está verificada.
+- Los benchmarks publicados son mediciones propias del autor en un equipo concreto, no evaluaciones independientes ni estándar.
+- La licencia MIT se aplica al pack, pero no se detalla la licencia del modelo base ni posibles restricciones heredadas.
+- Riesgo de alucinación y sesgos: no se documentan en la información disponible.
+- El número de likes (1) y la ausencia de pipeline declarado sugieren un uso limitado y poca validación comunitaria.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/jamessmhong/DeepSeek-V4.1-Flash-1214-Basalt
+- Pack en Hugging Face: https://huggingface.co/jamessmhong/DeepSeek-V4.1-Flash-1214-Basalt
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- GGUF de origen: https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1214-GGUF
 - Motor Basalt: https://github.com/jesdga95/basalt
+- PR de soporte Ampere/Ada peer: https://github.com/jesdga95/basalt/pull/2681
+- Edición sin censura: https://huggingface.co/jamessmhong/DeepSeek-V4.1-Flash-1214-OpenUncensored-Basalt

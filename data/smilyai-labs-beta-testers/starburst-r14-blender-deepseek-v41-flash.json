@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Smilyai-labs-beta-testers/starburst-r14-blender-deepseek-v41-flash",
+  "slug": "smilyai-labs-beta-testers-starburst-r14-blender-deepseek-v41-flash",
+  "author": "Smilyai-labs-beta-testers",
+  "url": "https://huggingface.co/Smilyai-labs-beta-testers/starburst-r14-blender-deepseek-v41-flash",
+  "created_at": "2026-12-18T10:30:16.000Z",
+  "updated_at": "2026-12-18T10:35:34.000Z",
+  "license": "deepseek-license",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "deepseek_v41",
+    "blender",
+    "bpy",
+    "python-code-generation",
+    "lora-merged",
+    "fp16",
+    "mixture-of-experts",
+    "en",
+    "base_model:deepseek-ai/DeepSeek-V4.1-Flash",
+    "base_model:finetune:deepseek-ai/DeepSeek-V4.1-Flash",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 38551096472,
+  "storage_human": "38.6 GB",
+  "context_length": null,
+  "base_model": "deepseek-ai/DeepSeek-V4.1-Flash",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,55 +2,55 @@
 
 ## Resumen
 
-Xylolabs/Qwen4-35B-A3B-NVFP4 es una version cuantizada en NVFP4 del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por Xylolabs. Se trata de una cuantizacion de precision mixta (ModelOpt MIXED_PRECISION, grupo-16 FP4 E2M1) generada con OBS/GPTQ, pensada para inferencia en GPUs Hopper y Blackwell. El objetivo es reducir el peso del modelo hasta aproximadamente 46,9 GB manteniendo una divergencia KL baja frente al modelo en BF16, de modo que resulte viable desplegarlo en infraestructura de datacenter con aceleracion FP4 nativa.
+Xylolabs/Qwen4-35B-A3B-NVFP4 es una version cuantizada en NVFP4 (formato FP4 E2M1 con grupos de 16 elementos, precision mixta de ModelOpt) del modelo multimodal Qwen/Qwen4-35B-A3B. La cuantizacion se ha realizado con OBS/GPTQ para inferencia FP4 en GPUs Hopper y Blackwell, y esta pensada para su uso con vLLM, SGLang o TensorRT-LLM. El repositorio ocupa 46,9 GB y mantiene la licencia Apache 2.0 del modelo base.
 
-El modelo base es un MoE de la familia Qwen4 con arquitectura hibrida de atencion lineal y atencion dispersa, orientada a contextos nativos de 1.000.000 de tokens y a cargas de trabajo agenticas de largo horizonte. La cuantizacion preserva en BF16 los componentes sensibles (atencion, atencion lineal, expertos compartidos, normas, hyper-connections, embeddings, lm_head, torre visual y MTP), mientras que los expertos enrutados del MoE (40 capas x 256 expertos) se almacenan en NVFP4 y el embedding n-gram PLE en FP8 E4M3.
+El modelo base Qwen4-35B-A3B es un modelo de lenguaje causal con codificador de vision, de arquitectura MoE (35B parametros totales, 3B activos segun el sufijo A3B), que combina atencion lineal con atencion dispersa y un contexto nativo de 1.000.000 de tokens. Esta orientado a capacidades agenticas de largo horizonte, programacion y tareas de productividad sostenidas, con mejoras en eficiencia de tokens y un modo de razonamiento con niveles de esfuerzo.
 
-Es relevante ahora porque el ecosistema Qwen4 esta migrando hacia despliegues self-hosted eficientes, y esta variante permite servir un modelo multimodal image-text-to-text con soporte en vLLM, SGLang y TensorRT-LLM sobre hardware Blackwell con un coste de memoria notablemente inferior al BF16, a cambio de una perdida medible de fidelidad (KL en WikiText-2 de 0,065 frente a 0,029 del Q8_0 de la misma familia).
+La relevancia de esta ficha radica en que permite desplegar un modelo MoE multimodal de 35B en GPUs Hopper/Blackwell con un formato de pesos de 4 bits que reduce el espacio de memoria frente a BF16, a cambio de una degradacion medible en calidad (KL y top-1) documentada por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE hibrido (atencion lineal + atencion dispersa) con n-gram embeddings (PLE) y MTP |
-| Parametros totales | 35B (segun nombre del modelo base; recuento no verificado) |
-| Parametros activos | 3B (segun nombre del modelo base; no verificado) |
-| Longitud de contexto | 1.000.000 de tokens (nativo, segun model card del base) |
-| Tipos de cuantizacion | NVFP4 (ModelOpt MIXED_PRECISION, grupo-16 FP4 E2M1) con OBS/GPTQ; FP8 E4M3 para PLE; BF16 para el resto |
+| Arquitectura | Transformer MoE hibrida (atencion lineal + atencion dispersa) con codificador de vision; tipo qwen4_moe |
+| Parametros totales | 35B (segun nombre del modelo; recuento sin verificar) |
+| Parametros activos | 3B (segun sufijo A3B) |
+| Longitud de contexto | 1.000.000 tokens (nativo, segun model card del modelo base) |
+| Tipos de cuantizacion | NVFP4 (ModelOpt MIXED_PRECISION, grupo-16 FP4 E2M1); variantes W4A16 y W4A4 con activaciones FP4 dinamicas |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers); etiqueta 8-bit |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con mezcla de atencion lineal y atencion dispersa, disenada para reducir el footprint de cache KV en secuencias largas y habilitar una ventana de contexto nativa de 1.000.000 de tokens. Incorpora n-gram embeddings (PLE) para mejorar la calidad sin incrementar el coste computacional ni la memoria del acelerador, y cuenta con componentes MTP (multi-token prediction) y una torre visual, lo que explica la pipeline image-text-to-text.
+El modelo base Qwen4-35B-A3B emplea una arquitectura hibrida de atencion lineal y atencion dispersa, disenada para reducir el coste de inferencia y la huella de cache en secuencias largas, lo que habilita la ventana de 1.000.000 de tokens. Incorpora n-gram embeddings para mejorar la calidad sin coste adicional de computo ni memoria de acelerador. Es un modelo de lenguaje causal con codificador de vision, entrenado en dos fases (preentrenamiento y postentrenamiento) y con un modo de razonamiento por niveles de esfuerzo.
 
-Esta variante concreta no reentrena el modelo: aplica cuantizacion post-entrenamiento. Los expertos enrutados del MoE (40 capas x 256 expertos) se cuantizan a NVFP4 mediante OBS/GPTQ, el embedding n-gram PLE se distribuye en 128 shards en FP8 E4M3, y se mantienen en BF16 la atencion, la atencion lineal, los expertos compartidos, las normas, las hyper-connections, `embed_tokens`, `lm_head`, `model.visual.*` y `mtp.*`. El resultado son 46,88 GB de pesos. La model card no detalla el volumen de tokens de entrenamiento del modelo base ni la composicion del dataset; no disponible.
+Esta variante concreta no ha sido reentrenada: es una conversion y cuantizacion de los pesos de Qwen/Qwen4-35B-A3B mediante OBS/GPTQ, con precision mixta de ModelOpt y bloques de 16 elementos en FP4 E2M1. El autor documenta la evaluacion en NVIDIA H200 en dos modos: W4A16 (descuantizado a BF16) y W4A4 (con activaciones FP4 dinamicas). No se dispone de datos sobre el numero de tokens de entrenamiento ni la composicion del dataset del modelo base en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal image-text-to-text, heredado del modelo base Qwen4.
-- Procesamiento de contexto muy largo (hasta 1.000.000 de tokens) gracias a la arquitectura de atencion hibrida.
-- Capacidades agenticas de largo horizonte: el modelo base se presenta orientado a tareas sostenidas y flujos de trabajo de knowledge work.
-- Generacion de codigo, incluido desarrollo frontend, modelado 3D y desarrollo de videojuegos con herramientas profesionales, segun la model card del base.
-- Soporte de tool calling y function calling a traves de la API oficial Qwen Cloud (modelo `qwen4-35b-a3b`); en despliegue local depende del stack de inferencia.
-- Modo de razonamiento con etiquetas think, presente en la familia Qwen4 (la model card no lo detalla explicitamente para este checkpoint).
-- Capacidades multilingues: no disponible el listado concreto de idiomas.
-- Compatibilidad con vLLM, SGLang, TensorRT-LLM y TokenSpeed.
+- Generacion de texto y razonamiento con niveles de esfuerzo configurables (modo de pensamiento, con etiquetas think).
+- Procesamiento de imagen y texto (pipeline image-text-to-text), gracias al codificador de vision.
+- Generacion de codigo, incluido desarrollo frontend, modelado 3D y desarrollo de videojuegos con herramientas profesionales, segun la model card del modelo base.
+- Capacidades agenticas de largo horizonte y razonamiento multi-paso, orientadas a tareas de conocimiento sostenidas.
+- Eficiencia de tokens mejorada: menos rondas de interaccion y razonamiento mas conciso, segun el autor del modelo base.
+- Compatibilidad con vLLM, SGLang y TensorRT-LLM (cuantizacion modelopt / modelopt_fp4).
+- Soporte de tool calling y function calling: no disponible de forma explicita en la informacion proporcionada.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Analisis de repositorios y documentacion extensa: con 1.000.000 de tokens de contexto, el modelo puede ingerir codebases completos o expedientes documentales largos en una sola pasada, algo inviable en modelos de contexto corto.
-- Agentes de automatizacion de knowledge work: tareas multi-paso sostenidas (investigacion, sintesis, redaccion de informes) aprovechando las capacidades agenticas del base y el bajo coste de cache KV de la atencion lineal.
-- Generacion de codigo en produccion: integracion en pipelines de CI/CD mediante vLLM o SGLang con `--quantization modelopt`, usando tool calling para consultar APIs y ejecutar tests.
-- Desarrollo frontend y prototipado visual: al ser image-text-to-text, puede recibir capturas o mockups y generar codigo de interfaz, un caso que la model card del base destaca explicitamente.
-- Atencion al cliente con historial largo: conversaciones multi-turno con contexto acumulado de decenas de miles de tokens sin truncamiento agresivo.
-- Despliegue self-hosted en datacenter Blackwell: servir el modelo en H200/B200 con FP4 nativo reduce el coste por token frente a BF16, manteniendo una fidelidad medida de 90,19% top-1 en WikiText-2.
-- Procesamiento documental multimodal: extraccion y razonamiento sobre documentos con imagenes (facturas, planos, capturas) combinando la torre visual en BF16 con el backbone cuantizado.
+- Atencion al cliente automatizada: con una ventana de 1.000.000 de tokens, el modelo puede mantener conversaciones multi-turno con historial extenso y documentos de referencia sin truncar, reduciendo la necesidad de resumenes intermedios.
+- Agentes de productividad de largo horizonte: tareas que requieren decenas de pasos (busqueda, edicion, verificacion) se benefician del modo de razonamiento por niveles de esfuerzo y de la eficiencia de tokens, que reduce el coste por tarea completada.
+- Generacion de codigo en produccion: integrable en pipelines de CI/CD mediante vLLM o SGLang con cuantizacion modelopt; el soporte de imagenes permite ademas revisar capturas de interfaz o diagramas.
+- Desarrollo frontend y creativo asistido: el codificador de vision y las capacidades de codigo permiten convertir maquetas o capturas en codigo de interfaz, y asistir en flujos de modelado 3D o desarrollo de juegos.
+- Analisis de documentos largos con imagenes: informes, contratos o manuales tecnicos con figuras y tablas, aprovechando el contexto de 1M tokens y la entrada multimodal.
+- Despliegue self-hosted en GPUs Hopper/Blackwell: el formato NVFP4 reduce el espacio de pesos a 46,88 GB, lo que permite servir el modelo en una sola GPU H200 o B200 con vLLM/SGLang/TensorRT-LLM.
+- Asistente de investigacion tecnica: resumen y comparacion de articulos con figuras, manteniendo el hilo de una sesion larga gracias al contexto extendido.
 
 ## Benchmarks y rendimiento
 
-Datos de fidelidad de la cuantizacion publicados por Xylolabs, medidos en NVIDIA H200 frente al modelo en BF16 (WikiText-2, chat y held-out text). No son benchmarks de capacidad (MMLU, HumanEval, etc.), que no se han publicado en la informacion disponible.
+Datos publicados por el autor en NVIDIA H200 (PyTorch), comparando frente a BF16 en WikiText-2, chat y texto reservado. W4A16 se descuantiza a BF16; W4A4 usa activaciones FP4 dinamicas.
 
 | Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat KL | Held-out KL | top-1 | Answer check |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -61,42 +61,46 @@ Datos de fidelidad de la cuantizacion publicados por Xylolabs, medidos en NVIDIA
 | Xylolabs Q5_K_M | 42,37 GB | 0,034533 | 92,40% | 0,018050 | 0,039316 | 93,39% | 7/7 |
 | Xylolabs Q4_K_M | 35,17 GB | 0,045978 | 91,76% | 0,024647 | 0,058253 | 91,85% | 7/7 |
 
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor remite a BENCHMARKS.md del repositorio para el detalle completo.
+
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos ocupan 46,88 GB, por lo que se necesita al menos ~48 GB solo para pesos, mas cache KV y overhead del runtime; en la practica, GPUs de 80 GB o superior.
-- GPUs objetivo: Hopper (H100, H200) y Blackwell (B200 y sucesoras), con soporte FP4 nativo. La medicion de accuracy se realizo en H200.
-- No cabe en GPUs consumer (RTX 4090, 24 GB) ni en configuraciones de una sola GPU de 48 GB con margen comodo para contexto largo.
-- Opciones de despliegue: vLLM (`--quantization modelopt`), SGLang (`--quantization modelopt_fp4`) y TensorRT-LLM, todos con `--trust-remote-code`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: los pesos ocupan 46,88 GB en NVFP4; hay que sumar cache KV y activaciones. Con contexto de 1M tokens el coste de cache crece, aunque la arquitectura hibrida de atencion lineal reduce la huella frente a atencion completa. No se proporciona cifra exacta de VRAM total.
+- GPUs recomendadas: NVIDIA Hopper (H100, H200) y Blackwell (B200 y superiores), unico soporte de FP4 nativo. El autor evalua en H200.
+- GPU de consumo: no cabe en GPUs de consumo actuales por el tamano de pesos (46,88 GB) y la falta de soporte FP4 nativo en RTX 4090/5090; para esas GPUs existen las variantes GGUF Q4_K_M (35,17 GB) y Q5_K_M (42,37 GB) del mismo autor.
+- Opciones de despliegue: vLLM (`--quantization modelopt --trust-remote-code`), SGLang (`--quantization modelopt_fp4 --trust-remote-code`) y TensorRT-LLM.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tamano de pesos | Fidelidad (WikiText-2 top-1) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Tamano | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Xylolabs NVFP4 (este) | 35B totales / 3B activos | 1.000.000 | 46,88 GB | 90,19% | Apache 2.0 | Hugging Face |
-| Xylolabs Q8_0 (GGUF) | 35B totales / 3B activos | 1.000.000 | 59,89 GB | 93,21% | Apache 2.0 | Hugging Face |
-| Xylolabs Q4_K_M (GGUF) | 35B totales / 3B activos | 1.000.000 | 35,17 GB | 91,76% | Apache 2.0 | Hugging Face |
-| Qwen/Qwen4-35B-A3B (BF16) | 35B totales / 3B activos | 1.000.000 | no disponible | referencia | Apache 2.0 | Hugging Face |
+| Xylolabs/Qwen4-35B-A3B-NVFP4 | 35B MoE (3B activos) | 1.000.000 | NVFP4 W4A16 | 46,88 GB | apache-2.0 | Hugging Face |
+| Xylolabs/Qwen4-35B-A3B-GGUF (Q8_0) | 35B MoE (3B activos) | 1.000.000 | Q8_0 GGUF | 59,89 GB | apache-2.0 | Hugging Face |
+| Xylolabs/Qwen4-35B-A3B-GGUF (Q4_K_M) | 35B MoE (3B activos) | 1.000.000 | Q4_K_M GGUF | 35,17 GB | apache-2.0 | Hugging Face |
+| Qwen/Qwen4-35B-A3B (base) | 35B MoE (3B activos) | 1.000.000 | BF16 | no disponible | apache-2.0 | Hugging Face |
 
-La comparativa con modelos de otras familias no esta disponible en la informacion proporcionada.
+Frente a las variantes GGUF, NVFP4 ofrece un mejor compromiso que Q4_K_M (KL de 0,065 frente a 0,046 en WikiText-2 y top-1 de 90,19% frente a 91,76%), a costa de un mayor tamano y de requerir hardware Hopper/Blackwell. Frente al modelo base en BF16, la cuantizacion introduce una degradacion medible documentada en la tabla de benchmarks.
 
 ## Limitaciones y advertencias
 
-- Perdida de fidelidad medible: KL de 0,065 en WikiText-2 frente a 0,029 del Q8_0, con top-1 de 90,19% frente a 93,21%. En tareas sensibles a la precision conviene evaluar antes de sustituir el BF16.
-- La variante W4A4 (activaciones FP4 dinamicas) degrada mas la calidad (top-1 87,09%); usar W4A16 salvo que el throughput sea critico.
-- Requiere hardware Hopper o Blackwell y versiones de vLLM/SGLang/TensorRT-LLM con soporte de Qwen4 y ModelOpt MIXED_PRECISION; no funciona en stacks genericos ni en llama.cpp/Ollama.
-- Necesita `--trust-remote-code`, lo que implica ejecutar codigo del repositorio; conviene auditar en entornos de produccion.
-- Riesgo de alucinacion inherente al modelo base; no se han publicado evaluaciones especificas de sesgo ni de robustez para esta cuantizacion.
-- Idiomas soportados no documentados en la informacion disponible.
-- Aunque la licencia es Apache 2.0, verificar los terminos del modelo base Qwen4-35B-A3B antes de uso comercial.
-- El recuento de parametros (35B/3B) proviene del nombre del modelo y no esta verificado; no inferir VRAM a partir de el, sino del tamano real de pesos.
+- Degradacion de calidad: la cuantizacion NVFP4 pierde unos 3-4 puntos de top-1 frente a Q8_0/Q6_K y presenta mayores divergencias KL; en modo W4A4 la caida es aun mayor (87,09% en WikiText-2).
+- Hardware restringido: solo funciona en GPUs Hopper y Blackwell con soporte FP4 nativo; no es utilizable en GPUs anteriores ni en CPU.
+- Dependencias de software: requiere versiones de vLLM, SGLang o TensorRT-LLM con soporte de Qwen4 y ModelOpt MIXED_PRECISION NVFP4, ademas de `--trust-remote-code`.
+- Riesgo de alucinacion: inherente a modelos de lenguaje de este tipo; no hay datos especificos de evaluacion de alucinacion en la informacion disponible.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Idiomas: no se especifica la lista de idiomas soportados; la model card del modelo base no detalla cobertura linguistica en la informacion disponible.
+- Licencia: Apache 2.0, permisiva para uso comercial, con la obligacion de mantener el aviso de licencia y las atribuciones correspondientes.
+- El recuento de parametros del repositorio no esta verificado y no debe usarse para inferir tamano de pesos o VRAM.
+- El contexto de 1M tokens es una capacidad del modelo base; el rendimiento real con contextos muy largos en esta cuantizacion no esta documentado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Xylolabs/Qwen4-35B-A3B-NVFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante GGUF de Xylolabs: https://huggingface.co/Xylolabs/Qwen4-35B-A3B-GGUF
-- Benchmarks completos: https://huggingface.co/Xylolabs/Qwen4-35B-A3B-NVFP4/blob/main/BENCHMARKS.md
-- Blog Qwen4-Max: https://qwen.ai/blog?id=qwen4-max
-- Qwen Cloud, modelo qwen4-35b-a3b: https://www.qwencloud.com/models/qwen4-35b-a3b
-- Repositorio Xylolabs tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Variantes GGUF del mismo autor: https://huggingface.co/Xylolabs/Qwen4-35B-A3B-GGUF
+- Repositorio de cuantizacion del autor: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Blog de Qwen4-Max: https://qwen.ai/blog?id=qwen4-max
+- Qwen Cloud (servicio gestionado): https://www.qwencloud.com
+- Ficha de Qwen4-35B-A3B en Qwen Cloud: https://www.qwencloud.com/models/qwen4-35b-a3b
+- Detalle de benchmarks: BENCHMARKS.md en el repositorio de Hugging Face del modelo

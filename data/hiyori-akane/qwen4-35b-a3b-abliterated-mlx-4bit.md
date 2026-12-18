@@ -2,51 +2,51 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-abliterated-MLX-4bit es una cuantizacion en 4 bits para MLX de una version "abliterated" del modelo Qwen4-35B-A3B de Alibaba Qwen. La abliteracion es una tecnica de modificacion de pesos que elimina o atenua la direccion de rechazo aprendida durante el alineamiento, de modo que el modelo resultante responde a peticiones que la version original rechazaria. El autor de esta conversion es el usuario hiyori-akane, que publica el resultado en formato MLX (Apple Silicon) con pesos safetensors.
+Qwen4-35B-A3B-abliterated-MLX-4bit es una cuantizacion en 4 bits para el framework MLX de Apple del modelo Qwen/Qwen4-35B-A3B, una arquitectura MoE (Mixture of Experts) de la familia Qwen4 desarrollada por Alibaba. La ficha corresponde a una variante "abliterated" (tambien etiquetada como uncensored), es decir, con las direcciones de rechazo suprimidas mediante tecnicas de edicion de pesos, publicada por el usuario hiyori-akane.
 
-El modelo base es un transformer de tipo MoE (mezcla de expertos) con 35B parametros nominales y 3B parametros activos por token, segun la nomenclatura del ID. No obstante, el recuento real de parametros en los safetensors es de 55.964.637.075, es decir, unos 56B totales, lo que sugiere que la etiqueta "35B" del nombre no coincide con el numero efectivo de pesos almacenados. El pipeline declarado es image-text-to-text, por lo que el modelo base incorpora capacidades multimodales de vision.
+El modelo base Qwen4-35B-A3B emplea una arquitectura de mezcla de expertos con 35.000 millones de parametros totales y aproximadamente 3.000 millones de parametros activos por token (segun la nomenclatura A3B), lo que reduce el coste computacional por inferencia frente a un modelo denso equivalente. La cuantizacion MLX 4-bit esta orientada a ejecucion local en hardware Apple Silicon (M-series), y el pipeline declarado es image-text-to-text, lo que indica soporte multimodal de entrada de imagen y texto.
 
-La relevancia de esta ficha es doble: por un lado documenta una variante sin censura de un modelo reciente de Qwen, y por otro ilustra el ecosistema de conversiones MLX para equipos Apple Silicon. El acceso esta restringido (gated) en Hugging Face y el repositorio no registra descargas ni likes en el momento de la consulta, por lo que se trata de una publicacion muy reciente y de baja difusion.
+La relevancia de esta ficha es acotada: se trata de una publicacion de terceros con cero descargas en el momento de la consulta, acceso restringido (gated) y sin datos de benchmarks publicados. Debe tratarse como un artefacto experimental de la comunidad, no como una distribucion oficial de Qwen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe), multimodal image-text-to-text |
-| Parametros totales | 55.964.637.075 (~56B segun safetensors; el nombre indica 35B) |
-| Parametros activos | 3B (segun nomenclatura A3B del ID) |
+| Arquitectura | Transformer MoE (tag `qwen4_moe`) |
+| Parametros totales | 35B (segun nombre del modelo; recuento no verificado) |
+| Parametros activos | ~3B (segun nomenclatura A3B; no verificado) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | 4-bit (MLX) |
 | Idiomas soportados | japones (ja), ingles (en) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX), 4-bit |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (formato MLX) |
+
+Otros datos: tamano del repositorio 32,1 GB; libreria `mlx`; acceso restringido (gated); modelo base `Qwen/Qwen4-35B-A3B`; pipeline `image-text-to-text`; creado el 2026-12-06 y actualizado el 2026-12-09.
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con arquitectura de mezcla de expertos (MoE), tal como indica el tag qwen4_moe. La variante aqui publicada es una cuantizacion en 4 bits realizada con la libreria MLX de Apple, pensada para ejecucion en hardware Apple Silicon (chips M-series). El pipeline image-text-to-text confirma que el modelo acepta imagenes y texto como entrada y genera texto, es decir, incorpora un codificador visual ademas del tronco de lenguaje.
+La arquitectura subyacente es un transformer de mezcla de expertos (MoE), identificado por el tag `qwen4_moe` y por la nomenclatura del modelo base Qwen4-35B-A3B. En un MoE de este tipo, cada token activa solo un subconjunto de expertos, de modo que el coste de inferencia se aproxima al de un modelo denso de ~3B de parametros activos mientras la capacidad total de parametros alcanza los 35B. El pipeline `image-text-to-text` indica que el modelo base acepta imagenes junto con texto como entrada.
 
-Sobre el proceso de abliteracion no se dispone de detalles tecnicos en la informacion proporcionada: no se especifica que capas se modificaron, que metodo se empleo (proyeccion de la direccion de rechazo, edicion de pesos, etc.) ni si hubo recalibracion posterior. Tampoco hay datos sobre el dataset de entrenamiento del modelo base, el numero de tokens, la composicion del corpus ni si se aplicaron fases de RLHF o DPO. Toda esta informacion debe consultarse en la model card del modelo base Qwen/Qwen4-35B-A3B, que no se ha proporcionado. La cuantizacion a 4 bits introduce una perdida de precision adicional respecto al modelo original que no esta cuantificada en la informacion disponible.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre innovaciones tecnicas concretas del modelo base en la informacion proporcionada. La variante "abliterated" implica una modificacion post-entrenamiento de los pesos para suprimir la direccion de rechazo, pero no se documenta el metodo exacto (por ejemplo, ortogonalizacion de activaciones) ni el impacto en capacidades. La cuantizacion MLX 4-bit es una transformacion de pesos para ejecucion en Apple Silicon, no un reentrenamiento.
 
 ## Capacidades
 
 - Generacion de texto conversacional en japones e ingles.
-- Procesamiento de imagenes junto con texto (image-text-to-text), lo que permite tareas de descripcion, respuesta a preguntas sobre imagenes y dialogos multimodales.
-- Razonamiento y generacion de codigo: capacidades heredadas del modelo base, aunque no se detallan en la informacion disponible.
-- Comportamiento sin censura: la abliteracion elimina o reduce los rechazos del alineamiento original, de modo que el modelo responde a solicitudes que la version base declinaria.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Entrada multimodal image-text-to-text: el pipeline declarado sugiere capacidad de procesar imagenes junto con texto.
+- Razonamiento y generacion de codigo: capacidad esperable del modelo base Qwen4, aunque no verificada en esta ficha por ausencia de benchmarks.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo thinking explicito: no disponible en la informacion proporcionada (no se mencionan etiquetas think).
-- Capacidades de audio: no disponibles.
+- Capacidades multilingues: limitadas a japones e ingles segun los tags de idioma.
+- Modo "uncensored": la edicion abliterated reduce los rechazos del modelo, lo que puede alterar el comportamiento en consultas sensibles.
 
 ## Casos de uso
 
-- Investigacion sobre alineamiento y seguridad: el modelo permite estudiar como la abliteracion afecta a la tasa de rechazo y a la calidad de las respuestas, comparandolo con el modelo base en el mismo hardware Apple Silicon.
-- Generacion de contenido creativo sin restricciones: escritura de ficcion, guiones o narrativa que aborde temas sensibles y que el modelo alineado rechazaria, ejecutandose localmente en un Mac con MLX.
-- Procesamiento de imagenes en local: descripcion de imagenes, extraccion de informacion de capturas o documentos escaneados y dialogos sobre contenido visual, sin enviar datos a la nube gracias al despliegue MLX en Apple Silicon.
-- Prototipado rapido en equipos Apple: desarrolladores que trabajan en Mac pueden cargar el modelo en 4 bits con MLX para experimentar con un MoE multimodal sin necesidad de GPUs dedicadas.
-- Analisis de conversaciones multilingues japones-ingles: traduccion y resumen de interacciones en ambos idiomas, aprovechando el soporte declarado de ja y en.
-- Evaluacion de cuantizacion 4-bit: comparar la calidad de esta conversion MLX frente al modelo base en tareas de razonamiento y generacion para medir la degradacion introducida por la cuantizacion.
-- Base para fine-tuning posterior: al estar en formato MLX y con licencia Apache 2.0, puede servir como punto de partida para ajustes especificos en hardware Apple.
+- Ejecucion local en Mac con Apple Silicon: la cuantizacion MLX 4-bit permite cargar un MoE de 35B en memoria unificada de equipos M-series, algo inviable con pesos en precision completa en hardware consumer.
+- Prototipado de asistentes conversacionales en japones e ingles: el modelo puede mantener dialogos multi-turno en ambos idiomas, aunque la longitud de contexto no esta documentada.
+- Procesamiento de imagenes con descripcion textual: el pipeline image-text-to-text permite tareas de captioning o respuesta a preguntas sobre imagenes en entornos locales.
+- Investigacion sobre edicion de pesos y seguridad: la variante abliterated sirve como objeto de estudio para analizar el efecto de suprimir direcciones de rechazo en un MoE cuantizado.
+- Evaluacion comparativa de cuantizaciones MLX: util para medir la degradacion de calidad de 4-bit frente a pesos originales en un modelo MoE grande.
+- Experimentacion academica sin requisitos de produccion: dado el acceso restringido y la ausencia de benchmarks, es adecuado para pruebas exploratorias, no para despliegues criticos.
 
 ## Benchmarks y rendimiento
 
@@ -54,38 +54,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el repositorio ocupa 32,1 GB en 4 bits, por lo que se necesita al menos esa cantidad de memoria unificada para cargar los pesos, mas overhead para el contexto y el codificador visual.
-- Hardware objetivo: Apple Silicon con MLX. Un Mac con 36 GB o 48 GB de memoria unificada (M2 Pro/Max, M3 Pro/Max, M4 Pro/Max) es el minimo practico; 64 GB o mas ofrece margen para contextos largos.
-- GPU dedicadas (NVIDIA/AMD): no aplica directamente, ya que el formato es MLX y no se distribuyen pesos GGUF ni safetensors estandar en este repositorio.
-- Cabe en GPU de consumo: no en el sentido tradicional; requiere memoria unificada de Apple Silicon, no VRAM de tarjeta grafica.
-- Opciones de despliegue: MLX (libreria mlx), mlx-lm y utilidades equivalentes para Apple Silicon. No se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- VRAM/memoria estimada: el repositorio ocupa 32,1 GB en formato MLX 4-bit; se requiere memoria unificada suficiente para cargar los pesos mas el overhead de inferencia (orientativamente 36-40 GB, estimacion no oficial).
+- GPU recomendadas: Apple Silicon con memoria unificada amplia (M-series Pro/Max/Ultra); no esta pensado para GPU NVIDIA en formato MLX.
+- Cabe en consumer GPU: si, en equipos Apple Silicon de gama alta con 36 GB o mas de memoria unificada; no en GPU consumer NVIDIA con 24 GB en este formato.
+- Opciones de despliegue: framework MLX (libreria declarada); no se documentan soportes para vLLM, llama.cpp, Ollama o TGI en esta ficha.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-abliterated-MLX-4bit (este) | ~56B totales, 3B activos | no disponible | MLX 4-bit | apache-2.0 | Abliterated, multimodal, solo Apple Silicon |
-| Qwen/Qwen4-35B-A3B (base) | ~56B totales, 3B activos | no disponible | safetensors | no disponible | Version alineada original, con rechazos |
-| Otras conversiones abliterated de la familia Qwen | no disponible | no disponible | GGUF / MLX | variable | No se dispone de datos verificables en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-abliterated-MLX-4bit | 35B totales / ~3B activos | no disponible | Apache 2.0 | Gated, 0 descargas |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / ~3B activos | no disponible | Apache 2.0 | Modelo base oficial |
+| Otras variantes abliterated de Qwen | no disponible | no disponible | variable | comunidad |
 
-La comparativa con alternativas concretas no puede completarse con rigor porque no se han proporcionado datos de benchmarks ni especificaciones del modelo base. Se recomienda consultar la model card oficial de Qwen/Qwen4-35B-A3B para establecer la referencia.
+La comparativa se limita al modelo base oficial y a variantes de comunidad; no se dispone de datos de rendimiento para establecer diferencias cuantitativas.
 
 ## Limitaciones y advertencias
 
-- La abliteracion elimina los mecanismos de rechazo, por lo que el modelo puede generar contenido danino, ofensivo o ilegal sin filtro. No es apto para despliegues publicos sin moderacion externa.
-- Riesgo elevado de alucinacion, agravado por la cuantizacion a 4 bits y por la modificacion de pesos de la abliteracion, que puede degradar la coherencia en tareas de razonamiento.
-- Idiomas limitados a japones e ingles; el rendimiento en castellano no esta garantizado ni documentado.
-- La cuantizacion 4-bit introduce perdida de precision respecto al modelo base no cuantificado; no se han publicado evaluaciones de esa degradacion.
-- El acceso es restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
-- El formato MLX limita el uso a hardware Apple Silicon; no es portable a GPUs NVIDIA sin conversion adicional.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo abliterated ni sobre el cumplimiento normativo en jurisdicciones concretas.
-- El recuento real de parametros (~56B) no coincide con el "35B" del nombre, lo que puede inducir a error al planificar requisitos de memoria.
-- Repositorio sin descargas ni validacion comunitaria: no hay evidencia de pruebas independientes de calidad o seguridad.
+- La edicion abliterated suprime los mecanismos de rechazo, lo que incrementa el riesgo de generar contenido inapropiado o danino y reduce las salvaguardas del modelo base.
+- Riesgo de alucinacion: no cuantificado; la cuantizacion 4-bit puede degradar la calidad respecto a los pesos originales.
+- Idiomas limitados a japones e ingles segun los tags; el rendimiento en castellano no esta documentado.
+- Longitud de contexto no disponible, lo que impide planificar tareas de contexto largo.
+- Licencia Apache 2.0 permite uso comercial, pero el acceso es restringido (gated) y requiere aceptar condiciones en Hugging Face.
+- Publicacion de terceros con cero descargas y sin benchmarks: no apta para produccion sin evaluacion propia.
+- El recuento de parametros no esta verificado; no deben inferirse requisitos de VRAM a partir del nombre del modelo.
+- El formato MLX limita el despliegue a hardware Apple Silicon.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/hiyori-akane/Qwen4-35B-A3B-abliterated-MLX-4bit
+- Hugging Face: https://huggingface.co/hiyori-akane/Qwen4-35B-A3B-abliterated-MLX-4bit
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Libreria MLX: https://github.com/ml-explore/mlx
-- Documentacion de MLX: https://ml-explore.github.io/mlx/

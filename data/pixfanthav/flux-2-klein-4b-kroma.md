@@ -2,85 +2,81 @@
 
 ## Resumen
 
-FLUX.2-klein-4B-Kroma es una conversión del modelo de generación de imágenes FLUX.2 [klein] 4B, desarrollado originalmente por Black Forest Labs, adaptada por Pixfanthav para su ejecución en la NPU de teléfonos con chipset Snapdragon. El modelo no es un modelo de lenguaje ni un transformer de texto: es un modelo de difusión para síntesis de imágenes, y esta versión concreta ha sido reformateada para encajar en el motor de inferencia de la aplicación Kroma.
+FLUX.2-klein-4B-Kroma es una conversión de los pesos de FLUX.2 [klein] 4B de Black Forest Labs realizada por el desarrollador independiente Pixfanthav para la aplicación Metheus (anteriormente Kroma), un motor de inferencia de modelos de imagen que se ejecuta sobre la NPU de teléfonos con procesador Snapdragon. No es un modelo nuevo ni un fine-tuning creativo: es una redistribución de los pesos del modelo base con otro formato numérico y reorganizados en el layout propio del motor.
 
-La relevancia de esta ficha es acotada: no se trata de un modelo de propósito general reutilizable, sino de un artefacto de despliegue específico. Los pesos han sido convertidos a otro formato numérico y reorganizados en la estructura de directorios que espera el motor de Kroma, de modo que no están pensados para cargarse con bibliotecas estándar como `diffusers`, ComfyUI o vLLM. La aplicación descarga los ficheros por sí misma.
+El interés de este repositorio es logístico más que algorítmico. Permite que la app Metheus descargue y ejecute un modelo de generación de imagen de 4.000 millones de parámetros en hardware móvil sin que el usuario tenga que convertir los pesos por su cuenta. El repositorio ocupa 26,9 GB e incluye el transformer en fp16, variantes cuantizadas a 8 y 4 bits de los bloques del transformer, el text encoder (también en fp16 y q8), el VAE y una carpeta extra.
 
-El repositorio ocupa 23,0 GB e incluye el transformer en fp16 junto con variantes cuantizadas a 8 y 4 bits de sus ficheros de bloques, además del codificador de texto (también en versión q8), el VAE y una carpeta `extra`. La licencia declarada es Apache 2.0, heredada del modelo base, y el proyecto Kroma se presenta explícitamente como independiente y no respaldado por los creadores del modelo original.
+La licencia declarada es Apache 2.0, heredada del modelo base. Cualquier uso fuera de la aplicación Metheus requiere revisar el formato de los ficheros, ya que el autor advierte explícitamente de que no están pensados para cargarse en otro software.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion para generacion de imagenes (FLUX.2 [klein] 4B); detalles internos de la arquitectura no disponibles |
-| Parametros totales | 4B (segun el nombre del modelo base); desglose por componente no disponible |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | no disponible (no aplica en el sentido de modelos de lenguaje) |
-| Tipos de cuantizacion | fp16 (transformer completo), q8 y q4 (ficheros de bloques del transformer); text_encoder en fp16 y q8 |
-| Idiomas soportados | no disponible (el prompting depende del text encoder del modelo base) |
+| Arquitectura | no disponible (modelo de difusion para generacion de imagen, base FLUX.2 klein 4B) |
+| Parametros totales | 4B (segun el nombre del modelo base) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (modelo de imagen, no de texto) |
+| Tipos de cuantizacion | fp16, q8 (8 bits), q4 (4 bits) para bloques del transformer; q8 para el text encoder |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Formato propietario del motor Kroma (no safetensors estandar, no GGUF); reorganizado en carpetas `transformer`, `transformer_q8`, `transformer_q4`, `text_encoder`, `text_encoder_q8`, `vae`, `extra` |
+| Formato de pesos | Formato propio del motor Metheus (no safetensors ni GGUF estandar); carpetas transformer, transformer_q8, transformer_q4, text_encoder, text_encoder_q8, vae, extra |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es FLUX.2 [klein] 4B, un modelo de difusión de Black Forest Labs orientado a la generación de imágenes, con aproximadamente 4.000 millones de parámetros. La información disponible no detalla la arquitectura interna (tipo de backbone, mecanismo de atención, esquema de condicionamiento) ni los datos de entrenamiento, el número de tokens o el proceso de alineación del modelo original. Esta ficha no puede cubrir esos aspectos sin inventar datos.
+No se dispone de informacion sobre la arquitectura interna del modelo base FLUX.2 klein 4B en la informacion proporcionada. Por el nombre y el ecosistema (Black Forest Labs, FLUX) cabe esperar un modelo de difusion para generacion de imagenes condicionado por texto, con un text encoder y un VAE, pero la model card de este repositorio no detalla capas, tipo de atencion ni esquema de difusion.
 
-La aportación de esta versión concreta es puramente de conversión y empaquetado. Según la model card, todos los ficheros fueron modificados: los pesos se almacenan en otro formato numérico y se reorganizan en el layout del motor Kroma. El transformer se ofrece en fp16 tal como se publicó, acompañado de variantes q8 y q4 de sus ficheros de bloques (el resto de componentes se comparte con la versión fp16). El codificador de texto también dispone de versión q8. No se documenta ninguna innovación de entrenamiento ni ajuste fino: es un artefacto de despliegue derivado del modelo base.
+Tampoco hay datos de entrenamiento: ni numero de tokens, ni composicion del dataset, ni si hubo etapas de RLHF o DPO. Lo unico que documenta el autor es el proceso de conversion: los pesos se almacenan en otro formato numerico y se reorganizan en el layout del motor Metheus. El transformer se conserva en fp16 tal como lo distribuye el modelo base, y se ofrecen variantes q8 y q4 de sus bloques; el resto de componentes se comparten con la version fp16.
 
 ## Capacidades
 
-- Generación de imágenes a partir de descripciones textuales, heredada de FLUX.2 [klein] 4B.
-- Ejecución en la NPU de teléfonos Snapdragon mediante el motor de la aplicación Kroma.
-- Tres niveles de precisión seleccionables en la pantalla de descarga de la app: fp16, q8 y q4, lo que permite ajustar el consumo de almacenamiento y memoria al dispositivo.
-- Incluye codificador de texto y VAE empaquetados, de modo que la app no necesita componentes externos.
-- No soporta tool calling, function calling, razonamiento multi-paso ni capacidades de agente: no es un modelo de lenguaje.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- No se documentan modos especiales (thinking, visión de entrada, audio) más allá de la generación de imágenes.
+- Generacion de imagenes a partir de texto (capacidad inferida del modelo base FLUX.2 klein 4B; la model card no la describe en detalle).
+- Ejecucion sobre la NPU de telefonos Snapdragon mediante la aplicacion Metheus.
+- Descarga gestionada por la propia app: el usuario elige el formato (fp16, q8 o q4) en la pantalla de descarga.
+- Soporte de cuantizacion a 8 y 4 bits para reducir el espacio de almacenamiento y la memoria necesaria en el dispositivo.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingues; el modelo es de imagen, no de texto.
 
 ## Casos de uso
 
-- Generación de imágenes en el propio dispositivo: la app Kroma descarga los pesos y ejecuta el modelo en la NPU del Snapdragon, lo que permite crear imágenes sin enviar los prompts a un servidor. Es el caso de uso para el que se publicó este repositorio.
-- Prototipado de experiencias creativas móviles: desarrolladores que construyan apps sobre el motor Kroma pueden usar estos ficheros como modelo de referencia para validar el pipeline de descarga, carga y generación en hardware móvil.
-- Evaluación de cuantización en NPU: las variantes q8 y q4 permiten comparar calidad visual y consumo de memoria frente a fp16 en un mismo dispositivo, útil para decidir qué formato distribuir por defecto.
-- Distribución de artefactos para apps que auto-descargan modelos: el layout por carpetas y la separación por formatos sirven como ejemplo de empaquetado de un modelo de difusión de 4B para entrega fragmentada.
-- Investigación sobre despliegue de difusión en hardware de bajo consumo: el repositorio documenta qué componentes se comparten entre precisiones (VAE, codificador de texto) y cuáles se duplican, información útil para estudiar compromisos de memoria.
-- Uso educativo sobre formatos de pesos: al no ser safetensors ni GGUF estándar, el repo ilustra cómo un motor propietario puede exigir una conversión completa del modelo.
+- Generacion de imagenes en movil sin conexion: la app Metheus descarga los ficheros y ejecuta el transformer sobre la NPU del Snapdragon, de modo que el usuario puede crear imagenes sin enviar datos a un servidor.
+- Prototipado de un motor de inferencia en NPU: desarrolladores que quieran probar el rendimiento de FLUX.2 klein 4B en hardware movil pueden usar estos pesos ya convertidos al layout de Metheus en lugar de escribir su propio conversor.
+- Evaluacion de cuantizacion en dispositivo: al ofrecer fp16, q8 y q4 del transformer, el repositorio permite comparar calidad de imagen frente a ahorro de memoria en el mismo telefono.
+- Integracion en la app Metheus: es el caso de uso principal declarado; los ficheros estan pensados para que la app los descargue automaticamente.
+- Estudio de formatos de pesos alternativos: sirve como referencia de como se reorganizan los pesos de un modelo de difusion para un motor con layout propio.
+- Distribucion de modelos de imagen en entornos con poco ancho de banda: las variantes q4 y q8 reducen el tamano de descarga frente al fp16 completo, algo relevante en movil.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: NPU de teléfonos con chipset Qualcomm Snapdragon, a través de la aplicación Kroma. No se documentan otros aceleradores compatibles.
-- VRAM estimada: no disponible. El repositorio completo ocupa 23,0 GB, pero la app descarga únicamente los ficheros del formato elegido (fp16, q8 o q4), por lo que el espacio necesario en el dispositivo es menor que el tamaño total del repo. No se especifican cifras por formato.
-- GPU de escritorio (A100, H100, RTX 4090): no aplicable según la información disponible; los pesos no están en un formato cargable por las herramientas habituales de escritorio.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: exclusivamente la app Kroma, que gestiona la descarga y ejecución. No se indica compatibilidad con vLLM, llama.cpp, Ollama, TGI, `diffusers` ni ComfyUI; de hecho, la model card afirma que los ficheros no están pensados para cargarse con otro software.
+- VRAM/memoria: no disponible de forma explicita. El repositorio completo ocupa 26,9 GB, pero la app descarga solo el formato elegido (fp16, q8 o q4), por lo que el espacio en dispositivo es menor que el total del repo.
+- GPU recomendadas: no aplica; el destino declarado es la NPU de telefonos Snapdragon.
+- Cabe en GPU consumer: no disponible; el autor indica que los ficheros no estan pensados para cargarse en otro software distinto de Metheus.
+- Opciones de despliegue: aplicacion Metheus (https://github.com/Pixfanthav/Metheus). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Licencia | Despliegue | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| FLUX.2-klein-4B-Kroma (este) | 4B | Layout propietario Kroma | Apache 2.0 | App Kroma en NPU Snapdragon | Conversion con cuantizacion q8/q4 incluida |
-| black-forest-labs/FLUX.2-klein-4B | 4B | Pesos originales del autor | No disponible en esta ficha | Ecosistema estandar de difusion | Modelo base del que deriva esta conversion; detalles no verificados aqui |
-| Alternativas de difusion de ~4B para movil | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion proporcionada |
+| FLUX.2-klein-4B-Kroma (este) | 4B | no disponible | Apache 2.0 | Hugging Face, formato Metheus | Conversion para NPU Snapdragon |
+| black-forest-labs/FLUX.2-klein-4B | 4B | no disponible | no disponible en la informacion | Hugging Face | Modelo base original |
+| Otras conversiones para movil | no disponible | no disponible | no disponible | no disponible | No se dispone de datos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Los ficheros no son cargables por software distinto de Kroma: no están en safetensors ni GGUF estándar, y la model card lo advierte de forma explícita. No sirven para pipelines convencionales de difusión.
-- Proyecto independiente: Kroma no está hecho ni respaldado por Black Forest Labs, según declara el propio autor. La calidad del empaquetado y del motor no está avalada por los creadores del modelo base.
-- Trazabilidad limitada: el repositorio tiene 28 descargas y 0 likes en el momento de la consulta, sin benchmarks ni evaluaciones publicadas. No hay evidencia pública de la fidelidad de la conversión respecto al modelo original.
-- Riesgo de alucinación visual y sesgos: al no documentarse el proceso de entrenamiento ni los datos del modelo base, no se pueden detallar sesgos conocidos ni tasas de error. Aplica lo que corresponda al FLUX.2 [klein] 4B original, que no se detalla aquí.
-- Idiomas: no disponibles. El comportamiento multilingüe del codificador de texto no está documentado en esta ficha.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar los ficheros LICENSE y NOTICE del repositorio, ya que la model card indica que usar los ficheros implica aceptar dicha licencia y que todos los pesos fueron modificados.
-- Dependencia de la app: cualquier uso práctico queda atado a la aplicación Kroma y a su hoja de ruta; si el proyecto se abandona, los ficheros quedan sin motor que los interprete.
-- Espacio en dispositivo: el repo completo son 23,0 GB; la descarga por formatos mitiga el problema, pero no se publican cifras exactas de almacenamiento ni de memoria por variante.
+- Los ficheros estan en el layout del motor Metheus y no estan pensados para cargarse en otro software; usarlos fuera de la app requiere adaptar el cargador.
+- Todos los ficheros fueron modificados por el autor (otro formato numerico y reordenacion), por lo que no son intercambiables con los del modelo base.
+- Metheus es un proyecto independiente y no esta respaldado por los creadores del modelo base.
+- La model card no documenta sesgos, riesgo de alucinacion, limitaciones de idioma ni calidad de las variantes cuantizadas.
+- Aunque la licencia es Apache 2.0, el uso comercial fuera de Metheus exige revisar LICENSE y NOTICE del repositorio.
+- El repositorio tiene 171 descargas y 0 likes en el momento de la consulta; es un proyecto pequeno y sin validacion externa conocida.
+- No hay informacion sobre requisitos minimos de memoria en el dispositivo ni sobre el rendimiento real en NPU.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Pixfanthav/FLUX.2-klein-4B-Kroma
-- Repositorio de la aplicación Kroma: https://github.com/Pixfanthav/Kroma
 - Modelo base: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
-- Paper, blog o demo oficiales: no disponibles en la información proporcionada.
+- Aplicacion Metheus: https://github.com/Pixfanthav/Metheus
+- Perfil del autor: https://huggingface.co/Pixfanthav

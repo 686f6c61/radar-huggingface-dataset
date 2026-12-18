@@ -38,8 +38,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "Phoonnx/hifigan-tr_tr-common",
-  "renamed_at": "2026-11-16T03:58:24.842Z",
+  "renamed_to": "OpenVoiceOS-Model-Exports/hifigan-tr_tr-common",
+  "renamed_at": "2026-12-18T06:33:29.902Z",
   "benchmarks": [],
   "sources": [
     {

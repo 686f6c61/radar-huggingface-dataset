@@ -1,0 +1,89 @@
+{
+  "schema": 2,
+  "id": "sanjithkarthik/aavin-detr-nano-544",
+  "slug": "sanjithkarthik-aavin-detr-nano-544",
+  "author": "sanjithkarthik",
+  "url": "https://huggingface.co/sanjithkarthik/aavin-detr-nano-544",
+  "created_at": "2026-12-18T09:26:14.000Z",
+  "updated_at": "2026-12-18T09:26:59.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "object-detection",
+  "library": "onnxruntime",
+  "languages": [],
+  "tags": [
+    "onnxruntime",
+    "onnx",
+    "rf-detr",
+    "object-detection",
+    "pytorch",
+    "dinov2",
+    "industrial-inspection",
+    "dairy",
+    "aavin",
+    "cctv",
+    "computer-vision",
+    "license:other",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 359042261,
+  "storage_human": "359 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Aavin 5MP CCTV Dairy Conveyor Test Split (158 images)",
+      "metric": null,
+      "value": 0.8926
+    },
+    {
+      "task": null,
+      "dataset": "Aavin 5MP CCTV Dairy Conveyor Test Split (158 images)",
+      "metric": null,
+      "value": 0.6534
+    },
+    {
+      "task": null,
+      "dataset": "Aavin 5MP CCTV Dairy Conveyor Test Split (158 images)",
+      "metric": null,
+      "value": 0.6937
+    },
+    {
+      "task": null,
+      "dataset": "Aavin 5MP CCTV Dairy Conveyor Test Split (158 images)",
+      "metric": null,
+      "value": 0.8637
+    },
+    {
+      "task": null,
+      "dataset": "Aavin 5MP CCTV Dairy Conveyor Test Split (158 images)",
+      "metric": null,
+      "value": 0.8662
+    },
+    {
+      "task": null,
+      "dataset": "Aavin 5MP CCTV Dairy Conveyor Test Split (158 images)",
+      "metric": null,
+      "value": 0.8631
+    }
+  ],
+  "sources": []
+}

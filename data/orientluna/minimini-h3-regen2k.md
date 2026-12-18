@@ -2,107 +2,99 @@
 
 ## Resumen
 
-MiniMini-H3-Regen2K (v1.1) es un conjunto de checkpoints de refinamiento latente en etapa 2 para superresolucion de video a 1080p/2K, desarrollado por OrientLuna. Se construye fusionando el modelo Efficient-Large-Model/Open-H3-Regenerate-2K dentro de MiniMax-H3, con el objetivo de eliminar el emborronamiento que presentaba la version v1.0 en 1080p y preservar texto CJK (chino, japones, ingles) en rotulos y carteles.
+MiniMini-H3-Regen2K es un modelo de superresolucion de video (pipeline `video-to-video`) desarrollado por OrientLuna que actua como etapa 2 de refinamiento de latentes para llevar videos generados a 1080p/2K. Se construye fusionando el modelo `Efficient-Large-Model/Open-H3-Regenerate-2K` dentro de la arquitectura MiniMax-H3, e incorpora esquemas de muestreo (schedules de sigma) disenados para preservar texto CJK/hanzi en rotulos y carteles.
 
-El modelo se distribuye en dos variantes con requisitos de motor distintos: una variante "full-width" W4A8 de 11,68 GiB compatible con ComfyUI estandar, y una variante compacta podada con SVDQuant de 8,75 GiB que requiere OrbitX2V. El pipeline asociado es video-to-video, orientado a refinamiento de latentes tras una primera etapa de generacion FL2VA, con soporte para escalado de latentes y VAE rapido de 24 capas.
-
-Su relevancia actual radica en que ofrece una via de superresolucion de video 1080p/2K verificada en hardware consumer (RTX 3080 de 20 GB), con picos de VRAM de 19,355 GiB para clips de 1920x1080 x 124 fotogramas, y con preservacion de texto CJK mediante perfiles de sigma especificos.
+El modelo se distribuye en dos variantes v1.1: una "flagship" full-width de 11,68 GiB con cuantizacion W4A8 compatible con ComfyUI estandar, y una compacta de 8,75 GiB con poda de canales y SVDQuant que requiere el runtime OrbitX2V. Su relevancia actual radica en que permite refinar videos generados a resolucion 2K con un pico de VRAM de ~19,4 GiB, verificado en una RTX 3080 de 20 GB, lo que lo hace viable en hardware de consumo alto en lugar de requerir GPUs de datacenter.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (checkpoint de refinamiento latente sobre MiniMax-H3; se menciona ConvRot en la variante W4A8) |
+| Arquitectura | No disponible (modelo de difusion de video derivado de MiniMax-H3 y Open-H3-Regenerate-2K; refinamiento de latentes) |
 | Parametros totales | No disponible |
-| Parametros activos | No disponible |
+| Parametros activos | No aplica (no se indica que sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | W4A8 (asym_w4a8_int8), W3A8/W4A8 mixto con SVDQuant en la variante podada |
-| Idiomas soportados | No disponibles (preservacion de texto CJK: chino, japones, ingles) |
-| Licencia | minimax-h3-community-license-agreement |
+| Tipos de cuantizacion | W4A8 (asym_w4a8_int8 ConvRot) en la variante full-width; W3A8/W4A8 mixto con SVDQuant en la variante compacta |
+| Idiomas soportados | No disponibles (orientado a preservacion de texto CJK: chino, japones e ingles en rotulos) |
+| Licencia | minimax-h3-community-license-agreement (etiquetada como `other`) |
 | Formato de pesos | safetensors |
-| Tamano del repo | 31,4 GB |
-| Pipeline | video-to-video |
-| Libreria | minimax-h3 |
-| Modelo base | MiniMaxAI/MiniMax-H3 y Efficient-Large-Model/Open-H3-Regenerate-2K |
-| Descargas | 157 |
-| Likes | 0 |
-| Creado | 2026-12-04 |
-| Actualizado | 2026-12-14 |
+
+Datos adicionales de los checkpoints:
+
+| Variante | Tamano | Formato | Motor requerido |
+|---|---|---|---|
+| `minimini-h3-regen2k-fullwidth-w4a8-v1.1.safetensors` | 11,68 GiB | Full-width 14336, W4A8 puro | ComfyUI estandar (`Load Diffusion Model` + comfy-kitchen) y OrbitX2V >= 0.5.1 |
+| `minimini-h3-regen2k-svdq-v1.1.safetensors` | 8,75 GiB | Poda [8960, 14336], W3A8/W4A8 mixto + SVDQuant | Solo OrbitX2V >= 0.5.1 (no soportado por ComfyUI estandar) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base MiniMax-H3 ni el numero de parametros o tokens de entrenamiento. Lo que si se describe es que MiniMini-H3-Regen2K es un checkpoint de refinamiento latente de etapa 2 que fusiona Open-H3-Regenerate-2K dentro de MiniMax-H3. La variante full-width emplea una representacion de ancho completo de 14336 con cuantizacion asimetrica W4A8 (asym_w4a8_int8) y ConvRot. La variante compacta poda la matriz a [8960, 14336] y aplica cuantizacion mixta W3A8/W4A8 junto con SVDQuant.
+El modelo es un refinador de latentes de etapa 2 que se integra en el pipeline de generacion de video MiniMax-H3. Toma el resultado de una etapa previa (Stage-1 FL2VA) y, tras un `LatentUpscaler` 3D conv, aplica el refinamiento Regen2K para producir video a 1080p/2K. La variante compacta emplea poda de canales (de 14336 a 8960) combinada con SVDQuant y cuantizacion mixta W3A8/W4A8; la full-width mantiene el ancho completo con cuantizacion W4A8 asimetrica (`asym_w4a8_int8 ConvRot`).
 
-El entrenamiento de la version v1.1 anade supervision con gradiente espacial y laplaciano a la variante podada, lo que segun la model card elimina el emborronamiento de la v1.0 en 1080p y produce microdetalle aproximadamente 2 veces mas nitido en la variante full-width. No se especifican datos sobre RLHF, DPO, composicion del dataset ni numero de tokens de entrenamiento.
+En la version v1.1 se reentreno la variante podada con supervision de gradiente espacial y laplaciano para eliminar el emborronamiento observado en v1.0 a 1080p, y se introdujo la variante full-width con aproximadamente el doble de nitidez en microtextura. El modelo se acompana de perfiles de sigma (`regen_profiles.json`) con schedules `balanced` ([0.50, 0.30, 0.12, 0.0]), `text_preserve` ([0.30, 0.18, 0.08, 0.0]) y `creative`, orientados a mantener legible el texto CJK. No se dispone de datos sobre numero de tokens, composicion del dataset de entrenamiento ni uso de RLHF/DPO.
 
 ## Capacidades
 
-- Superresolucion y refinamiento de video a 1080p y 2K en etapa 2 del pipeline.
-- Video-to-video: refinamiento de latentes generados por una etapa previa FL2VA.
-- Preservacion de texto CJK (chino, japones, ingles) en rotulos y carteles mediante perfiles de sigma (`balanced`, `text_preserve`, `creative`).
-- Compatibilidad con LoRA de la comunidad al 100 % en la variante full-width.
-- Integracion con ComfyUI (variante full-width mediante `Load Diffusion Model` + `comfy-kitchen`) y con OrbitX2V / ComfyUI-OrbitX2V (ambas variantes, version >= 0.5.1).
-- Pipeline de dos etapas con LatentUpscaler y VAE rapido no causal de 24 capas (Fast 24L VAE).
-- Recorte automatico 1088 a 1080.
-- No se documentan capacidades de tool calling, agentes, razonamiento textual ni vision en el sentido VLM.
+- Superresolucion de video de etapa 2: refinamiento de latentes de 1088 a 1080p/2K con recorte automatico.
+- Preservacion de texto CJK/hanzi en rotulos y carteles (ejemplos citados: 居酒屋, ラーメン, RAMEN) mediante schedules especificos.
+- Compatibilidad con LoRA de la comunidad al 100% en la variante full-width.
+- Flujo de dos etapas: Stage-1 FL2VA, LatentUpscaler, Stage-2 Regen2K y VAE rapido no causal de 24 capas.
+- Soporte de streaming multi-etapa en OrbitX2V >= 0.5.5.
+- Generacion de video a partir de un fotograma clave (first-frame keyframe) con prompt de texto.
+- No se indican capacidades de tool calling, agentes, razonamiento multi-paso ni otros dominios.
 
 ## Casos de uso
 
-- Superresolucion de video generado a 1080p: tras una etapa FL2VA que produce latentes de baja resolucion, el modelo refina a 1080p con microdetalle nitido; la variante full-width ofrece aproximadamente 2 veces mas nitidez de microtextura que la v1.0.
-- Restauracion de rotulos y carteles con texto CJK: usando el perfil `text_preserve` (`[0.30, 0.18, 0.08, 0.0]`) se mantienen legibles letreros como "居酒屋", "ラーメン" o "RAMEN" en escenas generadas.
-- Produccion de clips 1080p en hardware consumer: el pipeline de dos etapas esta verificado en RTX 3080 de 20 GB para 1920x1080 x 124 fotogramas con un pico de 19,355 GiB y 943,66 s de tiempo total.
-- Refinamiento de video en flujos ComfyUI: la variante full-width se carga directamente con `Load Diffusion Model` y `comfy-kitchen >= 0.2.42`, lo que permite integrarla en workflows existentes de ComfyUI sin motores adicionales.
-- Despliegue con restricciones de VRAM y RAM: la variante podada de 8,75 GiB con SVDQuant reduce el pico de refinamiento a 14,42 GiB, adecuada para GPUs de 16 GB con `--reserve-vram 3.5`.
-- Pipelines de video-to-video con escalado de latentes: combinando `minimax_h3_latent_upscaler_3d_conv_v1_bf16.safetensors` y `fast_h3_vae_noncausal_24l_bf16.safetensors` se encadena Stage-1 FL2VA, LatentUpscaler, Stage-2 Regen2K y Fast 24L VAE.
-- Investigacion en cuantizacion de modelos de difusion: las dos variantes (W4A8 full-width y W3A8/W4A8 mixto con SVDQuant) permiten comparar calidad frente a compresion en tareas de superresolucion.
+- Refinamiento de video generado por IA a 1080p: se usa como etapa 2 tras la generacion inicial, aplicando el `LatentUpscaler` y el schedule `balanced` para obtener detalle nitido en microtextura.
+- Produccion de video con rotulacion en chino o japones: el schedule `text_preserve` mantiene legibles letreros y carteles, util para escenas ambientadas en entornos asiaticos.
+- Postproduccion en ComfyUI: la variante full-width se integra directamente con el nodo `Load Diffusion Model` y el workflow `workflow_comfyui_1080p_balanced.json`, sin requerir runtimes adicionales.
+- Despliegue en hardware de consumo: con un pico de ~19,4 GiB de VRAM verificado en RTX 3080 de 20 GB, permite refinar clips 1920x1080 de 124 fotogramas en unos 944 s.
+- Pipelines de video-to-video con control de memoria: la variante compacta de 8,75 GiB reduce el uso de VRAM y RAM de host (14,42 GiB de pico en refinamiento) para entornos con presupuesto ajustado.
+- Investigacion en superresolucion de video: los schedules configurables y las comparativas 1:1 publicadas permiten evaluar el efecto de la cuantizacion y la poda sobre la nitidez.
+- Prototipado de escenas anime/cel-shading a 1080p: los demos incluyen escenas de cel-shading de 56 fotogramas con comparativa de tres vias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card remite a `RELEASE_NOTES.md` para metricas completas, no incluidas en la informacion proporcionada.
-
-Datos de rendimiento operativo disponibles:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los datos de rendimiento disponibles son operativos:
 
 | Metrica | Valor |
 |---|---|
 | Resolucion y duracion verificadas | 1920x1080 x 124 fotogramas |
-| Tiempo total (RTX 3080 20 GB) | 943,66 s |
+| Tiempo de ejecucion | 943,66 s |
 | Pico de VRAM | 19,355 GiB |
-| Pico de refinamiento (variante podada) | 14,42 GiB |
-| Pico de refinamiento (variante full-width, demo) | 14,49 GiB |
-| Pico de refinamiento (variante podada, demo) | 12,92 GiB |
-| SSIM full-width vs podada (demo) | 0,9985 |
-| Nitidez relativa full-width (demo) | 1,056x |
-| Nitidez relativa podada (demo) | 1,060x |
+| GPU de verificacion | RTX 3080 20 GB |
+| Nitidez relativa (full-width vs v1.0) | ~2x en microtextura |
+| Nitidez variante podada | 1,060x (demo cel-shading) |
+| Pico de RAM de host (variante podada) | 14,42 GiB |
 
 ## Requisitos de hardware
 
-- VRAM estimada: pico de 19,355 GiB para el pipeline completo de dos etapas a 1920x1080 x 124 fotogramas en RTX 3080 de 20 GB; pico de refinamiento de 14,42 GiB con la variante podada y 14,49 GiB con la full-width en demos.
-- GPU recomendadas: RTX 3080 de 20 GB verificada; en GPUs de 16 GB se recomienda `--reserve-vram 3.5`; no se especifican A100 ni H100.
-- Cabe en GPU consumer: si, verificado en RTX 3080 de 20 GB; en 16 GB con la variante podada y reserva de VRAM.
-- Entorno: GPU NVIDIA con CUDA, ComfyUI actualizado y `comfy-kitchen >= 0.2.42`.
-- Opciones de despliegue: ComfyUI estandar (solo variante full-width), ComfyUI-OrbitX2V y OrbitX2V CLI (>= 0.5.1, >= 0.5.4 recomendado para streaming multi-etapa). La variante podada no es compatible con `Load Diffusion Model` de ComfyUI estandar.
-- Latencia y throughput: 943,66 s para 124 fotogramas a 1920x1080 en RTX 3080 20 GB con el pipeline de dos etapas.
+- VRAM estimada: pico de 19,355 GiB para el pipeline completo de dos etapas a 1080p; la variante podada reduce el consumo respecto a la full-width.
+- GPU recomendadas: NVIDIA con CUDA; verificado en RTX 3080 de 20 GB. No se especifican otras GPU.
+- Cabe en GPU de consumo: si, en RTX 3080 de 20 GB; en GPU de 16 GB se recomienda `--reserve-vram 3.5`.
+- Opciones de despliegue: ComfyUI (variante full-width), ComfyUI-OrbitX2V y CLI `orbit-x2v` >= 0.5.1 (ambas variantes); requiere `comfy-kitchen >= 0.2.42`.
+- Latencia y throughput: 943,66 s para 124 fotogramas a 1920x1080 en RTX 3080 20 GB (aproximadamente 7,6 s por fotograma en ese entorno).
+- Modelos auxiliares necesarios: `qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors`, `minimax_h3_video_vae_fp16.safetensors`, `minimax_h3_audio_vae_fp32.safetensors` (de Comfy-Org/MiniMax-H3) y `minimax_h3_latent_upscaler_3d_conv_v1_bf16.safetensors`, `fast_h3_vae_noncausal_24l_bf16.safetensors` (de Efficient-Large-Model/Open-H3-Regenerate-2K).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MiniMini-H3-Regen2K (v1.1) | No disponible | No disponible | Pico 19,355 GiB en RTX 3080 20 GB; SSIM 0,9985 full-width vs podada | minimax-h3-community-license-agreement | Hugging Face y ModelScope |
-| Efficient-Large-Model/Open-H3-Regenerate-2K | No disponible | No disponible | No disponible | No disponible | Hugging Face (modelo base) |
-| MiniMaxAI/MiniMax-H3 | No disponible | No disponible | No disponible | No disponible | Hugging Face (modelo base) |
+| Modelo | Tipo | Tamano | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| MiniMini-H3-Regen2K v1.1 (full-width) | Refinador de latentes video 2K | 11,68 GiB | No disponible | ~2x nitidez vs v1.0; 19,4 GiB pico | minimax-h3-community-license-agreement | Hugging Face, ModelScope |
+| MiniMini-H3-Regen2K v1.1 (SVDQuant) | Refinador de latentes video 2K | 8,75 GiB | No disponible | 1,060x nitidez en demo; 14,42 GiB RAM pico | minimax-h3-community-license-agreement | Hugging Face, ModelScope |
+| Efficient-Large-Model/Open-H3-Regenerate-2K | Modelo base de refinamiento 2K | No disponible | No disponible | No disponible | No disponible | Hugging Face |
+| MiniMaxAI/MiniMax-H3 | Modelo base de generacion de video | No disponible | No disponible | No disponible | No disponible | Hugging Face |
 
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas de la misma categoria.
+No se dispone de datos suficientes para comparar con otros superresolutores de video de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Requiere GPU NVIDIA con CUDA; no se documenta soporte para otros aceleradores.
-- La variante podada de 8,75 GiB no funciona con `Load Diffusion Model` de ComfyUI estandar; exige OrbitX2V >= 0.5.1.
-- La licencia es `minimax-h3-community-license-agreement` (licencia "other"); deben revisarse las restricciones de uso comercial en el archivo LICENSE antes de desplegar en produccion.
-- El modelo es un checkpoint de refinamiento de etapa 2, no un generador autonomo: necesita modelos companeros (Qwen3VL 32B NVFP4 AWQ, VAE de video FP16, VAE de audio FP32, LatentUpscaler 3D Conv BF16 y Fast 24L VAE) para funcionar.
-- No se documentan sesgos conocidos, tasas de alucinacion ni evaluaciones de calidad subjetiva mas alla de las demos publicadas.
-- Los datos de rendimiento provienen de una unica configuracion verificada (RTX 3080 20 GB, 1920x1080 x 124 fotogramas); no se garantiza el mismo comportamiento en otras GPUs o resoluciones.
-- El repo ocupa 31,4 GB, lo que implica requisitos de almacenamiento considerables.
-- No se especifican idiomas soportados formalmente; la preservacion de texto CJK se limita a los perfiles de sigma incluidos.
+- La variante compacta SVDQuant no funciona con el nodo `Load Diffusion Model` de ComfyUI estandar; requiere OrbitX2V >= 0.5.1.
+- Requiere entorno NVIDIA CUDA, ComfyUI actualizado y `comfy-kitchen >= 0.2.42`; la version >= 0.5.5 corrige la carga de pesos en Windows y el prefetch SVDQuant en ComfyUI 0.48/0.49.
+- Es un modelo de etapa 2: no genera video por si solo, necesita un pipeline previo (Stage-1 FL2VA) y modelos auxiliares (VAE, upscaler, Qwen3-VL 32B).
+- La licencia `minimax-h3-community-license-agreement` es de tipo comunitario y no estandar; hay que revisar sus terminos antes de uso comercial.
+- No se dispone de informacion sobre sesgos, tasas de alucinacion ni cobertura linguistica fuera del texto CJK/ingles en rotulos.
+- El repo ocupa 31,4 GB en total, lo que implica requisitos de almacenamiento considerables.
+- Los datos de entrenamiento y la arquitectura interna no estan documentados en la informacion disponible.
 
 ## Enlaces
 
@@ -110,9 +102,5 @@ No se dispone de datos suficientes para una comparativa cuantitativa con alterna
 - ModelScope: https://modelscope.cn/models/OrientLuna/MiniMini-H3-Regen2K
 - Repositorio ComfyUI-OrbitX2V: https://github.com/OrientLuna/ComfyUI-OrbitX2V
 - Repositorio OrbitX2V: https://github.com/OrientLuna/OrbitX2V
-- Modelo base MiniMax-H3: https://huggingface.co/MiniMaxAI/MiniMax-H3
 - Modelo base Open-H3-Regenerate-2K: https://huggingface.co/Efficient-Large-Model/Open-H3-Regenerate-2K
-- Modelos companeros Comfy-Org/MiniMax-H3: https://huggingface.co/Comfy-Org/MiniMax-H3
-- Notas de version (RELEASE_NOTES.md): https://huggingface.co/OrientLuna/MiniMini-H3-Regen2K/blob/main/RELEASE_NOTES.md
-- Perfiles de sigma (regen_profiles.json): https://huggingface.co/OrientLuna/MiniMini-H3-Regen2K/blob/main/regen_profiles.json
-- Workflow ComfyUI 1080p: https://huggingface.co/OrientLuna/MiniMini-H3-Regen2K/blob/main/workflow_comfyui_1080p_balanced.json
+- Modelo base MiniMax-H3: https://huggingface.co/MiniMaxAI/MiniMax-H3

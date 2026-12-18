@@ -2,106 +2,117 @@
 
 ## Resumen
 
-whisper-small-en-ctc es un modelo de reconocimiento automatico del habla (ASR) para ingles que reutiliza el codificador de openai/whisper-small congelado y sustituye el decodificador autorregresivo de Whisper por una cabeza CTC ligera de 9,9 millones de parametros. Lo desarrolla Md Hasibur Rahman (Evan), autor independiente, y esta pensado como pieza de transcripcion dentro de un sistema mayor en el que una sola pasada del codificador alimenta ademas cabezas de senales de voz y de sonido de fondo.
+`Noobbbbb/whisper-small-en-ctc` es un modelo de reconocimiento automático del habla en inglés que reutiliza el codificador (encoder) de `openai/whisper-small` congelado y le acopla una cabeza CTC de 9,9 millones de parámetros, eliminando por completo el decodificador autorregresivo de Whisper. El resultado es un sistema de transcripción que emite un símbolo por fotograma de audio en una sola pasada, sin lenguaje interno ni generación token a token.
 
-El problema que aborda es concreto: el decodificador original de Whisper entra en bucles de repeticion cuando el hablante dice la misma frase varias veces. Una cabeza CTC no puede repetir de esa forma porque emite exactamente un simbolo por fotograma de audio (50 fotogramas por segundo), lo que elimina estructuralmente ese fallo. A cambio, la precision cae de forma notable frente a Whisper completo.
+El autor lo construyó como pieza de un conjunto mayor en el que una única pasada del encoder alimenta además cabezas auxiliares de pistas vocales y sonido de fondo. La motivación principal es evitar el bucle de repetición conocido del decodificador de Whisper cuando el hablante repite frases; una cabeza CTC no puede entrar en ese tipo de bucle porque su salida está acotada por la longitud del audio.
 
-El modelo es relevante por su planteamiento de eficiencia: al eliminar el decodificador de 153,6 millones de parametros, el conjunto pasa de unos 480 MB a unos 196 MB en fp16, y la inferencia en CPU es aproximadamente un 40 % mas rapida que Whisper-small con decodificador. Es una version inicial, con solo 100 horas de entrenamiento y sin modelo de lenguaje en la decodificacion, por lo que su uso tiene sentido cuando priman la ausencia de bucles, la velocidad en CPU o la reutilizacion del estado del codificador, no la calidad maxima de transcripcion.
+Es un modelo inicial (cabeza entrenada 6 épocas sobre LibriSpeech train-clean-100) y es menos preciso que Whisper-small completo en habla leída limpia: 11,5 % de WER en test-clean frente a 3,5 %. Su interés está en el compromiso que ofrece: sin decodificador, más rápido en CPU, salida determinista y encoder reutilizable para otras tareas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador Transformer de Whisper-small (congelado) + cabeza CTC con 3 capas Transformer encoder |
-| Parametros totales | 98,1 M (88,2 M del codificador + 9,9 M de la cabeza) |
+| Arquitectura | Encoder Whisper-small congelado + cabeza CTC (3 capas transformer encoder) |
+| Parametros totales | 88,2 M (encoder) + 9,9 M (cabeza) = 98,1 M |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Ventanas de audio de 30 s (audio mas largo se corta en fragmentos de 30 s) |
-| Tipos de cuantizacion | Pesos distribuidos en fp16; no se documentan otras cuantizaciones |
-| Idiomas soportados | Ingles unicamente |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (encoder.safetensors, head.safetensors) |
+| Longitud de contexto | Audio de 30 s por ventana (entradas rellenadas a 30 s, 50 fotogramas/s) |
+| Tipos de cuantizacion | fp16 (pesos publicados en fp16); no se documentan otras |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (`encoder.safetensors`, `head.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina el codificador de Whisper-small sin modificar y congelado, ejecutado en fp16, con una cabeza CTC propia: layer norm, capa lineal de 768 a 512, tres capas de Transformer encoder (8 cabezas, feed-forward de 2048, pre-norm, GELU, dropout 0,1), layer norm y capa lineal final a 29 simbolos (blank CTC, espacio, apostrofo y a-z). La entrada es la salida de la ultima capa del codificador a 50 fotogramas por segundo; el audio se rellena a 30 s como en Whisper estandar y los fotogramas de relleno se enmascaran. No hay decodificador.
+La arquitectura es un encoder transformer de Whisper-small (88,2 M de parámetros, sin modificar y congelado, ejecutado en fp16) seguido de una cabeza CTC compuesta por layer norm, proyección lineal de 768 a 512, tres capas de transformer encoder (8 cabezas, feed-forward de 2048, pre-norm, GELU, dropout 0,1), otra layer norm y una proyección final a 29 símbolos: blank CTC, espacio, apóstrofo y las letras a-z. La entrada de la cabeza es la última capa del encoder, a 50 fotogramas por segundo; el audio se rellena a 30 s como en Whisper estándar y los fotogramas de relleno se enmascaran.
 
-El entrenamiento uso exclusivamente LibriSpeech train-clean-100 (28.539 enunciados, unas 100 horas de voz leida de audiolibros), con perdida CTC, optimizador AdamW, learning rate pico de 5e-4, schedule one-cycle, weight decay de 0,01, batch de 24 y clipping de gradiente de 1,0. Se ejecuto en una unica GPU de portatil de 8 GB, con unas 45 minutos por epoca. El checkpoint publicado corresponde a la epoca 5; la sexta epoca planificada no llego a completarse. No se aplico RLHF ni DPO, y no hay modelo de lenguaje en la decodificacion (decodificacion greedy).
+El entrenamiento usó únicamente LibriSpeech train-clean-100 (28.539 enunciados, unas 100 horas) con pérdida CTC, optimizador AdamW, learning rate pico de 5e-4 con esquema one-cycle, weight decay 0,01, batch de 24 y clipping de gradiente de 1,0, durante 6 épocas en una única GPU de 8 GB. Solo se entrenó la cabeza. El WER en un subconjunto fijo de 500 clips de test-clean bajó de 21,7 % (época 1) a 11,8 % (época 6). El decodificador de Whisper-small tiene 153,6 M de parámetros y se descartó, de modo que el conjunto completo ocupa unos 196 MB en fp16 frente a unos 480 MB del modelo original.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en ingles a partir de audio de cualquier duracion (segmentado internamente en piezas de 30 s).
-- Salida restringida a letras minusculas, espacios y apostrofos: sin puntuacion, sin mayusculas y sin digitos (los numeros se escriben como palabras).
-- Inferencia sin bucles de repeticion, incluso cuando el hablante repite la misma frase varias veces.
-- Ejecucion en CPU mas rapida que Whisper-small con decodificador (1,85 s frente a 3,15 s por clip de 10 s en el equipo de referencia).
-- Reutilizacion del estado del codificador para otras cabezas (el autor lo integra con cabezas de senales de voz y de sonido de fondo).
-- No soporta tool calling, function calling, agentes, vision, audio de entrada mas alla del ASR ni modo de razonamiento.
-- Capacidad multilingue: no disponible; solo ingles.
+- Transcripción de voz a texto en inglés, en una sola pasada no autorregresiva.
+- Salida restringida a minúsculas, espacios y apóstrofos: sin puntuación, sin mayúsculas y sin dígitos (los números se escriben como palabras).
+- Sin bucle de repetición: al emitir un símbolo por fotograma, no puede repetir frases indefinidamente como el decodificador de Whisper.
+- Conserva repeticiones reales del habla (por ejemplo, palabras repetidas que Whisper tiende a colapsar).
+- Inferencia más rápida en CPU y GPU que Whisper-small con decodificador.
+- Encoder reutilizable: la salida del encoder queda disponible para otras cabezas (el autor la usa para pistas vocales y sonido de fondo).
+- No soporta tool calling, agentes, visión, audio de entrada distinto de voz ni modo de razonamiento.
+- Capacidad multilingüe: no, solo inglés.
 
 ## Casos de uso
 
-- Transcripcion por lotes en CPU: al ser aproximadamente un 40 % mas rapido que Whisper-small con decodificador en CPU, encaja en pipelines de transcripcion masiva en servidores sin GPU, aceptando el coste de mayor WER.
-- Audio con repeticiones deliberadas: entrevistas, clases o discursos donde el hablante repite frases; la cabeza CTC no puede entrar en bucle, a diferencia del decodificador de Whisper.
-- Preprocesado para analisis multimodal de audio: una sola pasada del codificador alimenta la transcripcion y otras cabezas (senales de voz, sonido de fondo), lo que reduce el coste computacional frente a ejecutar varios modelos.
-- Prototipado rapido en equipos de gama baja: con unos 196 MB en fp16 y entrenamiento e inferencia posibles en una GPU de 8 GB, sirve para experimentar con ASR en hardware modesto.
-- Busqueda y indexacion de audio en ingles: transcripcion de archivos de voz limpios para generar indices de texto, asumiendo la ausencia de puntuacion y mayusculas en la salida.
-- Sistemas de subtitulado internos con postproceso: la salida en minusculas sin puntuacion se puede normalizar y capitalizar con reglas o un modelo de lenguaje posterior antes de publicarse.
+- Transcripción en dispositivos con recursos limitados: al eliminar el decodificador, el modelo ocupa unos 196 MB en fp16 y transcribe un clip de 10 s en 1,76 s en CPU de 4 hilos, frente a 2,86 s de Whisper-small con decodificador; adecuado para portátiles o equipos sin GPU.
+- Procesamiento por lotes de audio en GPU: en una RTX 2000 Ada de 8 GB, todo test-clean (2.620 clips) tarda 128 s con lotes de 16 frente a 201 s de Whisper-small, lo que reduce el coste de pipelines de transcripción masiva.
+- Escenarios con habla repetitiva o entrecortada: en grabaciones donde el hablante reinicia la misma frase varias veces, el decodificador de Whisper entra en bucle hasta el límite de tokens, mientras que la cabeza CTC sigue el audio y se detiene cuando termina.
+- Sistema multimodal de análisis de audio: una sola pasada del encoder alimenta simultáneamente la transcripción y cabezas auxiliares de pistas vocales o sonido de fondo, evitando ejecutar el encoder varias veces.
+- Prototipado de ASR con salida determinista: al no haber muestreo ni decodificación autorregresiva, las transcripciones son reproducibles, lo que facilita pruebas de regresión en pipelines de desarrollo.
+- Transcripción de habla leída limpia en inglés con requisitos de latencia moderados: aunque el WER es mayor que el de Whisper-small, el coste por clip es menor y la salida es estable en audios de duración variable cortados en tramos de 30 s.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre LibriSpeech test-clean completo (2.620 clips, 5,4 horas), con normalizacion de texto inglesa de Whisper aplicada a salidas y referencias, decodificacion greedy:
+Evaluación con el normalizador de texto inglés de Whisper aplicado a salidas y referencias.
 
-| Modelo | WER | CER |
-|---|---|---|
-| Whisper-small con su propio decodificador | 3,5 % | 1,3 % |
-| whisper-small-en-ctc (codificador + CTC) | 11,7 % | 3,3 % |
+LibriSpeech test-clean (2.620 clips, 5,4 horas):
 
-Evolucion del WER por epoca en un subconjunto fijo de 500 clips de test-clean:
+| Modelo | WER | CER | Clips sin error |
+|---|---|---|---|
+| Whisper-small con su decodificador (greedy) | 3,5 % | 1,3 % | no disponible |
+| Este modelo (encoder + cabeza CTC, greedy) | 11,5 % | 3,2 % | 569 de 2.620 |
 
-| Epoca | 1 | 2 | 3 | 4 | 5 |
-|---|---|---|---|---|---|
-| WER | 21,7 % | 17,2 % | 14,1 % | 12,8 % | 12,2 % |
+LibriSpeech test-other (2.939 clips, 5,3 horas):
 
-Velocidad medida en un portatil con RTX 2000 Ada de 8 GB y su CPU de 4 hilos:
+| Modelo | WER | CER | Clips sin error |
+|---|---|---|---|
+| Whisper-small con su decodificador (greedy) | 7,6 % | 3,4 % | no disponible |
+| Este modelo | 25,1 % | 8,3 % | 225 de 2.939 |
+
+Evolución del WER por época en un subconjunto fijo de 500 clips de test-clean (Whisper-small con decodificador obtiene 4,2 % en ese mismo subconjunto):
+
+| Epoca | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|
+| WER | 21,7 % | 17,2 % | 14,1 % | 12,8 % | 12,2 % | 11,8 % |
+
+Velocidad en la misma máquina (portátil con RTX 2000 Ada de 8 GB y su CPU de 4 hilos):
 
 | Escenario | Este modelo | Whisper-small con decodificador |
 |---|---|---|
-| CPU, clip de 10 s | 1,85 s | 3,15 s |
-| GPU, test-clean completo en lotes de 16 | 134 s | 218 s |
+| CPU, clip de 10 s | 1,76 s | 2,86 s |
+| GPU, test-clean completo, lotes de 16 | 128 s | 201 s |
+| GPU, test-other completo, lotes de 16 | 144 s | 216 s |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo completo ocupa unos 196 MB en fp16, por lo que cabe holgadamente en cualquier GPU consumer; el cuello de botella es el codificador, que domina el coste.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre; el autor lo entreno y evaluo en una RTX 2000 Ada de 8 GB. Funciona tambien en CPU.
-- Cabe en GPU consumer: si, en practicamente todas las GPU actuales, incluidas las de portatil.
-- Opciones de despliegue: el repositorio incluye ctc_inference.py con la clase WhisperCTC; requiere torch, transformers, safetensors, librosa y huggingface_hub. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 1,85 s por clip de 10 s en CPU de 4 hilos y 134 s para las 5,4 horas de test-clean en GPU con lotes de 16. Como Whisper rellena la entrada a 30 s, un clip corto cuesta aproximadamente lo mismo que uno de 30 s.
+- VRAM estimada: unos 196 MB de pesos en fp16 (176 MB de encoder + 20 MB de cabeza); el consumo real depende del tamaño de lote y de las activaciones del encoder.
+- GPU recomendadas: el autor midió con una RTX 2000 Ada de 8 GB; cualquier GPU consumer con 4 GB o más debería ser suficiente para inferencia.
+- Cabe en GPU consumer: sí, en tarjetas de gama media y baja con 4-8 GB; también funciona en CPU (1,76 s por clip de 10 s con 4 hilos).
+- Opciones de despliegue: el repositorio incluye `ctc_inference.py` con la clase `WhisperCTC`, que carga los safetensors y usa GPU si está disponible; requiere `torch`, `transformers`, `safetensors`, `librosa` y `huggingface_hub`. No se documenta integración con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 1,76 s por clip de 10 s en CPU; 128 s para 2.620 clips en GPU con lotes de 16 (unos 20 clips por segundo). El encoder domina el coste porque Whisper rellena toda entrada a 30 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto de audio | WER (LibriSpeech test-clean) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto audio | WER test-clean | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| whisper-small-en-ctc | 98,1 M (88,2 M codificador + 9,9 M cabeza) | Ventanas de 30 s | 11,7 % (CER 3,3 %) | Apache-2.0 | Hugging Face |
-| openai/whisper-small | 244 M (incluye decodificador de 153,6 M) | Ventanas de 30 s | 3,5 % (CER 1,3 %) | Apache-2.0 | Hugging Face, transformers |
-| openai/whisper-small.en | No disponible en la informacion proporcionada | Ventanas de 30 s | No disponible en la informacion proporcionada | Apache-2.0 | Hugging Face, transformers |
+| Noobbbbb/whisper-small-en-ctc | 98,1 M (sin decodificador) | 30 s por ventana | 11,5 % | Apache 2.0 | Hugging Face |
+| openai/whisper-small | 244 M (incluye decodificador de 153,6 M) | 30 s por ventana | 3,5 % | Apache 2.0 | Hugging Face |
+| Whisper-small con decodificador (referencia del autor) | 244 M | 30 s por ventana | 3,5 % | Apache 2.0 | Hugging Face |
+
+El modelo base `openai/whisper-small` es la alternativa directa: mismo encoder, pero con decodificador autorregresivo, mayor precisión en habla limpia y mayor coste computacional. No se dispone de datos de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Precision claramente inferior a Whisper completo: aproximadamente el triple de WER en voz leida limpia (11,7 % frente a 3,5 %).
-- Entrenado solo con 100 horas de voz limpia de audiolibros; no se ha evaluado en audio ruidoso, conversacional, telefonico ni con acentos, donde se espera un rendimiento peor.
-- Decodificacion greedy sin modelo de lenguaje; el autor estima que una busqueda por haces con un modelo n-gram reduciria buena parte de los errores de deletreo (por ejemplo, "amids" por "amidst").
-- Solo ingles y solo minusculas: sin puntuacion, mayusculas ni digitos en la salida, lo que exige postproceso para muchos usos.
-- El audio largo se corta en fragmentos planos de 30 s, por lo que una palabra puede quedar partida en un corte.
-- Riesgo de alucinacion: no documentado de forma especifica; la cabeza CTC no puede generar bucles de repeticion, pero el modelo puede producir palabras mal escritas o incorrectas sin mecanismo de correccion.
-- Sesgos: no documentados en la informacion disponible; al entrenarse solo con audiolibros de LibriSpeech, es probable que refleje la distribucion de esa coleccion.
-- Licencia Apache-2.0 para el modelo; los pesos de Whisper son Apache-2.0 (OpenAI) y la cabeza se entreno con LibriSpeech (CC BY 4.0), condiciones a respetar en uso comercial.
-- Version inicial con 0 descargas y 0 likes en el momento de la consulta; sin validacion externa de la comunidad.
+- Precisión claramente inferior a Whisper-small: 11,5 % de WER en test-clean y 25,1 % en test-other, frente a 3,5 % y 7,6 %. La brecha crece en habla más difícil.
+- Entrenado solo con habla limpia de LibriSpeech train-clean-100; el rendimiento en audio ruidoso, con acentos marcados o conversacional es previsiblemente peor.
+- Sin modelo de lenguaje en la decodificación: la mayoría de errores son faltas de ortografía en palabras sueltas (por ejemplo, "amids" por "amidst"), no palabras omitidas o inventadas.
+- Salida sin puntuación, sin mayúsculas y sin dígitos; los números aparecen como palabras.
+- Solo inglés; no hay soporte multilingüe.
+- El encoder rellena toda entrada a 30 s, por lo que clips cortos cuestan aproximadamente lo mismo que uno de 30 s.
+- Es una versión inicial (cabeza de 6 épocas); el autor la describe como menos precisa que Whisper completo.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribución y aviso de licencia.
+- El repositorio es autocontenido y no requiere descargar `openai/whisper-small` por separado, pero depende de código de inferencia propio (`ctc_inference.py`) en lugar de una integración estándar de `transformers`.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Noobbbbb/whisper-small-en-ctc
-- Modelo complementario de senales de voz: https://huggingface.co/Noobbbbb/whisper-small-voice-cues
-- Perfil del autor en Hugging Face: https://huggingface.co/Noobbbbb
-- GitHub del autor: https://github.com/evan-cse
-- LinkedIn del autor: https://www.linkedin.com/in/evan-shareef/
-- Paper de Whisper (Radford et al., 2022): https://arxiv.org/abs/2212.04356
 - Modelo base: https://huggingface.co/openai/whisper-small
+- Cabeza auxiliar de pistas vocales del mismo autor: https://huggingface.co/Noobbbbb/whisper-small-voice-cues
+- Paper de Whisper (arXiv 2212.04356): https://arxiv.org/abs/2212.04356
+- Dataset LibriSpeech ASR: https://huggingface.co/datasets/openslr/librispeech_asr

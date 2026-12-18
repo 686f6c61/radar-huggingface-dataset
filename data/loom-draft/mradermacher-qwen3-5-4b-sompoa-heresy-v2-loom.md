@@ -2,89 +2,116 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo entrenado por sus autores, sino un paquete de despliegue en formato Loom (`.loom` y `model.json`) generado automáticamente con `loom-port` a partir del checkpoint GGUF `mradermacher/Qwen3.5-4B-SOMPOA-heresy-v2-GGUF`, en su cuantización `Q4_K_M`. El modelo subyacente es un Qwen3.5 de 4B de parámetros, afinado por el usuario mradermacher bajo el nombre "SOMPOA-heresy-v2", y empaquetado aquí por `loom-draft` para su ejecución en el runtime Loom sobre GPUs AMD (ROCm/hrx-system), con especial foco en el SoC Ryzen AI Max+ 395 "Strix Halo" (gfx1151).
+`loom-draft/mradermacher-Qwen3.5-4B-SOMPOA-heresy-v2-loom` es un paquete de inferencia para AMD Loom (`.loom` y una tarjeta `model.json`) generado con `loom-port` a partir del checkpoint GGUF sin modificar `mradermacher/Qwen3.5-4B-SOMPOA-heresy-v2-GGUF` (cuantizacion `Q4_K_M`). No es un modelo nuevo: es un artefacto de despliegue que empaqueta los programas compilados para ejecutar ese GGUF en GPUs AMD, en concreto en Strix Halo, mediante el runtime `hrx-loom` y su servidor `loom-serve`.
 
-El paquete resuelve la portabilidad de un GGUF concreto a un runtime propietario de AMD, exponiendo una API compatible con OpenAI (`/v1/chat/completions`) mediante `loom-serve`. Es relevante ahora porque el proyecto Loom está en fase de borrador: los programas generados dependen de una revisión concreta de `loom-port` (`40c6eb6cf9`) y de backports de runtime que las versiones publicadas de `hrx-loom` 0.3.0 y Lemonade todavía no pueden servir.
+El modelo subyacente es un Qwen3.5 de 4B de parametros, afinado por `mradermacher` sobre el checkpoint `SOMPOA-heresy-v2`, del que no se publican detalles de entrenamiento en la informacion disponible. La relevancia de este paquete es de infraestructura: ofrece una alternativa a llama.cpp ROCm con un servidor compatible con la API OpenAI (`/v1/chat/completions`) y unas cifras de rendimiento medidas en runners AMD Strix Halo a 85 W (70,0 tok/s de decodificacion en prompt corto y 2.796,4 tok/s de prefill con documento de 1k tokens).
 
-La información técnica disponible es muy limitada: la model card no detalla la arquitectura interna, los datos de entrenamiento ni el origen del finetune "SOMPOA-heresy-v2", y el repositorio ocupa 0.0 GB con 0 descargas en el momento de la consulta. La ventana de contexto declarada en el paquete es de 40.960 tokens por petición, con 1 petición concurrente y un máximo de 4.096 tokens de salida.
+Es un artefacto en estado de borrador ("draft runtime"): las versiones publicadas de `hrx-loom` 0.3.0 y Lemonade aun no pueden servirlo, y es necesario compilar `loom-serve` desde un commit concreto de `loom-port`. Ademas, el repo ocupa 0,0 GB y no incluye evidencia de validacion de correctitud (los gates `kernel_tests`, `golden`, `compare` y `kl` aparecen como "no evidence").
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Qwen3.5-4B; arquitectura interna no detallada en la información disponible) |
-| Parámetros totales | 4B (según el nombre del modelo base) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 40.960 tokens por petición |
-| Tipos de cuantización | Q4_K_M (GGUF de origen) |
+| Arquitectura | Transformer (Qwen3.5, segun el checkpoint base); detalles de capas y atencion no disponibles |
+| Parametros totales | 4B (segun el nombre del checkpoint) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 40.960 tokens por peticion (tamano de contexto del preset) |
+| Tipos de cuantizacion | Q4_K_M en el GGUF de origen; el paquete Loom sirve ese preset |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (empaquetado en formato Loom: `program/*.loom`, `weights.loom`, `model.json`) |
+| Formato de pesos | GGUF (Q4_K_M) empaquetado como programas `.loom` + `model.json` |
+| Concurrencia | 1 peticion concurrente |
+| Maximo de tokens de salida | 4.096 (preset `max_tokens`) |
+| API | OpenAI-style `/v1/chat/completions` |
+| Hardware objetivo | AMD Strix Halo (amdgpu), runtime `hrx-loom` / `loom-serve` |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura del modelo base más allá de su nombre (Qwen3.5-4B) y del hecho de que es un transformer de 4.000 millones de parámetros según la convención de nomenclatura. Tampoco se detallan los datos de entrenamiento, el número de tokens, la composición del dataset ni si hubo fases de RLHF o DPO.
+La arquitectura corresponde al modelo base Qwen3.5-4B, un transformer de 4.000 millones de parametros. No hay informacion disponible sobre numero de capas, dimensiones de atencion, uso de atencion lineal o hibrida, ni sobre la composicion del dataset de entrenamiento o si se aplico RLHF/DPO. El checkpoint original es un afinado de `mradermacher` (`SOMPOA-heresy-v2`), pero la model card de este repo no documenta el proceso de fine-tuning.
 
-Lo que sí se documenta es el proceso de empaquetado: `loom-port` (commit `40c6eb6cf9`) genera programas `.loom` y un `model.json` a partir del GGUF `Qwen3.5-4B-SOMPOA-heresy-v2.Q4_K_M.gguf`, compilados contra ROCm/hrx-system (`4804a0259e`) con backports de runtime propios. El generador funciona sin LLM en el bucle. El paquete incluye `tokenizer.json`, `llm_config.json`, `info.json` y `REPORT.md` con el detalle de las mediciones. El modelo base incluye capacidades de imagen según la propia model card, pero Loom no las soporta en esta versión.
+Lo que si documenta el paquete es la capa de ejecucion: `loom-port` (generador, sin LLM en el bucle) compila los programas de inferencia contra `ROCm/hrx-system` en el commit `4804a0259e` con backports de runtime. El servidor `loom-serve` expone la API de chat y admite dos ajustes relevantes: `completion_spin_ns=4294967295`, que activa espera activa para las finalizaciones en GPU (consume CPU mientras hay trabajo en vuelo), y `--pool_backing=fixed`, que reserva el pool de memoria por adelantado en lugar de crecer de forma elastica. No hay cabeza MTP en el GGUF ni drafter publicado para este modelo exacto, por lo que la decodificacion especulativa no aplica.
 
 ## Capacidades
 
-- Generación de texto conversacional mediante API compatible con OpenAI (`/v1/chat/completions`).
-- Ventana de contexto de 40.960 tokens por petición, adecuada para documentos largos y conversaciones multi-turno extensas.
-- Límite de 4.096 tokens de salida por petición (preset `max_tokens`).
-- Concurrencia de 1 petición simultánea.
-- Tool calling: estado "no determinado" en la model card.
-- Razonamiento / modo thinking: estado "no determinado".
-- Entrada de imagen: no soportada por Loom, aunque el modelo upstream sí la tiene.
-- Entrada/salida de audio: no aplicable.
-- Decodificación especulativa: no aplicable en este paquete.
-- Muestreo (temperature, top_k, seed): estado "no determinado".
+- Generacion de texto y conversacion multi-turno mediante API compatible con OpenAI (`/v1/chat/completions`).
+- Ventana de contexto de 40.960 tokens por peticion, suficiente para documentos largos (se miden prefill hasta 32k tokens).
+- Capacidad de razonamiento y modo thinking: no determinada en la model card ("not determined"); el modelo upstream Qwen3.5 puede soportar etiquetas think, pero no hay confirmacion para este paquete.
+- Tool calling / function calling: no determinado ("not determined").
+- Entrada de imagen: no soportada por Loom, aunque el modelo upstream si la soporta.
+- Entrada y salida de audio: no aplica.
+- Muestreo (sampling): no determinado.
+- Concurrencia: 1 peticion simultanea.
+- Decodificacion especulativa: no aplica.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Asistente conversacional local en hardware AMD: el paquete se ejecuta con `loom-serve` sobre GPUs ROCm, lo que permite desplegar un modelo de 4B en un equipo con Ryzen AI Max+ 395 sin depender de CUDA ni de servicios en la nube.
-- Procesamiento de documentos largos: la ventana de 40.960 tokens permite resumir, extraer información o responder preguntas sobre contratos, informes o artículos de decenas de miles de tokens en una sola petición.
-- Integración en aplicaciones existentes con SDK de OpenAI: al exponer `/v1/chat/completions`, cualquier cliente compatible con la API de OpenAI puede apuntar a `http://127.0.0.1:8080` sin cambios de código, lo que facilita prototipado y pruebas locales.
-- Evaluación comparativa de runtimes: el paquete incluye gates de corrección (`kernel_tests`, `golden`, `compare`, `kl`, `consistency`, `agent`, `sampling`, `logits`, `decision`) pensados para comparar Loom frente a llama.cpp sobre el mismo GGUF, útil para equipos que validan motores de inferencia alternativos.
-- Despliegue en entornos con requisitos de licencia permisiva: la licencia MIT del paquete facilita su incorporación en productos comerciales, siempre que se respeten las condiciones del modelo base.
-- Investigación sobre finetunes comunitarios: el modelo "SOMPOA-heresy-v2" es un finetune de Qwen3.5-4B; este paquete permite probarlo en hardware AMD sin necesidad de convertir manualmente el GGUF.
+- Servir un chat local en GPU AMD Strix Halo: el paquete arranca con `loom-serve` y expone un endpoint OpenAI, por lo que se puede conectar un cliente o un frontend existente sin cambiar el codigo de la aplicacion. Es adecuado cuando el objetivo es ejecutar el GGUF Q4_K_M en hardware AMD con un runtime propio.
+- Procesamiento de documentos largos (hasta 32k tokens): las cifras de prefill (2.796,4 tok/s con 1k, 1.768,4 tok/s con 32k) permiten alimentar informes o contratos completos en una sola peticion, con 40.960 tokens de contexto disponibles.
+- Prototipado de asistentes conversacionales de un solo hilo: con 1 peticion concurrente y 4.096 tokens de salida, encaja en demos, pruebas internas y evaluacion de calidad del checkpoint `SOMPOA-heresy-v2` antes de adoptarlo en produccion.
+- Resumen y extraccion de informacion sobre textos de hasta ~30k tokens: la ventana de contexto y el rendimiento de prefill sostenido (2.241,8 tok/s a 16k) hacen viable resumir documentos extensos en una pasada.
+- Evaluacion comparativa de runtimes: el paquete incluye mediciones frente a llama.cpp ROCm (`llamacpp-rocm/b1411`) en el mismo runner, por lo que sirve para reproducir y comprobar diferencias de rendimiento en Strix Halo.
+- Integracion en Lemonade: la model card indica `lemonade pull loom-draft/mradermacher-Qwen3.5-4B-SOMPOA-heresy-v2-loom`, aunque advierte de que la version publicada de Lemonade aun no puede servir estos programas.
+- Base para pipelines de generacion de codigo o matematicas: el backbone Qwen3.5-4B es generalista, pero no hay datos de benchmarks ni confirmacion de tool calling, asi que el uso en produccion para estas tareas requiere validacion previa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que las mediciones de rendimiento frente a llama.cpp en Strix Halo (gfx1151) "no se han vuelto a medir" para este paquete, y que todos los gates de corrección figuran como "not yet re-measured". No hay datos de MMLU, HumanEval, GSM8K ni de latencia o throughput.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Si se publican mediciones de rendimiento del runtime Loom frente a llama.cpp ROCm en AMD Strix Halo (DevLab Dispatch, limite de 85 W, mismo GGUF y mismos prompts, mediana de 3 sesiones):
+
+| Metrica | Loom | Margen vs mejor llama.cpp |
+|---|---|---|
+| Decode tok/s, prompt corto | 70,0 | +5 % |
+| Decode tok/s, contexto 2k | 67,0 | +2 % |
+| Decode tok/s, contexto 32k | 50,4 | +1 % |
+| Prefill tok/s, documento 1k | 2.796,4 | +58 % |
+| Prefill tok/s, documento 2k | 2.805,1 | +50 % |
+| Prefill tok/s, documento 8k | 2.650,7 | +41 % |
+| Prefill tok/s, documento 16k | 2.241,8 | +30 % |
+| Prefill tok/s, documento 32k | 1.768,4 | +18 % |
+| 4 streams, decode agregado | no medido | no medido |
+| Decodificacion especulativa, tokens aceptados | no aplica | no aplica |
+
+Metodologia: comparacion contra llama.cpp ROCm `llamacpp-rocm/b1411` con `-ngl 99 -cram 0 -c 65536 -np 1`; Loom con el preset del paquete y espera activa; margen calculado como `(Loom / max(ROCm, Vulkan) - 1) × 100 %`; ruido de la misma sesion +-3 %; medido el 2026-12-18 en un runner X2-LA03-S04-D04. La roofline no se calculo. Los gates de correctitud (`kernel_tests`, `golden`, `compare`, `kl`) figuran sin evidencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; un modelo de 4B en Q4_K_M suele ocupar del orden de 2,5-3 GB de pesos, más overhead del runtime y de la ventana de contexto de 40.960 tokens.
-- GPU objetivo: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), según la model card.
-- Compatibilidad con GPU consumer: el paquete está orientado a GPUs AMD con ROCm; no se documenta soporte para NVIDIA ni para GPUs consumer AMD distintas de Strix Halo.
-- Opciones de despliegue: `loom-serve` (instalado vía `pipx install "hrx-loom[hf]==0.3.0"`) y Lemonade (`lemonade pull loom-draft/mradermacher-Qwen3.5-4B-SOMPOA-heresy-v2-loom`). Las versiones publicadas de `hrx-loom` 0.3.0 y Lemonade no pueden servir estos programas todavía; es necesario compilar `loom-serve` desde el commit `40c6eb6cf9` de `loom-port` con Bazel.
-- Ajustes recomendados: `--device=amdgpu://?completion_spin_ns=4294967295` (espera activa de finalizaciones de GPU) y `--pool_backing=fixed` (reserva fija del pool de memoria).
-- Latencia y throughput: no disponibles (no se han vuelto a medir).
+- VRAM estimada: no disponible de forma explicita. Un GGUF Q4_K_M de 4B ocupa del orden de 2,5-3 GB de pesos, mas la memoria del pool de contexto; el preset usa `--pool_backing=fixed`, que reserva el pool por adelantado.
+- GPU objetivo documentada: AMD Strix Halo (APU con memoria unificada), en runners AMD DevLab Dispatch.
+- Compatibilidad con GPU consumer: no disponible; el runtime Loom se distribuye para `amdgpu://` y no se documenta soporte para NVIDIA ni para GPUs AMD discretas concretas.
+- Opciones de despliegue: `loom-serve` (via `pipx install "hrx-loom[hf]==0.3.0"` y `loom-fetch`), Lemonade (`lemonade pull ...`), y compilacion manual de `loom-serve` desde el commit `c78994a957` de `loom-port` con Bazel (`bazel build -c opt --features=-thin_lto @hrx_system//loom/src/loom/tools/loom-serve`).
+- Latencia y throughput: 70,0 tok/s de decode en prompt corto, 50,4 tok/s a 32k de contexto, 2.796,4 tok/s de prefill a 1k y 1.768,4 tok/s a 32k, medidos a 85 W en Strix Halo con espera activa.
+- Concurrencia: 1 peticion simultanea; no hay medicion de 4 streams.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de rendimiento ni comparativas con otros modelos de la misma categoría (Qwen3.5-4B, Llama 3.2 3B, Gemma 3 4B u otros). Las únicas referencias comparativas son los gates de corrección frente a llama.cpp, que figuran sin mediciones.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.5-4B-SOMPOA-heresy-v2 (Loom, este paquete) | 4B | 40.960 tokens | 70,0 tok/s decode (Strix Halo, 85 W) | MIT | Repo Loom en HF; runtime en borrador |
+| Qwen3.5-4B-SOMPOA-heresy-v2 (GGUF, mradermacher) | 4B | no disponible | Referencia llama.cpp ROCm en las mismas pruebas | MIT (segun este repo) | GGUF publico en HF |
+| llama.cpp ROCm `b1411` sirviendo el mismo GGUF | 4B | 65.536 tokens configurados (`-c 65536`) | Base de comparacion: Loom +1 % a +5 % en decode y +18 % a +58 % en prefill | MIT (herramienta) | Publico |
+
+No se dispone de datos de benchmarks de calidad ni de comparaciones con otros modelos de 4B (por ejemplo, variantes de Llama o Gemma) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Estado de borrador: los programas `.loom` provienen de un commit concreto de `loom-port` (`40c6eb6cf9`) y no son servibles por las versiones publicadas de `hrx-loom` 0.3.0 ni por Lemonade; hay que compilar `loom-serve` desde ese commit.
-- Sin mediciones de rendimiento ni de corrección: todos los gates figuran como "not yet re-measured" y no hay datos de latencia, throughput ni comparación con llama.cpp en Strix Halo.
-- Capacidades sin determinar: tool calling, razonamiento/thinking y muestreo aparecen como "not determined"; no deben asumirse en producción.
-- Sin soporte de imagen: aunque el modelo upstream tiene visión, Loom no la soporta en este paquete.
-- Concurrencia limitada a 1 petición simultánea, lo que restringe su uso en servicios con carga concurrente.
-- Repositorio vacío en el momento de la consulta: 0.0 GB de tamaño y 0 descargas, lo que sugiere que el paquete puede no estar completo o no haberse publicado aún.
-- Origen del finetune no documentado: no se detalla qué es "SOMPOA-heresy-v2", qué datos se usaron ni cómo afecta al comportamiento respecto al Qwen3.5-4B original.
-- Idiomas no especificados: no se indica qué idiomas soporta el modelo base ni el finetune.
-- Licencia MIT del paquete, pero conviene verificar las condiciones del modelo base Qwen3.5-4B y del finetune de mradermacher antes de uso comercial.
-- Riesgo de alucinación: no cuantificado en la información disponible.
+- Runtime en borrador: los programas se generaron con `loom-port c78994a957` contra `ROCm/hrx-system 4804a0259e`; `hrx-loom` 0.3.0 publicado y Lemonade no pueden servirlos todavia. Hay que compilar `loom-serve` desde ese commit.
+- Sin evidencia de correctitud: los gates `kernel_tests`, `golden`, `compare` y `kl` aparecen como "no evidence"; no hay verificacion token a token frente a la referencia de llama.cpp.
+- Una sola peticion concurrente: no es adecuado para servir a varios usuarios simultaneamente sin encolar.
+- Entrada de imagen no soportada por Loom, aunque el modelo upstream si la soporta.
+- Tool calling, modo thinking y muestreo sin determinar: no se puede asumir su funcionamiento en produccion.
+- Sin datos de idiomas soportados ni de sesgos; el checkpoint es un fine-tuning de terceros (`SOMPOA-heresy-v2`) cuyos datos de entrenamiento no se documentan.
+- Riesgo de alucinacion no evaluado: no hay benchmarks de calidad ni evaluaciones de fidelidad.
+- Repo de 0,0 GB: conviene verificar que los artefactos `.loom` y `model.json` se descargan correctamente con `loom-fetch`.
+- La licencia MIT se declara en este repo; no se confirma la licencia del checkpoint base `mradermacher/Qwen3.5-4B-SOMPOA-heresy-v2-GGUF` en la informacion disponible.
+- Las mediciones de rendimiento son de un unico entorno (Strix Halo a 85 W, runner concreto) y los propios autores indican que los runners varian entre sesiones.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/loom-draft/mradermacher-Qwen3.5-4B-SOMPOA-heresy-v2-loom
-- Modelo base (GGUF): https://huggingface.co/mradermacher/Qwen3.5-4B-SOMPOA-heresy-v2-GGUF
-- Repositorio loom-port: https://github.com/loom-fun/loom-port
-- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/40c6eb6cf9625d77c28349cc395771493739cc54
-- ROCm/hrx-system: https://github.com/ROCm/hrx-system
+- Repo Hugging Face: https://huggingface.co/loom-draft/mradermacher-Qwen3.5-4B-SOMPOA-heresy-v2-loom
+- Checkpoint GGUF base: https://huggingface.co/mradermacher/Qwen3.5-4B-SOMPOA-heresy-v2-GGUF
+- Runtime ROCm/hrx-system: https://github.com/ROCm/hrx-system
+- Generador loom-port: https://github.com/loom-fun/loom-port
+- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/c78994a9570a94d0da032681a66503a79bf138f7
 - Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
-- Documentación de Lemonade: https://lemonade-server.ai/docs/guide/install/
+- Lemonade: https://lemonade-server.ai/docs/guide/install/
+- Ejecucion de referencia (DevLab Dispatch): https://github.com/loom-fun/loom-port/actions/runs/50204545798

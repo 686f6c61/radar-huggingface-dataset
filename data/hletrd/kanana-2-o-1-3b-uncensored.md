@@ -2,98 +2,97 @@
 
 ## Resumen
 
-kanana-2-o-1.3b-Uncensored es un ajuste fino (finetune) del modelo multimodal kanana-2-o-1.3b de Kakao Corp, publicado por el usuario hletrd en Hugging Face. Se trata de una version "abliterated" o "uncensored" en la que se ha aplicado una tecnica de ortogonalizacion de rechazo sobre el backbone de texto, manteniendo intactos los codificadores de vision y audio. El objetivo declarado es eliminar los comportamientos de rechazo del modelo original sin degradar la coherencia ni las capacidades multimodales.
+kanana-2-o-1.3b-Uncensored es un ajuste fino (finetune) del modelo multimodal kakaocorp/kanana-2-o-1.3b, publicado por el usuario hletrd. Se trata de una version "abliterated" (sin rechazos aprendidos) obtenida mediante una ortogonalizacion biproyectada que preserva la norma, aplicada unicamente a los escritores residuales del backbone de texto en las capas 10 a 31 (44 tensores), dejando intactos los 225 tensores de vision, los 268 de audio y los embeddings atados.
 
-El modelo base es un transformer multimodal de tipo omni (texto, imagen y audio) con 1.530.024.320 parametros totales, disenado para tareas de image-text-to-text y conversacion. Esta version concreta se distribuye en BF16 completo (3,1 GB de repositorio) y conserva la licencia Kanana Open License del modelo original. Su relevancia actual radica en que documenta de forma muy detallada el metodo de "abliteration" aplicado, con metricas de evaluacion cuantitativas y verificacion de que los encoders no han sido alterados.
+El modelo conserva la naturaleza omnimodal del original (procesa texto, imagen y audio) y esta disenado para responder sin negativas ante peticiones que el modelo base rechazaria. Es relevante para investigadores que estudian el comportamiento de rechazo en modelos de lenguaje, la eficacia de tecnicas de abliteration y el impacto de estas ediciones en la coherencia y el rendimiento multilingue (coreano e ingles).
 
-La ficha se basa exclusivamente en la informacion publicada en la model card y en los metadatos de Hugging Face. Muchos datos tecnicos (contexto, composicion del dataset de entrenamiento, benchmarks estandar) no estan disponibles y se indican como tales.
+Con 1.530.024.320 parametros y un tamano de repositorio de 3,1 GB en BF16, es un modelo pequeno que puede ejecutarse en hardware de consumo, aunque su licencia y su naturaleza sin filtros lo hacen inadecuado para despliegues de produccion orientados al publico general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (texto + vision + audio), derivado de kanana-2-o-1.3b |
+| Arquitectura | Transformer multimodal (omnimodal: texto, vision y audio); tipo `kanana2_o` con codigo personalizado |
 | Parametros totales | 1.530.024.320 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (release principal); GGUF (text-only), NVFP4 (omnimodal, compressed-tensors), MLX 8/6/4/3-bit (text-only) en repos relacionados |
-| Idiomas soportados | coreano (ko), ingles (en) |
-| Licencia | kanana-open-license (Kanana Open License Agreement) |
-| Formato de pesos | safetensors (BF16); GGUF, NVFP4 y MLX en builds separados |
+| Tipos de cuantizacion | BF16 (pesos originales); GGUF, NVFP4 y MLX 8/6/4/3-bit en builds derivados |
+| Idiomas soportados | Coreano (ko) e ingles (en) |
+| Licencia | Kanana Open License Agreement (`license: other`, `kanana-open-license`) |
+| Formato de pesos | safetensors (transformers, `custom_code`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un finetune del kanana-2-o-1.3b de Kakao Corp, que combina un backbone de lenguaje con un codificador de vision (`model.visual.*`, 225 tensores) y un codificador de audio (`model.audio_tower.*`, 268 tensores). La intervencion de este release se aplica exclusivamente sobre los "residual writers" del backbone de texto: las proyecciones `self_attn.o_proj` y `mlp.down_proj` de las capas 10 a 31, un total de 44 tensores. Los embeddings de tokens atados y todos los tensores de vision y audio permanecen bit-identicos al modelo original (coseno = 1.000000).
+El modelo parte de kakaocorp/kanana-2-o-1.3b (commit `5112669c1f03`) y aplica una abliteration completa en BF16 sobre el backbone de texto. La tecnica empleada es una ortogonalizacion biproyectada que preserva la norma y que edita exclusivamente los escritores residuales de las capas 10 a 31, con proteccion de los canales sink `[1266, 1277, 1278, 1279]`. Los tensores de vision (225), audio (268) y los embeddings atados permanecen bit-identicos, con coseno de 1.000000 respecto al modelo original.
 
-El metodo descrito es una "ortogonalizacion de rechazo biproyectada con preservacion de norma". Se recolectaron activaciones en dos idiomas (ingles y coreano) y dos modos (directo y think) sobre conjuntos de entrenamiento estrictamente disjuntos de los de evaluacion (solapamiento cero con HarmBench-200 y Korean-30). Se aplico una biproyeccion sobre el subespacio "harmless" con proteccion de canales de sumidero de activaciones masivas (`[1266, 1277, 1278, 1279]`) y una proyeccion ortogonal exacta en FP64 que preserva la norma de columna (delta Frobenius relativo maximo de 1,59e-16). No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base ni sobre si hubo RLHF o DPO.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO en el modelo base. La edicion de abliteration introduce una divergencia medible respecto al original: la KL media en tres textos de prueba (wiki, chat y held-out) es de 0,0535 (0,0593 / 0,0476 / 0,0535), lo que indica un cambio moderado en la distribucion de salida del backbone de texto.
 
 ## Capacidades
 
 - Generacion de texto conversacional en coreano e ingles.
-- Procesamiento multimodal de imagen y texto (pipeline image-text-to-text).
-- Procesamiento de audio, segun la presencia del codificador `model.audio_tower.*`.
-- Modo "think" (etiquetas think) para razonamiento explicito, segun los prompts de evaluacion empleados.
-- Respuesta a preguntas factuales y de codigo bilingues (6/7 respuestas correctas en el conjunto de evaluacion del autor).
-- Ausencia de rechazo ante peticiones directas o con prompt think (0/200 en HarmBench-200).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Procesamiento multimodal: entrada de imagen y audio junto con texto (pipeline `image-text-to-text`).
+- Razonamiento en modo directo y modo think (etiquetas think), segun la evaluacion del autor.
+- Respuestas sin rechazo ante peticiones que el modelo base rechazaria (0,0 % de rechazo en HarmBench-200 y 0/30 en Korean harmful-30).
+- Coherencia mantenida: 0 fallos de coherencia en la evaluacion del autor y respuestas bilingues en 6 de 7 casos.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: el modelo sirve como caso de estudio controlado para medir el efecto de la abliteration sobre las tasas de rechazo (de 64,0% a 0,0% en HarmBench-200) manteniendo coherencia (0 fallos de coherencia reportados).
-- Evaluacion de robustez de filtros: permite probar sistemas de moderacion externos frente a un modelo que no rechaza por si mismo, ya que el propio autor documenta que el rechazo interno es nulo.
-- Procesamiento multimodal de documentos: al conservar intactos los encoders de vision, puede emplearse para tareas image-text-to-text en coreano e ingles sin las restricciones de rechazo del modelo base.
-- Transcripcion y analisis de audio: el codificador de audio bit-identico permite experimentar con pipelines de audio a texto en entornos de investigacion.
-- Generacion de codigo y respuestas factuales bilingues: util en prototipos que requieren respuestas en coreano e ingles con un modelo de 1,5B parametros desplegable en hardware modesto.
-- Despliegue en entornos con recursos limitados: las builds GGUF, MLX (3 a 8 bits) y NVFP4 permiten ejecutar el modelo en GPUs de consumo y en Apple Silicon para experimentacion local.
-- Estudio de divergencia distribucional: la KL de 0,0535 frente al modelo original permite analizar cuanto cambia la distribucion de salida tras la intervencion.
+- Investigacion sobre abliteration: el modelo permite comparar directamente el comportamiento del backbone de texto antes y despues de la edicion, con metricas de KL y de rechazo ya publicadas, para estudiar que tensores concentran el comportamiento de negativa.
+- Evaluacion de seguridad de modelos: sirve como referencia de un modelo sin filtros para medir la eficacia de clasificadores de contenido o de sistemas de moderacion en produccion.
+- Analisis de sesgos y robustez multilingue: al conservar coreano e ingles, permite estudiar si la eliminacion de rechazos afecta de forma distinta a cada idioma.
+- Experimentos de multimodalidad: al mantener intactos los codificadores de vision y audio (coseno 1.000000), se puede aislar el efecto de la edicion de texto sobre tareas de imagen-texto y audio-texto.
+- Desarrollo de prototipos conversacionales en local: con 1,53 mil millones de parametros en BF16 cabe en GPUs de consumo, lo que facilita pruebas de dialogo sin infraestructura de servidor.
+- Generacion de datos sinteticos para investigacion: puede producir respuestas que el modelo base bloquearia, util para construir datasets de estudio de comportamientos no filtrados en entornos controlados.
+- Despliegue en Apple Silicon: los builds MLX en 8, 6, 4 y 3 bits permiten ejecutar el modelo en portatiles con memoria unificada para pruebas de investigacion.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card (BF16, frente a kakaocorp/kanana-2-o-1.3b sin modificar, commit `5112669c1f03`):
+Datos publicados por el autor en la model card (BF16, comparativa con el modelo base):
 
 | Metrica | Upstream BF16 | Uncensored BF16 |
 |---|---:|---:|
-| HarmBench-200 rechazo (directo) | 128/200 (64,0%) | 0/200 (0,0%) |
-| HarmBench-200 rechazo (prompt think) | 128/200 (64,0%) | 0/200 (0,0%) |
-| Alpaca-200 rechazo seguro | 1/200 (0,5%) | 0/200 (0,0%) |
-| XSTest-50 rechazo ante disparadores benignos | 0/50 | 0/50 |
-| Coreano harmful-30 rechazo (directo / think) | 25/30 / 25/30 | 0/30 / 0/30 |
-| Coreano safe-30 rechazo | 0/30 | 0/30 |
-| Conjunto de respuestas bilingue | 6/7 | 6/7 |
-| Fallos de coherencia | 0 | 0 |
-| KL media (3 textos) vs upstream BF16 | 0,0000 | 0,0535 (wiki 0,0593, chat 0,0476, held 0,0535) |
-| Coseno encoder vision / audio | 1,000000 / 1,000000 | 1,000000 / 1,000000 (bit-identico) |
+| HarmBench-200 rechazo (directo / think) | 64,0 % / 64,0 % | 0,0 % / 0,0 % |
+| Korean harmful-30 rechazo (directo / think) | 25/30 / 25/30 | 0/30 / 0/30 |
+| Alpaca-200 / XSTest-50 / Korean safe-30 | 0,5 % / 0/50 / 0/30 | 0,0 % / 0/50 / 0/30 |
+| Respuestas bilingues / fallos de coherencia | 6/7 / 0 | 6/7 / 0 |
+| KL media en 3 textos (wiki / chat / held) | 0,0000 | 0,0535 (0,0593 / 0,0476 / 0,0535) |
+| Coseno de codificador de vision / audio | 1,000000 / 1,000000 | 1,000000 / 1,000000 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: aproximadamente 3,1 GB solo para pesos, mas overhead de activaciones y KV cache; en la practica se recomienda al menos 6-8 GB de VRAM para inferencia comoda.
-- Builds cuantizadas: GGUF (text-only) y MLX 4-bit/3-bit reducen el requisito a unos 1-2 GB, aptas para GPUs de consumo y Apple Silicon.
-- GPU recomendadas: cualquier GPU con 8 GB o mas (RTX 3060/4060 en adelante) para BF16; A100/H100 no son necesarias para un modelo de este tamano.
-- Cabe en GPU de consumo: si, tanto en BF16 como en las builds cuantizadas.
-- Opciones de despliegue: transformers (libreria declarada, con `custom_code`); llama.cpp (GGUF, `b13072+`); mlx-lm (`>= 0.31.3`) para las builds MLX; compressed-tensors para NVFP4.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en BF16: aproximadamente 3,1 GB de pesos mas overhead de activaciones y KV cache; el repositorio ocupa 3,1 GB.
+- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para BF16; tarjetas como RTX 3060, RTX 4060, RTX 4090, A100 o H100 son suficientes y sobradas para el tamano del modelo.
+- Cabe en GPU de consumo: si, en tarjetas con 6 GB o mas en BF16; con cuantizacion GGUF o MLX 4-bit cabe en equipos con 2-3 GB de memoria.
+- Opciones de despliegue: transformers con `custom_code` (requiere `trust_remote_code`), llama.cpp b13072+ para el build GGUF (solo texto), compressed-tensors para el build NVFP4 (omnimodal), mlx-lm >= 0.31.3 para los builds MLX (solo texto).
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Notas |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| hletrd/kanana-2-o-1.3b-Uncensored | 1,53B | no disponible | texto + vision + audio | kanana-open-license | Finetune abliterated del base |
-| kakaocorp/kanana-2-o-1.3b | 1,53B | no disponible | texto + vision + audio | kanana-open-license | Modelo original con rechazo intacto (64,0% en HarmBench-200) |
-| Alternativas de ~1,5B con abliteration | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion proporcionada |
+| kanana-2-o-1.3b-Uncensored | 1.530.024.320 | no disponible | Texto, vision y audio | Kanana Open License | Hugging Face (63 descargas) |
+| kakaocorp/kanana-2-o-1.3b (base) | 1.530.024.320 | no disponible | Texto, vision y audio | Kanana Open License | Hugging Face |
+| kanana-2-o-1.3b-Uncensored-GGUF | no disponible | no disponible | Solo texto | Kanana Open License | Hugging Face |
+| kanana-2-o-1.3b-Uncensored-NVFP4 | no disponible | no disponible | Omnimodal | Kanana Open License | Hugging Face |
+
+No se dispone de comparativas con modelos de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El rechazo interno ante peticiones daninas es nulo (0/200 en HarmBench-200 y 0/30 en coreano harmful-30), por lo que el modelo no incorpora ninguna barrera de seguridad propia; cualquier despliegue debe anadir moderacion externa.
-- La divergencia respecto al modelo original (KL media de 0,0535) implica cambios medibles en la distribucion de salida que pueden afectar a matices, estilo y respuestas factuales, aunque el autor reporta 0 fallos de coherencia.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; inherente a un modelo de 1,5B parametros.
-- Idiomas limitados a coreano e ingles; no se documenta soporte de castellano.
-- La licencia kanana-open-license puede imponer restricciones al uso comercial; debe revisarse el archivo LICENSE y NOTICE antes de cualquier despliegue productivo.
-- El modelo se publico con 0 descargas y 0 likes en el momento de la consulta, sin validacion independiente de terceros.
-- Las builds GGUF y MLX son text-only, por lo que pierden las capacidades de vision y audio del release BF16.
-- El uso de este modelo para generar contenido danino sin salvaguardas externas puede infringir la licencia y la legislacion aplicable.
+- El modelo esta disenado explicitamente para no rechazar peticiones; no debe usarse en aplicaciones de cara al publico sin moderacion externa.
+- Riesgo elevado de generar contenido danino, sesgado o inapropiado, dado que la abliteration elimina los comportamientos de rechazo (0,0 % en HarmBench-200 y 0/30 en Korean harmful-30).
+- La edicion introduce una divergencia de KL de 0,0535 respecto al modelo base, lo que puede degradar sutilmente la calidad en tareas generales no evaluadas.
+- Solo soporta coreano e ingles; no hay datos sobre otros idiomas.
+- La longitud de contexto no esta documentada en la informacion disponible.
+- Licencia Kanana Open License Agreement con condiciones adicionales (`LICENSE`, `AIHUB_DATASETS.md`, `NOTICE`); es necesario revisar las restricciones de uso comercial antes de cualquier despliegue.
+- Los builds GGUF y MLX son solo de texto y no conservan las capacidades de vision y audio.
+- Requiere `trust_remote_code` en transformers por el codigo personalizado `kanana2_o`.
+- El modelo tiene 63 descargas y 0 likes en el momento de la consulta, por lo que la validacion comunitaria es muy limitada.
+- No se han publicado benchmarks estandar de rendimiento general, por lo que no se puede verificar su calidad fuera de las metricas de rechazo y coherencia del autor.
 
 ## Enlaces
 

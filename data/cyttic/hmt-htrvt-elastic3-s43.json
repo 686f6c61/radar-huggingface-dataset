@@ -5,9 +5,9 @@
   "author": "cyttic",
   "url": "https://huggingface.co/cyttic/hmt-htrvt-elastic3-s43",
   "created_at": "2026-11-03T11:08:16.000Z",
-  "updated_at": "2026-11-03T11:08:37.000Z",
-  "license": "mit",
-  "license_family": "oss",
+  "updated_at": "2026-12-17T10:03:48.000Z",
+  "license": "cc-by-nc-sa-4.0",
+  "license_family": "non-commercial",
   "pipeline_tag": null,
   "library": null,
   "languages": [
@@ -18,7 +18,7 @@
     "htr",
     "ctc",
     "he",
-    "license:mit",
+    "license:cc-by-nc-sa-4.0",
     "region:us"
   ],
   "likes": 0,

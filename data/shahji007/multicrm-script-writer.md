@@ -2,92 +2,97 @@
 
 ## Resumen
 
-`multicrm-script-writer` es un ajuste fino (fine-tune) del modelo Qwen2.5-3B-Instruct de Alibaba, desarrollado por el usuario shahji007 y publicado en Hugging Face. Su propósito es actuar como generador de guiones de ventas B2B en inglés para un sistema denominado Multi-CRM Orchestrator, concretamente para las acciones `CALL`, `EMAIL`, `SMS` y `PROPOSAL` cuando el modelo principal (Gemini) no está disponible.
+`multicrm-script-writer` es un ajuste fino (fine-tuning) del modelo Qwen2.5-3B-Instruct creado por el usuario `shahji007`, orientado a la generacion de guiones de ventas B2B en formato JSON estructurado. Se presenta como LLM de respaldo (fallback) para un sistema llamado Multi-CRM Orchestrator, encargado de generar contenido para llamadas (`CALL`), correos (`EMAIL`), SMS (`SMS`) y propuestas (`PROPOSAL`) cuando el proveedor principal (Gemini) no esta disponible.
 
-El modelo se entrena mediante QLoRA sobre una versión cuantizada en 4 bits del base, con el objetivo de producir salidas JSON estructuradas y válidas según un esquema predefinido, respetando encabezados de sección exactos y límites de longitud. Es un caso de uso muy especializado: no es un modelo de propósito general, sino un componente de respaldo (fallback) para un pipeline de automatización comercial.
+El modelo parte de la version cuantizada en 4 bits de Qwen2.5-3B-Instruct de Unsloth y se entrena mediante QLoRA con un conjunto de datos muy reducido: 64 ejemplos de ventas B2B validados por esquema (54 de entrenamiento y 10 de validacion). Su relevancia radica en que demuestra un caso de uso muy concreto: forzar a un modelo de 3B a producir siempre JSON valido con secciones y limites de longitud exactos, algo que el modelo base solo logra en el 40% de los casos.
 
-Con 3.000 millones de parámetros en su base, el modelo es lo suficientemente pequeño para desplegarse en hardware consumer, lo que lo hace relevante para equipos que necesitan un generador de contenido comercial determinista y de bajo coste sin depender de APIs externas.
+La ficha refleja un modelo de nicho, con muy poca difusion (56 descargas, 0 likes) y documentacion limitada, por lo que varios parametros tecnicos figuran como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) |
-| Parametros totales | 3B (heredados del base Qwen2.5-3B-Instruct) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | 4-bit NF4 (durante el entrenamiento QLoRA); cuantizaciones de inferencia no especificadas |
-| Idiomas soportados | en (ingles) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer (derivada de Qwen2.5-3B-Instruct) |
+| Parametros totales | No disponible (el recuento de parametros del repo no esta verificado; no se infiere tamano de pesos) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Base en 4-bit NF4; el ajuste se realizo con QLoRA (rank 16, alpha 32) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | No disponible |
+| Formato de pesos | Safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `unsloth/Qwen2.5-3B-Instruct-bnb-4bit`, una versión del Qwen2.5-3B-Instruct cuantizada en 4 bits con el formato NF4 de bitsandbytes. Sobre esa base se aplica QLoRA con rango de LoRA 16, alpha 32 y enmascaramiento de respuesta solo en el turno del asistente (assistant-only response masking), de modo que el modelo aprende a generar únicamente la parte de respuesta estructurada.
+El modelo hereda la arquitectura transformer de Qwen2.5-3B-Instruct, un modelo de 3.000 millones de parametros de la familia Qwen2.5. El ajuste se realizo con QLoRA sobre la version `unsloth/Qwen2.5-3B-Instruct-bnb-4bit`, usando cuantizacion 4-bit NF4, rango LoRA de 16, alpha de 32 y enmascaramiento de respuesta solo en el turno del asistente (assistant-only response masking), una tecnica habitual para que el modelo aprenda el formato de salida sin penalizar el contexto de entrada.
 
-El conjunto de entrenamiento es muy reducido: 64 ejemplos de ventas B2B validados contra un esquema, divididos en 54 de entrenamiento y 10 de validación. Se entrenó durante 4 épocas con una tasa de aprendizaje de 0.0002 y programación coseno, alcanzando un pico de VRAM de 12,95 GB. No se menciona el uso de RLHF ni DPO; el ajuste es exclusivamente supervisado.
-
-La innovación técnica principal no está en la arquitectura, sino en el objetivo de entrenamiento: forzar al modelo a emitir JSON válido con encabezados de sección exactos y límites de palabras/caracteres, lo que se evalúa explícitamente en la validación.
+El conjunto de entrenamiento consta de 64 ejemplos de ventas B2B validados por esquema (54 de entrenamiento y 10 de validacion), con 4 epocas, tasa de aprendizaje de 0,0002 con decaimiento coseno y un pico de VRAM de 9,48 GB durante el entrenamiento. No se mencionan tecnicas de RLHF, DPO ni innovaciones arquitectonicas adicionales; el objetivo del ajuste es puramente de formato y adherencia a reglas (JSON valido, encabezados exactos, limites de palabras y caracteres, reglas de grounding y seguridad).
 
 ## Capacidades
 
-- Generación de texto en inglés orientada a guiones de ventas B2B.
-- Producción de salidas JSON estructuradas y validadas contra un esquema.
-- Generación de contenido para cuatro acciones concretas: `CALL`, `EMAIL`, `SMS` y `PROPOSAL`.
-- Cumplimiento de encabezados de sección exactos y límites de longitud (palabras y caracteres).
-- Aplicación de reglas de grounding y seguridad (grounding & safety rules).
-- Actúa como fallback cuando el modelo principal (Gemini) no está disponible.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Generacion de texto en ingles orientada a guiones de ventas B2B.
+- Salida en JSON estructurado y validado por esquema, con encabezados de seccion exactos.
+- Generacion de cuatro tipos de contenido: llamadas (`CALL`), correos (`EMAIL`), SMS (`SMS`) y propuestas (`PROPOSAL`).
+- Cumplimiento de limites de longitud en palabras y caracteres.
+- Aplicacion de reglas de grounding y seguridad (segun la evaluacion del autor, 100% de cumplimiento tanto en el modelo base como en el ajustado).
+- Actua como respaldo de un orquestador multi-CRM cuando el proveedor principal no esta disponible.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- **Generación de guiones de llamada comercial:** el modelo produce el texto estructurado para una acción `CALL` a partir de un contexto de CRM, respetando el esquema JSON y los límites de longitud definidos, lo que permite integrarlo directamente en el orquestador sin post-procesado.
-- **Redacción de correos de prospección:** para la acción `EMAIL`, el modelo genera el cuerpo y los encabezados de sección exactos que el pipeline espera, garantizando que el JSON resultante sea parseable por el sistema.
-- **Mensajes SMS comerciales:** dado que el modelo fue entrenado con límites de palabras y caracteres, es adecuado para generar SMS que cumplan restricciones de longitud sin truncamientos.
-- **Generación de propuestas comerciales:** para la acción `PROPOSAL`, el modelo produce secciones estructuradas con encabezados fijos, útil en flujos donde se requiere consistencia de formato entre propuestas.
-- **Fallback en pipelines con dependencia de API externa:** cuando Gemini no está disponible, este modelo de 3B puede desplegarse localmente para mantener la continuidad del servicio con una tasa de cumplimiento del 100% en la validación reportada.
-- **Automatización de CRM multi-canal:** al cubrir las cuatro acciones (`CALL`, `EMAIL`, `SMS`, `PROPOSAL`), el modelo puede servir como único punto de generación para un orquestador que enruta según el canal.
-- **Entornos con requisitos de privacidad:** al ser un modelo pequeño y desplegable en local, permite generar contenido comercial sin enviar datos de clientes a APIs de terceros.
+- Generacion de guiones de llamada comercial: el modelo produce el guion completo en JSON con las secciones y limites de longitud exigidos, lo que permite al orquestador enviarlo directamente a un CRM sin post-procesado.
+- Redaccion de correos de prospeccion B2B: genera el cuerpo del correo respetando el esquema y las reglas de seguridad, util en flujos automatizados de outbound marketing.
+- Mensajes SMS de seguimiento: al estar entrenado con limites estrictos de caracteres, es adecuado para canales con restricciones de longitud como SMS.
+- Generacion de propuestas comerciales: produce el borrador estructurado de la propuesta con las secciones exactas que espera el orquestador.
+- Respaldo (fallback) de alta disponibilidad: cuando la API de Gemini falla o no esta disponible, el orquestador puede redirigir la peticion a este modelo local sin romper el contrato de formato JSON.
+- Despliegue en entornos con requisitos de privacidad: al ser un modelo de 3B ejecutable localmente, permite generar guiones sin enviar datos de clientes a APIs externas.
+- Prototipado de pipelines de ventas asistidas por IA: sirve como componente de bajo coste para validar el orquestador antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-Se publican métricas de evaluación sobre el split de validación retenido (10 ejemplos), comparando el modelo base con el ajustado:
+Evaluacion en el split de validacion reservado (10 ejemplos), segun el autor:
 
-| Metrica | Modelo base | Fine-tuned |
+| Metrica | Modelo base | Ajustado |
 |---|---:|---:|
-| JSON valido | 70,0% | 100,0% |
-| Encabezados de seccion exactos | 50,0% | 100,0% |
-| Limites de palabras / caracteres | 50,0% | 100,0% |
+| JSON valido | 60,0% | 100,0% |
+| Encabezados de seccion exactos | 40,0% | 100,0% |
+| Limites de palabras y caracteres | 40,0% | 100,0% |
 | Reglas de grounding y seguridad | 100,0% | 100,0% |
-| Cumplimiento total en produccion | 50,0% | 100,0% |
+| Cumplimiento de produccion completo | 40,0% | 100,0% |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La evaluación se limita a métricas de cumplimiento de esquema y formato sobre un conjunto de validación muy pequeño.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La evaluacion se limita a metricas de conformidad de formato sobre un conjunto de validacion muy pequeno (10 ejemplos), por lo que la significacion estadistica es limitada.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia:** no disponible de forma explícita. El entrenamiento alcanzó un pico de 12,95 GB, pero la inferencia con un modelo de 3B cuantizado en 4 bits suele requerir del orden de 2-4 GB, aunque este dato no está confirmado en la información proporcionada.
-- **GPU recomendadas:** no especificadas. El pico de entrenamiento (12,95 GB) sugiere que el ajuste se realizó en una GPU con al menos 16 GB de VRAM.
-- **Compatibilidad con GPU consumer:** no confirmada explícitamente, pero un modelo de 3B en 4 bits es compatible en principio con GPUs consumer de gama media-alta; no se dispone de datos concretos.
-- **Opciones de despliegue:** no disponibles en la información proporcionada. Al estar en formato safetensors y derivar de Qwen2, sería compatible con frameworks estándar, pero no se documenta.
-- **Latencia y throughput:** no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; el entrenamiento alcanzo un pico de 9,48 GB con QLoRA en 4 bits, lo que da una referencia del orden de magnitud. La inferencia en 4 bits de un modelo de 3B suele situarse en el rango de 2 a 4 GB, pero el dato no esta confirmado en la documentacion.
+- GPU recomendadas: no disponibles en la informacion proporcionada; el entrenamiento se realizo con Unsloth, compatible con GPUs NVIDIA consumer y de datacenter.
+- Cabe en GPU consumer: previsiblemente si, dado el tamano del modelo base, aunque no hay confirmacion explicita.
+- Opciones de despliegue: no documentadas; al estar en formato safetensors y derivar de Qwen2.5, seria compatible con frameworks estandar como vLLM, llama.cpp, Ollama o TGI, pero el autor no lo especifica.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. El modelo base `Qwen2.5-3B-Instruct` es el único punto de referencia documentado, y la comparativa publicada se limita a la tabla de evaluación base vs. fine-tuned mostrada en la sección de benchmarks.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| multicrm-script-writer | No disponible (base Qwen2.5-3B) | No disponible | Guiones de ventas JSON | No disponible | Hugging Face (56 descargas) |
+| Qwen2.5-3B-Instruct (base) | 3B | 32K (segun documentacion de Qwen2.5) | Instrucciones generales | Apache 2.0 (segun Qwen) | Ampliamente disponible |
+| Otros fine-tunes de Qwen2.5-3B | Variable | Variable | Variable | Variable | Comunidad |
+
+No se dispone de comparativas publicadas con modelos de la misma categoria dentro de la informacion proporcionada. La unica comparacion documentada es frente al modelo base, recogida en la seccion de benchmarks.
 
 ## Limitaciones y advertencias
 
-- **Conjunto de entrenamiento muy pequeño:** solo 64 ejemplos (54 de entrenamiento), lo que limita la generalización a contextos de ventas no representados en el dataset y aumenta el riesgo de sobreajuste.
-- **Validación reducida:** las métricas del 100% se obtienen sobre 10 ejemplos de validación, por lo que la significación estadística es muy baja.
-- **Idioma único:** solo inglés; no hay soporte multilingüe documentado.
-- **Licencia no disponible:** no se especifica la licencia del modelo, lo que impide confirmar si se permite uso comercial. Dado que deriva de Qwen2.5-3B-Instruct, convendría verificar la licencia del modelo base antes de usarlo en producción.
-- **Alcance restringido:** está diseñado exclusivamente como fallback para un orquestador concreto; no es un modelo de propósito general y su comportamiento fuera de ese esquema no está garantizado.
-- **Riesgo de alucinación:** no se documenta evaluación de fidelidad factual más allá de las reglas de grounding; en un dominio comercial, el contenido generado debe revisarse.
-- **Sin datos de contexto:** no se especifica la longitud de contexto efectiva tras el ajuste.
-- **Formato de salida rígido:** el modelo está entrenado para emitir un esquema JSON concreto; cambios en el esquema o en los encabezados esperados pueden degradar el cumplimiento.
+- Conjunto de entrenamiento muy reducido (64 ejemplos), lo que limita la generalizacion a dominios o formatos no vistos.
+- Evaluacion sobre solo 10 ejemplos de validacion; los porcentajes del 100% deben interpretarse con cautela.
+- Solo soporta ingles; no hay capacidades multilingues documentadas.
+- Licencia no especificada: no se puede confirmar si se permite uso comercial, por lo que conviene verificar los terminos del modelo base Qwen2.5-3B-Instruct antes de produccion.
+- Modelo de nicho con escasa adopcion (56 descargas, 0 likes) y sin mantenimiento documentado.
+- Riesgo de alucinacion inherente a un modelo de 3B, aunque el ajuste prioriza el cumplimiento de formato sobre la veracidad del contenido.
+- El recuento de parametros del repositorio no esta verificado; no se deben inferir tamanos de pesos ni requisitos de VRAM a partir de el.
+- El tamano del repo (12,4 GB) es notablemente superior al esperado para un modelo de 3B en 4 bits, lo que podria indicar pesos duplicados o checkpoints intermedios; conviene revisar los archivos antes del despliegue.
+- No se documentan capacidades de tool calling ni de agentes, por lo que no es adecuado para flujos que requieran llamadas a funciones.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/shahji007/multicrm-script-writer
 - Modelo base: https://huggingface.co/unsloth/Qwen2.5-3B-Instruct-bnb-4bit
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.
+- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales.

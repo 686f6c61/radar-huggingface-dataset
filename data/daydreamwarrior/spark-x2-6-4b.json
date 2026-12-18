@@ -4,8 +4,8 @@
   "slug": "daydreamwarrior-spark-x2-6-4b",
   "author": "daydreamwarrior",
   "url": "https://huggingface.co/daydreamwarrior/Spark-X2.6-4B",
-  "created_at": "2026-12-11T05:08:48.000Z",
-  "updated_at": "2026-12-11T05:10:04.000Z",
+  "created_at": "2026-12-17T12:18:35.000Z",
+  "updated_at": "2026-12-17T12:19:44.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -51,5 +51,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Crypto Bridge Aggregators: Cross-Chain Routing Tools Compared",
+      "url": "https://www.spark.money/tools/crypto-bridge-aggregator-comparison",
+      "snippet": "Compare crypto bridge aggregators across supported chains, fees, speed, security models, and best route optimization."
+    }
+  ]
 }

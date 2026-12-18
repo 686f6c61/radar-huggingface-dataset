@@ -2,81 +2,92 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-DERISKED-GGUF es una cuantización en formato GGUF para llama.cpp del modelo Blackfrost-Research/DeepSeek-V4.1-Flash-1214-DERISKED-FP8, una variante "derisked" del DeepSeek-V4.1-Flash-1214. El modelo emplea una arquitectura MoE (mixture of experts) con aproximadamente 748.500 millones de parámetros totales según los metadatos del Hub, y está optimizado para inferencia de solo texto (sin proyector de visión ni cabecera MTP).
+DeepSeek-V4.1-Flash-1214-DERISKED-GGUF es una conversión a formato GGUF del modelo Blackfrost-Research/DeepSeek-V4.1-Flash-1214-DERISKED-FP8, publicada por el usuario freakyskittle para su uso con llama.cpp. Se trata de un modelo de tipo Mixture-of-Experts (MoE) con aproximadamente 748.500 millones de parámetros totales según los metadatos del Hub, derivado de la familia DeepSeek-V4.1-Flash en su variante de diciembre de 2026 (build 1214) con la edición "DERISK" de Blackfrost.
 
-La relevancia de esta publicación radica en que ofrece una build GGUF operativa de un modelo de escala muy grande (408,5 GB en el repositorio, repartido en 9 ficheros) con expertos enrutados en MXFP4 copiados bit a bit del modelo fuente, lo que permite ejecutarlo en llama.cpp con soporte `deepseek41`. Es una opción para quienes necesitan desplegar este modelo en entornos con llama.cpp en lugar de frameworks de servidor de alto nivel, aunque el tamaño prácticamente exige infraestructura de servidor o inferencia híbrida CPU/GPU.
+El modelo incorpora capacidades multimodales (visión mediante un proyector mmproj separado), decodificación especulativa mediante una cabeza MTP de tres etapas (DSpark) y una tabla Engram de embeddings por capa. La conversión mantiene los expertos enrutados en MXFP4 bit-exacto desde el repositorio fuente y ofrece múltiples cuantizaciones (MXFP4, Q4_K_M, Q3_K_M, Q2_K, IQ4_XS, entre otras) con tamaños que van de 298 GB a 448 GB.
 
-## Especificaciones técnicas
+Su relevancia radica en que permite ejecutar un modelo de casi 750.000 millones de parámetros en infraestructura local o de servidor mediante llama.cpp, con soporte de visión y especulación, y con licencia MIT heredada del modelo upstream de DeepSeek. El tamaño del repositorio completo (2.686,4 GB) refleja la acumulación de todas las variantes de cuantización.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) basada en transformer, con soporte `deepseek41` en llama.cpp |
-| Parámetros totales | 748.494.643.824 (~748,5 mil millones) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible (el ejemplo de ejecución usa `-c 8192`) |
-| Tipos de cuantización | MXFP4 (expertos enrutados), Q8_0 (atención, experto compartido y pesos densos), Q4_K (tabla Engram), F32 (normas, router y tensores de hiperconexión) |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | Mixture-of-Experts (MoE) con atención transformer, tabla Engram por capa y cabeza MTP especulativa DSpark |
+| Parametros totales | 748.494.643.824 (~748,5 mil millones) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (los ejemplos de ejecución usan `-c 8192`; un repositorio externo menciona 16M de KV total en 4 nodos, no confirmado para este GGUF) |
+| Tipos de cuantizacion | MXFP4, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_M, Q3_K_S, Q2_K, Q2_K_S |
+| Idiomas soportados | inglés (`en`) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (9 ficheros, 409 GB en MXFP4) |
+| Formato de pesos | GGUF (llama.cpp), con mmproj F16 y draft MTP Q8_0 separados |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una variante "DERISKED" del DeepSeek-V4.1-Flash-1214, una arquitectura MoE con expertos enrutados y un experto compartido. La build GGUF conserva los expertos enrutados en MXFP4 copiados bit a bit del repositorio fuente (sin recuantización ni imatrix), dequantiza a Q8_0 los pesos densos (atención, experto compartido y otros) procedentes de FP8, y mantiene en F32 las normas, el router y los tensores de hiperconexión. Los 26 tensores `attn_output_b` de las capas 14 a 39 provienen del modelo Blackfrost, de modo que se preserva la edición DWM. La tabla Engram (`per_layer_token_embd.weight`, fichero 8) está en Q4_K y es byte-idéntica a la de la build de AtomicChat, verificada por sha256.
+La arquitectura es un transformer MoE con expertos enrutados almacenados en MXFP4 y pesos densos (atención, experto compartido, normas, router y tensores de hiperconexión) en Q8_0 o F32. La conversión preserva bit-exactos los expertos MXFP4 del repositorio fuente y mantiene los 26 tensores `attn_output_b` de las capas 14 a 39 procedentes de la edición DERISK de Blackfrost, que aplica una modificación DWM. La tabla Engram (`per_layer_token_embd.weight`) se cuantiza a Q4_K y es byte-idéntica a la del modelo upstream de DeepSeek, verificada por sha256 frente a la conversión de AtomicChat.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. Tampoco se han publicado detalles sobre innovaciones técnicas específicas de esta variante más allá de la edición DWM mencionada. El modelo es de solo texto: no incluye proyector de visión ni cabecera MTP.
+Las variantes K-quant e IQ4_XS se obtienen descomprimiendo los expertos MXFP4 y recuantizándolos con la imatrix de unsloth, con asignaciones específicas por tipo (por ejemplo, Q3_K_M usa Q3_K para gate/up y Q4_K para down; Q4_K_M usa Q4_K y Q5_K). El autor advierte que, al partir de expertos ya en 4 bits, las variantes Q4_K_M, Q4_K_S e IQ4_XS no ofrecen mejor calidad que MXFP4 y recomienda MXFP4 para máxima fidelidad. No se dispone de información sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO en el modelo original.
 
 ## Capacidades
 
 - Generación de texto conversacional en inglés.
-- Inferencia mediante llama.cpp con soporte `deepseek41` y `--jinja` para plantillas de chat.
-- Ejecución híbrida CPU/GPU: los expertos pueden mantenerse en CPU con `-ot "exps=CPU"` mientras el resto de capas se ejecuta en GPU.
-- Soporte de cuantización mixta por tipo de tensor (MXFP4, Q8_0, Q4_K, F32).
-- No se documentan capacidades de visión, audio, tool calling ni razonamiento multi-paso en la información disponible.
+- Razonamiento y generación de código (capacidades heredadas del modelo base DeepSeek-V4.1-Flash, no verificadas en la model card).
+- Capacidades multimodales de visión mediante el proyector `mmproj-DeepSeek-V4.1-Flash-1214-DERISKED-F16.gguf` (971 MB), aunque marcado como no probado.
+- Decodificación especulativa mediante la cabeza DSpark MTP de tres etapas (`mtp.0..2`), archivo `DeepSeek-V4.1-Flash-1214-DERISKED-DSpark-MTP-Q8_0.gguf` (8,5 GB), marcada como no probada.
+- Soporte de plantilla de chat con `--jinja` en llama-server.
+- Compatibilidad con endpoints (`endpoints_compatible` en los tags del Hub).
+- No se documentan capacidades de tool calling, agentes, audio ni modo de razonamiento extendido en la información disponible.
 
 ## Casos de uso
 
-- Inferencia local en servidor con llama.cpp: el modelo se ejecuta con `llama-server` apuntando al primer fichero GGUF y `-c 8192 -np 1 -fa on --jinja`, adecuado para entornos que ya utilizan llama.cpp como backend y no quieren desplegar vLLM o TGI.
-- Despliegue híbrido CPU/GPU en máquinas con poca VRAM: manteniendo los expertos en CPU con `-ot "exps=CPU"` y el resto en GPU, es posible ejecutar el modelo en estaciones de trabajo con GPU de gama media y abundante RAM.
-- Pruebas de integración en pipelines de CI con llama.cpp: la build MXFP4 permite validar la carga y generación básica del modelo en entornos de test, aunque el tamaño (409 GB) limita su uso a máquinas con almacenamiento y RAM suficientes.
-- Evaluación de cuantizaciones mixtas: sirve como referencia para comparar el impacto de MXFP4 en expertos frente a Q8_0 en pesos densos en tareas de generación de texto en inglés.
-- Investigación sobre modelos MoE de gran escala: permite estudiar el comportamiento de un MoE de ~748 mil millones de parámetros en llama.cpp sin necesidad de infraestructura de servidor propietaria.
-- Generación de texto en inglés en entornos con requisitos de licencia permisiva: al estar bajo MIT, puede integrarse en productos internos o comerciales sin restricciones de licencia, siempre que se cumplan los requisitos de hardware.
+- Inferencia local de un modelo de gran escala en servidores con CPU y RAM abundante: con `--no-repack` y mmap desde disco, el modelo MXFP4 puede cargarse en máquinas con 23 GB de RAM (probado en un Ryzen 7 6850H), lo que permite experimentación con modelos de casi 750.000 millones de parámetros sin GPU de gama alta.
+- Despliegue híbrido CPU/GPU con expertos en CPU: usando `-ot "exps=CPU"` se pueden mantener los expertos enrutados en memoria del sistema y los pesos densos en una GPU pequeña, útil para entornos con VRAM limitada.
+- Servicio de chat conversacional en inglés mediante `llama-server` con plantilla Jinja, adecuado para prototipos de asistentes con contexto de 8.192 tokens.
+- Evaluación comparativa de cuantizaciones: el repositorio ofrece ocho variantes que permiten medir el impacto de la cuantización (de MXFP4 a Q2_K_S) en calidad y tamaño para decidir el compromiso óptimo en producción.
+- Investigación sobre decodificación especulativa con MTP: la cabeza DSpark permite estudiar aceleración de inferencia en llama.cpp con `-md`, aunque el autor indica que no está probada.
+- Experimentación multimodal: el proyector mmproj F16 habilita pruebas de visión en llama.cpp con `--mmproj`, orientadas a prototipos de descripción de imágenes o razonamiento visual, pendientes de validación.
+- Integración en pipelines de generación de texto con herramientas compatibles con GGUF (llama.cpp, servidores compatibles con endpoints), aprovechando la licencia MIT para uso comercial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La única prueba documentada es una prueba de humo en CPU (Ryzen 7 6850H, 23 GB de RAM, modelo mapeado desde disco con `--no-repack`, decodificación greedy) que produjo la salida "The capital of France is Paris. [end of text]". No se han probado generaciones más largas ni ejecuciones en GPU.
+No se han publicado resultados de benchmarks en la información disponible. La única evidencia de funcionamiento son pruebas de humo en CPU con generación codiciosa de una frase ("The capital of France is Paris") para las variantes MXFP4, Q3_K_M, Q3_K_S, Q2_K y Q2_K_S, sin métricas de calidad, latencia ni throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; la build MXFP4 ocupa 409 GB en disco y, según las notas del autor, llama.cpp puede intentar repackear los expertos MXFP4 en un segundo búfer de 289 GB de RAM si no se pasa `--no-repack`.
-- GPU recomendadas: no disponibles; el autor solo documenta una prueba en CPU (Ryzen 7 6850H con 23 GB de RAM) y menciona una GPU AMD 680M con Vulkan como caso problemático (requiere `-lm mmap -lzm on` y `GGML_VK_DISABLE_ASYNC=1`).
-- Cabe en GPU de consumo: no, dado el tamaño del modelo (409 GB en MXFP4); solo es viable en configuraciones híbridas con expertos en CPU y RAM abundante.
-- Opciones de despliegue: llama.cpp (con soporte `deepseek41`), `llama-server` con `--jinja`; el autor indica que se necesitan versiones recientes de llama.cpp.
-- Latencia y throughput: no disponibles; solo se documenta una prueba de humo en CPU con una generación muy corta.
+- VRAM/RAM estimada para inferencia: entre 298 GB (Q2_K_S) y 448 GB (Q4_K_M) de memoria total; MXFP4 ocupa 409 GB en 9 archivos.
+- GPU recomendadas: no disponible en la información proporcionada; el tamaño impide su ajuste en GPU de consumo individual. Un repositorio externo menciona despliegue en 4 nodos NVIDIA DGX Spark a precisión FP8/FP4 nativa para el modelo fuente, no para este GGUF.
+- GPU de consumo: no cabe en RTX 4090 ni similares; requiere estrategias de offload de expertos a CPU (`-ot "exps=CPU"`).
+- Opciones de despliegue: llama.cpp (requiere soporte `deepseek41` reciente; probado con master `0da2b846c`), llama-server con `-fa on --jinja`, mmap desde disco (`-lm mmap -lzm on` si el backend no soporta mmap, como en AMD 680M Vulkan con `GGML_VK_DISABLE_ASYNC=1`).
+- Latencia y throughput: no disponibles; solo se documenta una prueba de humo en CPU con Ryzen 7 6850H y 23 GB de RAM.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Cuantizaciones | Licencia | Notas |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-DERISKED-GGUF (este) | ~748,5 mil millones | no disponible | MIT | GGUF (MXFP4/Q8_0/Q4_K/F32) | Build GGUF para llama.cpp, solo texto |
-| Blackfrost-Research/DeepSeek-V4.1-Flash-1214-DERISKED-FP8 | no disponible | no disponible | no disponible | FP8 | Modelo base del que deriva esta cuantización |
-| AtomicChat/DeepSeek-V4.1-Flash-1214-GGUF | no disponible | no disponible | no disponible | GGUF | Build GGUF alternativa; la tabla Engram es byte-idéntica |
-
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+| freakyskittle/DeepSeek-V4.1-Flash-1214-DERISKED-GGUF | ~748,5 mil millones | no disponible | MXFP4, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_M, Q3_K_S, Q2_K, Q2_K_S | MIT | Conversión GGUF con visión y MTP |
+| Blackfrost-Research/DeepSeek-V4.1-Flash-1214-DERISKED-FP8 | no disponible | no disponible | FP8 (fuente) | no disponible | Modelo base del que deriva esta conversión |
+| AtomicChat/DeepSeek-V4.1-Flash-1214-GGUF | no disponible | no disponible | GGUF | no disponible | Conversión GGUF de la versión upstream sin edición DERISK; comparte tabla Engram byte-idéntica |
+| unsloth/DeepSeek-V4.1-Flash-1017-GGUF | no disponible | no disponible | GGUF (imatrix) | no disponible | Build anterior (1017) usado como fuente de la imatrix para las K-quant |
 
 ## Limitaciones y advertencias
 
-- Solo texto: no incluye proyector de visión ni cabecera MTP, por lo que no admite entradas multimodales.
-- Idioma limitado al inglés según los metadatos del Hub; no se documenta soporte multilingüe.
-- Tamaño muy elevado (409 GB en MXFP4, 9 ficheros): requiere almacenamiento y RAM considerables; en CPU es necesario `--no-repack` para evitar un segundo búfer de 289 GB.
-- En GPUs pequeñas hay que mantener los expertos en CPU con `-ot "exps=CPU"`; en algunas GPU AMD (680M Vulkan) se requieren ajustes adicionales (`-lm mmap -lzm on`, `GGML_VK_DISABLE_ASYNC=1`).
-- Las pruebas publicadas se limitan a una prueba de humo en CPU con generación corta; no hay validación de generaciones largas ni de ejecución en GPU.
-- Una build IQ2_S anterior no se publicó porque producía tokens basura repetidos; las cuantizaciones más pequeñas están pendientes.
-- Licencia MIT, permisiva para uso comercial, pero se recomienda revisar el fichero `LICENSE` del repositorio.
-- Riesgo de alucinación y sesgos: no se documentan evaluaciones al respecto en la información disponible.
+- Solo soporta inglés según los metadatos; no hay evidencia de capacidades multilingües.
+- Las pruebas realizadas se limitan a generación corta en CPU con decodificación codiciosa; no hay validación de generaciones largas ni de ejecución en GPU.
+- Las variantes Q4_K_M, Q4_K_S e IQ4_XS no se probaron (demasiado grandes para la máquina de compilación) y, según el autor, no superan en calidad a MXFP4 porque parten de expertos ya en 4 bits.
+- El proyector de visión (mmproj) y la cabeza especulativa DSpark MTP están marcados como no probados.
+- Un build anterior IQ2_S no se publicó porque producía tokens basura repetidos; las cuantizaciones de 2 bits (Q2_K, Q2_K_S) muestran degradación en las pruebas de humo (frases truncadas o incoherentes).
+- En CPU es obligatorio `--no-repack`, o llama.cpp intenta repackear los expertos MXFP4 en un segundo búfer de 289 GB de RAM y falla la carga.
+- En backends sin soporte de mmap (AMD 680M Vulkan) hay que añadir `-lm mmap -lzm on` y `GGML_VK_DISABLE_ASYNC=1`.
+- Requiere una versión reciente de llama.cpp con soporte `deepseek41`; versiones anteriores no cargarán el modelo.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible; al ser un modelo de 748.500 millones de parámetros sin benchmarks publicados, la evaluación en producción es responsabilidad del usuario.
+- Licencia MIT heredada del modelo upstream de DeepSeek, lo que permite uso comercial, pero conviene verificar las condiciones del modelo base Blackfrost-Research/DeepSeek-V4.1-Flash-1214-DERISKED-FP8.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/freakyskittle/DeepSeek-V4.1-Flash-1214-DERISKED-GGUF
-- Modelo base: https://huggingface.co/Blackfrost-Research/DeepSeek-V4.1-Flash-1214-DERISKED-FP8
-- Build GGUF alternativa: https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1214-GGUF
+- Modelo en Hugging Face: https://huggingface.co/freakyskittle/DeepSeek-V4.1-Flash-1214-DERISKED-GGUF
+- Modelo base FP8: https://huggingface.co/Blackfrost-Research/DeepSeek-V4.1-Flash-1214-DERISKED-FP8
+- Conversión GGUF upstream (AtomicChat): https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1214-GGUF
+- Imatrix de unsloth: https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1017-GGUF
+- Repositorio de despliegue en 4x DGX Spark: https://github.com/MiaAI-Lab/DeepSeek-V4.1-Flash-1214-4x-DGX-Sparks
+- Ficha en OpenModelStats: https://openmodelstats.com/models/freakyskittle/deepseek-v4.1-flash-1214-derisked-gguf
+- Ficha en Hugging Peers: https://huggingpeers.co/models/freakyskittle/DeepSeek-V4.1-Flash-1214-DERISKED-GGUF
+- Ficha en ModelPulse: https://modelpulse.ifsp.dev/model/freakyskittle/DeepSeek-V4.1-Flash-1214-DERISKED-GGUF

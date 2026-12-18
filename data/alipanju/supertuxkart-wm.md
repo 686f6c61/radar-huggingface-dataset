@@ -2,99 +2,87 @@
 
 ## Resumen
 
-SuperTuxKart world model (kart-wm) es un modelo del mundo jugable desarrollado por alipanju que genera, fotograma a fotograma, una partida del circuito Lighthouse de SuperTuxKart sin motor de juego subyacente. Dado un segundo de fotogramas pasados y las teclas pulsadas, un transformer de difusión latente de 130 millones de parámetros sintetiza el siguiente fotograma a 128×128 píxeles y 15 fps. La arquitectura es un transformer de difusión con enmascaramiento causal por bloques, entrenado con flow matching y diffusion forcing sobre latentes del VAE congelado de FLUX.1.
+`alipanju/supertuxkart-wm` es un world model jugable de SuperTuxKart (circuito Lighthouse) desarrollado por Ali Abbas Panju (alipanju) y entrenado junto a una familia de modelos para Mario Kart DS. A diferencia de un emulador o de un motor de juego, no existe motor subyacente: dado un segundo de fotogramas pasados y las teclas pulsadas, un diffusion transformer de aproximadamente 130 millones de parámetros genera cada fotograma en tiempo real a 15 fps. El repositorio original de SuperTuxKart fue absorbido por el repositorio `alipanju/kart-wm`, que conserva las rutas antiguas para no romper scripts de descarga existentes.
 
-El modelo resuelve un problema de investigación concreto: modelar la dinámica de un videojuego directamente en el espacio de píxeles condicionado por acciones, sin simulación física ni renderizado explícito. Es relevante porque demuestra que un modelo de mundo compacto (130M de parámetros, 0,7 GB de pesos en fp32) puede sostener una interacción jugable en tiempo real en una única GPU, y porque publica código, datos de validación y un reproductor en navegador, lo que facilita su reproducción y extensión.
-
-El contexto es de hasta 16 fotogramas (aproximadamente un segundo) y las acciones se codifican como 8 teclas por fotograma (arriba, abajo, izquierda, derecha, derrape, nitro, disparo y rescate). Se entrenó durante unas 12 horas en una RTX 6000 Ada sobre 30 horas de conducción guionizada en el circuito Lighthouse, con Tux y sin oponentes.
+La arquitectura es un DiT latente de bloques causales (768 dimensiones, 12 bloques, 12 cabezas) que opera sobre latentes de 16×16×16 producidos por el VAE congelado de FLUX.1-schnell, con parches 2×2. El modelo se entrenó en una única NVIDIA RTX 6000 Ada durante 100.000 pasos. Es relevante como demostración de que un world model de vídeo de tamaño medio puede ser interactivo y jugable en tiempo real, y como referencia reproducible (código, recogida de datos y entrenamiento abiertos) para investigación en modelos de mundo para videojuegos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusión latente con enmascaramiento causal por bloques (768 de ancho, 12 bloques, 12 cabezas) |
-| Parametros totales | 130 millones |
+| Arquitectura | DiT latente de bloques causales (block-causal latent DiT), 768 dim, 12 bloques, 12 cabezas |
+| Parametros totales | ~130 M |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Hasta 16 fotogramas (aproximadamente 1 segundo) |
-| Tipos de cuantizacion | no disponible (pesos publicados en fp32) |
-| Idiomas soportados | no disponible (modelo de generación de vídeo, sin entrada de texto) |
-| Licencia | CC BY-SA 4.0 (pesos); código MIT en el repositorio de GitHub |
-| Formato de pesos | `ckpt.pt` (PyTorch, pesos EMA en fp32, sin estado del optimizador) |
+| Longitud de contexto | 1 segundo de fotogramas pasados (~15 fotogramas latentes); `clip_len` definido en el checkpoint |
+| Tipos de cuantizacion | no disponible; pesos en fp32 (EMA) y bf16 en checkpoints de Mario Kart DS |
+| Idiomas soportados | no aplica (modelo de generacion de video, no de texto) |
+| Licencia | mixed-cc-by-sa-4.0-and-research (`license: other`) |
+| Formato de pesos | `ckpt.pt` (PyTorch, EMA fp32, sin estado de optimizador); `weights.pt` bf16 en checkpoints MKDS |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de difusión latente con atención causal por bloques: cada fotograma se codifica con el VAE congelado de FLUX.1-schnell en un latente de 16×16×16, que se divide en parches de 2×2 hasta 64 tokens por fotograma. Las acciones (8 teclas por fotograma) condicionan la generación, y el objetivo es flow matching con diffusion forcing, es decir, un nivel de ruido independiente por fotograma, lo que permite entrenar con secuencias de longitud variable y generar de forma autorregresiva. Las teclas se eliminan en el 10 % de los clips para que funcione la guía libre de clasificador.
+El modelo es un diffusion transformer latente con atención de bloques causales: cada fotograma se genera condicionado por el contexto de fotogramas anteriores y por las acciones (teclas) del jugador. Los fotogramas de 128×128 se codifican con el VAE congelado de FLUX.1-schnell en latentes de 16×16×16, que se parchean en bloques de 2×2 antes de entrar al transformer. La generación se realiza por denoising iterativo; la model card muestra ejemplos con 5 pasos de denoising para las rutas de validación de SuperTuxKart.
 
-El entrenamiento usó 30 horas de datos (600 episodios de tres minutos, 1,62 millones de fotogramas) de un conductor guionizado en Lighthouse con Tux y sin oponentes. El conductor mezcla conducción normal con marcha en sentido contrario, salidas de pista, choques contra paredes e inactividad, de modo que el modelo también aprende a recuperarse. La ejecución fue de 100.000 pasos con 32 clips de 16 fotogramas por paso, AdamW con tasa 3e-4, EMA 0,999 y precisión bf16, en una sola RTX 6000 Ada durante aproximadamente 12 horas. No se documenta uso de RLHF ni DPO.
+El checkpoint de SuperTuxKart corresponde al paso 100.000, con pesos EMA en fp32 y sin estado de optimizador. El entrenamiento se hizo en una sola NVIDIA RTX 6000 Ada. El repositorio incluye `data/stats.json` con la media y desviación por canal para normalizar los latentes del VAE, así como `data/val/` con rutas de validación retenidas (latentes del VAE de FLUX.1, teclas y posición en pista). No se detalla en la información disponible el número de tokens ni la composición exacta del dataset de entrenamiento.
 
 ## Capacidades
 
-- Generación autorregresiva de vídeo condicionada por acciones: produce el siguiente fotograma a partir de hasta 16 fotogramas previos y las teclas pulsadas.
-- Interacción en tiempo real: genera unos 55 fotogramas por segundo en una RTX 6000 Ada con 5 pasos de denoising, por encima de los 15 fps a los que se reproduce.
-- Modelado de dinámica de juego: aprende efectos de aceleración, giro, derrape, choques y recuperación tras salidas de pista, aunque los efectos de nitro, disparo y rescate son débiles por su rareza en los datos.
-- Control por teclado con 8 acciones discretas por fotograma (arriba, abajo, izquierda, derecha, derrape, nitro, disparo y rescate).
-- Composición de escenas con el VAE de FLUX.1: decodifica latentes de 16×16×16 a imágenes de 128×128.
-- No soporta tool calling, function calling, agentes multi-paso, razonamiento textual, código, matemáticas ni capacidades multilingües: es un modelo de mundo visual, no un modelo de lenguaje.
-- No dispone de modo de razonamiento explícito ni etiquetas think.
+- Generación de vídeo condicionada por acciones: produce el siguiente fotograma a partir de un segundo de contexto y las teclas pulsadas.
+- World model jugable en tiempo real: 15 fps según la model card, sin motor de juego subyacente.
+- Rollouts interactivos: permite jugar al circuito Lighthouse de SuperTuxKart desde el checkpoint.
+- Condicionamiento por identidad de kart en los modelos hermanos de Mario Kart DS (`n_karts=16`), aunque el checkpoint de SuperTuxKart no declara esta capacidad.
+- Evaluación con rutas retenidas: incluye datos de validación para comparar la generación con la partida real.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo de vídeo, no un LLM.
 
 ## Casos de uso
 
-- Investigación en modelos del mundo: sirve como banco de pruebas reproducible para estudiar diffusion forcing, condicionamiento por acciones y estabilidad de rollouts largos, con código y datos de validación publicados.
-- Desarrollo de videojuegos experimentales: permite prototipar mecánicas de conducción sin motor físico, generando cada fotograma a partir de las entradas del jugador en un circuito concreto.
-- Demostraciones interactivas en navegador: el reproductor del repositorio y la demo en alipanju.com/kart-wm permiten enseñar generación de vídeo condicionada por acciones a audiencias no técnicas.
-- Evaluación de técnicas de difusión en tiempo real: con 5 pasos de denoising y 55 fps en una RTX 6000 Ada, es un caso práctico para medir latencia y throughput de pipelines de difusión latente.
-- Comparación de recetas entre juegos: la misma receta aplicada a Mario Kart DS en la demo pública permite estudiar la transferibilidad del método entre títulos.
-- Generación de datos sintéticos de conducción: los fotogramas generados pueden usarse como aumentación o para estudiar el arrastre de error en rollouts autorregresivos frente a datos reales.
-- Docencia sobre VAE y difusión: el uso del VAE de FLUX.1 y de latentes de 16×16×16 hace visible el proceso de codificación, difusión y decodificación en un caso acotado.
+- Investigación en world models para videojuegos: usar el checkpoint como línea base reproducible para estudiar cómo un DiT latente aprende la dinámica de un juego a partir de fotogramas y acciones, comparando con los checkpoints de Mario Kart DS del mismo repositorio.
+- Prototipado de entornos interactivos sin motor: generar un entorno jugable de demostración para experimentos de agentes o de RL donde el entorno se aprenda en lugar de programarse.
+- Evaluación de la fidelidad de la dinámica aprendida: comparar los rollouts generados con las rutas retenidas de `data/val/` (latentes, teclas y posición en pista) para medir deriva y coherencia temporal.
+- Demostraciones interactivas en navegador o escritorio: el autor publica una demo jugable en `alipanju.com/kart-wm`, y el script `game_wms.tuxkart.web` permite lanzar una versión local con el checkpoint.
+- Estudio de latentes de vídeo con VAE preentrenado: reutilizar la tubería FLUX.1-schnell VAE + DiT latente como referencia para otras tareas de generación de vídeo condicionada por acciones.
+- Reproducción de experimentos de entrenamiento: el repositorio `kart-wm` incluye recogida de datos, entrenamiento y alojamiento, lo que permite reproducir o extender el entrenamiento en una sola GPU de gama profesional.
 
 ## Benchmarks y rendimiento
 
-PSNR de fotogramas generados frente a reales (ambos decodificados por el VAE) en 32 partidas reservadas: el modelo recibe 4 fotogramas reales y genera 30 a partir de las teclas realmente pulsadas.
-
-| PSNR (dB), fotogramas por delante | 1 | 5 | 15 | 30 |
-|---|---|---|---|---|
-| Este modelo, 10 pasos de denoising | 24,8 | 23,1 | 20,8 | 18,8 |
-| Este modelo, 5 pasos (juego en tiempo real) | 24,8 | 23,0 | 20,7 | 18,6 |
-| Repetir el último fotograma real | 22,1 | 18,7 | 17,1 | 16,6 |
-
-En la evaluación original durante el entrenamiento, sobre 4 partidas, el modelo obtuvo 25,3 / 22,3 / 20,3 / 18,3 dB en los mismos horizontes. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de lenguaje en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta la tasa de generación (15 fps en tiempo real) y muestra comparativas cualitativas entre la partida real y la generada (`media/real_vs_generated.webp` y `.mp4`) con 5 pasos de denoising.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; los pesos en fp32 ocupan aproximadamente 0,5 GB (130M de parámetros) y el repositorio completo pesa 0,7 GB, por lo que el cuello de botella es el VAE de FLUX.1 y el búfer de contexto, no los pesos del transformer.
-- GPU recomendadas: el autor valida una RTX 6000 Ada; se requiere una GPU NVIDIA según las instrucciones de reproducción.
-- Cabe en GPU de consumo: no confirmado en la información disponible; por tamaño de pesos es plausible en tarjetas con suficiente VRAM para el VAE, pero no se documenta.
-- Opciones de despliegue: script de reproducción `game_wms.tuxkart.web` del repositorio de GitHub, con `uv` y Python 3.10; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: aproximadamente 55 fotogramas por segundo con 5 pasos de denoising en una RTX 6000 Ada, frente a los 15 fps de reproducción.
+- VRAM estimada para inferencia: no disponible de forma explícita; con ~130 M de parámetros y el VAE de FLUX.1-schnell (latentes 16×16×16) el modelo es ligero, pero el VAE y los búferes de rollouts añaden consumo. El repositorio de 2,5 GB incluye pesos y datos de validación.
+- GPU recomendadas: el entrenamiento se realizó en una NVIDIA RTX 6000 Ada; para inferencia se requiere una GPU NVIDIA según la model card ("Needs an NVIDIA GPU and Python 3.10+").
+- Cabe en GPU consumer: no disponible de forma explícita; por tamaño de parámetros es plausible en GPUs consumer con suficiente VRAM, pero no se confirma en la información proporcionada.
+- Opciones de despliegue: el repositorio `github.com/aliabbaspanju/kart-wm` con `uv sync` y el módulo `game_wms.tuxkart.web --ckpt ... --data ...`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusión de vídeo).
+- Latencia y throughput: 15 fps en tiempo real según la model card; no se detallan latencias por paso de denoising ni throughput en batch.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SuperTuxKart world model (este) | 130M | 16 fotogramas | Difusión latente causal condicionada por acciones, un circuito | CC BY-SA 4.0 (pesos), MIT (código) | Pesos en Hugging Face, código en GitHub |
-| Receta Mario Kart DS (mismo autor) | no disponible | no disponible | Misma receta aplicada a otro juego | no disponible | Demo en alipanju.com/kart-wm |
-| Modelos de mundo de videojuegos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se han proporcionado datos de benchmarks ni de modelos comparables en la información disponible. La única comparación interna posible es con los checkpoints hermanos del mismo repositorio `alipanju/kart-wm`:
 
-No se dispone de datos de benchmarks de modelos comparables en la información proporcionada, por lo que no se puede establecer una comparación cuantitativa de rendimiento.
+| Modelo | Juego / pista | Pasos | Conductores | Formato |
+|---|---|---:|---|---|
+| `supertuxkart-wm` (este) | SuperTuxKart / Lighthouse | 100.000 | no disponible | `ckpt.pt` fp32 EMA |
+| `mkds/yoshi_falls` | Mario Kart DS / Yoshi Falls | 100.000 | Mario (1 kart) | `weights.pt` bf16 |
+| `mkds/moo_moo_farm` | Mario Kart DS / Moo Moo Farm | 100.000 | Mario (1 kart) | `weights.pt` bf16 |
+| `mkds/waluigi_pinball` | Mario Kart DS / Waluigi Pinball | 100.000 | Mario (1 kart) | `weights.pt` bf16 |
+| `mkds/delfino_square` | Mario Kart DS / Delfino Square | 100.000 | Mario (1 kart) | `weights.pt` bf16 |
+| `mkds/two_track_karts` | Yoshi Falls + Moo Moo Farm | 50.000 (conjunto) | 16 karts × 2 pistas | `weights.pt` bf16 |
 
 ## Limitaciones y advertencias
 
-- Un solo circuito (Lighthouse), un solo kart (Tux) y sin oponentes: el modelo no conoce otras pistas, personajes ni interacciones con rivales.
-- Resolución de 128×128: el detalle fino está limitado por el VAE de FLUX.1.
-- Los rollouts largos se desvían de lo que mostraría el juego real, por acumulación de error autorregresivo.
-- Nitro, disparo y rescate son raros en los datos de entrenamiento, por lo que sus efectos son débiles.
-- La partición de validación original no se conservó: `data/` se regeneró con los mismos ajustes de recolección y una semilla nueva, aunque el modelo puntúa de forma similar.
-- Riesgo de alucinación visual: al no haber motor de juego, el modelo puede inventar geometría, texturas o dinámicas plausibles pero incorrectas.
-- Sesgos: no se documentan sesgos sociales ni demográficos; el sesgo principal es de dominio (estilo gráfico y comportamiento del conductor guionizado).
-- Licencia CC BY-SA 4.0 en los pesos por reproducir arte de SuperTuxKart (mayoritariamente CC BY-SA); el uso comercial exige cumplir la cláusula de compartir igual y atribuir a SuperTuxKart y a sus autores.
-- Requiere GPU NVIDIA y Python 3.10; no se documentan alternativas de despliegue en CPU ni en otros backends.
+- Licencia mixta `mixed-cc-by-sa-4.0-and-research` (`license: other`): no queda claro en la información disponible qué parte es CC BY-SA 4.0 y qué parte es solo para investigación; conviene revisar los términos antes de cualquier uso comercial.
+- Modelo de investigación con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en producción ni de validación externa.
+- Sin benchmarks cuantitativos publicados: el rendimiento solo está respaldado por comparativas cualitativas y la tasa de 15 fps.
+- Alcance muy limitado: un único circuito (Lighthouse) y un único juego; no se declara generalización a otras pistas ni a otros juegos.
+- Riesgo de deriva y alucinación visual en rollouts largos: al ser un world model generativo sin motor subyacente, los fotogramas pueden divergir de la dinámica real del juego; la model card solo muestra rutas retenidas de duración limitada.
+- Dependencia de un VAE externo (FLUX.1-schnell) y de sus latentes normalizados: cambios en el VAE o en `stats.json` rompen la compatibilidad.
+- Requiere GPU NVIDIA y Python 3.10+; no se documenta soporte para CPU ni para otras aceleradoras.
+- El repositorio original `alipanju/supertuxkart-wm` redirige a `alipanju/kart-wm`; las rutas antiguas se conservan, pero el mantenimiento futuro depende del repositorio unificado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/alipanju/supertuxkart-wm
-- Código, entrenamiento y reproductor: https://github.com/aliabbaspanju/kart-wm
-- Demo jugable de la receta en Mario Kart DS: https://alipanju.com/kart-wm/
-- SuperTuxKart: https://supertuxkart.net
-- VAE de FLUX.1-schnell: https://huggingface.co/black-forest-labs/FLUX.1-schnell
-- Licencia CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
-- Vídeo comparativo real frente a generado: media/real_vs_generated.mp4 (en el repositorio del modelo)
+- Hugging Face: https://huggingface.co/alipanju/supertuxkart-wm
+- Repositorio unificado en Hugging Face: https://huggingface.co/alipanju/kart-wm
+- Demo y documentación técnica: https://alipanju.com/kart-wm/
+- Código, recogida de datos y entrenamiento: https://github.com/aliabbaspanju/kart-wm
+- VAE utilizado: https://huggingface.co/black-forest-labs/FLUX.1-schnell

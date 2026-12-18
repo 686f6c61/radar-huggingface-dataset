@@ -1,0 +1,131 @@
+{
+  "schema": 2,
+  "id": "HadrianLabs/Qwen4-35B-A3B-Hadrian-Single-GPU-Aether",
+  "slug": "hadrianlabs-qwen4-35b-a3b-hadrian-single-gpu-aether",
+  "author": "HadrianLabs",
+  "url": "https://huggingface.co/HadrianLabs/Qwen4-35B-A3B-Hadrian-Single-GPU-Aether",
+  "created_at": "2026-12-18T02:50:20.000Z",
+  "updated_at": "2026-12-18T06:04:21.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "aether",
+  "languages": [
+    "en",
+    "zh",
+    "fr",
+    "de",
+    "ja"
+  ],
+  "tags": [
+    "aether",
+    "qwen4",
+    "qwen4_moe",
+    "moe",
+    "trellis",
+    "stq-pair1",
+    "single-gpu",
+    "16gb",
+    "blackwell",
+    "quantized",
+    "hadrian-labs",
+    "text-generation",
+    "en",
+    "zh",
+    "fr",
+    "de",
+    "ja",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:quantized:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 28515103887,
+  "storage_human": "28.5 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Text Generation",
+      "dataset": "WikiText-2 Raw (test, ctx=512)",
+      "metric": "Perplexity",
+      "value": 7.6128
+    },
+    {
+      "task": "Scientific Reasoning",
+      "dataset": "GPQA Diamond",
+      "metric": "Accuracy (pass@1, thinking=off)",
+      "value": 69.19
+    },
+    {
+      "task": "Code Generation",
+      "dataset": "HumanEval",
+      "metric": "pass@1 (strict execution, thinking=off)",
+      "value": 92.07
+    },
+    {
+      "task": "Code Generation (EvalPlus)",
+      "dataset": "HumanEval+",
+      "metric": "pass@1 (EvalPlus strict, thinking=off)",
+      "value": 87.2
+    },
+    {
+      "task": "Code Generation (EvalPlus)",
+      "dataset": "MBPP+",
+      "metric": "pass@1 (EvalPlus strict, thinking=off)",
+      "value": 77.78
+    },
+    {
+      "task": "Mathematical Reasoning",
+      "dataset": "MATH-500",
+      "metric": "Accuracy (SymPy equivalence, thinking=off)",
+      "value": 82.2
+    },
+    {
+      "task": "Instruction Following",
+      "dataset": "IFEval",
+      "metric": "Prompt-Level Strict Accuracy (thinking=off)",
+      "value": 79.67
+    },
+    {
+      "task": "Instruction Following",
+      "dataset": "IFEval",
+      "metric": "Prompt-Level Loose Accuracy (thinking=off)",
+      "value": 84.66
+    },
+    {
+      "task": "Instruction Following",
+      "dataset": "IFEval",
+      "metric": "Prompt-Level Strict Accuracy (thinking=on)",
+      "value": 83.36
+    },
+    {
+      "task": "Instruction Following",
+      "dataset": "IFEval",
+      "metric": "Prompt-Level Loose Accuracy (thinking=on)",
+      "value": 87.43
+    },
+    {
+      "task": "Broad Knowledge & Reasoning",
+      "dataset": "MMLU-Pro (stratified n=700, 50/subject x 14, seed=42)",
+      "metric": "Accuracy (thinking=on)",
+      "value": 83.14
+    }
+  ],
+  "sources": []
+}

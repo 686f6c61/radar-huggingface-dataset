@@ -5,7 +5,7 @@
   "author": "joshuaswarren",
   "url": "https://huggingface.co/joshuaswarren/SelfForge-35B-MLX-4bit",
   "created_at": "2026-12-15T22:27:59.000Z",
-  "updated_at": "2026-12-16T06:53:28.000Z",
+  "updated_at": "2026-12-18T01:02:45.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 59,
+  "downloads_30d": 77,
   "trending_score": 0,
   "parameters": 56376626816,
   "parameters_human": "56.38B",

@@ -2,100 +2,86 @@
 
 ## Resumen
 
-XFeat es un modelo de visión por computador para detección y emparejamiento de puntos de interés (features locales). Forma parte del modelzoo de HiSpark para plataformas HiSilicon y se distribuye en este repositorio espejo como `shadow-cann/hispark-modelzoo-xfeat`. El modelo genera tres salidas: descriptores locales, un mapa de clasificación de keypoints y un mapa de calor de fiabilidad, lo que permite emparejar puntos entre dos imágenes y estimar la homografía resultante. La evaluación prevista se apoya en el conjunto de datos HPatches para tareas de estimación de homografía.
+XFeat es un modelo ligero de visión por computador para detección y emparejamiento de puntos característicos (keypoints), que produce descriptores locales, un mapa de clasificación de keypoints y un mapa de calor de fiabilidad. Lo publica el repositorio HiSpark modelzoo de HiSilicon (autor del espejo en Hugging Face: `shadow-cann`), orientado a ejecución en NPU de la plataforma Hi3516CV610 con OpenHarmony/Linux.
 
-Se trata de un modelo muy ligero: 0,66 millones de parámetros y 2,66 GFLOPs para una entrada de 640 x 480 píxeles. Esa huella reducida lo hace apto para inferencia en el borde (edge computing), en concreto sobre el SoC Hi3516CV610 con NPU, plataforma habitual en cámaras IP y dispositivos de visión embebidos que ejecutan OpenHarmony o Linux. El repositorio incluye tanto el modelo fuente en ONNX (`xfeat_sim.onnx`) como el modelo compilado para NPU en formato `.om` con cuantización A8W8.
+El modelo resuelve el problema de extracción y correspondencia de características locales con un coste muy bajo: 0,66 M de parámetros y 2,66 GFLOPs para una entrada de 640 x 480. Su relevancia práctica está en que permite ejecutar detección y matching de features en dispositivos de borde con NPU, sin depender de descriptores clásicos como SIFT u ORB ni de redes pesadas tipo SuperPoint.
 
-Su relevancia actual radica en que cubre una necesidad concreta: emparejamiento de features en tiempo real sobre hardware de muy bajo consumo, sin depender de GPU. Frente a detectores clásicos como ORB o SIFT, un modelo aprendido ofrece mayor robustez en cambios de iluminación, escala y punto de vista, a un coste computacional comparable. El repositorio no declara licencia propia ni resultados de benchmarks publicados en la información disponible.
+Se distribuye en formato ONNX (modelo fuente) y en formato `.om` compilado para NPU con cuantización A8W8. La evaluación indicada en la model card es la estimación de homografía sobre el conjunto de datos HPatches.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal convolucional ligera de deteccion y descripcion de features locales, con cabezas para descriptores, mapa de clasificacion de keypoints y mapa de fiabilidad (detalle de capas no disponible) |
+| Arquitectura | Red neuronal ligera de extracción de características locales (detalles de capas no disponibles) |
 | Parametros totales | 0,66 M |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de vision; entrada fija de 640 x 480 pixeles) |
-| Tipos de cuantizacion | A8W8 (pesos y activaciones a 8 bits) en el modelo compilado `.om`; ONNX en la precision del modelo fuente (no especificada) |
-| Idiomas soportados | no aplica (vision por computador); documentacion en chino (zh) |
-| Licencia | no disponible (se referencia la licencia del repositorio upstream `verlab/accelerated_features`) |
-| Formato de pesos | ONNX (`xfeat_sim.onnx`) y `.om` de HiSilicon (`xfeat.om`) |
-| Entrada | 640 x 480 |
-| Calculo por inferencia | 2,66 GFLOPs |
-| Framework de origen | PyTorch |
-| Sistema operativo soportado | Linux |
-| Plataforma de computo objetivo | HiSilicon Hi3516CV610 (NPU) |
-| Categoria | Vision por computador / deteccion de puntos de interes |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de visión; entrada de imagen 640 x 480) |
+| Tipos de cuantizacion | A8W8 (modelo compilado `.om`) |
+| Idiomas soportados | No aplica (visión por computador); la metadata declara `zh` |
+| Licencia | No disponible en el repo; referencia a la licencia del proyecto upstream `verlab/accelerated_features` |
+| Formato de pesos | ONNX (`xfeat_sim.onnx`) y modelo compilado `.om` para NPU |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible describe XFeat como un modelo convolucional ligero de features locales con tres salidas acopladas: descriptores locales, mapa de clasificacion de keypoints y mapa de calor de fiabilidad. Esta estructura de multiples cabezas es propia de los detectores-descriptores aprendidos, en los que una misma red resuelve la deteccion de puntos y su descripcion, evitando ejecutar dos modelos separados. El modelo se desarrolla en PyTorch y se exporta a ONNX; el repositorio distribuye ademas una version compilada a `.om` para la NPU del Hi3516CV610 con cuantizacion A8W8.
+La model card no detalla la arquitectura interna ni el proceso de entrenamiento. Se describe como un modelo ligero de características locales que, a partir de una imagen de entrada de 640 x 480, genera tres salidas: descriptores locales, mapa de clasificación de keypoints y mapa de calor de fiabilidad. El coste computacional declarado es de 2,66 GFLOPs con 0,66 M de parámetros.
 
-No se dispone de informacion sobre el numero de tokens o imagenes de entrenamiento, la composicion del dataset, el uso de tecnicas de refinamiento (RLHF, DPO u otras) ni innovaciones tecnicas internas como atencion lineal o decodificacion especulativa. El unico dato de evaluacion mencionado en la model card es el soporte de estimacion de homografia sobre el conjunto HPatches, sin cifras asociadas.
+El modelo se distribuye ya compilado para la NPU Hi3516CV610 en cuantización A8W8, y como modelo fuente en ONNX. No se proporciona información sobre el número de tokens, la composición del dataset de entrenamiento, el uso de RLHF/DPO ni innovaciones técnicas concretas más allá de la evaluación de homografía sobre HPatches. El modelo se enmarca en el ecosistema HiSpark modelzoo de HiSilicon para OpenHarmony y Linux.
 
 ## Capacidades
 
-- Deteccion de puntos de interes (keypoints) en imagenes.
-- Generacion de descriptores locales para emparejamiento entre imagenes.
-- Mapa de clasificacion de keypoints como salida auxiliar del detector.
-- Mapa de calor de fiabilidad, util para filtrar correspondencias poco fiables.
-- Emparejamiento de features entre pares de imagenes.
-- Estimacion de homografia, con evaluacion prevista sobre HPatches.
-- Inferencia en hardware de bajo consumo mediante NPU HiSilicon con cuantizacion A8W8.
-- Exportacion e integracion via ONNX para ejecucion en CPU u otros aceleradores.
-- No dispone de soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: no es un modelo de lenguaje.
+- Detección de puntos característicos (keypoints) en imágenes.
+- Generación de descriptores locales para emparejamiento entre imágenes.
+- Mapa de clasificación de keypoints.
+- Mapa de calor de fiabilidad de las detecciones.
+- Estimación de homografía evaluable sobre el conjunto HPatches.
+- Ejecución en NPU Hi3516CV610 mediante modelo compilado `.om` con cuantización A8W8.
+- No se documentan capacidades de generación de texto, razonamiento, código, tool calling, agentes ni multilingüismo.
 
 ## Casos de uso
 
-- SLAM y odometria visual: el modelo extrae y empareja keypoints entre fotogramas consecutivos de una camara; con 0,66 M de parametros y 2,66 GFLOPs puede ejecutarse por fotograma en la NPU de una camara embebida sin comprometer el presupuesto energetico.
-- Seguimiento aumentado en AR: el emparejamiento de features entre la imagen de camara y una referencia permite estimar la homografia que fija la pose del contenido virtual sobre una superficie plana, con latencia compatible con tiempo real.
-- Construccion de panoramicas y costura de imagenes: la estimacion de homografia entre imagenes solapadas permite alinear y fusionar tomas, por ejemplo en camaras 360 o en levantamientos fotograficos.
-- Reconstruccion 3D y fotogrametria: los descriptores locales alimentan el emparejamiento disperso previo a la triangulacion en pipelines de structure-from-motion sobre CPU, reduciendo el coste frente a detectores mas pesados.
-- Localizacion visual en robotica movil: el modelo permite reconocer lugares previamente mapeados comparando descriptores contra una base de datos de keypoints, util en robotica de interior con computo limitado.
-- Alineacion e inspeccion industrial: en una linea de produccion, la homografia estimada permite alinear la pieza capturada con la plantilla de referencia para detectar desviaciones geometricas o defectos de posicionamiento.
-- Procesamiento en camaras IP y dispositivos OpenHarmony: al distribuirse como `.om` para Hi3516CV610, encaja en despliegues donde no hay GPU ni presupuesto para modelos de vision convencionales.
-- Registro de imagenes medicas o de teledeteccion: el emparejamiento de features permite superponer tomas de la misma zona adquiridas en momentos o con sensores distintos.
+- Emparejamiento de imágenes en dispositivos de borde: el modelo extrae keypoints y descriptores en NPU con 2,66 GFLOPs, adecuado para aplicaciones de visión en tiempo real con recursos limitados.
+- Estimación de homografía y registro de imágenes: las salidas de keypoints y descriptores permiten calcular transformaciones entre pares de imágenes, tarea para la que el modelo se evalúa con HPatches.
+- Localización y seguimiento visual: el mapa de fiabilidad y los descriptores facilitan el seguimiento de puntos entre fotogramas en cámaras embebidas.
+- SLAM y odometría visual ligera: la detección de features con bajo coste computacional encaja en pipelines de estimación de movimiento en dispositivos con NPU.
+- Costura y alineación de imágenes (stitching): el emparejamiento de descriptores permite alinear vistas solapadas en aplicaciones de cámara.
+- Reconocimiento de objetos basado en correspondencias: los descriptores locales sirven para comparar una imagen de consulta con una base de referencia en escenarios de búsqueda visual.
+- Inspección industrial en borde: la detección de puntos y el matching permiten comparar piezas o patrones en cámaras conectadas a plataformas Hi3516CV610.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente indica que el modelo admite evaluacion de estimacion de homografia sobre el conjunto HPatches, sin incluir metricas (por ejemplo, error de reproyeccion medio, precision de correspondencias o numero de inliers) ni comparaciones con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente indica que el modelo admite evaluación de estimación de homografía sobre el conjunto HPatches, sin cifras concretas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en cualquier precision. Los pesos en FP32 ocupan aproximadamente 2,6 MB (0,66 M de parametros) y en int8 alrededor de 0,7 MB; el grueso del consumo son las activaciones de una entrada de 640 x 480.
-- GPU recomendadas: no requiere GPU dedicada. Puede ejecutarse en CPU, en GPU integrada o en la NPU objetivo; no necesita A100, H100 ni RTX 4090.
-- Compatibilidad con GPU de consumo: si, cabe en cualquier GPU de consumo, incluso en modelos con 4 GB o menos, aunque la GPU no es el destino natural del modelo.
-- Opciones de despliegue: PyTorch (modelo fuente), ONNX Runtime (modelo `xfeat_sim.onnx`), cadena de herramientas HiSilicon para generar y ejecutar el `.om` sobre la NPU Hi3516CV610.
+- Plataforma objetivo: NPU Hi3516CV610 (SoC de HiSilicon), con modelo compilado `.om` en cuantización A8W8.
+- El modelo fuente en ONNX puede ejecutarse en CPU/GPU mediante runtimes ONNX, aunque no se documentan requisitos de VRAM.
+- Con 0,66 M de parámetros y 2,66 GFLOPs, el modelo es apto para dispositivos de borde y no requiere GPU de datacenter.
+- No se especifican GPU recomendadas (A100, H100, RTX 4090) ni si cabe en GPU de consumo; por tamaño, es viable en hardware muy modesto.
+- Opciones de despliegue documentadas: runtime de NPU HiSilicon para `.om` y ONNX Runtime para `xfeat_sim.onnx`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
 - Latencia y throughput estimados: no disponibles.
-- La cuantizacion A8W8 del binario `.om` puede introducir una perdida de precision en descriptores y mapas de fiabilidad respecto al modelo ONNX; conviene medirla antes de desplegar en produccion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| XFeat (este repositorio) | 0,66 M | 640 x 480 | no disponible | no disponible | ONNX y `.om` en Hugging Face |
-| SuperPoint | no disponible | 640 x 480 (tipico) | no disponible | no disponible | habitual en repositorios de investigacion |
-| DISK | no disponible | no disponible | no disponible | no disponible | pesos publicos |
-| ORB / SIFT (metodos clasicos) | no aplica (sin parametros aprendidos) | resolucion variable | no disponible | licencias de OpenCV / algoritmo original | incluidas en OpenCV |
+No se dispone de datos de rendimiento ni de especificaciones detalladas de alternativas en la información proporcionada, por lo que la comparativa cuantitativa no está disponible.
 
-No se dispone de datos numericos de benchmarks en la informacion proporcionada que permitan una comparacion cuantitativa fiable entre estas alternativas; la tabla solo refleja diferencias de disponibilidad y naturaleza del modelo.
+| Modelo | Parametros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| XFeat (HiSpark modelzoo) | 0,66 M | Imagen 640 x 480 | No disponible (evaluación HPatches sin cifras) | No disponible (referencia a licencia upstream) | ONNX y `.om` en Hugging Face |
+| Alternativas de extracción de features locales | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- La model card no especifica licencia. Se apunta a la licencia del repositorio upstream `verlab/accelerated_features`, por lo que la aptitud para uso comercial debe verificarse en ese enlace antes de cualquier despliegue.
-- No hay resultados de benchmarks publicados en la informacion disponible, por lo que no es posible estimar la precision real en emparejamiento ni en estimacion de homografia frente a alternativas.
-- No se documentan los datos de entrenamiento: se desconocen los dominios cubiertos y, por tanto, el riesgo de degradacion fuera de distribucion (imagenes nocturnas, termicas, medicas o de satelite, entre otras).
-- La entrada esta fijada en 640 x 480; resoluciones distintas requieren redimensionado, lo que altera la escala de los keypoints detectados y puede afectar al emparejamiento.
-- La version compilada `.om` esta cuantizada a A8W8 y vinculada al SoC Hi3516CV610; no es portable a otras NPU sin recompilacion.
-- La documentacion disponible esta en chino, lo que puede dificultar el mantenimiento por parte de equipos que no lo dominen.
-- Repositorio espejo con 0 descargas y 0 likes, creado y actualizado en septiembre de 2026, sin `pipeline` declarado; conviene contrastar el contenido con el repositorio upstream antes de confiar en el.
-- Al ser un modelo de vision, no admite generacion de texto, razonamiento, tool calling ni conversacion; cualquier expectativa en ese sentido es inaplicable.
+- La model card no documenta sesgos conocidos ni tasas de error; el riesgo de falsos emparejamientos en texturas repetitivas o condiciones de iluminación adversas no está cuantificado.
+- La entrada está fijada en 640 x 480 según los parámetros declarados; no se indica soporte para otras resoluciones.
+- El modelo está orientado a la NPU Hi3516CV610 y al sistema Linux/OpenHarmony; el despliegue en otras plataformas requiere usar el ONNX fuente y validar la precisión tras la cuantización A8W8.
+- La licencia no está declarada en el repositorio de Hugging Face; se referencia la licencia del proyecto upstream `verlab/accelerated_features`, que debe consultarse antes de uso comercial.
+- El repositorio es un espejo del portal de HiSilicon con 0 descargas y 0 likes; no hay evidencia de mantenimiento activo ni de soporte comunitario.
+- No se proporcionan métricas de precisión, latencia ni consumo energético en la NPU, lo que impide validar el rendimiento en producción sin pruebas propias.
+- La metadata declara el idioma `zh`, pero el modelo es de visión y no procesa texto.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/shadow-cann/hispark-modelzoo-xfeat
-- Tarjeta en el portal de HiSilicon: https://gitbubble.github.io/hisilicon-developer-portal-mirror/model-detail.html?id=ku59qr0kts00
-- Repositorio upstream (HiSpark modelzoo, XFeat): https://gitcode.com/HiSpark/modelzoo/tree/master/samples/built-in/point/Xfeat/README.md
-- Referencia de licencia (verlab/accelerated_features): https://github.com/verlab/accelerated_features/blob/main/LICENSE
-
-Nota: la busqueda web realizada no devolvio resultados relevantes sobre el modelo; las entradas encontradas corresponden al servicio de cloud gaming Shadow y no guardan relacion con este repositorio.
+- Ficha del portal HiSilicon (espejo): https://gitbubble.github.io/hisilicon-developer-portal-mirror/model-detail.html?id=ku59qr0kts00
+- Repositorio upstream (HiSpark modelzoo): https://gitcode.com/HiSpark/modelzoo/tree/master/samples/built-in/point/Xfeat/README.md
+- Licencia de referencia (verlab/accelerated_features): https://github.com/verlab/accelerated_features/blob/main/LICENSE

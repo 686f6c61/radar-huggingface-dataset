@@ -5,7 +5,7 @@
   "author": "griucat",
   "url": "https://huggingface.co/griucat/grimoire",
   "created_at": "2026-12-17T21:01:39.000Z",
-  "updated_at": "2026-12-17T21:01:48.000Z",
+  "updated_at": "2026-12-17T21:27:31.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 91,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

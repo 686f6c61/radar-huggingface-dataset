@@ -2,58 +2,66 @@
 
 ## Resumen
 
-`subrogation-claims-auditor-1.5b-GGUF` es un modelo especializado de 1.5B parámetros desarrollado por el usuario de Hugging Face `heartandkarma`, obtenido mediante fine-tuning con LoRA de `Qwen/Qwen2.5-1.5B-Instruct` (licencia Apache-2.0). Su tarea es auditar expedientes de subrogación en seguros de daños comerciales (P&C): recibe un paquete de auditoría compuesto por el FNOL e informe de incidente, el calendario de póliza con endosos y exclusiones, y la hoja de reservas/pagos del ajustador, y devuelve un veredicto en JSON estricto sobre cobertura, objetivo de subrogación, denegación por exclusión o caducidad, o error de cálculo en deducible, sublímite o coaseguro.
+`subrogation-claims-auditor-1.5b-GGUF` es un modelo de 1.5B parametros derivado de `Qwen/Qwen2.5-1.5B-Instruct` mediante un fine-tuning con LoRA de 3 epocas, publicado por el usuario `heartandkarma`. Su tarea es auditar paquetes de reclamaciones de seguros de automocion comercial y determinar, en formato JSON estricto, si una reclamacion esta cubierta sin objetivo de subrogacion, cubierta con un tercero recuperable, denegada por exclusion o caducidad, o pagada con un error de calculo en deducible, sublímite o coaseguro. Ademas extrae ocho campos de auditoria necesarios para un expediente de recuperacion.
 
-El modelo extrae además los ocho campos de auditoría que necesita un expediente de recuperación. Se entrenó durante 3 épocas sobre 1.080 filas sintéticas sin fuga de datos, se fusionó a bf16 y se cuantizó con `llama.cpp` (build b13171) en formatos Q4_K_M y Q8_0 para ejecutarse en CPU mediante `llama.cpp` u Ollama. Es relevante porque demuestra un patrón de despliegue muy concreto: modelos pequeños, cuantizados y con salida estructurada para tareas de auditoría documental en dominios regulados, donde la latencia y el coste de inferencia importan más que la capacidad generalista.
+El modelo se distribuye en formato GGUF (Q4_K_M y Q8_0) y esta pensado para ejecutarse en CPU con `llama.cpp` u Ollama, lo que lo hace adecuado para entornos de back-office sin GPU dedicada. Su relevancia radica en que aborda un problema de negocio muy concreto (fugas de dinero por subrogaciones no detectadas y hojas de calculo defectuosas aprobadas) con un modelo pequeno y de licencia Apache-2.0.
+
+Conviene leer sus resultados con cautela: el propio autor advierte de que las cifras del 100% reflejan un techo de generador sintetico, no un rendimiento validado sobre expedientes reales con ruido OCR, endosos escaneados o normativa estatal especifica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5-1.5B-Instruct) con fine-tuning LoRA |
-| Parametros totales | 1.5B (según el nombre del modelo y el modelo base; recuento no verificado) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (el ejemplo de uso emplea `-c 4096`) |
-| Tipos de cuantizacion | Q4_K_M (986 MB), Q8_0 (1647 MB) |
-| Idiomas soportados | Inglés (`en`) |
+| Arquitectura | Transformer decoder-only (derivado de Qwen2.5-1.5B-Instruct) |
+| Parametros totales | 1.5B (no verificado) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4_K_M, Q8_0 (GGUF); modelo base mergeado en bf16 |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (para `llama.cpp` / Ollama) |
+| Formato de pesos | GGUF (llama.cpp); safetensors no disponible en este repo |
+| Tamano del repo | 2.6 GB |
+| Modelo base | Qwen/Qwen2.5-1.5B-Instruct |
+| Libreria | llama.cpp |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen/Qwen2.5-1.5B-Instruct`, un transformer decoder-only de 1.5B parámetros con licencia Apache-2.0. Sobre esa base se aplicó un fine-tuning con LoRA durante 3 épocas sobre 1.080 filas sintéticas generadas sin fuga de datos (zero-leakage), con 201 pasos de entrenamiento, 506 segundos en una NVIDIA A100-40GB y una pérdida final de 0.0171. Posteriormente se fusionó a bf16 y se cuantizó con `llama.cpp` build b13171 en Q4_K_M y Q8_0.
+El modelo parte de `Qwen/Qwen2.5-1.5B-Instruct`, un transformer decoder-only de 1.5B parametros con licencia Apache-2.0. Sobre esa base se aplico un fine-tuning con LoRA durante 3 epocas sobre 1.080 filas sinteticas "zero-leakage", es decir, sin solapamiento con el conjunto de evaluacion. El entrenamiento duro 201 pasos, 506 segundos en una NVIDIA A100-40GB, con una perdida final de 0.0171. Tras el entrenamiento, el adaptador se fusiono en bf16 y se cuantizo con `llama.cpp` build `b13171`.
 
-Los datos de entrenamiento son paquetes de auditoría generados por plantilla, donde cada familia de defecto aparece en una ubicación auditable concreta: un deducible incorrecto en la sección 3, una exclusión citada literalmente en la sección 2, un tercero identificado como responsable en la sección 1. El autor advierte explícitamente de que la puntuación perfecta refleja un techo del generador sintético y no una estimación de precisión sobre expedientes reales con ruido de OCR, endosos escaneados, notas de diario o estatutos estatales de subrogación. No se documentan técnicas como decodificación especulativa, atención lineal ni RLHF/DPO más allá del ajuste instructivo heredado del modelo base.
+La innovacion tecnica principal no esta en la arquitectura, sino en la tarea: el modelo devuelve un veredicto de 4 clases y extrae 8 campos de auditoria en JSON estricto, con un esquema definido (`schema.json`, SubroClaimBench v1.0). El autor documenta pruebas de fidelidad de cuantizacion (`eval/quant_fidelity.json`) comparando la inferencia CPU en Q4_K_M y Q8_0 frente al modelo fusionado, y pruebas de procedencia (`eval/provenance.json`) con SHA-256 canonicos para demostrar ausencia de fuga entre entrenamiento y evaluacion.
 
 ## Capacidades
 
-- Generación de texto con salida estructurada en JSON estricto conforme a un esquema (`schema.json` de SubroClaimBench v1.0).
-- Clasificación de veredicto en 4 clases: cubierto sin objetivo de recuperación, cubierto con objetivo de subrogación activo, denegado por exclusión o caducidad, y pagado con error de cálculo de deducible, sublímite o coaseguro.
-- Extracción de 8 campos de auditoría a partir del paquete de expediente.
-- Detección de "fugas de dinero": reclamaciones recuperables archivadas como limpias y hojas de cálculo defectuosas aprobadas como correctas.
-- Soporte de conversación multi-turno (etiqueta `conversational` en los metadatos).
-- Compatible con endpoints de inferencia (`endpoints_compatible`) y con `llama.cpp` / Ollama.
-- Capacidad multilingüe limitada al inglés; no se declaran otros idiomas.
-- No se documentan capacidades de visión, audio, tool calling ni razonamiento multi-paso más allá de la tarea de auditoría descrita.
+- Generacion de texto y clasificacion estructurada en JSON estricto.
+- Veredicto de 4 clases sobre auditoria de reclamaciones de subrogacion: cubierta sin recuperacion, cubierta con objetivo de subrogacion vivo, denegada por exclusion o caducidad, o pagada con error de calculo (deducible, sublímite, coaseguro).
+- Extraccion de 8 campos de auditoria para expedientes de recuperacion.
+- Soporte de salida estructurada compatible con esquemas JSON (tag `structured-output`, `json-schema`).
+- Capacidad de detectar "fugas de dinero": reclamaciones recuperables archivadas como limpias y hojas de calculo defectuosas aprobadas.
+- Capacidad de denegar correctamente reclamaciones legitimamente excluidas o caducadas.
+- Multilingue: solo ingles.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades especiales: no disponible (sin vision, audio ni modo de razonamiento explicito).
 
 ## Casos de uso
 
-- Auditoría automática de expedientes FNOL en seguros comerciales de automoción: el modelo recibe el paquete completo y devuelve un veredicto JSON con los ocho campos necesarios para abrir un expediente de recuperación, lo que permite clasificar expedientes antes de la revisión humana.
-- Detección de reclamaciones recuperables mal archivadas: al identificar terceros responsables en la sección 1 del informe y contrastarlos con la póliza, el modelo señala expedientes que deberían tener objetivo de subrogación activo y que de otro modo se perderían.
-- Control de calidad de hojas de cálculo de ajustadores: el modelo compara deducibles, sublímites y coaseguros declarados en la hoja de reservas contra el calendario de póliza y marca discrepancias antes de aprobar el pago.
-- Validación de denegaciones por exclusión o caducidad: verifica que la exclusión citada aparezca literalmente en el endoso correspondiente y que la fecha de caducidad sea coherente con la fecha del siniestro.
-- Integración en pipelines de procesamiento documental: al ser un GGUF de menos de 1 GB en Q4_K_M, puede ejecutarse en CPU dentro de un servicio batch que procese lotes de expedientes con salida JSON validable contra esquema.
-- Prototipado y evaluación de reglas de negocio en aseguradoras: el modelo sirve como oráculo sintético para generar y etiquetar casos de prueba antes de entrenar un modelo mayor o de definir reglas deterministas.
-- Despliegue en entornos con restricciones de hardware: al caber en CPU y en GPUs de consumo, permite ejecutar auditoría local sin enviar datos de siniestros a servicios externos.
+- Auditoria de reclamaciones de automocion comercial: dado un paquete con FNOL, informe de incidente, calendario de poliza con endosos y exclusiones, y hoja de reserva/pago del ajustador, el modelo devuelve un veredicto de 4 clases y los 8 campos de auditoria. Es adecuado porque el modelo fue entrenado especificamente para esa tarea y produce JSON estricto.
+- Deteccion de subrogaciones perdidas: el modelo marca como "cubierta con objetivo de subrogacion vivo" las reclamaciones en las que existe un tercero identificado como culpable, evitando que se archiven como limpias y se pierda la recuperacion. El autor reporta 0.0% de subrogaciones perdidas frente al 8.0% del modelo base.
+- Validacion de hojas de calculo de pago: el modelo detecta errores en deducible, sublímite o coaseguro y rechaza la aprobacion de hojas defectuosas. El autor reporta 0.0% de aprobaciones indebidas frente al 100.0% del modelo base.
+- Control de denegaciones por exclusion o caducidad: el modelo confirma que una denegacion se apoya en una exclusion citada textualmente o en una caducidad de poliza, reduciendo denegaciones erroneas.
+- Back-office en CPU sin GPU: al ejecutarse en GGUF Q4_K_M (986 MB) con `llama.cpp` u Ollama, es viable desplegarlo en servidores de CPU para procesamiento por lotes de expedientes.
+- Integracion en pipelines de revision previa al pago: el modelo puede colocarse como paso de control antes de aprobar un pago, emitiendo un veredicto y los campos extraidos que alimentan el sistema de gestion de siniestros.
+- Generacion de expedientes de recuperacion: los 8 campos extraidos (parte, poliza, exclusion, tercero, deducible, sublímite, coaseguro, veredicto) pueden volcarse directamente a un sistema de subrogacion.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor del modelo (no verificados por Hugging Face), sobre el conjunto `heartandkarma/claims-fnol-subrogation-eval-200-sample` (SubroClaimBench v1.0, 200 filas reservadas):
+Datos declarados por el autor en el `model-index` de la model card (no verificados):
 
-| Metrica | Modelo ajustado | Modelo base |
+| Metrica | Fine-tune | Base Qwen2.5-1.5B-Instruct |
 |---|---|---|
 | Exact verdict accuracy (200 held-out) | 100.0% | 23.0% |
-| Macro-F1 (4 clases) | 1.0000 | 0.1027 |
+| Macro F1 (4 clases) | 1.0000 | 0.1027 |
 | JSON object with a verdict | 100.0% | 100.0% |
 | Eight-field extraction accuracy | 100.0% | 0.0% |
 | Strict pass (veredicto + 8 campos) | 100.0% | 0.0% |
@@ -61,43 +69,37 @@ Datos declarados por el autor del modelo (no verificados por Hugging Face), sobr
 | Payout approved on a miscalculated worksheet | 0.0% | 100.0% |
 | Denial approved on a legitimately excluded/lapsed claim | 0.0% | 100.0% |
 
-El autor aclara que la línea base se midió aceptando el alias de clave `audit_verdict` / `audit_fields` del modelo base en 196 de 200 filas, de modo que la comparación evalúa decisiones y no nombres de clave; la extracción de campos del base queda en 0.0% porque devuelve nombres de campo en lugar de valores. También advierte de que el 100.0% es un techo del generador sintético y no una estimación de precisión sobre expedientes reales.
+Conjunto de evaluacion: `heartandkarma/claims-fnol-subrogation-eval-200-sample` (SubroClaimBench v1.0 held-out 200). Entrenamiento: 201 pasos, 506 s en una NVIDIA A100-40GB, perdida final 0.0171.
+
+Nota del autor: la linea base se midio aceptando el alias de clave `audit_verdict` / `audit_fields` que usa el modelo base en 196 de 200 filas, de modo que la comparacion mide decisiones y no nombres de clave. La extraccion de campos del base queda en 0.0% porque devuelve nombres de campo, no valores.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; por tamaño de fichero, Q4_K_M ocupa 986 MB y Q8_0 ocupa 1647 MB, más el espacio de contexto KV.
-- GPU recomendadas: no se especifican en la información proporcionada; el entrenamiento se realizó en una NVIDIA A100-40GB, pero la inferencia está pensada para CPU.
-- Cabe en GPU de consumo: sí, por tamaño de pesos (menos de 2 GB en ambas cuantizaciones), aunque no se enumeran modelos concretos.
-- Opciones de despliegue: `llama.cpp` (`llama-cli`, con ejemplo `-c 4096 -n 220 --temp 0`), Ollama y endpoints compatibles.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
-- Existe un fichero `eval/quant_fidelity.json` que compara la inferencia CPU en Q4_K_M y Q8_0 frente al modelo fusionado, pero sus valores no se detallan en la información disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; el autor indica que el modelo corre en CPU con `llama.cpp` u Ollama.
+- Tamano de pesos: Q4_K_M = 986 MB; Q8_0 = 1647 MB.
+- GPU recomendadas: no disponible. El entrenamiento se realizo en una NVIDIA A100-40GB, pero no se documentan requisitos de inferencia en GPU.
+- Cabe en GPU consumer: no disponible (no se especifican modelos concretos de GPU consumer).
+- Opciones de despliegue: `llama.cpp`, Ollama (tags `llama.cpp`, `gguf`, `ollama`); endpoints compatibles (`endpoints_compatible`).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| subrogation-claims-auditor-1.5b-GGUF | 1.5B | No disponible | 100.0% exact verdict accuracy, 1.0000 Macro-F1 (declarado por el autor, sintético) | Apache-2.0 | GGUF en Hugging Face |
-| Qwen/Qwen2.5-1.5B-Instruct (base) | 1.5B | No disponible en la información | 23.0% exact verdict accuracy, 0.1027 Macro-F1, 0.0% extracción de campos | Apache-2.0 | Hugging Face |
-| Otros auditores GGUF de 1.5B de la misma familia | 1.5B | No disponible | El autor menciona una arena de 10 modelos GGUF de 1.5B evaluados fila a fila; no se detallan resultados individuales | No disponible | Hugging Face Spaces del autor |
+| subrogation-claims-auditor-1.5b-GGUF | 1.5B | no disponible | 100.0% exact verdict accuracy, Macro F1 1.0000 (sintetico) | Apache-2.0 | GGUF en Hugging Face |
+| Qwen/Qwen2.5-1.5B-Instruct (base) | 1.5B | no disponible | 23.0% exact verdict accuracy, Macro F1 0.1027 | Apache-2.0 | Hugging Face |
+| Otros auditores de la suite de 13 modelos del autor | 1.5B | no disponible | comparados en arena publica del autor | Apache-2.0 (segun la model card) | GGUF en Hugging Face |
 
-No se dispone de comparativas con modelos de mayor tamaño ni con soluciones comerciales de auditoría de siniestros en la información proporcionada.
+No se dispone de datos de modelos comparables de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El 100.0% declarado es un techo del generador sintético: todos los paquetes se generan por plantilla y cada familia de defecto aparece en una ubicación fija y auditable. No es una estimación de precisión sobre expedientes reales.
-- El benchmark no modela ruido de OCR, endosos escaneados, notas de diario ni estatutos estatales de subrogación; el rendimiento en producción puede degradarse de forma significativa.
-- Solo soporta inglés (`en`); no se declara soporte multilingüe.
-- Riesgo de alucinación en expedientes fuera de la distribución de las plantillas de entrenamiento, especialmente si el modelo debe extraer campos ausentes o mal formados.
-- La licencia Apache-2.0 permite uso comercial, pero el autor recomienda re-ejecutar la evaluación sobre paquetes propios anonimizados antes de citar cualquier cifra a un cliente.
-- El recuento de parámetros no está verificado por la plataforma; no deben inferirse tamaños de pesos ni requisitos de VRAM a partir de él.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria independiente.
-- No se documentan sesgos conocidos ni restricciones adicionales de uso comercial más allá de la licencia Apache-2.0.
-
-## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/heartandkarma/subrogation-claims-auditor-1.5b-GGUF
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Dataset de evaluación: https://huggingface.co/datasets/heartandkarma/claims-fnol-subrogation-eval-200-sample
-- Arena de benchmarks GGUF: https://huggingface.co/spaces/heartandkarma/amber-gguf-benchmark-arena
-- Servidor MCP de evaluación: https://amberprotocol.org/mcp
-- Paquete de evaluación: https://amberprotocol.org/store
+- Techo de generador sintetico: el propio autor advierte de que el 100.0% no es un problema resuelto. Todos los paquetes son generados por maquina a partir de plantillas, cada familia de defectos aparece en un unico lugar auditable (un deducible erroneo en la SECCION 3, una exclusion citada textualmente en la SECCION 2, un tercero culpable identificado en la SECCION 1) y entrenamiento y evaluacion comparten plantillas.
+- No es una estimacion de precision sobre expedientes reales: los expedientes reales contienen ruido OCR, endosos escaneados, notas de diario y normativa estatal de subrogacion que el benchmark no modela.
+- El autor recomienda re-ejecutar sobre paquetes propios anonimizados antes de citar cualquier cifra a un cliente.
+- Idiomas: solo ingles; no hay soporte multilingue.
+- Longitud de contexto: no disponible; no se documenta la ventana maxima.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: no documentado de forma especifica; al tratarse de un modelo de 1.5B y de una tarea de extraccion estructurada, conviene validar la salida contra el esquema JSON en produccion.
+- Restricciones de licencia: Apache-2.0, permite uso comercial con las obligaciones habituales de atribucion y aviso de licencia.
+- Caveats de produccion: el modelo esta especializado en una unica tarea de auditoria de subrogacion; no debe usarse como modelo generalista. Los resultados de benchmarks son declarados por el autor y no verificados de forma independiente.

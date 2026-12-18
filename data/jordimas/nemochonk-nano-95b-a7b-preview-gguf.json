@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "jordimas/NemoChonk-Nano-95B-A7B-Preview-GGUF",
+  "slug": "jordimas-nemochonk-nano-95b-a7b-preview-gguf",
+  "author": "jordimas",
+  "url": "https://huggingface.co/jordimas/NemoChonk-Nano-95B-A7B-Preview-GGUF",
+  "created_at": "2026-12-18T10:55:18.000Z",
+  "updated_at": "2026-12-18T10:56:39.000Z",
+  "license": "mistral-5-ecosystem-open-weight-license",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "base_model:mistralai/NemoChonk-Nano-95B-A7B-Preview",
+    "base_model:quantized:mistralai/NemoChonk-Nano-95B-A7B-Preview",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 98492739727,
+  "parameters_human": "98.49B",
+  "storage_bytes": 61333495104,
+  "storage_human": "61.3 GB",
+  "context_length": 1048576,
+  "base_model": "mistralai/NemoChonk-Nano-95B-A7B-Preview",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Microsoft Entra Verified ID introduces Face Check in preview",
+      "url": "https://www.microsoft.com/en-us/security/blog/2024/02/06/microsoft-entra-verified-id-introduces-face-check-in-preview/?msockid=3b6c6e523af2656f1d4476613b046497",
+      "snippet": "Feb 6, 2024 · Face Check is now in preview in Microsoft Entra Verified ID, unlocking high-assurance verifications for enterprises …"
+    }
+  ]
+}

@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 48,
+  "downloads_30d": 52,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -40,8 +40,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "OpenVoiceOS-Model-Exports/vits-shn-mms-norhsangpha-graphemes",
+  "renamed_at": "2026-12-18T06:32:59.393Z",
   "benchmarks": [],
   "sources": []
 }

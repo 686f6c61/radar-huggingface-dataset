@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "debdut/koyal-hi-120m-q8",
+  "slug": "debdut-koyal-hi-120m-q8",
+  "author": "debdut",
+  "url": "https://huggingface.co/debdut/koyal-hi-120m-q8",
+  "created_at": "2026-12-18T08:32:58.000Z",
+  "updated_at": "2026-12-18T08:33:21.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 48008638,
+  "parameters_human": "48.0M",
+  "storage_bytes": 146410725,
+  "storage_human": "146 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

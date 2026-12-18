@@ -2,98 +2,96 @@
 
 ## Resumen
 
-Rumble-2.2-ONNX es la exportación a grafos ONNX del modelo de reconocimiento automático del habla Rumble-2.2, publicada por el usuario Lucasgitguy-co. El modelo sigue el diseño Qwen3-ASR y está empaquetado para su uso con la librería sherpa-onnx, lo que permite desplegar transcripción de audio en entornos ligeros sin depender de PyTorch. El repositorio incluye un frontend convolucional, un encoder y un decoder separados, además del tokenizador, con variantes en FP32 e INT8.
+Rumble-2.2-ONNX es la exportacion a grafos ONNX del modelo de reconocimiento automatico del habla (ASR) Rumble-2.2, desarrollado por el usuario Lucasgitguy-co y derivado a su vez del modelo base Reson8/Rumble-2-Flash. El repositorio sigue el formato de despliegue de sherpa-onnx para modelos de la familia Qwen3-ASR, lo que permite ejecutar la inferencia sin PyTorch ni Transformers, unicamente con el runtime de sherpa-onnx.
 
-La relevancia de esta ficha es doble. Por un lado, ofrece una vía práctica para ejecutar un modelo ASR en producción mediante ONNX Runtime. Por otro, la propia model card es inusualmente honesta: el autor indica explícitamente que la «gate» de calidad ha fallado, y que Rumble-2.2 solo es la mejor opción medida para galés y para suajili en Common Voice. Para el resto de idiomas, el modelo original Rumble-2-Flash es igual o mejor.
+El modelo se distribuye en cuatro componentes: un frontend convolucional (conv_frontend.onnx, 42 MB), un encoder (669 MB en FP32 / 169 MB en INT8) y un decoder (1,6 GB en FP32 / 407 MB en INT8), ademas del tokenizador. El decoder emplea una cache KV fija de 512 posiciones compartida entre el prompt, los tokens de audio y la salida, por lo que el uso previsto son fragmentos de audio de hasta unos 25 segundos.
 
-El paquete ocupa 3,0 GB en total. El decoder tiene una caché KV fija de 512 posiciones compartida entre el prompt, los tokens de audio y la salida, lo que limita el audio de entrada a unos 25 segundos por utterance. La licencia es Apache 2.0.
+Su relevancia es limitada pero concreta: segun la propia model card, el modelo supera a sus predecesores en gales y en swahili sobre Common Voice, aunque el autor advierte explicitamente de que la puerta de calidad ("Gate") ha fallado y de que, para la mayoria de idiomas, Rumble-2-Flash rinde igual o mejor. Es, por tanto, un artefacto de despliegue especializado mas que un modelo generalista.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder estilo Qwen3-ASR, exportado a grafos ONNX (frontend convolucional + encoder + decoder) |
+| Arquitectura | Encoder-decoder tipo Qwen3-ASR con frontend convolucional (conv_frontend + encoder + decoder) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | Cache KV fija de 512 posiciones, compartida entre prompt, tokens de audio y salida; audio de hasta ~25 segundos por utterance |
-| Tipos de cuantizacion | FP32 (encoder.onnx 669 MB, decoder.onnx 1,6 GB) e INT8 dinamica (encoder.int8.onnx 169 MB, decoder.int8.onnx 407 MB) |
-| Idiomas soportados | No se declara una lista cerrada; la model card evalua gales, suajili, neerlandes, aleman, japones e ingles. El idioma se pasa como opcion en tiempo de inferencia |
+| Parametros activos | no disponible |
+| Longitud de contexto | 512 posiciones de cache KV (compartida entre prompt, audio y salida); audio de hasta ~25 s |
+| Tipos de cuantizacion | FP32 y INT8 (cuantizacion dinamica de pesos del script de exportacion) |
+| Idiomas soportados | no disponible en metadatos; la model card evalua gales, swahili, neerlandes, aleman, japones e ingles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (conv_frontend.onnx, encoder.onnx, decoder.onnx y variantes int8), mas carpeta tokenizer/ |
+| Formato de pesos | ONNX (conv_frontend.onnx, encoder.onnx/encoder.int8.onnx, decoder.onnx/decoder.int8.onnx) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen3-ASR, un modelo de reconocimiento del habla con un frontend convolucional que procesa la forma de onda, un encoder que genera representaciones acusticas y un decoder autorregresivo que produce texto condicionado por un prompt de idioma. La exportacion a ONNX se realizo desde los safetensors fusionados en BF16 con el script `scripts/qwen3-asr/export_onnx.py` del repositorio sherpa-onnx (commit a6c85a24), usando los parametros `--max-total-len 512 --verify`. El paso de verificacion comparo la salida con PyTorch y obtuvo una diferencia maxima de logits en el decoder de 0,0004, lo que indica una fidelidad numerica muy alta de la exportacion.
+La arquitectura corresponde al diseno Qwen3-ASR: un frontend convolucional que extrae caracteristicas del audio, un encoder que las procesa y un decoder autorregresivo con cache KV fija de 512 posiciones. El modelo se exporto desde los safetensors BF16 fusionados de Rumble-2.2 mediante el script `scripts/qwen3-asr/export_onnx.py` de sherpa-onnx (commit a6c85a24, licencia Apache 2.0), con los parametros `--max-total-len 512 --verify`. El paso de verificacion comparo la salida con PyTorch y obtuvo una diferencia maxima en los logits del decoder de 0,0004.
 
-La cuantizacion INT8 corresponde a la cuantizacion dinamica de pesos que aplica el propio script de exportacion. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. El modelo base es Rumble-2.2, a su vez derivado de Reson8/Rumble-2-Flash, y la model card remite a la tarjeta principal para los resultados completos.
+La cuantizacion INT8 se genero con la cuantizacion dinamica de pesos incluida en el propio script de exportacion. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo original.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en multiples idiomas, con el idioma indicado explicitamente mediante la opcion `language` del stream.
-- Procesamiento de audio mono a 16 kHz, cargado tipicamente con librosa.
-- Ejecucion en dos precisiones: FP32 para maxima fidelidad e INT8 para reducir huella de memoria y disco.
-- Integracion con sherpa-onnx (probado con la version 2.0.3) mediante `OfflineRecognizer.from_qwen3_asr`.
-- Ejecucion alternativa de los mismos grafos con onnxruntime a traves de `ov_transcribe.py --engine onnx` del repositorio OpenVINO.
-- Decodificacion greedy con un limite configurable de tokens nuevos (`max_new_tokens`, 400 en el ejemplo).
-- No se documentan capacidades de tool calling, agentes, vision ni audio mas alla de la transcripcion.
+- Reconocimiento automatico del habla (transcripcion de audio a texto) en modo offline.
+- Seleccion explicita de idioma mediante la opcion `language` del stream (por ejemplo, "Welsh").
+- Ejecucion con sherpa-onnx 2.0.3 o superior, sin dependencia de PyTorch en tiempo de inferencia.
+- Variantes FP32 e INT8 para equilibrar precision y huella de memoria.
+- Procesamiento de audio de hasta aproximadamente 25 segundos por utterance.
+- No se documentan capacidades de traduccion, diarizacion, marcas de tiempo ni tool calling.
 
 ## Casos de uso
 
-- Transcripcion de notas de voz cortas: el limite de unos 25 segundos por utterance encaja con mensajes de mensajeria o dictado rapido; se usaria el decoder INT8 para reducir memoria en servidores modestos.
-- Subtitulado de clips breves en gales: es el escenario donde el autor reporta la mejor ventaja relativa frente a alternativas, con una tasa de error del 37,90 % en FLEURS con Transformers y 41,33 % con ONNX INT8.
-- Procesamiento por lotes en CPU sin GPU: al ser grafos ONNX con variante INT8, se puede desplegar con onnxruntime en maquinas sin acelerador, troceando el audio en segmentos de menos de 25 segundos.
-- Pipeline de investigacion en reconocimiento del habla para suajili en Common Voice: la model card indica que Rumble-2.2 es la mejor opcion medida en ese corpus concreto.
-- Evaluacion comparativa de frontends ASR: el repositorio permite reproducir la comparacion entre sherpa-onnx y el procesador de Transformers, util para estudiar como el frontend de audio afecta a la tasa de error.
-- Integracion en aplicaciones de escritorio o embebidas: el tamaño del encoder INT8 (169 MB) y del decoder INT8 (407 MB) permite empaquetar el modelo en distribuciones ligeras con sherpa-onnx.
-- Prototipado rapido de transcripcion multilingue en Python: el ejemplo de la model card se ejecuta con pocas lineas y sirve para validar un caso de uso antes de invertir en infraestructura mayor.
+- Transcripcion de audio en gales: es el caso donde el modelo obtiene su mejor resultado relativo frente a alternativas (37,90 % de WER con Transformers frente a 26,86 % en swahili), por lo que resulta adecuado para proyectos de ASR en lengua galesa con audio de utterance corta.
+- Transcripcion de swahili en corpus tipo Common Voice: el autor lo senala como la mejor opcion medida para swahili en ese corpus, util para pipelines de transcripcion de voz comunitaria.
+- Despliegue en entornos sin GPU: la variante INT8 (169 MB encoder + 407 MB decoder) permite ejecutar ASR en CPU con sherpa-onnx, adecuado para dispositivos embebidos o servidores sin acelerador.
+- Integracion en aplicaciones de escritorio o moviles: al ser grafos ONNX y no requerir PyTorch, se puede incrustar en aplicaciones nativas con un runtime ligero.
+- Procesamiento por lotes de clips cortos: con audio de hasta 25 segundos y cache KV de 512 posiciones, encaja en tareas de transcripcion de notas de voz o mensajes cortos.
+- Evaluacion comparativa de runtimes: el repositorio incluye mediciones frente a Transformers, OpenVINO FP16 y sherpa-onnx, util para decidir el backend de inferencia en funcion de la precision requerida.
 
 ## Benchmarks y rendimiento
 
-Tasa de error en porcentaje sobre las mismas 20 muestras de test de FLEURS por idioma (semilla 2101), decodificacion greedy y idioma indicado. El autor advierte que 20 clips es una muestra pequena y que diferencias de uno o dos puntos son mayoritariamente ruido.
+Tasa de error (%) sobre las mismas 20 clips de test de FLEURS por idioma (semilla 2101), decodificacion greedy y idioma proporcionado. La muestra es pequena (20 clips), por lo que diferencias de uno o dos puntos son mayoritariamente ruido.
 
-| Runtime y ficheros | Gales | Suajili | Neerlandes | Aleman | Japones (CER) | Ingles |
+| Runtime y ficheros | Gales | Swahili | Neerlandes | Aleman | Japones (CER) | Ingles |
 |---|---:|---:|---:|---:|---:|---:|
 | Transformers (safetensors, MPS fp16) | 37,90 | 26,86 | 4,63 | 4,10 | 6,23 | 3,55 |
 | ONNX FP32 (sherpa-onnx) | 43,75 | 27,82 | 5,63 | 4,10 | 5,90 | 3,55 |
 | ONNX INT8 (sherpa-onnx) | 41,33 | 28,06 | 5,63 | 4,30 | 7,12 | 3,55 |
 | OpenVINO FP16 (ov_transcribe.py) | 38,91 | 26,86 | 4,63 | 4,10 | 6,67 | 3,55 |
 
-El autor senala que sherpa-onnx queda entre 3 y 6 puntos por detras de Transformers en gales, y atribuye la diferencia al frontend de audio y a la construccion del prompt de sherpa-onnx, no a los pesos exportados, ya que la ruta OpenVINO con los mismos grafos iguala a Transformers. La ruta `ov_transcribe.py --engine onnx` no fue puntuada en esta tabla.
+Segun la model card, sherpa-onnx queda entre 3 y 6 puntos por detras de Transformers en gales, mientras que OpenVINO FP16, que ejecuta los mismos grafos convertidos con el procesador de Transformers, iguala a Transformers. La conclusion del autor es que la brecha en gales proviene del frontend de audio y del prompt de sherpa-onnx, no de los pesos exportados.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; en INT8 el conjunto encoder mas decoder suma unos 576 MB de pesos, y en FP32 unos 2,27 GB, a lo que hay que anadir activaciones y cache KV.
-- GPU recomendadas: no se especifican; el ejemplo de la model card usa CPU con `num_threads=4`. La referencia a MPS fp16 en la tabla corresponde a la ejecucion con Transformers, no a los grafos ONNX.
-- Cabe en GPU de consumo: previsiblemente si, dado el tamano de los pesos INT8, aunque no hay confirmacion en la informacion disponible.
-- Opciones de despliegue: sherpa-onnx 2.0.3 (probado), onnxruntime mediante `ov_transcribe.py --engine onnx`, y OpenVINO FP16 a traves del repositorio OpenVINO del mismo autor.
-- Latencia y throughput: no disponibles.
+- VRAM/RAM estimada para inferencia: aproximadamente 2,3 GB en FP32 (42 MB + 669 MB + 1,6 GB) y unos 620 MB en INT8 (42 MB + 169 MB + 407 MB), sin contar el tokenizador ni el audio de entrada.
+- GPU recomendadas: no se especifican; el modelo esta pensado para sherpa-onnx, que funciona en CPU y tambien con aceleracion ONNX Runtime (CUDA, CoreML, etc. segun build).
+- Cabe en GPU de consumo: si, la variante INT8 cabe en cualquier GPU consumer con 1 GB o mas de VRAM; la FP32 requiere alrededor de 3 GB.
+- Opciones de despliegue: sherpa-onnx (probado con 2.0.3), ONNX Runtime, y OpenVINO FP16 mediante el repositorio Rumble-2.2-OpenVINO.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / audio | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Rumble-2.2-ONNX | no disponible | Cache KV 512, ~25 s por utterance | Ver tabla de benchmarks (gales 41,33 % INT8; ingles 3,55 %) | Apache 2.0 | ONNX en Hugging Face |
-| Rumble-2.2 (safetensors) | no disponible | no disponible | Mejor en gales y suajili en Common Voice segun el autor | Apache 2.0 | Hugging Face |
-| Rumble-2.1 | no disponible | no disponible | Recomendado por el autor para suajili en FLEURS | no disponible | Hugging Face |
-| Rumble-2-Flash | no disponible | no disponible | Igual o mejor que 2.2 en el resto de idiomas segun el autor | Apache 2.0 (segun la model card) | Hugging Face |
+| Rumble-2.2-ONNX | no disponible | 512 posiciones KV (~25 s audio) | Gales 37,90-43,75 % WER; ingles 3,55 % WER | Apache 2.0 | ONNX en Hugging Face |
+| Rumble-2.2 (original) | no disponible | no disponible | Igual o mejor que ONNX en gales (37,90 % WER) | Apache 2.0 | Safetensors en Hugging Face |
+| Rumble-2.1 | no disponible | no disponible | Mejor en swahili sobre FLEURS segun el autor | no disponible | Hugging Face |
+| Rumble-2-Flash | no disponible | no disponible | Igual o mejor en la mayoria de idiomas segun el autor | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de parametros ni de contexto de las alternativas en la informacion proporcionada.
+La comparativa se limita a la propia familia Rumble, ya que la informacion disponible no incluye datos de modelos ASR de otros desarrolladores.
 
 ## Limitaciones y advertencias
 
-- La model card declara explicitamente que la gate de calidad ha fallado: el modelo solo es la mejor opcion medida para gales y para suajili en Common Voice; para suajili en FLEURS se recomienda Rumble-2.1 y para el resto de idiomas Rumble-2-Flash es igual o mejor.
-- El decoder tiene una cache KV fija de 512 posiciones compartida entre prompt, audio y salida, lo que limita el audio a unos 25 segundos; audios mas largos requieren troceado manual.
-- La evaluacion se basa en 20 clips por idioma, una muestra muy pequena; las diferencias de uno o dos puntos porcentuales no son significativas.
-- La ruta sherpa-onnx pierde entre 3 y 6 puntos en gales frente a Transformers por el frontend de audio y el prompt; para maxima fidelidad en Python conviene usar `ov_transcribe.py --engine onnx`.
-- El repositorio no registra descargas ni likes y el autor es un usuario individual, no un laboratorio consolidado; conviene tratar la calidad y el mantenimiento como inciertos.
-- No se documentan sesgos, tasas de alucinacion ni cobertura completa de idiomas; la lista de idiomas soportados no esta disponible.
-- La licencia Apache 2.0 permite uso comercial, pero debe verificarse que el modelo base y los datos de entrenamiento originales mantengan esa compatibilidad.
-- El rendimiento en ingles, neerlandes y aleman es razonable (3,55 % a 5,63 % de WER), pero el gales queda en torno al 40 %, lo que limita su uso en produccion para ese idioma sin revision humana.
+- La model card declara explicitamente "Gate: FAILED": el modelo no supera la puerta de calidad del autor y solo se recomienda para gales y para swahili sobre Common Voice.
+- Para el resto de idiomas, el autor indica que Rumble-2-Flash es igual o mejor.
+- La ventana de audio es corta (unos 25 segundos) debido a la cache KV fija de 512 posiciones; no es adecuado para audios largos sin segmentacion previa.
+- En gales, sherpa-onnx pierde entre 3 y 6 puntos de WER frente a Transformers por diferencias en el frontend de audio y el prompt; para maxima precision conviene usar OpenVINO FP16 o Transformers.
+- Los benchmarks se basan en 20 clips por idioma, una muestra demasiado pequena para diferencias finas.
+- La cuantizacion INT8 degrada ligeramente el rendimiento (por ejemplo, japones pasa de 5,90 a 7,12 % CER).
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion en ASR ni cobertura de idiomas fuera de los evaluados.
+- La licencia Apache 2.0 permite uso comercial, pero el estado de "Gate: FAILED" desaconseja su uso en produccion sin evaluacion propia.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Lucasgitguy-co/Rumble-2.2-ONNX
+- Repositorio Hugging Face: https://huggingface.co/Lucasgitguy-co/Rumble-2.2-ONNX
 - Modelo base Rumble-2.2: https://huggingface.co/Lucasgitguy-co/Rumble-2.2
-- Repositorio OpenVINO del mismo autor: https://huggingface.co/Lucasgitguy-co/Rumble-2.2-OpenVINO
-- Modelo original Reson8/Rumble-2-Flash: https://huggingface.co/Reson8/Rumble-2-Flash
-- Repositorio sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
+- Repositorio OpenVINO: https://huggingface.co/Lucasgitguy-co/Rumble-2.2-OpenVINO
+- Modelo base original: https://huggingface.co/Reson8/Rumble-2-Flash
+- sherpa-onnx (GitHub): https://github.com/k2-fsa/sherpa-onnx

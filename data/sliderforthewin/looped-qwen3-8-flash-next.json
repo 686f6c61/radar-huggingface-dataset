@@ -52,31 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "sliderforthewin/Looped-Qwen3.8-Flash-Next · Hugging Face",
-      "url": "https://huggingface.co/sliderforthewin/Looped-Qwen3.8-Flash-Next",
-      "snippet": "Looped Qwen3.8-Flash-Next (Unified Merged Adapter + Pre-Folded MLX Sidecars) A smarter Qwen3.8-Flash-Next at the exact …Read more"
-    },
-    {
-      "title": "sliderforthewin/Looped-Qwen3.8-27B at main - Hugging Face",
-      "url": "https://huggingface.co/sliderforthewin/Looped-Qwen3.8-27B/tree/main",
-      "snippet": "Follow these links to get started. Libraries MLX # Download the model from the Hub pip install huggingface_hub [hf_xet] hf download …Read more"
-    },
-    {
-      "title": "[Engine] Looped Qwen 3.8 Flash Next: Less Thinking, Better Quality",
-      "url": "https://github.com/Niko1221/Strata/issues/7693",
-      "snippet": "15 hours ago · A new looping add-on is made by this guy for the Qwen 3.8 Flash Next (125B parameter) model, which allows it to …Read more"
-    },
-    {
-      "title": "GitHub - jasontitus/loopedqwen: Looped Qwen3.8 MLX experiment ...",
-      "url": "https://github.com/jasontitus/loopedqwen",
-      "snippet": "5 days ago · Looped Qwen3.8 MLX experiment, benchmark evidence, and reproduction handoff - jasontitus/loopedqwen"
-    },
-    {
-      "title": "Looping Has Come to Qwen 3.8 Next — and It Looks Good!",
-      "url": "https://blog.tiltastech.com/projects/looped-qwen38-flash-next-recurrent-depth/",
-      "snippet": "1 day ago · Home Projects Looping Has Come to Qwen 3.8 Next — and It Looks Good! Looping has come to Qwen3.8-Flash-Next: …Read more"
-    }
-  ]
+  "sources": []
 }

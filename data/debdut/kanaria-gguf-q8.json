@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "debdut/kanaria-gguf-q8",
+  "slug": "debdut-kanaria-gguf-q8",
+  "author": "debdut",
+  "url": "https://huggingface.co/debdut/kanaria-gguf-q8",
+  "created_at": "2026-12-18T09:32:59.000Z",
+  "updated_at": "2026-12-18T09:33:21.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "transcribe-cpp",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 263272577,
+  "parameters_human": "263.3M",
+  "storage_bytes": 287264704,
+  "storage_human": "287 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

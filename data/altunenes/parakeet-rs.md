@@ -2,50 +2,53 @@
 
 ## Resumen
 
-Parakeet-rs es un repositorio de exportaciones a formato ONNX de los modelos Parakeet de NVIDIA para reconocimiento automatico del habla (ASR). El autor, altunenes, no entrena ni modifica los pesos: unicamente convierte los modelos originales de NVIDIA a ONNX para facilitar su despliegue en entornos de inferencia que no dependen de PyTorch, como ONNX Runtime o aplicaciones Rust nativas a traves del repositorio parakeet-rs. El repositorio tiene un tamano de 46,9 GB, lo que refleja que contiene multiples variantes y precisiones de los modelos exportados.
+`altunenes/parakeet-rs` es un repositorio de Hugging Face que agrupa exportaciones a formato ONNX de varios modelos de reconocimiento automático del habla (ASR) y transcripcion, realizadas por el usuario altunenes. No es un modelo entrenado desde cero, sino un paquete de conversion de pesos originales de terceros (NVIDIA, Moondream y Cohere) a ONNX para su uso desde el proyecto `parakeet-rs`, una implementacion en Rust de pipelines de ASR basados en Parakeet.
 
-La familia Parakeet de NVIDIA esta disenada para transcripcion de voz de alta precision con arquitecturas basadas en Conformer y FastConformer, con variantes que cubren distintos idiomas y tamanos. Al estar empaquetados como ONNX, estos modelos pueden ejecutarse en CPU y GPU con un grafo estatico optimizado, lo que reduce la dependencia de CUDA y de frameworks pesados en produccion.
+El repositorio tiene un tamano de 61,2 GB, lo que refleja que contiene multiples variantes de modelos y cuantizaciones en un unico espacio. La model card es minima: no documenta arquitectura, parametros ni contexto, y remite explicitamente a los repositorios originales para licencias y detalles tecnicos. Los modelos incluidos cubren, segun la propia model card, Parakeet de NVIDIA, Parakeet Ultra de Moondream (CC-BY-4.0) y Cohere Transcribe 2 (Apache 2.0).
 
-La relevancia actual del repositorio reside en la demanda de pipelines ASR portables y de baja latencia que puedan integrarse en aplicaciones de escritorio, servidores sin GPU o sistemas embebidos. No obstante, la informacion publica del repositorio es escasa: no se especifican licencia propia, idiomas soportados ni resultados de benchmarks en la model card, por lo que muchos datos tecnicos deben consultarse en las fuentes originales de NVIDIA.
+Su relevancia actual es practica: facilita ejecutar modelos ASR de alta calidad en entornos sin PyTorch, mediante ONNX Runtime y bindings en Rust, lo que reduce dependencias y permite despliegues ligeros en produccion. Al no ser un modelo propio, la evaluacion tecnica debe hacerse sobre los modelos originales referenciados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conformer / FastConformer (modelos Parakeet de NVIDIA exportados a ONNX) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (depende de la variante Parakeet; tipicamente audio de hasta 20-30 s por segmento en FastConformer, dato no confirmado en la model card) |
-| Tipos de cuantizacion | no disponible (el repo contiene exportaciones ONNX; las precisiones concretas no se detallan en la model card) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible (el autor remite a las licencias originales de NVIDIA) |
+| Arquitectura | No disponible (exportaciones ONNX de modelos ASR de terceros; probablemente encoder-decoder tipo Conformer/FastConformer en los modelos Parakeet, no confirmado en la informacion) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el repo contiene multiples variantes ONNX; no se detallan niveles de cuantizacion) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible en el repo; segun la model card, cada modelo mantiene la licencia de su release original: NVIDIA (terminos propios), Moondream Parakeet Ultra (CC-BY-4.0), Cohere Transcribe 2 (Apache 2.0) |
 | Formato de pesos | ONNX |
+| Tamano del repositorio | 61,2 GB |
+| Pipeline declarado | No disponible |
+| Descargas / likes | 0 descargas / 21 likes |
 
 ## Arquitectura y entrenamiento
 
-Los modelos Parakeet de NVIDIA emplean arquitecturas Conformer y FastConformer, variantes de transformer que combinan capas de atencion con convoluciones para capturar dependencias locales y globales en secuencias de audio. FastConformer reduce el coste computacional mediante downsampling de las representaciones acusticas, lo que permite procesar audio de forma mas eficiente que un Conformer estandar. Estas arquitecturas se entrenan tipicamente con datos de voz multilingues y tecnicas de aumento de datos, aunque la model card del repositorio no proporciona detalles sobre el numero de tokens, la composicion del dataset ni el uso de RLHF o DPO.
+No se dispone de informacion sobre arquitectura ni entrenamiento en la model card. El autor indica unicamente que se trata de exportaciones a ONNX de modelos existentes: modelos de NVIDIA, Parakeet Ultra de Moondream y Cohere Transcribe 2. No hay datos sobre numero de tokens de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF/DPO) ni innovaciones tecnicas.
 
-La contribucion de este repositorio no es el entrenamiento, sino la exportacion a ONNX. El proceso de conversion preserva los pesos originales y genera grafos estaticos optimizados para ejecucion con ONNX Runtime. El autor indica explicitamente que no modifica los modelos, solo los exporta, y remite a las fuentes de NVIDIA para cualquier detalle sobre entrenamiento, licencia o evaluacion. El repositorio incluye un enlace a un proyecto Rust (parakeet-rs) que actua como cliente de inferencia para estos modelos.
+Dado que el proyecto asociado es `parakeet-rs`, es razonable inferir que el foco son modelos de la familia Parakeet de NVIDIA, orientados a ASR, pero esta inferencia no esta confirmada por la informacion proporcionada. Cualquier detalle arquitectonico debe consultarse en los repositorios originales de cada modelo.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (ASR) a partir de audio.
-- Transcripcion de voz a texto en las variantes Parakeet exportadas.
-- Ejecucion mediante ONNX Runtime, lo que permite despliegue en CPU y GPU sin PyTorch.
-- Integracion en aplicaciones Rust a traves del cliente parakeet-rs.
-- Soporte de audio en streaming o por segmentos segun la variante del modelo (no confirmado en la model card).
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Tool calling, agentes, vision o audio mas alla de ASR: no disponibles.
+- Reconocimiento automatico del habla (transcripcion de audio a texto), segun la naturaleza de los modelos referenciados (Parakeet, Cohere Transcribe).
+- Ejecucion mediante ONNX Runtime, lo que permite inferencia sin PyTorch.
+- Integracion con el proyecto `parakeet-rs` en Rust.
+- Soporte multilingue: no disponible en la informacion proporcionada.
+- Tool calling / function calling: no disponible.
+- Capacidades de agente o razonamiento multi-paso: no disponible.
+- Vision, audio distinto de ASR o modo thinking: no disponible.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y notas de voz: el modelo puede convertir audio grabado en texto para actas automaticas, aprovechando el grafo ONNX para ejecucion en servidores sin GPU dedicada.
-- Subtitulado automatico de video: integrado en un pipeline de procesamiento multimedia, el modelo genera transcripciones que se sincronizan con la pista de audio para producir subtitulos.
-- Asistentes de voz en aplicaciones de escritorio: el cliente Rust parakeet-rs permite incrustar ASR en aplicaciones nativas con baja latencia y sin dependencias de Python.
-- Analisis de llamadas de atencion al cliente: transcripcion masiva de grabaciones para extraer metricas, palabras clave y sentimiento en un pipeline posterior.
-- Sistemas de dictado y accesibilidad: conversion de voz a texto en tiempo real para usuarios con movilidad reducida, desplegable en equipos de sobremesa con ONNX Runtime.
-- Procesamiento en el borde (edge): ejecucion en dispositivos con recursos limitados al no requerir CUDA ni PyTorch, siempre que la variante ONNX elegida se ajuste a la memoria disponible.
-- Investigacion en ASR: uso de las exportaciones ONNX como referencia para comparar implementaciones o para integrar en frameworks de evaluacion propios.
+- Transcripcion de reuniones y llamadas: el modelo puede convertir audio grabado en texto mediante ONNX Runtime, integrándose en pipelines de backend en Rust o en servicios ligeros sin dependencias de PyTorch.
+- Subtitulado automatico de video: uso en herramientas de postproduccion que necesitan generar subtitulos a partir de pistas de audio, aprovechando el formato ONNX para despliegue en servidores sin GPU dedicada.
+- Dictado por voz en aplicaciones de escritorio: al ser ONNX y contar con bindings en Rust, es adecuado para aplicaciones nativas que requieren inferencia local con baja huella de dependencias.
+- Analisis de llamadas de atencion al cliente: transcripcion por lotes de grabaciones para su posterior analisis de calidad o extraccion de informacion, usando el modelo como primer eslabon del pipeline.
+- Indexacion y busqueda de contenido audiovisual: conversion de archivos de audio a texto para alimentar motores de busqueda o sistemas RAG sobre transcripciones.
+- Prototipado de asistentes de voz: integracion del modelo en un pipeline ASR + LLM para asistentes conversacionales, aprovechando la portabilidad de ONNX en distintos entornos de despliegue.
+- Evaluacion comparativa de modelos ASR: el repositorio agrupa varias familias (NVIDIA, Moondream, Cohere), lo que facilita comparar su rendimiento en un mismo runtime ONNX.
 
 ## Benchmarks y rendimiento
 
@@ -53,36 +56,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. Depende de la variante Parakeet y de la precision ONNX (fp32, fp16 o int8), que no se detallan en la model card.
-- GPU recomendadas: no disponibles. Al ser modelos ASR de tamano moderado, es plausible que variantes cuantizadas quepan en GPUs consumer, pero no hay datos confirmados.
-- Compatibilidad con GPU consumer: no confirmada en la informacion proporcionada.
-- Opciones de despliegue: ONNX Runtime (principal), cliente Rust parakeet-rs; otras opciones no confirmadas.
+- VRAM estimada: no disponible. El repositorio ocupa 61,2 GB en total, pero incluye multiples modelos y variantes; el requisito por variante concreta no esta documentado.
+- GPU recomendadas: no disponible. Al usar ONNX Runtime, es compatible con CPUs y con GPUs NVIDIA (CUDA/TensorRT) y otras aceleraciones soportadas por ONNX Runtime, pero no hay recomendaciones especificas en la informacion.
+- Compatibilidad con GPU de consumo: no confirmada; depende del modelo concreto seleccionado del repositorio.
+- Opciones de despliegue: ONNX Runtime (via `parakeet-rs` en Rust); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos ASR.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Parakeet-rs (este repo) | no disponible | no disponible | no disponible (remite a NVIDIA) | ONNX | Hugging Face |
-| OpenAI Whisper | variable (tiny a large) | 30 s por segmento | MIT | PyTorch, GGUF, ONNX | Hugging Face, OpenAI |
-| NVIDIA NeMo Parakeet (original) | no disponible | no disponible | licencia NVIDIA | NeMo / PyTorch | NGC, Hugging Face |
-| Wav2Vec 2.0 (Meta) | variable | no disponible | MIT / CC-BY-NC segun variante | PyTorch | Hugging Face |
+| altunenes/parakeet-rs (exportaciones ONNX) | No disponible | No disponible | No disponible | Segun modelo original (CC-BY-4.0, Apache 2.0, NVIDIA) | Hugging Face, ONNX |
+| NVIDIA Parakeet (original) | No disponible en la informacion | No disponible | No disponible | Terminos NVIDIA | Repositorio original NVIDIA |
+| Moondream Parakeet Ultra (original) | No disponible en la informacion | No disponible | No disponible | CC-BY-4.0 | Repositorio original Moondream |
+| Cohere Transcribe 2 (original) | No disponible en la informacion | No disponible | No disponible | Apache 2.0 | Repositorio original Cohere |
 
-La comparativa se limita a caracteristicas generales porque la model card no aporta parametros, contexto ni resultados de evaluacion del modelo exportado. Whisper y Wav2Vec 2.0 se incluyen como alternativas ASR de referencia, pero la comparacion cuantitativa no es posible con los datos disponibles.
+La comparativa detallada no es posible con la informacion disponible; el repositorio es una conversion de formato, no un modelo con metricas propias.
 
 ## Limitaciones y advertencias
 
-- La model card no especifica licencia propia; el autor remite a las licencias de NVIDIA, que pueden restringir el uso comercial segun la variante.
-- No se detallan los idiomas soportados, por lo que no se puede garantizar cobertura multilingue.
-- No hay informacion sobre sesgos, tasas de alucinacion o errores en dominios acusticos concretos (ruido, acentos, jerga).
-- Al ser una exportacion ONNX, el rendimiento puede diferir del modelo original en NeMo/PyTorch; no hay benchmarks que lo confirmen.
-- El repositorio ocupa 46,9 GB, lo que implica un coste de almacenamiento y descarga considerable si se clonan todas las variantes.
-- El pipeline no esta declarado en Hugging Face, lo que puede complicar la integracion automatica con herramientas del ecosistema.
-- No se especifican requisitos de hardware ni latencias, lo que dificulta la planificacion de capacidad en produccion.
-- La fecha de actualizacion (2026-11-15) es posterior a la de creacion, pero no se documentan cambios en la model card.
+- La model card no documenta arquitectura, parametros, idiomas ni contexto; toda evaluacion tecnica requiere consultar los repositorios originales.
+- El repositorio mezcla varios modelos con licencias distintas (NVIDIA, CC-BY-4.0, Apache 2.0); es responsabilidad del usuario verificar la licencia del modelo concreto que descargue antes de usarlo comercialmente.
+- Al ser exportaciones ONNX, pueden existir diferencias de precision o comportamiento frente a los pesos originales en PyTorch; no se documenta si se han validado numericamente.
+- Riesgo de alucinacion y sesgos: no disponible en la informacion; en ASR, los errores tipicos son transcripciones erroneas en audio ruidoso o con acentos, pero no hay datos especificos.
+- El tamano del repositorio (61,2 GB) implica costes de almacenamiento y descarga elevados si se clona completo; conviene descargar solo los archivos de la variante necesaria.
+- Descargas registradas: 0, lo que sugiere un uso muy limitado y poca validacion comunitaria.
+- No se especifica compatibilidad con versiones concretas de ONNX Runtime ni requisitos de hardware.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/altunenes/parakeet-rs
-- Cliente Rust parakeet-rs: https://github.com/altunenes/parakeet-rs
-- Modelos originales de NVIDIA Parakeet (referencia para licencia y detalles): no disponible en la informacion proporcionada.
+- Repositorio en Hugging Face: https://huggingface.co/altunenes/parakeet-rs
+- Proyecto parakeet-rs (Rust): https://github.com/altunenes/parakeet-rs
+- Repositorios originales referenciados en la model card (NVIDIA Parakeet, Moondream Parakeet Ultra, Cohere Transcribe 2): enlaces no disponibles en la informacion proporcionada.

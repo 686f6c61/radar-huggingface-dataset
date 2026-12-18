@@ -2,87 +2,97 @@
 
 ## Resumen
 
-ZAYA1.5-8B-Diffusion-i1-GGUF es una recopilación de cuantizaciones GGUF del modelo Zyphra/ZAYA1.5-8B-Diffusion, publicada por el usuario ggufvault. El modelo base lo desarrolla Zyphra y emplea la arquitectura ZayaForCausalLM, con 9,51 mil millones de parámetros según la model card y 8.840.069.624 parámetros de pesos completos según los metadatos del Hub. Está orientado a generación de texto en inglés y a despliegue local mediante llama.cpp, Ollama, LM Studio o Jan.
+ZAYA1.5-8B-Diffusion-i1-GGUF es la version cuantizada en formato GGUF del modelo Zyphra/ZAYA1.5-8B-Diffusion, publicada por el usuario ggufvault. No es un modelo nuevo: es una conversion a GGUF con cuantizacion ponderada por matriz de importancia (imatrix) pensada para ejecucion local en llama.cpp, Ollama, LM Studio, Jan y Open WebUI. El modelo base pertenece a la familia ZAYA1.5 de Zyphra, con arquitectura ZayaForCausalLM y una etiqueta de "diffusion" y "speculative-decoding" en sus metadatos.
 
-La relevancia de esta ficha reside en que ofrece versiones cuantizadas IQ4_NL e IQ4_XS con calibración por matriz de importancia (imatrix), lo que permite ejecutar un modelo de unos 9,5B parámetros en equipos con 6,2-6,6 GB de VRAM. El modelo base incorpora etiquetas y rasgos asociados a decodificación especulativa, mixture-of-experts, tool calling y modo conversacional, aunque la model card de la cuantización no detalla el entrenamiento ni los datos del modelo original.
+El repositorio ofrece tres variantes de cuantizacion (IQ4_NL, IQ4_XS e IQ2_M) con plantilla de chat ChatML de estilo Qwen, lista para tool calling y modo de razonamiento híbrido. La ventana de contexto declarada es de 131.072 tokens, lo que lo hace util para conversaciones largas y tareas de agente. La licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
 
-La licencia es Apache 2.0, lo que facilita el uso comercial y la redistribución. La ventana de contexto declarada es de 131.072 tokens, aunque los ejemplos de ejecución de la model card utilizan 16.384 y 32.768 tokens como configuración práctica.
+Su relevancia actual es practica: permite desplegar un modelo de ~8-9 mil millones de parametros en hardware de consumo con cuantizaciones de 2 a 4 bits, manteniendo contexto de 128K y soporte de function calling. El repo acumula 2.623 descargas en el momento de la consulta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | ZayaForCausalLM (transformer causal; etiquetas de mixture-of-experts y speculative-decoding en el modelo base) |
-| Parámetros totales | 9,51B según la model card; 8.840.069.624 según metadatos del Hub |
-| Parámetros activos | no disponible |
-| Longitud de contexto | 131.072 tokens (128K) |
-| Tipos de cuantización | IQ4_NL (~4,50 bpw) e IQ4_XS (~4,25 bpw), ambas con imatrix |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | ZayaForCausalLM (transformer causal; etiquetas de "diffusion" y "mixture-of-experts" en metadatos, sin detalle arquitectonico en la model card) |
+| Parametros totales | 8.840.069.624 (~8,84B segun metadatos del Hub; la model card indica 9,51B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 131.072 tokens |
+| Tipos de cuantizacion | IQ4_NL, IQ4_XS, IQ2_M (imatrix); Q8_0, Q6_K, Q5_K_M y Q4_K_M disponibles en el repo hermano ggufvault/ZAYA1.5-8B-Diffusion-GGUF |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizado para llama.cpp); modelo base en safetensors vía transformers |
+| Formato de pesos | GGUF (llama.cpp), con imatrix.dat incluido en el repo |
+
+Otros datos relevantes: plantilla de chat ChatML (Qwen / thinking-ready), tokens de parada `<|im_end|>` y `<|im_start|>`, calibracion con corpus bartowski_v6 (40 chunks, ~20.480 tokens), tamano del repo 14,0 GB, pipeline text-generation.
 
 ## Arquitectura y entrenamiento
 
-El modelo base utiliza la arquitectura ZayaForCausalLM, un transformer causal de unos 9,5B parámetros. Las etiquetas del repositorio mencionan mixture-of-experts y decodificación especulativa, pero la model card de la cuantización no aporta detalles sobre el número de expertos, los parámetros activos ni el mecanismo exacto de decodificación especulativa. Tampoco se documenta el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
+La model card no describe en detalle la arquitectura interna del modelo base. Los metadatos indican la clase ZayaForCausalLM y etiquetan el modelo con "diffusion", "speculative-decoding" y "mixture-of-experts", lo que sugiere un diseno hibrido o con componentes de decodificacion especulativa, pero no se proporciona informacion verificable sobre el numero de capas, dimensiones, atencion o mecanismo exacto. Tampoco se documenta el numero de tokens de entrenamiento, la composicion del dataset original ni si hubo fases de RLHF o DPO.
 
-La cuantización se ha realizado con llama.cpp usando cuantización ponderada por matriz de importancia (imatrix), con un fichero de calibración `imatrix.dat` incluido en el repositorio y un corpus de calibración identificado como `bartowski_v6` de 40 fragmentos. La model card menciona además una protección de tensores denominada `sota_protect`. No se especifica el método de entrenamiento ni los datos del modelo original más allá de lo indicado.
+Lo que si esta documentado es el proceso de cuantizacion: se aplico cuantizacion ponderada por matriz de importancia (imatrix) con bloqueo de tensores criticos ("sota_protect"), calibrada sobre un corpus hibrido llamado bartowski_v6 que combina Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca. El objetivo declarado es preservar calidad en chat multi-turno, tool calling, razonamiento matematico y codigo. Se usaron 40 chunks de 512 tokens (~20.480 tokens de calibracion). El archivo imatrix.dat se incluye en el repositorio.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés con formato de prompt ChatML.
-- Soporte de tool calling y function calling mediante bloques `<tool_call>` y una sección de herramientas en el prompt de sistema.
-- Capacidades de razonamiento multi-paso y agentes, inferidas de las etiquetas `tool-calling` y `conversational`, aunque no se documentan evaluaciones específicas.
-- Decodificación especulativa, según las etiquetas del modelo base; no se detalla su implementación en la cuantización GGUF.
-- Contexto largo de hasta 131.072 tokens, con ejemplos prácticos configurados a 16.384 y 32.768 tokens.
-- Capacidad multilingüe limitada al inglés según el campo `language`.
-- No se documentan capacidades de visión, audio ni modo de razonamiento explícito con etiquetas think.
+- Generacion de texto conversacional en ingles con plantilla ChatML.
+- Soporte de tool calling / function calling mediante bloques `<tool_call>` con JSON y seccion `# Tools` en el prompt de sistema.
+- Modo de razonamiento hibrido: la plantilla Jinja expone los parametros `enable_thinking` (valor por defecto "hybrid") y `preserve_thinking` (por defecto True), lo que indica soporte de etiquetas think.
+- Razonamiento multi-paso y uso en agentes, segun las etiquetas del repositorio.
+- Contexto largo de hasta 131.072 tokens, adecuado para documentos extensos y conversaciones prolongadas.
+- Capacidad de codigo y matematicas inferida de la composicion del corpus de calibracion (gsm8k y Python code instructions), aunque no hay benchmarks que lo confirmen.
+- Compatibilidad con endpoints (tag "endpoints_compatible") y con los runtimes llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
+- No se declaran capacidades de vision, audio ni multimodalidad.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno en inglés con contexto de hasta 131.072 tokens, lo que permite mantener historiales largos y documentación de referencia en la misma ventana. Su formato ChatML y su soporte de tool calling facilitan la integración con sistemas de tickets y bases de conocimiento.
-- Asistentes locales con tool calling: mediante el formato de herramientas en el prompt de sistema y los bloques `<tool_call>`, el modelo puede invocar funciones definidas por el usuario en aplicaciones de escritorio o servidores locales gestionados con llama.cpp u Ollama.
-- Generación de código en pipelines de desarrollo: el modelo puede integrarse en servidores OpenAI-compatibles de llama.cpp (`llama-server`) para autocompletado, revisión o generación de fragmentos de código en inglés, con despliegue en GPU de consumo gracias a las cuantizaciones de 5,14-5,40 GB.
-- Procesamiento de documentos largos: con 131.072 tokens de contexto, es adecuado para resumir, extraer información o responder preguntas sobre documentos extensos en inglés, ejecutándose en local con 6,2-6,6 GB de VRAM.
-- Agentes de automatización de tareas: la combinación de tool calling y razonamiento multi-paso permite construir agentes que consulten APIs, ejecuten comandos o encadenen llamadas a herramientas en entornos controlados.
-- Despliegue en estaciones de trabajo sin conexión: las cuantizaciones IQ4_XS e IQ4_NL están pensadas para LM Studio, Jan, Ollama y Open WebUI, lo que facilita su uso en entornos con requisitos de privacidad o sin acceso a internet.
-- Prototipado de aplicaciones conversacionales: el formato ChatML y la compatibilidad con endpoints OpenAI permiten sustituir APIs externas por una instancia local durante el desarrollo y las pruebas.
+- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con hasta 131.072 tokens de contexto, lo que permite mantener historial extenso y politicas de negocio en el prompt de sistema sin truncar. La plantilla ChatML y los tokens de parada bien definidos facilitan la integracion en backends conversacionales.
+- Agentes con tool calling en local: el soporte nativo de bloques `<tool_call>` con JSON permite conectar el modelo a funciones externas (consultas a bases de datos, APIs internas, calculadoras) en despliegues con Ollama o llama.cpp, sin depender de servicios en la nube.
+- Asistente de codigo en estaciones de trabajo: con cuantizaciones IQ4_XS o IQ4_NL cabe en GPU de consumo y puede integrarse en editores o terminales para autocompletado, explicacion de fragmentos y generacion de scripts, aprovechando el corpus de calibracion orientado a Python.
+- Procesamiento de documentos largos: la ventana de 128K permite resumir, extraer entidades o responder preguntas sobre contratos, informes o documentacion tecnica en una sola pasada, siempre que el contenido este en ingles.
+- Razonamiento matematico asistido: el modo thinking hibrido y la calibracion con gsm8k lo hacen util para resolver problemas paso a paso en entornos educativos o de analisis, mostrando el razonamiento antes de la respuesta final.
+- Despliegue en entornos sin conectividad: al ser GGUF ejecutable con llama.cpp, puede correr en portatiles o servidores aislados (air-gapped) donde no se permite enviar datos a APIs externas, cumpliendo requisitos de privacidad.
+- Prototipado rapido con LM Studio u Open WebUI: la plantilla Jinja embebida y la compatibilidad con `--jinja` permiten cargar el modelo y probar flujos de chat y herramientas sin escribir codigo de integracion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo documenta el proceso de calibracion (corpus bartowski_v6, 40 chunks de 512 tokens) y no incluye metricas como MMLU, HumanEval o GSM8K para el modelo cuantizado ni para el base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 6,2 GB con IQ4_XS y 6,6 GB con IQ4_NL, según la model card.
-- GPU recomendadas: no se especifican modelos concretos. Por el tamaño de las cuantizaciones, caben en GPU de consumo con 8 GB o más de VRAM, como RTX 3060 Ti, RTX 3070, RTX 4060 Ti, RTX 4070 o superiores; en GPU profesionales como A100 o H100 se puede usar con holgura, aunque no hay datos de rendimiento publicados.
-- Cabe en GPU de consumo: sí, con las cuantizaciones IQ4_XS e IQ4_NL en tarjetas de 8 GB o más.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), Ollama, LM Studio, Jan, KoboldCpp y Open WebUI mediante conexión OpenAI-compatible. La model card incluye configuraciones para Ollama Modelfile y llama-swap.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia (aproximada, segun cuantizacion y overhead de contexto):
+  - IQ2_M: en torno a 3-4 GB de pesos; con contexto largo el consumo de KV cache crece de forma significativa.
+  - IQ4_XS: en torno a 5-6 GB de pesos.
+  - IQ4_NL: en torno a 5,5-6,5 GB de pesos.
+  - Las variantes Q4_K_M a Q8_0 del repo hermano requieren entre ~6 GB y ~10 GB.
+- GPU recomendadas: A100, H100 o L40S para despliegues con contexto completo de 128K y concurrencia; RTX 4090 (24 GB) para uso individual con contexto largo; RTX 3090/4080 (16-24 GB) para contexto medio.
+- Cabe en GPU de consumo: si, en tarjetas de 8 GB o mas con IQ4_XS o IQ2_M y contexto moderado; en 12-16 GB con IQ4_NL y contexto amplio.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; el tag "endpoints_compatible" sugiere compatibilidad con servidores de inferencia estilo OpenAI. No se menciona soporte explicito de vLLM o TGI para este GGUF.
+- Latencia y throughput: no disponible; no se publican mediciones.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada. Como referencia estructural, el modelo base Zyphra/ZAYA1.5-8B-Diffusion comparte arquitectura y licencia Apache 2.0, pero no se han publicado comparativas de rendimiento en esta ficha.
-
-| Modelo | Parámetros | Contexto | Licencia | Formato | Rendimiento |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| ZAYA1.5-8B-Diffusion-i1-GGUF (IQ4_XS) | 9,51B (model card) | 131.072 | Apache 2.0 | GGUF | no disponible |
-| Zyphra/ZAYA1.5-8B-Diffusion (base) | 9,51B (model card) | 131.072 | Apache 2.0 | safetensors | no disponible |
-| Alternativas de ~8-9B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| ZAYA1.5-8B-Diffusion-i1-GGUF (este) | ~8,84B (metadatos) / 9,51B (card) | 131.072 | Apache 2.0 | GGUF (IQ4_NL, IQ4_XS, IQ2_M) | Cuantizacion imatrix, tool calling, thinking hibrido |
+| Zyphra/ZAYA1.5-8B-Diffusion (base) | ~8,84B | 131.072 | Apache 2.0 | safetensors (presumible) | Modelo original sin cuantizar; requiere transformers |
+| ggufvault/ZAYA1.5-8B-Diffusion-GGUF | ~8,84B | 131.072 | Apache 2.0 | GGUF (Q8_0, Q6_K, Q5_K_M, Q4_K_M) | Mismo modelo con cuantizaciones K estandar |
+
+No se dispone de datos de rendimiento comparativo entre estas variantes ni frente a otros modelos de tamano similar (por ejemplo, Llama 3.1 8B o Qwen2.5 7B), ya que no hay benchmarks publicados en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al ser un modelo entrenado principalmente en inglés, puede presentar sesgos culturales y lingüísticos propios de ese dominio.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad; como todo modelo generativo, puede producir información incorrecta, especialmente en contextos largos o con tool calling.
-- Limitaciones de contexto e idioma: el soporte multilingüe se limita al inglés según el campo `language`; el contexto máximo declarado es de 131.072 tokens, pero los ejemplos prácticos usan 16.384 y 32.768 tokens, y no se documenta el rendimiento real en ventanas extremas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial y redistribución con atribución; no se indican restricciones adicionales en la model card.
-- Caveats para producción: las cuantizaciones IQ4_NL e IQ4_XS introducen pérdida de precisión frente al modelo base; la model card no incluye evaluaciones comparativas de calidad. La arquitectura ZayaForCausalLM debe ser soportada por la versión de llama.cpp utilizada. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de validación. La model card no detalla el entrenamiento del modelo base ni sus datos, lo que limita la evaluación de riesgos.
+- Solo soporta ingles de forma declarada; el rendimiento en castellano u otros idiomas no esta garantizado ni documentado.
+- No hay benchmarks publicados, por lo que la calidad real tras la cuantizacion IQ2_M (especialmente agresiva) es incierta y debe validarse en el caso de uso concreto.
+- La cuantizacion a 2 bits puede degradar el razonamiento y el tool calling; se recomienda IQ4_XS o IQ4_NL para tareas sensibles.
+- La model card no detalla la arquitectura ni el entrenamiento del modelo base, lo que dificulta evaluar sesgos o comportamientos esperados.
+- Riesgo de alucinacion inherente a modelos de este tamano; no se documentan mitigaciones especificas.
+- El contexto de 131.072 tokens consume mucha memoria KV cache; en GPU de consumo habra que reducir la ventana efectiva.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia y condiciones del modelo base Zyphra/ZAYA1.5-8B-Diffusion antes de desplegar en produccion.
+- El repositorio es una cuantizacion de terceros (ggufvault), no una publicacion oficial de Zyphra; la responsabilidad de validacion recae en quien lo despliega.
+- La discrepancia entre el numero de parametros de los metadatos (8,84B) y la model card (9,51B) debe tenerse en cuenta al planificar recursos.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/ggufvault/ZAYA1.5-8B-Diffusion-i1-GGUF
 - Modelo base: https://huggingface.co/Zyphra/ZAYA1.5-8B-Diffusion
-- Fichero IQ4_XS: https://huggingface.co/ggufvault/ZAYA1.5-8B-Diffusion-i1-GGUF/resolve/main/ZAYA1.5-8B-Diffusion.i1-IQ4_XS.gguf
-- Fichero IQ4_NL: https://huggingface.co/ggufvault/ZAYA1.5-8B-Diffusion-i1-GGUF/resolve/main/ZAYA1.5-8B-Diffusion.i1-IQ4_NL.gguf
-- Fichero imatrix: https://huggingface.co/ggufvault/ZAYA1.5-8B-Diffusion-i1-GGUF/resolve/main/imatrix.dat
+- Repo hermano con cuantizaciones K estandar: https://huggingface.co/ggufvault/ZAYA1.5-8B-Diffusion-GGUF
+- Archivo de calibracion imatrix: https://huggingface.co/ggufvault/ZAYA1.5-8B-Diffusion-i1-GGUF/resolve/main/imatrix.dat
+- Perfil del cuantizador: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Perfil del autor: https://huggingface.co/ggufvault

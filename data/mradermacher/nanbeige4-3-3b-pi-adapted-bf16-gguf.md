@@ -2,83 +2,87 @@
 
 ## Resumen
 
-Nanbeige4.3-3B-pi-adapted-bf16-GGUF es un repositorio de cuantizaciones estáticas en formato GGUF generadas por mradermacher a partir del modelo base Nanbeige4.3-3B-pi-adapted-bf16, publicado por el usuario prithivMLmods en Hugging Face. Se trata de una conversión de pesos en precisión bf16 a múltiples niveles de cuantización pensados para inferencia local con llama.cpp y derivados, no de un modelo entrenado desde cero.
+Nanbeige4.3-3B-pi-adapted-bf16-GGUF es una coleccion de cuantizaciones en formato GGUF generadas por mradermacher a partir del modelo ajustado prithivMLmods/Nanbeige4.3-3B-pi-adapted-bf16, que a su vez deriva de la familia Nanbeige 4.3 de 3.000 millones de parametros. El ajuste se ha realizado con tecnicas de aprendizaje por refuerzo (GRPO y async-GRPO) sobre el dataset harness-hub/UltraTerminal, con el objetivo de especializar el modelo en tareas de agentes y uso de herramientas en entornos de terminal. El resultado es un modelo conversacional orientado a agentes, con adaptador de harness ("pi") y licencia Apache 2.0.
 
-El interés de este repositorio es práctico: ofrece variantes cuantizadas listas para usar de un modelo de 3.000 millones de parámetros, lo que permite ejecutarlo en GPU de consumo y en CPU con requisitos de memoria reducidos. El sufijo "pi-adapted" del modelo base sugiere un ajuste fino orientado a un caso de uso concreto, aunque la model card no detalla el procedimiento de adaptación ni los datos empleados.
-
-La información disponible es muy limitada: la model card del repositorio de cuantización es un stub que únicamente referencia el modelo origen y enumera los formatos generados. No se publican detalles de arquitectura, entrenamiento, idiomas ni licencia en esta ficha.
+La relevancia de esta publicacion reside en que permite ejecutar un modelo de 3B especializado en agentes en hardware de consumo mediante cuantizacion GGUF (desde 1,9 GB en Q2_K hasta 8,4 GB en f16), lo que facilita el despliegue local en flujos de automatizacion de terminal, agentes de codigo y pipelines de herramientas. El repositorio incluye doce variantes de cuantizacion estaticas, cubriendo desde Q2_K hasta f16, sin cuantizaciones ponderadas por imatrix disponibles en el momento de la publicacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de 3B parámetros; arquitectura no especificada) |
-| Parametros totales | ~3.000 millones (según el nombre del modelo) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | Transformer (familia Nanbeige 4.3; detalles de capas no disponibles) |
+| Parametros totales | 3B (segun el nombre del modelo; recuento sin verificar) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estáticas) y bf16 en el repositorio origen |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | en (ingles) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas de un modelo base en bf16) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base Nanbeige4.3-3B-pi-adapted-bf16 en la información proporcionada. El nombre indica un modelo de 3B parámetros, presumiblemente un transformer decoder-only, pero no se confirma tipo de atención, número de capas, dimensión oculta ni vocabulario.
+El modelo base es un transformer de la familia Nanbeige 4.3 con aproximadamente 3.000 millones de parametros. Sobre el se ha aplicado un ajuste fino con LoRA y aprendizaje por refuerzo mediante GRPO y async-GRPO, tecnicas de optimizacion de politicas que refuerzan comportamientos deseados en tareas de agente. El dataset de entrenamiento es harness-hub/UltraTerminal, orientado a interacciones en entornos de terminal y uso de herramientas.
 
-Tampoco se documentan los datos de entrenamiento, el número de tokens, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO. El término "pi-adapted" sugiere un ajuste fino posterior sobre el modelo Nanbeige4.3-3B, pero el repositorio de cuantización no describe el método de adaptación. Las cuantizaciones se generaron con una versión 2 del pipeline de cuantización de mradermacher (`quantize_version: 2`), con cuantización de tensores de salida activada (`output_tensor_quantised: 1`) y conversión de tipo HF.
+El ajuste incorpora un adaptador de harness ("pi" / harness-adapter) que conecta el modelo con el framework de agentes Harbor. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion detallada del dataset ni la existencia de fases de RLHF o DPO adicionales. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto autoregresiva (capacidad inferida por el tipo de modelo, no documentada en la ficha).
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingües: no disponibles.
-- No se documentan capacidades especiales (modo thinking, visión, audio).
-- El repositorio en sí aporta la capacidad de ejecutar el modelo en múltiples niveles de cuantización GGUF, desde f16 hasta Q2_K, para ajustar el equilibrio entre calidad y memoria.
+- Generacion de texto conversacional en ingles.
+- Razonamiento orientado a agentes y ejecucion de tareas multi-paso.
+- Uso de herramientas y entornos de terminal (especializacion principal del ajuste sobre UltraTerminal).
+- Integracion con frameworks de agentes mediante el adaptador de harness (Harbor / pi).
+- Ajuste por refuerzo (GRPO, async-GRPO) para mejorar la fiabilidad en tareas de agente.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- No se documentan capacidades de vision, audio ni modo de razonamiento explicito (etiquetas think) en la informacion disponible.
 
 ## Casos de uso
 
-- Inferencia local en equipos de consumo: las variantes Q4_K_M y Q5_K_M permiten ejecutar un modelo de 3B parámetros en GPU con 8-12 GB de VRAM o en CPU con llama.cpp, útil para prototipos y pruebas sin infraestructura en la nube.
-- Despliegue en entornos con memoria limitada: las cuantizaciones Q3_K_S y Q2_K reducen el peso del modelo por debajo de 2 GB, adecuadas para dispositivos edge o contenedores con presupuesto de RAM ajustado, a costa de mayor pérdida de calidad.
-- Evaluación comparativa de cuantizaciones: el repositorio ofrece doce variantes del mismo modelo, lo que facilita medir el impacto de cada nivel de cuantización en tareas concretas antes de fijar una versión para producción.
-- Integración en pipelines con llama.cpp u Ollama: el formato GGUF es el estándar de estos motores, por lo que las variantes se pueden cargar directamente sin conversión adicional.
-- Servidores de inferencia autoalojados: la variante Q8_0 o x-f16 sirve como referencia de calidad casi sin pérdida para comparar frente a cuantizaciones más agresivas en un servidor con GPU.
-- Fine-tuning o adaptación posterior sobre el modelo base: el repositorio origen en bf16 (prithivMLmods/Nanbeige4.3-3B-pi-adapted-bf16) es el punto de partida adecuado para reentrenar o aplicar LoRA, mientras que las GGUF se reservan para inferencia.
+- Automatizacion de tareas en terminal: el modelo puede interpretar instrucciones en lenguaje natural y generar comandos de shell secuenciales, aprovechando su ajuste especifico sobre UltraTerminal para reducir errores de sintaxis en entornos Linux.
+- Agentes de codigo en local: al caber en GPU de consumo (2,6-3,1 GB en Q4_K_S/Q4_K_M), permite ejecutar un agente de programacion en portatiles o estaciones de trabajo sin conexion a la nube.
+- Orquestacion de herramientas en pipelines: su adaptador de harness facilita la integracion con frameworks de agentes tipo Harbor para encadenar llamadas a funciones y APIs en flujos automatizados.
+- Asistentes de soporte tecnico en linea de comandos: el modelo puede guiar al usuario en diagnosticos y resolucion de incidencias mediante conversaciones multi-turno con contexto de comandos previos.
+- Generacion de scripts de automatizacion: util para producir scripts de bash o Python a partir de descripciones, con la ventaja de ejecutarse en hardware modesto y con licencia permisiva para uso comercial.
+- Prototipado de agentes en investigacion: su tamano de 3B y su entrenamiento con GRPO lo hacen adecuado para experimentar con politicas de refuerzo en entornos de terminal sin requerir infraestructura de gran escala.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse localmente en GGUF, permite procesar comandos y datos sensibles sin enviarlos a servicios externos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (modelo de 3B parámetros): aproximadamente 6-7 GB en bf16/f16, 3-4 GB en Q8_0, 2-2,5 GB en Q4_K_M, 1,5-2 GB en Q3_K_M y 1-1,5 GB en Q2_K (estimaciones orientativas según el tamaño del modelo; no publicadas por el autor).
-- GPU recomendadas: cualquier GPU con 8 GB o más de VRAM para las variantes de mayor calidad (RTX 3060 Ti, RTX 4060, RTX 4070, RTX 4090, A100, H100). Las variantes Q4 y Q3 caben en GPU de 4-6 GB como GTX 1650 o RTX 3050.
-- Cabe en GPU de consumo: sí, en la mayoría de tarjetas con 6 GB o más en cuantizaciones Q4_K_M o inferiores.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier motor compatible con GGUF. No se indica compatibilidad con vLLM o TGI en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: entre 1,9 GB (Q2_K) y 8,4 GB (f16), segun la cuantizacion elegida. Las variantes recomendadas Q4_K_S y Q4_K_M ocupan 2,6 GB y 2,7 GB respectivamente.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para cuantizaciones Q4; RTX 3060, RTX 4060, RTX 4090 o superiores para mayor velocidad; A100/H100 no son necesarias dado el tamano del modelo.
+- Cabe en GPU de consumo: si, practicamente en cualquier GPU moderna con 4-8 GB de VRAM; tambien puede ejecutarse en CPU con llama.cpp.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; el modelo base en transformers puede servirse con vLLM o TGI si se dispone de los pesos originales en bf16.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Nanbeige4.3-3B-pi-adapted-bf16-GGUF | ~3B | no disponible | no disponible | Hugging Face (GGUF) | Cuantizaciones estáticas de un modelo de 3B |
-| Llama 3.2 3B Instruct | 3,2B | 128K | Llama 3.2 Community License | Hugging Face, GGUF, Ollama | Referencia de la categoría 3B; licencia con restricciones comerciales |
-| Qwen2.5 3B Instruct | 3,1B | 32K | Apache 2.0 | Hugging Face, GGUF, Ollama | Licencia permisiva y buen rendimiento multilingüe |
-| Gemma 2 2B | 2,6B | 8K | Gemma Terms of Use | Hugging Face, GGUF, Ollama | Alternativa algo menor en parámetros |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Nanbeige4.3-3B-pi-adapted (este) | 3B | no disponible | Apache 2.0 | GGUF en HF |
+| Qwen2.5-3B-Instruct | 3B | 32K (segun documentacion publica del modelo) | Apache 2.0 | GGUF y safetensors en HF |
+| Llama-3.2-3B-Instruct | 3B | 128K (segun documentacion publica del modelo) | Llama 3.2 Community License | GGUF y safetensors en HF |
+| Phi-3.5-mini-instruct | 3,8B | 128K (segun documentacion publica del modelo) | MIT | GGUF y safetensors en HF |
 
-La comparación es orientativa: no hay datos de rendimiento del modelo Nanbeige en la información disponible, por lo que no se puede establecer una jerarquía de calidad frente a estos modelos.
+La ventaja diferencial de este modelo frente a los anteriores es su especializacion en agentes de terminal mediante GRPO sobre UltraTerminal, mientras que los comparables son modelos generalistas. Como contrapartida, su soporte multilingue se limita al ingles y no hay benchmarks publicados que permitan comparar su rendimiento en tareas estandar.
 
 ## Limitaciones y advertencias
 
-- La model card del repositorio de cuantización no aporta información sobre sesgos, alucinación ni comportamiento del modelo; no se puede evaluar su fiabilidad sin pruebas propias.
-- La licencia no está especificada en la ficha; antes de cualquier uso comercial es imprescindible consultar la licencia del modelo base en prithivMLmods/Nanbeige4.3-3B-pi-adapted-bf16.
-- Los idiomas soportados no están documentados; no se debe asumir un buen rendimiento en castellano sin validación.
-- Las cuantizaciones de baja precisión (Q2_K, Q3_K_S) degradan la calidad de forma notable en modelos de 3B parámetros; para producción se recomienda Q4_K_M o superior.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
-- No se documenta el método de adaptación "pi-adapted" ni el propósito para el que se ajustó el modelo base, lo que dificulta prever su comportamiento fuera de ese dominio.
-- La fecha de creación del repositorio (diciembre de 2026) es posterior a la fecha habitual de publicación de modelos de esta familia; conviene verificar la procedencia y autenticidad del modelo base.
+- Sesgos conocidos: no documentados en la informacion disponible; al entrenarse sobre un dataset de terminal (UltraTerminal) puede heredar sesgos de ese corpus.
+- Riesgo de alucinacion: presente como en cualquier modelo de 3B; en generacion de comandos de terminal puede producir sintaxis incorrecta o comandos peligrosos, por lo que se recomienda validacion humana o sandboxing.
+- Limitaciones de contexto o idioma: solo ingles segun la model card; la longitud de contexto no esta documentada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no obstante, conviene verificar la licencia del modelo base Nanbeige 4.3 original.
+- Caveats para produccion: las cuantizaciones Q2_K y Q3_K degradan la calidad; se recomienda Q4_K_M o superior. Las cuantizaciones ponderadas por imatrix no estan disponibles, lo que puede afectar ligeramente la perplejidad frente a variantes IQ. El recuento de parametros no esta verificado y el tamano del repo (37,8 GB) refleja todas las variantes, no un unico archivo.
 
 ## Enlaces
 
-- Repositorio de cuantizaciones: https://huggingface.co/mradermacher/Nanbeige4.3-3B-pi-adapted-bf16-GGUF
-- Modelo base en bf16: https://huggingface.co/prithivMLmods/Nanbeige4.3-3B-pi-adapted-bf16
+- Repositorio GGUF: https://huggingface.co/mradermacher/Nanbeige4.3-3B-pi-adapted-bf16-GGUF
+- Modelo base: https://huggingface.co/prithivMLmods/Nanbeige4.3-3B-pi-adapted-bf16
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Nanbeige4.3-3B-pi-adapted-bf16-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica de perplejidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Dataset de entrenamiento: https://huggingface.co/datasets/harness-hub/UltraTerminal

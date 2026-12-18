@@ -2,92 +2,92 @@
 
 ## Resumen
 
-dga-domain-detector es un clasificador binario de nombres de dominio disenado para detectar DGA (Domain Generation Algorithms) en tareas de triaje defensivo de DNS. Lo desarrolla Project-Bastion y se distribuye como un modelo ONNX de tan solo 280 KB, con una arquitectura de red convolucional sobre caracteres (char-CNN) que puntua un dominio entre 0 y 1 segun su probabilidad de haber sido generado algoritmicamente. El modelo resuelve un problema acotado pero relevante en seguridad: filtrar rapidamente candidatos sospechosos en flujos de telemetria DNS antes de un analisis mas profundo.
+dga-domain-detector es un clasificador binario de nombres de dominio disenado para detectar DGA (Domain Generation Algorithms, algoritmos de generacion de dominios usados por malware para comunicarse con infraestructura C2). Lo desarrolla Project-Bastion y se distribuye como un unico fichero ONNX de 280 KB, con una red neuronal convolucional sobre caracteres (char-CNN) muy pequena que puntua cada dominio con un valor entre 0 y 1. Su funcion es servir como senal de triaje en sistemas defensivos de DNS, no como veredicto automatico de bloqueo.
 
-La relevancia del modelo esta en su extremada ligereza y en su formato ONNX, que permite ejecutarlo en entornos con recursos minimos (resolvers, sensores, contenedores ligeros) sin dependencias de frameworks de deep learning pesados. Sin embargo, su entrenamiento se ha realizado exclusivamente con datos sinteticos: las familias DGA se generan a partir de reimplementaciones simplificadas de estilos publicamente documentados (Conficker, CryptoLocker, Ramnit, Pykspa, hashes hexadecimales y concatenaciones de palabras de diccionario), y los dominios benignos provienen de la lista Majestic Million.
+El modelo se entrena exclusivamente con datos sinteticos: las clases DGA provienen de reimplementaciones simplificadas de estilos publicamente documentados (LCG aleatorio tipo Conficker, letras derivadas de MD5 tipo CryptoLocker, base32 de SHA-1 tipo Ramnit, hashes hexadecimales, alfanumerico aleatorio tipo Pykspa y concatenaciones de 2 o 3 palabras de diccionario), mientras que la clase benigna usa los dominios principales de la lista Majestic Million. Es relevante por su huella minima (280 KB, inferencia en CPU con onnxruntime) y por su enfoque claramente defensivo y reproducible, con scripts de generacion y entrenamiento incluidos.
 
-El modelo no sustituye a un motor de deteccion en produccion ni debe usarse para bloqueo automatico. Su valor es como senal de triaje: un score alto indica que merece la pena investigar, no una conclusion. La model card es explicita al respecto y recomienda tratar las puntuaciones como indicio, no como veredicto.
+La limitacion principal es que no se ha entrenado con trafico real de malware, por lo que las familias DGA reales pueden diferir de las sinteticas y la generalizacion a familias no vistas es debil, especialmente en las basadas en diccionario.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Char-CNN (red convolucional sobre secuencia de caracteres) |
-| Parametros totales | no disponible (pesos ONNX de 280 KB) |
+| Parametros totales | no disponible (fichero ONNX de 280 KB) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 40 caracteres (truncado) |
-| Tipos de cuantizacion | no disponible (el artefacto distribuido es ONNX) |
-| Idiomas soportados | no disponible (opera sobre cadenas de dominio, no sobre lenguaje natural) |
+| Longitud de contexto | 40 caracteres de dominio (truncado a 40) |
+| Tipos de cuantizacion | no disponible (se distribuye como ONNX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no disponible (entrada basada en caracteres ASCII: a-z, 0-9, -, ., _) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (`dga_cnn.onnx`) |
+| Formato de pesos | ONNX (fichero `dga_cnn.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una red convolucional de caracteres que recibe una secuencia de enteros de longitud fija 40, donde cada caracter del dominio (en minusculas) se mapea mediante el alfabeto `abcdefghijklmnopqrstuvwxyz0123456789-._` a un indice de 1 a 39, reservando 0 para el padding. La salida es un unico logit al que se aplica una sigmoid para obtener una probabilidad entre 0 y 1. Con 280 KB de pesos, la red es intencionadamente pequena y su coste de inferencia es practicamente despreciable.
+La arquitectura es una char-CNN compacta que recibe una secuencia de enteros de longitud fija 40 (`ids` int64, shape [batch, 40]) y produce un unico logit al que se aplica una sigmoide para obtener la probabilidad de que el dominio sea DGA. El vocabulario de entrada mapea los caracteres `abcdefghijklmnopqrstuvwxyz0123456789-._` a los indices 1..39, con 0 reservado para padding. El dominio se pasa en minusculas y se trunca a 40 caracteres.
 
-El entrenamiento utiliza exclusivamente datos sinteticos. El lado DGA se genera con `gen.py`, que reimplementa de forma simplificada estilos documentados: letras pseudoaleatorias tipo LCG (Conficker), letras derivadas de MD5 (CryptoLocker), base32 de SHA-1 (Ramnit), hashes hexadecimales, alfanumerico aleatorio (Pykspa) y concatenaciones de 2 o 3 palabras de diccionario. El lado benigno se extrae de los dominios mas populares de Majestic Million (CC BY 3.0). No se empleo ninguna feed real de malware ni se aplico RLHF ni ajuste por preferencias, dado que es un clasificador supervisado. La reproducibilidad esta documentada: `python gen.py majestic_million.csv data && python train.py data`.
+El entrenamiento se realiza con datos sinteticos generados por `gen.py`: la clase DGA combina estilos LCG (Conficker-like), MD5 (CryptoLocker-like), base32 de SHA-1 (Ramnit-like), hashes hexadecimales, alfanumerico aleatorio (Pykspa-like) y concatenacion de 2 o 3 palabras de diccionario; la clase benigna usa los dominios principales de Majestic Million (CC BY 3.0, atribucion a Majestic). No se documenta el uso de RLHF, DPO ni ajuste por preferencias, ni el numero de tokens o ejemplos de entrenamiento. El proceso completo es reproducible con `python gen.py majestic_million.csv data && python train.py data`.
 
 ## Capacidades
 
-- Clasificacion binaria de nombres de dominio con score continuo 0..1 de probabilidad de ser DGA.
-- Inferencia ultraligera en formato ONNX, ejecutable con `onnxruntime` sin dependencias de frameworks de deep learning.
-- Procesamiento de dominios de hasta 40 caracteres, con truncado del resto.
-- Manejo de alfabeto reducido: letras minusculas, digitos, guion, punto y guion bajo.
-- Funcionamiento offline y determinista, adecuado para despliegues en entornos aislados.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multimodales.
+- Clasificacion binaria de dominios: devuelve una puntuacion 0..1 de "parece generado algorithmicamente".
+- Deteccion de estilos DGA sinteticos: LCG aleatorio, MD5, base32 de SHA-1, hashes hex, alfanumerico aleatorio y concatenaciones de palabras de diccionario.
+- Inferencia en CPU con onnxruntime, sin GPU ni dependencias pesadas.
+- Entrada de longitud fija (40 caracteres) con truncado automatico.
+- No soporta tool calling, agentes, razonamiento multi-paso, vision ni audio.
+- No es un modelo generativo: no produce texto, solo una puntuacion de clasificacion.
+- Capacidades multilingues: no aplica; el modelo opera sobre caracteres ASCII de nombres de dominio.
 
 ## Casos de uso
 
-- Triaje de telemetria DNS en un resolver: puntuar cada nombre de dominio consultado y elevar a analisis humano o a un motor de deteccion mas costoso aquellos con score superior a un umbral configurable. El modelo cabe en el propio sensor sin anadir latencia apreciable.
-- Enriquecimiento en pipelines SIEM/SOAR: usar el score como campo adicional en eventos DNS para priorizar alertas y ordenar la cola de investigacion de analistas.
-- Filtrado previo en gateways DNS ligeros: descartar rapidamente consultas claramente benignas (score proximo a 0) y reservar la inspeccion profunda para el resto, reduciendo coste computacional.
-- Deteccion de beaconing en entornos IoT o dispositivos con recursos limitados: el modelo ONNX de 280 KB puede ejecutarse en hardware modesto junto al sensor de red.
-- Generacion de features para modelos de riesgo: incorporar el score DGA como una senal mas en un clasificador compuesto de amenazas que combine reputacion, WHOIS y trafico.
-- Investigacion y docencia en seguridad: servir de base reproducible (scripts `gen.py` y `train.py`) para experimentar con deteccion DGA y comparar contra baselines como TF-IDF + regresion logistica.
-- Prototipado rapido de defensas DNS: validar la viabilidad de un enfoque char-CNN antes de invertir en modelos mas grandes o en datos reales.
+- Triaje en resolvers DNS defensivos: puntuar cada consulta entrante y usar el score como senal adicional (junto a reputacion, WHOIS y trafico) para priorizar alertas o inspeccion manual, sin bloquear automaticamente.
+- Filtrado en pipelines de telemetria: procesar grandes volumenes de nombres de dominio en logs de red y marcar los de mayor score para revision, aprovechando que el modelo es un ONNX de 280 KB ejecutable en CPU.
+- Enriquecimiento de alertas SIEM/SOAR: incorporar el score como campo extra en alertas de DNS para ayudar a los analistas a distinguir dominios sospechosos de dominios legitimos.
+- Deteccion de beaconing en entornos corporativos: aplicar el clasificador a dominios resueltos periodicamente para identificar candidatos a comunicacion C2 y cruzarlos con patrones temporales.
+- Analisis forense de capturas de trafico: puntuar los dominios presentes en un PCAP para generar una lista priorizada de indicadores a investigar.
+- Investigacion y docencia en seguridad: el repositorio incluye scripts de generacion y entrenamiento, lo que permite reproducir el experimento y adaptar el modelo a nuevas familias DGA.
+- Prototipado rapido en entornos con recursos limitados: al ser un unico fichero ONNX de 280 KB, se integra en contenedores pequenos o dispositivos edge sin GPU.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre conjuntos de test sinteticos (umbral de 1 % FPR fijado sobre el mismo conjunto de test):
+Resultados publicados en la model card sobre conjuntos de test sinteticos, con umbral de 1% FPR fijado sobre el mismo conjunto de test:
 
-| Modelo | Test, familias vistas en entrenamiento (AUC / recall@1%FPR) | Test, 2 familias retenidas (AUC / recall@1%FPR) |
+| Modelo | Test, familias vistas en entrenamiento (AUC / recall@1%FPR) | Test, 2 familias no vistas (AUC / recall@1%FPR) |
 |---|---|---|
-| char-CNN (este repo) | 0,999 / 0,983 | 0,978 / 0,857 |
-| TF-IDF char 1-4gram + regresion logistica (baseline, no distribuido) | 0,9985 / 0,969 | 0,993 / 0,910 |
+| char-CNN (este repo) | 0.999 / 0.983 | 0.978 / 0.857 |
+| TF-IDF char 1-4gram + regresion logistica (baseline, no incluido) | 0.9985 / 0.969 | 0.993 / 0.910 |
 
-Las familias retenidas son Pykspa-like y concatenacion de 3 palabras de diccionario. El conjunto retenido no esta balanceado (40k DGA, ~14k benignos). El baseline simple generaliza mejor a familias no vistas que la CNN; la model card sugiere reentrenarlo con los scripts incluidos si se necesita esa capacidad.
+Las familias no vistas son Pykspa-like y diccionario de 3 palabras. El conjunto no visto no esta balanceado por clases (40k DGA, ~14k benignos). El baseline simple generaliza mejor a familias no vistas que la CNN; si se necesita esa capacidad, la model card recomienda reentrenar con los scripts incluidos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: practicamente nula; el modelo cabe en CPU y en cualquier GPU, con 280 KB de pesos.
-- GPU recomendadas: no requiere GPU. Cualquier CPU moderna es suficiente.
-- Cabe en cualquier GPU de consumo y en la mayoria de microcontroladores o entornos embebidos con soporte ONNX.
-- Opciones de despliegue: `onnxruntime` (Python, C++, C#, Java), ONNX Runtime Web, o conversion a otros runtimes compatibles con ONNX.
-- Latencia y throughput: no disponibles de forma explicita; por el tamano del modelo se espera inferencia en el orden de microsegundos a pocos milisegundos por dominio en CPU.
+- VRAM estimada para inferencia: 0 GB (modelo ONNX de 280 KB, ejecutable en CPU).
+- GPU recomendadas: no requiere GPU; funciona en cualquier CPU con onnxruntime.
+- Cabe en cualquier consumer GPU y en dispositivos sin GPU (edge, contenedores pequenos).
+- Opciones de despliegue: onnxruntime (Python u otros bindings), integracion en servicios HTTP propios; no se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI (no aplican a un clasificador ONNX).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (AUC / recall@1%FPR) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| dga-domain-detector (este) | ~280 KB ONNX | 40 caracteres | AUC 0,999 (vistas) / 0,978 (retenidas) | MIT | Hugging Face |
-| Baseline TF-IDF char 1-4gram + regresion logistica | no disponible | no disponible | AUC 0,9985 / 0,993 | no disponible (no distribuido) | Solo reproducible con scripts |
-| Otros detectores DGA publicos | no disponible | no disponible | no disponible | no disponible | no disponible |
+| char-CNN (este repo) | no disponible (ONNX 280 KB) | 40 caracteres | 0.999 / 0.983 (vistas); 0.978 / 0.857 (no vistas) | MIT | Hugging Face, ONNX |
+| TF-IDF char 1-4gram + regresion logistica (baseline del autor) | no disponible | no aplica | 0.9985 / 0.969 (vistas); 0.993 / 0.910 (no vistas) | no disponible (no se distribuye) | no disponible (no incluido) |
+
+No se dispone de comparativas con otros detectores DGA publicos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenamiento exclusivamente sintetico: no se uso ninguna feed real de malware; las familias reales diferiran de las reimplementaciones simplificadas.
-- Generalizacion limitada a familias no vistas, especialmente las basadas en diccionario; el baseline TF-IDF supera a la CNN en el conjunto retenido.
-- Sesgo de dominios benignos: la lista Majestic Million contiene dominios populares, no una muestra representativa de todos los dominios legitimos, por lo que se esperan falsos positivos en nombres oscuros, con guiones o similares a marcas.
-- No incorpora contexto WHOIS, DNS ni de trafico; el score es solo sobre la cadena del dominio.
-- No debe usarse para bloqueo automatico: la model card lo prohibe explicitamente y recomienda tratarlo como senal de triaje.
-- Limitacion de longitud: los dominios se truncan a 40 caracteres, lo que puede perder informacion en nombres largos.
-- Riesgo de alucinacion no aplica (es un clasificador), pero si de sobreconfianza en scores extremos sobre dominios fuera de distribucion.
-- Licencia MIT permite uso comercial, pero sin garantias; el autor no ofrece ningun SLA ni soporte.
-- Sin datos de idiomas: opera sobre cadenas de dominio, no sobre lenguaje natural.
+- Entrenado y evaluado solo con datos sinteticos: no se uso ningun feed real de malware; las familias DGA reales pueden diferir de las reimplementaciones sinteticas.
+- Generalizacion debil a familias no vistas, especialmente las basadas en diccionario (recall@1%FPR de 0.857 frente a 0.983 en familias vistas).
+- La clase benigna procede de los dominios principales de Majestic Million, que no representan todos los dominios legitimos: se esperan falsos positivos en nombres oscuros, con guiones o similares a marcas.
+- No incorpora contexto WHOIS, DNS ni de trafico; el score es una senal de triaje, no un veredicto.
+- No se debe bloquear automaticamente en funcion de este score.
+- Licencia MIT: permite uso comercial y modificacion con atribucion; el dataset Majestic Million tiene licencia CC BY 3.0 con atribucion a Majestic.
+- Entrada limitada a 40 caracteres y a un vocabulario ASCII concreto; caracteres fuera de ese conjunto se mapean a 0 (padding).
+- No hay informacion sobre sesgos, alucinacion (no aplica, es un clasificador) ni rendimiento en produccion a gran escala.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Project-Bastion/dga-domain-detector
-- Majestic Million (origen de dominios benignos): https://majestic.com/reports/majestic-million
-- ONNX Runtime: https://onnxruntime.ai/
-- No se han encontrado en la informacion proporcionada enlaces a papers, blogs, repositorios adicionales ni demos.
+- Demo en navegador (Space): https://huggingface.co/spaces/Project-Bastion/dga-domain-detector-demo
+- Majestic Million (dataset benigno, CC BY 3.0, atribucion a Majestic): https://majestic.com/reports/majestic-million

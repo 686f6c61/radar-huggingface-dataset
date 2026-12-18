@@ -2,86 +2,90 @@
 
 ## Resumen
 
-Energy-Tweedie es un repositorio de checkpoints en PyTorch asociado al artículo científico "Energy-Tweedie: Score meets Score, Energy meets Energy", obra de Andrej Leban (University of Michigan) y aceptado en NeurIPS 2026. No se trata de un modelo de lenguaje generativo al uso, sino de un conjunto de modelos de investigación para estimación de score y difusión sobre distribuciones sintéticas (Eight-Gaussians) y MNIST. El artículo extiende la fórmula de Tweedie a una identidad distribucional válida para distribuciones de ruido de Gibbs, lo que permite rutas de muestras posteriores a score, estimación de parámetros de ruido desconocidos a partir de datos corruptos y una perspectiva basada en score de métodos de difusión "distribucionales" recientes.
+Energy-Tweedie es un repositorio de checkpoints en PyTorch que acompanan al articulo "Energy-Tweedie: Score meets Score, Energy meets Energy", obra de Andrej Leban (University of Michigan) aceptado en NeurIPS 2026. No es un modelo de lenguaje, sino un conjunto de modelos generativos y estimadores de score asociados a un marco teorico que generaliza la formula de Tweedie a distribuciones de ruido de tipo Gibbs. El repositorio incluye pesos y configuraciones para experimentos sobre el conjunto sintetico Eight-Gaussians y sobre MNIST.
 
-El repositorio contiene checkpoints y configuraciones para experimentos de estimación de score, extrapolación de Richardson, muestreo estilo difusión, comparación de estimadores y recuperación de parámetros de ruido. Los modelos son de tamaño reducido (el repositorio completo ocupa 0,5 GB) y están pensados para reproducir resultados académicos, no para despliegue en producción. La licencia es BSD 3-Clause, permisiva para uso comercial, aunque el alcance práctico es fundamentalmente de investigación.
+El marco propuesto deriva una identidad distribucional valida para ruidos Gibbs, con aplicaciones como la obtencion de muestras posteriores a partir del score, la estimacion de parametros de ruido desconocidos a partir de datos corruptos y una perspectiva basada en score para metodos de difusion "distributionales" recientes. Los checkpoints publicados cubren modelos posteriores de cinco parametros, modelos de score directo de Hyvarinen y modelos ET-DSM, ademas de variantes entrenadas con una perdida path-induced sobre trayectorias conjuntas y reversas.
 
-La relevancia actual radica en su contribución teórica a la familia de modelos de difusión y score matching, un área central en la generación de imágenes y datos sintéticos. Al ofrecer checkpoints reproducibles junto al código, facilita la verificación independiente de los resultados del artículo y su reutilización en experimentos de estimación de ruido y score.
+El repositorio ocupa 1.4 GB, tiene 43 descargas y 1 like en el momento de la consulta, y se distribuye bajo licencia BSD 3-Clause. Su relevancia es fundamentalmente de investigacion: sirve para reproducir los resultados del articulo y para experimentar con estimacion de score, denoising y muestreo tipo difusion en problemas de baja dimension.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelos de estimación de score y posteriores (redes neuronales PyTorch); no se especifica la topología exacta en la información disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | Redes neuronales en PyTorch para estimacion de score y modelos posteriores (no se especifica la topologia concreta en la informacion disponible) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (checkpoints en precision nativa de PyTorch, `final.pt`) |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
 | Licencia | BSD 3-Clause |
-| Formato de pesos | PyTorch (`final.pt`), con configuraciones adyacentes en `config.yaml` o `config.json` |
+| Formato de pesos | PyTorch (`.pt`) con configuraciones `config.yaml` / `config.json` |
 
 ## Arquitectura y entrenamiento
 
-El repositorio agrupa varios modelos entrenados para experimentos concretos: modelos gaussianos isotrópicos, gaussianos generalizados isotrópicos y modelos posteriores de cinco parámetros en `score_and_diffusion/`; modelos ET-DSM y de score directo de Hyvärinen en `score_comparison/`; modelos posteriores y de score para recuperación de parámetros de ruido en `parameter_estimation/`; y un modelo posterior de cinco parámetros para MNIST en `mnist/posterior/`. La información disponible no detalla el número de capas, dimensiones ocultas ni el volumen de datos de entrenamiento más allá de los conjuntos Eight-Gaussians y MNIST.
+Energy-Tweedie no es un transformer ni un modelo de lenguaje: es un marco teorico y una coleccion de modelos entrenados para estimar scores y distribuciones posteriores bajo ruido Gibbs. La contribucion central del articulo es elevar la formula de Tweedie a una identidad distribucional valida para distribuciones de ruido Gibbs, lo que permite derivar un estimador de score a partir de muestras posteriores, recuperar parametros de ruido desconocidos y reinterpretar metodos de difusion distributionales desde la optica del score.
 
-La innovación técnica central es la elevación de la fórmula de Tweedie a una identidad distribucional válida para ruido de Gibbs, lo que habilita tres aplicaciones: una ruta de muestras posteriores a score, la estimación de parámetros de ruido desconocidos desde datos corruptos y una interpretación basada en score de métodos de difusión distribucionales. No se mencionan detalles sobre RLHF, DPO ni decodificación especulativa, ya que el trabajo no se orienta a modelos de lenguaje.
+Los checkpoints se organizan en cuatro bloques: `score_and_diffusion/` (modelos gaussianos isotropicos, generalizados-gaussianos isotropicos y posteriores de cinco parametros para estimacion de score, extrapolacion de Richardson y muestreo tipo difusion sobre Eight-Gaussians), `score_comparison/` (ET-DSM frente a modelos de score directo de Hyvarinen), `parameter_estimation/` (recuperacion de parametros de ruido) y `mnist/` (posterior de cinco parametros sobre MNIST y variantes entrenadas con la perdida path-induced sobre trayectorias conjunta y reversa). Cada checkpoint incluye su `config.yaml` o `config.json` asociado y un `config.json` raiz que indexa todos ellos.
+
+No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO; se trata de experimentos sobre datos sinteticos (Eight-Gaussians) y MNIST, no de un modelo preentrenado a gran escala.
 
 ## Capacidades
 
-- Estimación de score sobre distribuciones sintéticas (Eight-Gaussians) y MNIST.
-- Muestreo estilo difusión mediante el sampler Energy-Tweedie con condicionamiento en parámetros de ruido.
-- Recuperación de parámetros de ruido desconocidos a partir de datos corruptos.
-- Comparación de estimadores de score (ET-DSM frente a score directo de Hyvärinen).
-- Extrapolación de Richardson en el contexto de estimación de score.
-- Reproducción de resultados del artículo mediante notebooks y scripts de entrenamiento.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües, al no ser un modelo de lenguaje.
+- Estimacion de score para distribuciones con ruido Gibbs.
+- Muestreo tipo difusion sobre datos sinteticos (Eight-Gaussians) y sobre MNIST.
+- Recuperacion de parametros de ruido desconocidos a partir de datos corruptos.
+- Extrapolacion de Richardson sobre campos de score.
+- Comparacion de estimadores de score (ET-DSM frente a score directo de Hyvarinen).
+- Entrenamiento con perdida path-induced sobre trayectorias conjuntas y reversas.
+- No soporta generacion de texto, codigo, vision, tool calling, agentes ni capacidades multilingues: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Reproducción de resultados académicos: cargar los checkpoints con las configuraciones guardadas y ejecutar los notebooks del repositorio para verificar las tablas y figuras del artículo de NeurIPS 2026.
-- Investigación en score matching: usar los modelos de `score_comparison/` para comparar el estimador ET-DSM con el score directo de Hyvärinen en Eight-Gaussians y analizar diferencias de comportamiento.
-- Estimación de ruido en datos corruptos: emplear los modelos de `parameter_estimation/` para recuperar parámetros de ruido desconocidos, un escenario relevante en calibración de sensores y procesamiento de señales.
-- Estudio de métodos de difusión distribucionales: utilizar el modelo posterior de MNIST para explorar las cinco rutas de muestreo descritas en el artículo y su relación con la perspectiva basada en score.
-- Docencia y formación: servir como material didáctico reproducible para cursos de estadística computacional y modelos generativos, dado su tamaño reducido y su licencia permisiva.
-- Desarrollo de nuevos estimadores: partir del código y los checkpoints como línea base para proponer variantes de la identidad de Tweedie o de samplers asociados.
-- Validación de infraestructura de experimentación: probar pipelines de entrenamiento y muestreo en PyTorch con modelos pequeños antes de escalar a modelos de difusión de mayor tamaño.
+- Reproduccion de resultados de investigacion: cargar los checkpoints con las configuraciones guardadas y ejecutar los notebooks de reproduccion del repositorio para validar las cifras del articulo sobre Eight-Gaussians y MNIST.
+- Investigacion en estimacion de score: usar los modelos ET-DSM y de Hyvarinen para comparar estimadores en un entorno controlado y de baja dimension antes de escalar a problemas reales.
+- Recuperacion de parametros de ruido: aplicar los modelos de `parameter_estimation/` para estimar parametros de ruido desconocidos a partir de observaciones corruptas, util en calibracion de sensores o en problemas inversos.
+- Muestreo generativo en problemas sinteticos: emplear el sampler Energy-Tweedie con condicionamiento por parametro de ruido para generar muestras de Eight-Gaussians y MNIST y estudiar el efecto de distintas trayectorias.
+- Estudio de metodos de difusion distributionales: utilizar el marco teorico y los checkpoints para contrastar la perspectiva basada en score frente a formulaciones de difusion recientes.
+- Docencia y formacion: servir como material reproducible para cursos de estadistica computacional, score matching y modelos generativos, dado que los experimentos son de baja dimension y los scripts de entrenamiento estan incluidos.
+- Prototipado de pipelines de denoising: integrar los modelos como bloque de estimacion de score en experimentos propios de eliminacion de ruido antes de sustituirlos por redes mas grandes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio completo ocupa 0,5 GB, por lo que los checkpoints individuales son de tamaño reducido y previsiblemente caben en GPU de consumo.
-- GPU recomendadas: no se especifican; por el tamaño del repositorio, una GPU consumer (por ejemplo, RTX 3060 o superior) debería ser suficiente, aunque no hay confirmación en la información proporcionada.
-- Compatibilidad con GPU de consumo: probable, dado el tamaño del repositorio, pero no confirmada.
-- Opciones de despliegue: PyTorch nativo; el código de ejemplo carga el checkpoint en CPU con `torch.load` y `build_mnist_engressor`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelos.
+- VRAM estimada: no disponible de forma explicita; el repositorio completo ocupa 1.4 GB y los modelos individuales son de baja dimension (experimentos sobre Eight-Gaussians y MNIST), por lo que la inferencia cabe holgadamente en CPU y en cualquier GPU consumer.
+- GPU recomendadas: no se especifican; al tratarse de modelos pequenos, cualquier GPU con soporte CUDA es suficiente y la ejecucion en CPU es viable (el ejemplo de carga de la model card usa `device="cpu"`).
+- Cabe en GPU consumer: si, en cualquier GPU consumer moderna e incluso en CPU.
+- Opciones de despliegue: carga directa con PyTorch (`torch.load` con `weights_only=True`) y `huggingface_hub`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelos.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (estimación de score y difusión sobre Eight-Gaussians y MNIST) con parámetros, contexto o rendimiento verificables.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria ni cifras de rendimiento frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni agentes, y no tiene capacidades multilingües.
-- Alcance experimental limitado a Eight-Gaussians y MNIST; no se documenta generalización a otros dominios.
-- No se han publicado benchmarks en la información disponible, por lo que no es posible evaluar su rendimiento frente a alternativas.
-- Riesgo de alucinación no aplica en el sentido habitual, pero los resultados deben interpretarse dentro del marco teórico del artículo y no como validación empírica general.
-- La licencia BSD 3-Clause permite uso comercial, pero el repositorio incluye atribuciones de terceros en `third_party_licenses/THIRD_PARTY_LICENSES.md` que deben revisarse.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica adopción muy temprana y escasa validación comunitaria.
-- No se especifican sesgos conocidos; al operar sobre distribuciones sintéticas y MNIST, los sesgos relevantes serían los del conjunto de datos, no documentados en la información disponible.
+- No es un modelo de lenguaje ni un modelo multimodal: no debe evaluarse con criterios de MMLU, HumanEval o similares.
+- Los experimentos se limitan a Eight-Gaussians y MNIST; no hay evidencia en la informacion disponible de escalado a datos de alta dimension o a aplicaciones de produccion.
+- La model card no documenta sesgos, tasas de alucinacion ni limitaciones de idioma porque no aplican a este tipo de modelo.
+- La licencia BSD 3-Clause permite uso comercial con atribucion, pero el repositorio incluye atribuciones a terceros en `third_party_licenses/THIRD_PARTY_LICENSES.md` que conviene revisar antes de reutilizar codigo.
+- El articulo esta asociado a NeurIPS 2026 y el identificador arXiv es 2512.23818; conviene verificar la version final de la publicacion antes de citar resultados.
+- Los checkpoints se cargan con `weights_only=True`; no se garantiza compatibilidad con versiones futuras de PyTorch sin revisar las dependencias del repositorio de codigo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/andleb/et
-- Paper (arXiv): https://arxiv.org/abs/2512.23818
-- Código: https://github.com/andleb/et
-- Página del proyecto: https://andleb.netlify.app/publication/et/
-- Checkpoints: https://huggingface.co/andleb/et/tree/main
-- Release del modelo MNIST: https://github.com/andleb/et/releases/tag/MNIST_model
-- Notebook de MNIST: https://github.com/andleb/et/blob/main/exp/reproduce_diffusion_mnist.ipynb
-- Código de muestreo MNIST: https://github.com/andleb/et/blob/main/exp/sample_diffusion_mnist.py
+- Checkpoints en el Hub: https://huggingface.co/andleb/et/tree/main
+- Configuracion raiz: https://huggingface.co/andleb/et/blob/main/config.json
+- Articulo (arXiv): https://arxiv.org/abs/2512.23818
+- Codigo: https://github.com/andleb/et
+- Modelos en el repositorio de codigo: https://github.com/andleb/et/tree/main/models
+- Release MNIST (cinco parametros): https://github.com/andleb/et/releases/tag/MNIST_model
+- Release MNIST (path-induced): https://github.com/andleb/et/releases/tag/MNIST_model_induced
+- Pagina del proyecto: https://andleb.netlify.app/publication/et/
+- Notebook de reproduccion MNIST: https://github.com/andleb/et/blob/main/exp/reproduce_diffusion_mnist.ipynb
+- Script de muestreo MNIST: https://github.com/andleb/et/blob/main/exp/sample_diffusion_mnist.py
 - Licencia: https://github.com/andleb/et/blob/main/LICENSE
-- Atribuciones de terceros: https://github.com/andleb/et/blob/main/third_party_licenses/THIRD_PARTY_LICENSES.md
+- Atribuciones a terceros: https://github.com/andleb/et/blob/main/third_party_licenses/THIRD_PARTY_LICENSES.md

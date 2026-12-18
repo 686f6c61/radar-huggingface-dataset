@@ -5,7 +5,7 @@
   "author": "glasalab",
   "url": "https://huggingface.co/glasalab/qwen3.8-27b-cad-print-lora-e1-control",
   "created_at": "2026-12-17T10:09:53.000Z",
-  "updated_at": "2026-12-17T11:27:32.000Z",
+  "updated_at": "2026-12-17T12:17:06.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 30,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

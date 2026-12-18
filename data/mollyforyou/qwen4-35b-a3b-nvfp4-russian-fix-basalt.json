@@ -5,7 +5,7 @@
   "author": "MollyForYou",
   "url": "https://huggingface.co/MollyForYou/Qwen4-35B-A3B-NVFP4-Russian-Fix.basalt",
   "created_at": "2026-12-16T20:01:35.000Z",
-  "updated_at": "2026-12-16T21:35:49.000Z",
+  "updated_at": "2026-12-18T03:59:41.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -39,8 +39,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "softache/Qwen4-35B-A3B-NVFP4-Russian-Fix.basalt",
+  "renamed_at": "2026-12-18T05:55:25.717Z",
   "benchmarks": [],
   "sources": [
     {

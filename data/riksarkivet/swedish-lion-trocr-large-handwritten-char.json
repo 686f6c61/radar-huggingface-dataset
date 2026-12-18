@@ -29,7 +29,7 @@
     "region:eu"
   ],
   "likes": 3,
-  "downloads_30d": 304,
+  "downloads_30d": 389,
   "trending_score": 0,
   "parameters": 507021312,
   "parameters_human": "507.0M",
@@ -51,9 +51,29 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "ricardo taylor - -- | LinkedIn",
-      "url": "https://www.linkedin.com/in/ricardo-taylor-6ab73a49",
-      "snippet": "View ricardo taylor’s profile on LinkedIn, a professional community of 1 billion members."
+      "title": "Välkommen till Riksarkivet",
+      "url": "https://riksarkivet.se/",
+      "snippet": "Riksarkivet bevarar samhällets arkivinformation för framtida generationer och ser till att den kan användas."
+    },
+    {
+      "title": "Welcome to The Swedish National Archives - Riksarkivet",
+      "url": "https://riksarkivet.se/en",
+      "snippet": "Om Riksarkivet Riksarkivet bevarar samhällets arkivinformation för framtida generationer och ser till att den kan användas. Läs mer …"
+    },
+    {
+      "title": "Archives nationales (Suède) — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Archives_nationales_(Su%C3%A8de)",
+      "snippet": "Les Archives nationales (en suédois Riksarkivet) de Suède ont été créées au XVIIe siècle, à l'initiative du chancelier Axel …"
+    },
+    {
+      "title": "Startsida - Riksarkivet",
+      "url": "https://bibliotek.riksarkivet.se/",
+      "snippet": "Språk de-de en-gb Kontakt Kontakta oss 010-476 70 00 riksarkivet@riksarkivet.se Bra att veta Låneregler Så hanterar vi …"
+    },
+    {
+      "title": "Sök i Riksarkivets föreskrifter",
+      "url": "https://foreskrifter.riksarkivet.se/rafs",
+      "snippet": "Riksarkivet bevarar samhällets arkivinformation för framtida generationer och ser till att den kan användas. Läs mer om Riksarkivet här."
     }
   ]
 }

@@ -20,7 +20,7 @@
     "sglang",
     "experimental",
     "base_model:inclusionAI/Ling-3.0-tiny",
-    "base_model:finetune:inclusionAI/Ling-3.0-tiny",
+    "base_model:drafter:inclusionAI/Ling-3.0-tiny",
     "license:other",
     "region:us"
   ],

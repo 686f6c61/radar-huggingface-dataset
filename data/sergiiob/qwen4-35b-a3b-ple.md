@@ -2,81 +2,87 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-PLE es un repositorio de tablas de embeddings auxiliares (Per-Layer Embedding, PLE, y tablas de lookup n-gram) para el modelo Qwen4-35B-A3B de Alibaba Qwen, empaquetadas por el usuario SergiioB para su uso con el runtime xe-serve sobre GPUs Intel Arc Pro de la familia Xe2 (B50, B60, B70). No es un modelo de lenguaje completo, sino un artefacto complementario que se carga en RAM del host, no en VRAM, y que comparten todas las variantes de cuantizacion XeBit del modelo base.
+Qwen4-35B-A3B-PLE es un repositorio complementario publicado por el usuario SergiioB para el modelo base Qwen/Qwen4-35B-A3B de Qwen. No contiene pesos completos del modelo, sino las tablas compartidas de Per-Layer Embedding (PLE) en formato N-gram almacenadas en RAM del host, junto con una cabeza de Multi-Token Prediction (MTP) actualizada (etiquetada como `1207`). Está pensado para el runtime `xe-serve` sobre GPUs Intel Arc Battlemage (Xe2) en todos los niveles de cuantización XeBit del modelo base (`XeBit4.3`, `XeBit4.9`, `XeBit6.1`, `XeBit8.6`).
 
-El paquete resuelve un problema concreto de despliegue en hardware Intel Arc: las tablas de embedding por capa y de n-gramas que necesita Qwen4-35B-A3B para su decodificacion ocupan decenas de gigabytes y, si se cargaran en VRAM, dejarian sin memoria al modelo principal. Al mantenerlas en RAM del sistema y compartirlas entre los cuatro niveles XeBit (4.3, 4.9, 6.1 y 8.6), el usuario descarga una sola vez y reutiliza el mismo fichero en todos los perfiles de cuantizacion.
+La relevancia de este repositorio radica en que desacopla las tablas PLE del checkpoint cuantizado: un único conjunto de ficheros sirve para todos los niveles XeBit, reduciendo el coste de almacenamiento y descarga en despliegues sobre hardware Intel Arc. El repo ocupa 31,5 GB y se distribuye bajo licencia Apache 2.0.
 
-El repositorio ocupa 31,0 GB e incluye dos variantes de tabla: una en INT8 de 19,4 GiB para hosts con 32 GiB o mas de RAM, y una LM4 de 10,7 GiB para hosts con 16-32 GiB. La licencia es Apache 2.0 y el modelo base es Qwen/Qwen4-35B-A3B. No se publican datos sobre idiomas, benchmarks ni pipeline en la informacion disponible.
+Al tratarse de un repositorio de artefactos auxiliares y no de un modelo autónomo, las capacidades, benchmarks y requisitos de cómputo dependen íntegramente del modelo base Qwen4-35B-A3B y del runtime `xe-serve`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tablas de lookup PLE y n-gram para el modelo base Qwen4-35B-A3B (arquitectura del modelo base: no disponible en esta ficha) |
-| Parametros totales | No disponible (el modelo base se denomina 35B-A3B; el repo contiene tablas auxiliares, no pesos del modelo) |
-| Parametros activos | No disponible |
+| Arquitectura | No disponible (repositorio de artefactos auxiliares: tablas PLE N-gram y cabeza MTP; el modelo base Qwen4-35B-A3B es presumiblemente MoE por la nomenclatura A3B, pero no se detalla) |
+| Parametros totales | No disponible (el modelo base se denomina 35B-A3B; el repo no declara cifras propias) |
+| Parametros activos | No disponible (presumiblemente ~3B por la nomenclatura del modelo base, sin confirmar en la información proporcionada) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Tablas en INT8 (`ngram_int8_row128.bin`) y LM4 (`ngram_lm4_row128.bin`); niveles XeBit del modelo base: XeBit4.3, XeBit4.9, XeBit6.1, XeBit8.6 |
+| Tipos de cuantizacion | Niveles XeBit del modelo base: XeBit4.3, XeBit4.9, XeBit6.1, XeBit8.6; tablas PLE en INT8 (`ngram_int8_row128.bin`) y LM4 (`ngram_lm4_row128.bin`); cabeza MTP en XeBit4 |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Ficheros binarios `.bin` (tablas de lookup, no safetensors ni GGUF) |
+| Formato de pesos | Binario propietario para tablas N-gram (`ngram_int8_row128.bin`, `ngram_lm4_row128.bin`) y safetensors para la cabeza MTP (`qwen4_mtp_1207_xebit4.safetensors`) |
+
+Contenido del repositorio:
+
+| Fichero | Tamano | Proposito |
+|---|---:|---|
+| `ngram_int8_row128.bin` | 19,4 GiB | Tabla PLE en RAM del host, precision completa (INT8), para hosts con >= 32 GiB de RAM |
+| `ngram_lm4_row128.bin` | 10,7 GiB | Tabla PLE alternativa LM4 para hosts con 16-32 GiB de RAM o respaldo en NVMe |
+| `qwen4_mtp_1207_xebit4.safetensors` | 440,9 MiB | Cabeza MTP `1207` actualizada (XeBit4, 65 tensores), SHA-256 `99c4643aded8363e8eaaf9c011ad9464730ca402bc4c99ece86346ee2e1a9229` |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene pesos de un transformer, sino dos ficheros de tablas de lookup: `ngram_int8_row128.bin` (19,4 GiB) y `ngram_lm4_row128.bin` (10,7 GiB). Ambas tablas usan filas de 128 elementos (`row128` en el nombre) y se cargan en RAM del host, sin consumir VRAM. La tabla INT8 es la opcion por defecto recomendada para hosts con 32 GiB o mas de RAM; la tabla LM4 es la alternativa de media memoria para hosts con 16-32 GiB.
+El repositorio no documenta la arquitectura del modelo base ni su proceso de entrenamiento. Lo que sí describe es el mecanismo de Per-Layer Embedding (PLE) implementado como tablas de búsqueda N-gram almacenadas en RAM del host, con filas de 128 entradas y cuantización INT8 o LM4. Este esquema permite que el runtime `xe-serve` resuelva embeddings por capa desde memoria del sistema en lugar de residir íntegramente en VRAM, lo que encaja con despliegues en GPUs Intel Arc Battlemage de VRAM limitada.
 
-Estas tablas complementan al modelo base Qwen4-35B-A3B en el runtime xe-serve, que las consume mediante el parametro `--ngram-table`. El launcher `b70-launcher` las detecta automaticamente si el directorio se coloca bajo `~/models`. Todas las variantes XeBit del modelo base (4.3, 4.9, 6.1 y 8.6) comparten exactamente la misma tabla, de modo que la descarga se hace una sola vez.
+La segunda pieza es una cabeza de Multi-Token Prediction (MTP) independiente, actualizada a la versión `1207` y cuantizada en XeBit4. La MTP se usa habitualmente para decodificación especulativa, prediciendo varios tokens por paso para aumentar el throughput. El autor indica que esta cabeza ya está integrada en las descargas recientes de los shards `XeBit4.3`, `4.9`, `6.1` y `8.6`, y que puede inyectarse en checkpoints antiguos mediante los parámetros `--mtp-weights` y `--mtp-k 3` de `xe-serve` (requiere `xe-serve >= v0.8.1`).
 
-No se proporciona informacion sobre el proceso de entrenamiento, la composicion del dataset, el numero de tokens, ni sobre si hubo RLHF o DPO. Tampoco se detalla la innovacion tecnica del mecanismo PLE mas alla de su funcion como tabla de embeddings por capa y n-gramas.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base empleó RLHF o DPO.
 
 ## Capacidades
 
-- Suministra tablas de embedding por capa (PLE) y de n-gramas al modelo base Qwen4-35B-A3B durante la inferencia con xe-serve.
-- Permite cargar el modelo base en GPUs Intel Arc Pro B50, B60 y B70 sin consumir VRAM adicional para estas tablas.
-- Comparte un unico juego de tablas entre los cuatro niveles de cuantizacion XeBit del modelo base.
-- Ofrece dos perfiles de memoria (INT8 completo y LM4 reducido) para adaptarse a la RAM del host.
-- Integracion con el launcher b70-launcher mediante deteccion automatica del directorio bajo `~/models`.
-- Las capacidades funcionales (generacion de texto, razonamiento, codigo, tool calling, agentes, multilingue) dependen del modelo base Qwen4-35B-A3B y no se detallan en este repositorio.
+- Generación de texto, razonamiento, código y matemáticas: heredadas del modelo base Qwen4-35B-A3B, sin detalle en la información proporcionada.
+- Decodificación especulativa mediante la cabeza MTP `1207` incluida en este repositorio.
+- Resolución de embeddings por capa desde RAM del host mediante tablas PLE N-gram, lo que reduce la presión sobre la VRAM.
+- Compatibilidad con todos los niveles XeBit del modelo base (`XeBit4.3`, `XeBit4.9`, `XeBit6.1`, `XeBit8.6`) con un único conjunto de ficheros.
+- Soporte de tool calling, agentes, razonamiento multi-paso, capacidades multilingües o modos especiales (thinking, visión, audio): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue de Qwen4-35B-A3B en estaciones con GPU Intel Arc Pro B70: se descarga la tabla INT8 una vez y se pasa a xe-serve con `--ngram-table`, permitiendo ejecutar el modelo en VRAM limitada al delegar las tablas a RAM del host.
-- Servidores con 16-32 GiB de RAM: se usa la tabla LM4 de 10,7 GiB para ajustar el consumo de memoria del host y mantener el modelo operativo en equipos de gama media.
-- Entornos con multiples perfiles de cuantizacion: al compartir la misma tabla entre XeBit4.3, XeBit4.9, XeBit6.1 y XeBit8.6, se evita duplicar descargas y almacenamiento al alternar entre niveles de precision.
-- Aprovisionamiento automatizado con b70-launcher: al colocar el directorio bajo `~/models`, el launcher detecta la tabla y configura xe-serve sin intervencion manual, util para despliegues repetibles.
-- Laboratorios de investigacion que comparan niveles de cuantizacion: la tabla comun elimina una variable de confusión al evaluar diferencias de calidad entre tiers XeBit.
-- Cache local en pipelines de CI o entornos de evaluacion: la descarga unica reduce el tiempo de puesta en marcha de entornos efimeros que reinstalan el modelo con frecuencia.
+- Despliegue de Qwen4-35B-A3B en GPUs Intel Arc Battlemage con VRAM limitada: las tablas PLE en RAM del host permiten cargar el modelo cuantizado en XeBit sin que los embeddings por capa ocupen VRAM, usando `ngram_int8_row128.bin` en equipos con 32 GiB o más de RAM.
+- Equipos con 16-32 GiB de RAM: la variante `ngram_lm4_row128.bin` (10,7 GiB) reduce a la mitad el consumo de memoria del host, a costa de una tabla de menor precisión.
+- Inferencia con decodificación especulativa: la cabeza MTP `1207` permite activar `--mtp-k 3` en `xe-serve >= v0.8.1` para predecir varios tokens por paso y aumentar el throughput en generación autoregresiva.
+- Actualización de checkpoints XeBit ya descargados: los usuarios con shards antiguos pueden incorporar la cabeza MTP `1207` mediante `--mtp-weights` sin volver a descargar el modelo completo, gracias a que el fichero safetensors ocupa solo 440,9 MiB.
+- Servidores de inferencia con almacenamiento compartido: al ser un único conjunto de ficheros válido para los cuatro niveles XeBit, un mismo directorio de tablas PLE puede servir a varios despliegues con distinta cuantización, simplificando la gestión de artefactos.
+- Integración en pipelines de CI o entornos de evaluación: la descarga selectiva con `hf download` de un solo fichero permite preparar entornos de prueba con la tabla PLE adecuada al hardware disponible sin arrastrar el repositorio completo de 31,5 GB.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- RAM del host: 32 GiB o mas para la tabla INT8 (19,4 GiB); 16-32 GiB para la tabla LM4 (10,7 GiB).
-- VRAM: las tablas no consumen VRAM; la VRAM necesaria corresponde al modelo base Qwen4-35B-A3B en el nivel XeBit elegido (no disponible en esta ficha).
-- GPUs objetivo: Intel Arc Pro B50, B60 y B70 (familia Xe2).
-- No se indica compatibilidad con GPUs consumer ni con otras familias (NVIDIA, AMD).
-- Despliegue: runtime xe-serve, con el parametro `--ngram-table`; el launcher b70-launcher detecta el directorio automaticamente.
-- Almacenamiento: 31,0 GB de repo; 19,4 GiB o 10,7 GiB segun la tabla elegida.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; depende del nivel XeBit del modelo base y de la GPU Intel Arc Battlemage empleada.
+- RAM del host: mínimo 16-32 GiB con `ngram_lm4_row128.bin`; recomendado 32 GiB o más con `ngram_int8_row128.bin`.
+- Almacenamiento: 31,5 GB para el repositorio completo; 19,4 GiB para la tabla INT8, 10,7 GiB para la tabla LM4 y 440,9 MiB para la cabeza MTP.
+- GPU recomendadas: Intel Arc Battlemage (Xe2) con el runtime `xe-serve`. No se documentan requisitos para GPUs NVIDIA o AMD.
+- Compatibilidad con GPU de consumo: no disponible; el repositorio está orientado específicamente a Intel Arc Xe2.
+- Opciones de despliegue: `xe-serve` (versión >= v0.8.1 para usar `--mtp-weights` y `--mtp-k`), con los parámetros `--ngram-table` y `--mtp-weights`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen repositorios equivalentes de tablas PLE compartidas para Qwen4-35B-A3B en hardware Intel Arc, y la informacion proporcionada no incluye alternativas comparables.
+No disponible. El repositorio no es un modelo autónomo sino un conjunto de artefactos auxiliares específicos para el modelo base Qwen4-35B-A3B y el runtime `xe-serve` sobre Intel Arc Xe2, por lo que no existen alternativas directamente comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: sin los pesos del modelo base Qwen4-35B-A3B y el runtime xe-serve, las tablas no tienen utilidad.
-- Solo cubre hardware Intel Arc Pro Xe2 (B50, B60, B70); no se declara soporte para otras GPUs.
-- La tabla INT8 requiere al menos 32 GiB de RAM en el host; por debajo debe usarse la variante LM4, con posible perdida de fidelidad en los embeddings (no cuantificada en la informacion disponible).
-- El repositorio tiene 0 descargas y 0 likes, por lo que no hay validacion de la comunidad ni evidencia publica de calidad.
-- No se publican idiomas soportados, benchmarks, ni detalles de entrenamiento del modelo base en esta ficha.
-- Riesgo de alucinacion y sesgos: dependen del modelo base Qwen4-35B-A3B y no se documentan aqui.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen/Qwen4-35B-A3B por separado.
-- La fecha de creacion del repo (2026-12-05) y la denominacion "Qwen4" deben contrastarse con la disponibilidad real del modelo base antes de usarlo en produccion.
+- El repositorio no contiene pesos completos del modelo: es imprescindible descargar por separado el modelo base Qwen/Qwen4-35B-A3B en alguno de los niveles XeBit soportados.
+- Dependencia estricta del runtime `xe-serve` y de GPUs Intel Arc Battlemage (Xe2); no es utilizable con otros backends de inferencia ni con GPUs NVIDIA o AMD según la documentación disponible.
+- La cabeza MTP `1207` requiere `xe-serve >= v0.8.1` para su inyección mediante `--mtp-weights`.
+- La tabla PLE INT8 exige al menos 32 GiB de RAM en el host; por debajo de ese umbral debe usarse la variante LM4, de menor precisión.
+- El repositorio tiene 0 descargas y 3 likes en el momento de la consulta, por lo que no hay evidencia pública de validación comunitaria.
+- No se documentan sesgos, tasas de alucinación, idiomas soportados ni límites de contexto; estos riesgos deben evaluarse sobre el modelo base Qwen4-35B-A3B.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar que el modelo base Qwen4-35B-A3B se distribuye bajo términos compatibles.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/SergiioB/Qwen4-35B-A3B-PLE
+- Repositorio en Hugging Face: https://huggingface.co/SergiioB/Qwen4-35B-A3B-PLE
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B

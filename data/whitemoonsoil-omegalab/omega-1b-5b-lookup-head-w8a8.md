@@ -2,91 +2,96 @@
 
 ## Resumen
 
-Omega-1B es un modelo de lenguaje recurrente de 1.000 millones de parametros entrenado con 5.000 millones de tokens, publicado por el laboratorio WhiteMoonsoil-OmegaLab. El checkpoint disponible en Hugging Face corresponde a una variante cuantizada en W8A8 (activaciones y pesos en INT8) que incorpora una "lookup correction" y tres matrices de salida cuantizadas, disenada para decodificacion en streaming con un estado recurrente de 2.048 bytes por flujo. El modelo se presenta como una alternativa de bajo coste de memoria para generacion token a token en hardware de consumo.
+Omega-1B mixed W8A8 es un checkpoint cuantizado en INT8 mixto del modelo Omega-1B Base, desarrollado por WhiteMoonsoil-OmegaLab. Se trata de un modelo de lenguaje recurrente basado en la arquitectura Tranquillitatis (静海), entrenado con 5.000 millones de tokens y sin fase de SFT (supervised fine-tuning). El checkpoint incorpora una corrección mediante lookup head y tres matrices de salida cuantizadas en W8A8, manteniendo un estado recurrente de 2.048 bytes por stream.
 
-La relevancia del modelo radica en su enfoque: en lugar de una arquitectura transformer clasica, emplea un modelo de lenguaje recurrente con estado comprimido, lo que reduce drasticamente la memoria necesaria para mantener contexto entre pasos. El autor reporta velocidades de decodificacion de entre 841,7 y 930,2 tokens por segundo en una RTX 5070 Ti Laptop GPU, con un tiempo hasta el primer token de 101,02 ms en la ejecucion mediana, lo que lo situa en un regimen de latencia muy baja para inferencia en streaming.
+El modelo destaca por su enfoque en decodificación de alta velocidad: en una RTX PRO 6000 Blackwell Server Edition alcanzó 1.994,6 tokens de salida por segundo, y en una RTX 5070 Ti Laptop GPU entre 841,7 y 930,2 tokens por segundo con un tiempo hasta el primer token de 101,02 ms. Es relevante porque demuestra que una arquitectura recurrente cuantizada en INT8 puede competir en throughput con modelos transformer convencionales, con una huella de estado muy reducida (2 KB por stream).
 
-Sin embargo, la informacion publica es muy limitada: los pesos se mantienen privados, no se especifican licencia, idiomas ni pipeline, y no hay resultados de benchmarks estandar (MMLU, HumanEval, GSM8K). La unica evaluacion linguistica reportada es una prueba sobre 192 pares minimos de BLiMP filtrados por BabyLM, donde la variante INT8 mixta prefiere la frase gramatical en 140/192 pares (72,9%), frente a 138/192 (71,9%) del control pre-cuantizacion.
+La información pública es limitada: los pesos se mantienen privados, no se especifican parámetros totales, licencia ni idiomas soportados, y el modelo no tiene descargas ni likes en Hugging Face en el momento de redactar esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de lenguaje recurrente (recurrent-language-model) con estado recurrente de 2.048 bytes por flujo |
-| Parametros totales | 1.000 millones (1B), segun la nomenclatura del checkpoint |
-| Parametros activos | no disponible (no es MoE segun la informacion) |
-| Longitud de contexto | no disponible (el estado recurrente se limita a 2.048 bytes por flujo) |
-| Tipos de cuantizacion | W8A8 (pesos y activaciones en INT8); variante "mixed-INT8"; tres matrices de salida W8A8 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Recurrente (Tranquillitatis / 静海), con lookup correction y tres matrices de salida W8A8 |
+| Parametros totales | no disponible (el nombre sugiere ~1B, no confirmado) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (estado recurrente de 2.048 bytes por stream) |
+| Tipos de cuantizacion | INT8 mixto (W8A8 en tres matrices de salida) |
+| Idiomas soportados | no disponibles |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (pesos mantenidos privados; runtime con SHA-256 `350efb86d182e07e1dd33f7117d68852b8631ba889fccea7cdce24d8d8e41d1d`) |
+| Formato de pesos | no disponible (pesos privados; runtime con SHA-256 `350efb86d182e07e1dd33f7117d68852b8631ba889fccea7cdce24d8d8e41d1d`; verificación ONNX Runtime) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de lenguaje recurrente, no un transformer convencional. El estado recurrente ocupa 2.048 bytes por flujo, lo que implica una representacion comprimida del historial de contexto en lugar de una cache KV que crece linealmente con la longitud de la secuencia. Esta eleccion explica la huella de memoria reducida y la velocidad de decodificacion reportada en streaming.
+El modelo emplea la arquitectura recurrente Tranquillitatis (静海), que sustituye la atención cuadrática de los transformers por un estado recurrente compacto de 2.048 bytes por stream. El checkpoint corresponde a Omega-1B Base, entrenado con 5.000 millones de tokens y sin SFT, lo que implica que es un modelo base sin alineamiento por instrucciones. Sobre esa base se aplica una corrección mediante lookup head y se cuantizan tres matrices de salida en W8A8 (activaciones y pesos en INT8).
 
-El checkpoint corresponde a una fase de entrenamiento con 5.000 millones de tokens (5B-training-token checkpoint) e incorpora una correccion tipo lookup ("lookup correction") junto con tres matrices de salida cuantizadas en W8A8. La cuantizacion W8A8 aplica INT8 tanto a pesos como a activaciones, y el autor distingue una variante "mixed-INT8". No se detalla la composicion del dataset de entrenamiento, si hubo RLHF o DPO, ni la innovacion exacta de la correccion lookup. Tampoco se especifica el numero de capas, dimension del modelo ni mecanismo de atencion.
+No se dispone de información sobre la composición del dataset de entrenamiento, el uso de RLHF o DPO, ni innovaciones adicionales como decodificación especulativa. La verificación de calidad lingüística se realizó sobre 192 pares mínimos BLiMP filtrados por BabyLM en ocho fenómenos: la variante INT8 mixta prefirió la oración gramatical en 140/192 pares (72,9%), frente a 138/192 (71,9%) del control pre-cuantización. Además, una comprobación separada con ONNX Runtime en CPU coincidió con la referencia CUDA cuantizada en 128/128 elecciones greedy de token.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en modo streaming, con decodificacion codiciosa (greedy) y batch size 1 segun las pruebas del autor.
-- Razonamiento de un solo paso con prompt canonico "reasoning-v1" empleado en las mediciones de velocidad; no se documenta un modo de razonamiento multi-paso explicito.
-- Capacidad linguistica limitada y medida: 72,9% de preferencia por la frase gramatical en 192 pares minimos BLiMP (ocho fenomenos).
-- Inferencia en CPU mediante ONNX Runtime, con coincidencia exacta (128/128 elecciones greedy) respecto a la referencia CUDA cuantizada.
+- Generación de texto autoregresiva en modo streaming con decodificación greedy.
+- Razonamiento de un solo paso limitado por ser un modelo base sin SFT (no se ha verificado seguimiento de instrucciones).
+- Capacidad multilingüe: no disponible (no se especifican idiomas).
 - Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y multi-step reasoning: no disponible.
-- Capacidades multilingues: no disponible (idiomas no especificados).
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades de visión o audio: no disponibles.
+- Modo thinking: no disponible.
+- Verificación de calidad lingüística limitada mediante BLiMP (72,9% de preferencia gramatical en el subconjunto evaluado).
 
 ## Casos de uso
 
-- Generacion de texto en streaming de baja latencia: el modelo alcanza un tiempo hasta el primer token de 101,02 ms y entre 841,7 y 930,2 tokens/s en una RTX 5070 Ti Laptop GPU, adecuado para interfaces de autocompletado o chat en tiempo real donde la latencia percibida es critica.
-- Despliegue en hardware de consumo: con 1B de parametros en W8A8 y un estado recurrente de solo 2.048 bytes por flujo, cabe en GPUs de portatil y en CPU via ONNX Runtime, lo que permite prototipado local sin infraestructura de servidor.
-- Procesamiento por lotes de gran volumen en CPU: la verificacion ONNX Runtime con coincidencia 128/128 frente a CUDA sugiere que el modelo puede ejecutarse en entornos sin GPU para tareas de generacion masiva donde el throughput importa mas que la latencia.
-- Filtrado y puntuacion linguistica: la evaluacion BLiMP indica que el modelo distingue frases gramaticales de agramaticales en un 72,9% de los casos, lo que permite usarlo como heuristica de calidad en pipelines de datos o como filtro de corpus.
-- Investigacion en modelos recurrentes: sirve como referencia para estudiar el compromiso entre estado comprimido (2.048 bytes) y calidad linguistica, comparando la variante W8A8 con el control pre-cuantizacion (71,9% en BLiMP).
-- Experimentacion con cuantizacion INT8: la comparacion entre la variante mixed-INT8 (72,9%) y el control (71,9%) ofrece un punto de partida para medir el impacto de W8A8 en modelos pequenos.
-- Generacion de texto corto en entornos embebidos o edge: el bajo coste de estado por flujo facilita mantener varias sesiones concurrentes en memoria reducida, aunque la calidad en tareas abiertas no esta documentada.
+- Decodificación de alta velocidad en servidores: el modelo alcanza 1.994,6 tokens/s en una RTX PRO 6000 Blackwell Server Edition, lo que lo hace adecuado para servicios de generación de texto con requisitos de throughput elevados y baja latencia (101 ms hasta el primer token en portátil).
+- Inferencia en portátiles con GPU consumer: con 841,7–930,2 tokens/s en una RTX 5070 Ti Laptop GPU, puede ejecutarse localmente para prototipado y aplicaciones interactivas sin depender de la nube.
+- Despliegue en CPU mediante ONNX Runtime: la verificación 128/128 frente a la referencia CUDA indica que el modelo es portable a entornos sin GPU, útil para edge computing o entornos con restricciones de hardware.
+- Investigación en arquitecturas recurrentes: al ser un modelo base con estado de 2 KB por stream, sirve para estudiar eficiencia de memoria y comparar arquitecturas recurrentes frente a transformers en tareas de lenguaje.
+- Evaluación de cuantización INT8: el checkpoint permite comparar el impacto de W8A8 en calidad lingüística (72,9% frente a 71,9% del control) y en velocidad, como referencia para pipelines de cuantización.
+- Streaming de texto en tiempo real: el modo de decodificación greedy con streaming y el bajo tiempo hasta el primer token lo hacen apto para aplicaciones que requieren respuesta incremental, como autocompletado o generación continua.
+- Benchmarking de hardware: el modelo se ha usado en pruebas comparativas de LocalMaxxing (ranking 1/11 en un snapshot filtrado), por lo que puede emplearse como carga de trabajo de referencia para medir rendimiento de GPU.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Resultado | Condiciones |
+| Metrica | Valor | Contexto |
 |---|---|---|
-| Decodificacion (tokens/s) | 930,2 / 899,9 / 841,7 | RTX 5070 Ti Laptop GPU, PyTorch CUDA, Windows, batch 1, greedy, 256 tokens de salida, 1 warmup + 5 peticiones |
-| Decodificacion sostenida (tokens/s) | 435,5 | Tras un minuto de generacion continua |
-| Tiempo hasta el primer token | 101,02 ms | Ejecucion mediana de las tres pruebas |
-| BLiMP filtrado BabyLM (variante mixed-INT8) | 140/192 (72,9%) | 192 pares minimos, ocho fenomenos |
-| BLiMP filtrado BabyLM (control pre-cuantizacion) | 138/192 (71,9%) | Mismo subconjunto |
-| Coincidencia ONNX Runtime CPU vs CUDA | 128/128 elecciones greedy | 2.048 bytes de historial recurrente por flujo |
+| Throughput de salida (RTX PRO 6000 Blackwell Server Edition) | 1.994,6 tok/s | INT8 mixto, batch 1 |
+| Ranking LocalMaxxing | 1/11 | Snapshot filtrado del 9 de diciembre de 2026 (filtro parameter-size-1, batch 1, GPU discreta, 96 GB) |
+| Throughput de salida (RTX 5070 Ti Laptop GPU) | 930,2 / 899,9 / 841,7 tok/s | Tres pruebas consecutivas, batch 1, greedy streaming, 5 peticiones de 256 tokens |
+| Time to first token (RTX 5070 Ti Laptop GPU) | 101,02 ms | Mediana de las tres pruebas |
+| Throughput tras generación continua de 1 minuto | 435,5 tok/s | RTX 5070 Ti Laptop GPU |
+| BLiMP (192 pares mínimos, 8 fenómenos) | 140/192 (72,9%) | Variante INT8 mixta |
+| BLiMP control pre-cuantización | 138/192 (71,9%) | Control |
+| Consistencia ONNX Runtime CPU vs CUDA cuantizado | 128/128 elecciones greedy | Estado recurrente de 2.048 bytes por stream |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; con 1B de parametros en W8A8, la huella de pesos ronda los 1 GB, mas el estado recurrente de 2.048 bytes por flujo, lo que sugiere un consumo muy inferior al de un transformer de tamano equivalente (estimacion orientativa, no confirmada por el autor).
-- GPU recomendadas: el autor valida en una RTX 5070 Ti Laptop GPU; no se documentan pruebas en A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: si, segun la prueba en RTX 5070 Ti Laptop GPU; tambien se valida en CPU mediante ONNX Runtime.
-- Opciones de despliegue: PyTorch CUDA (Windows) y ONNX Runtime CPU; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 101,02 ms hasta el primer token y 841,7-930,2 tokens/s en la GPU probada; 435,5 tokens/s en generacion sostenida tras un minuto.
+- VRAM estimada para inferencia: no disponible de forma explícita; el tamaño de ~1B parámetros en INT8 sugiere del orden de 1–2 GB de pesos, más el estado recurrente de 2.048 bytes por stream.
+- GPU recomendadas: RTX PRO 6000 Blackwell Server Edition (medido a 1.994,6 tok/s) y RTX 5070 Ti Laptop GPU (medido a 841,7–930,2 tok/s).
+- Cabe en GPU consumer: sí, según las mediciones en RTX 5070 Ti Laptop GPU con PyTorch CUDA en Windows.
+- Opciones de despliegue: PyTorch CUDA (Windows) y ONNX Runtime en CPU; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: 101,02 ms hasta el primer token y 841,7–930,2 tok/s en portátil; 1.994,6 tok/s en servidor; 435,5 tok/s tras un minuto de generación continua.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (recurrentes de 1B cuantizados) ni datos de rendimiento de alternativas.
+No se dispone de datos suficientes para comparar con modelos alternativos: la información proporcionada no incluye parámetros totales, contexto, licencia ni benchmarks estándar de este modelo, y no se citan modelos comparables en la documentación. La única referencia comparativa es el ranking LocalMaxxing (1/11 en un snapshot filtrado), que no detalla los modelos competidores.
 
 ## Limitaciones y advertencias
 
-- Pesos privados: el repositorio no publica los pesos, solo la model card y el SHA-256 del paquete de runtime, por lo que no es posible reproducir las mediciones ni desplegar el modelo de forma independiente.
-- Licencia no especificada: no se indica licencia, lo que impide evaluar el uso comercial.
-- Idiomas no documentados: se desconoce la cobertura linguistica real; la unica evaluacion es en ingles (BLiMP).
-- Evaluacion linguistica muy limitada: 192 pares minimos en ocho fenomenos no constituyen una validacion de calidad general; no hay benchmarks de razonamiento, codigo ni matematicas.
-- Riesgo de alucinacion: no evaluado ni documentado.
-- Sesgos: no documentados.
-- Contexto: el estado recurrente de 2.048 bytes por flujo implica una representacion muy comprimida del historial; no se especifica la longitud de contexto efectiva ni su degradacion con secuencias largas.
-- Rendimiento dependiente del hardware: las cifras de velocidad se obtuvieron en una RTX 5070 Ti Laptop GPU con PyTorch CUDA en Windows; no hay datos en otras plataformas.
-- Caida de throughput en generacion sostenida: de 841,7-930,2 tokens/s a 435,5 tokens/s tras un minuto, lo que sugiere limitaciones termicas o de gestion de estado en ejecuciones largas.
-- Madurez: 0 descargas y 0 likes en el momento de la consulta; proyecto sin validacion externa.
+- Modelo base sin SFT: no ha sido alineado para seguir instrucciones, por lo que su comportamiento en tareas conversacionales o de agente no está garantizado.
+- Pesos privados: el checkpoint no es descargable públicamente; solo se distribuye el runtime con un SHA-256 concreto, lo que limita la reproducibilidad y la auditoría.
+- Licencia no disponible: no se especifican términos de uso comercial, por lo que no debe asumirse permiso para producción sin confirmación del autor.
+- Idiomas no disponibles: no se documenta qué lenguas soporta ni su calidad fuera del inglés (los tests BLiMP son en inglés).
+- Riesgo de alucinación: no evaluado; al ser un modelo base de 5B tokens de entrenamiento, la cobertura factual es limitada.
+- Contexto no documentado: el estado recurrente de 2.048 bytes por stream no equivale a una ventana de contexto tradicional; no se indica la longitud efectiva de contexto.
+- Evaluación lingüística limitada: el 72,9% en BLiMP se obtuvo sobre un subconjunto de 192 pares en ocho fenómenos, insuficiente para conclusiones generales.
+- Rendimiento variable: el throughput cae de ~900 tok/s a 435,5 tok/s tras un minuto de generación continua en portátil, lo que sugiere degradación térmica o de caché.
+- Fecha del modelo: el checkpoint está fechado en diciembre de 2026 y el informe asociado (edición pública 1.1) cubre checkpoints de continuación de 6B y 10B tokens cuyas mediciones no aplican a este modelo de 5B tokens.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/WhiteMoonsoil-OmegaLab/omega-1b-5b-lookup-head-w8a8
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.
+- Terminología del proyecto: https://github.com/l2694923722-hash/omega-streaming-results#project-terminology
+- Informe bilingüe Omega-1B (edición pública 1.1): https://doi.org/10.5281/zenodo.25222934
+- Informe de benchmarks y tabla de ranking: https://github.com/l2694923722-hash/omega-streaming-results/blob/main/omega-benchmarks-2026-12-09.md
+- Ejecución oficial en LocalMaxxing: https://www.localmaxxing.com/en/runs/cmxefq0d00031px01ofachbsa
+- Datos de benchmarks: https://huggingface.co/datasets/WhiteMoonsoil-OmegaLab/omega-1b-streaming-results/blob/main/omega-benchmarks-2026-12-09.json

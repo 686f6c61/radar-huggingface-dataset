@@ -2,102 +2,110 @@
 
 ## Resumen
 
-IndicTTS-Odia-xrt es un conjunto de paquetes de pesos cuantizados del modelo de sintesis de voz Indic-TTS en odia desarrollado por AI4Bharat. No se trata de un modelo entrenado desde cero por XformAI-india, sino de una redistribucion empaquetada en formato XRT de los checkpoints originales de AI4Bharat (release v1-checkpoints-release), que combinan una arquitectura FastPitch para la generacion de mel-espectrogramas con un vocoder HiFi-GAN para la sintesis de forma de onda. El modelo soporta dos hablantes y esta orientado exclusivamente al odia, una lengua indoaria hablada principalmente en el estado de Odisha.
+IndicTTS-Odia-xrt es un paquete de pesos cuantizados del modelo de síntesis de voz Indic-TTS en odia, desarrollado originalmente por AI4Bharat y redistribuido en formato XRT por XformAI-india. El modelo subyacente es FastPitch con un vocoder HiFi-GAN y dos hablantes, orientado a convertir texto en odia en audio inteligible.
 
-La relevancia de este repositorio reside en la cuantizacion: ofrece seis variantes de precision (16, 8, 6, 5, 4 y 3 bits) que reducen el tamano del paquete desde 137,6 MB en 16 bits hasta 41,3 MB en 3 bits, pensadas para inferencia en dispositivos de bajos recursos como portatiles y telefonos moviles con SoC Dimensity 1200. El autor documenta una evaluacion subjetiva mediante reconocimiento automatico del habla sobre cuatro frases en odia, comparando las palabras reconocidas frente al paquete de 16 bits.
+La relevancia de este repositorio no está en el modelo en sí, sino en el empaquetado: ofrece seis variantes de cuantización (16, 8, 6, 5, 4 y 3 bits) con tamaños que van de 137,6 MB a 41,3 MB, lo que permite ejecutar síntesis de voz en dispositivos con recursos limitados, incluidos teléfonos Android con GPU Mali-G77. El autor documenta métricas de inteligibilidad y de velocidad de inferencia en portátil y en un Dimensity 1200.
 
-El repositorio tiene un tamano total de 0,4 GB, licencia MIT y fue publicado en diciembre de 2026. No incluye pipeline declarado en Hugging Face ni metadatos de idioma en la ficha, aunque por el nombre y la model card el unico idioma soportado es el odia.
+El repositorio tiene 0 descargas y 0 likes, fue creado el 1 de diciembre de 2026 y ocupa 0,4 GB. La licencia declarada es MIT, aunque el propio autor indica que los pesos son del modelo base y quedan sujetos a su licencia original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FastPitch (generacion de mel-espectrogramas) + vocoder HiFi-GAN |
+| Arquitectura | FastPitch (texto a espectrograma) con vocoder HiFi-GAN |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible (modelo TTS, no autoregresivo de texto) |
-| Tipos de cuantizacion | 16, 8, 6, 5, 4 y 3 bits (formato XRT) |
-| Idiomas soportados | Odia |
-| Licencia | MIT |
-| Formato de pesos | XRT (paquetes `indictts-odia-f16.xrt`, `-q8`, `-q6`, `-q5`, `-q4`, `-q3`) |
-| Hablantes | 2 |
-| Tamano de paquete | 137,6 MB (16 bits) a 41,3 MB (3 bits) |
-| Tamano del repositorio | 0,4 GB |
+| Tipos de cuantizacion | 16, 8, 6, 5, 4 y 3 bits en formato XRT |
+| Idiomas soportados | odia |
+| Licencia | MIT declarada; los pesos base sujetos a la licencia de AI4Bharat |
+| Formato de pesos | XRT (archivos .xrt) |
+
+Detalle de los paquetes disponibles:
+
+| Archivo | Bits | Tamano | Palabras distintas (portatil) | Palabras distintas (telefono) | Diferencia espectral media vs. 16 bits | Velocidad en telefono (x respecto a reproduccion) |
+|---|---|---|---|---|---|---|
+| `indictts-odia-f16.xrt` | 16 | 137,6 MB | 2 de 23 | 2 de 9 | - | 1,3 |
+| `indictts-odia-q8.xrt` | 8 | 73,6 MB | 3 de 23 | 2 de 9 | 1-4% | 2,2 |
+| `indictts-odia-q6.xrt` | 6 | 65,4 MB | 3 de 23 | 2 de 9 | 3-6% | 2,1 |
+| `indictts-odia-q5.xrt` | 5 | 57,4 MB | 3 de 23 | 2 de 9 | 3-8% | 2,2 |
+| `indictts-odia-q4.xrt` | 4 | 49,3 MB | 2 de 23 | 2 de 9 | 9-13% | 2,1 |
+| `indictts-odia-q3.xrt` | 3 | 41,3 MB | 2 de 23 | 2 de 9 | 27-35% | 2,1 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo Indic-TTS de AI4Bharat: un generador acustico FastPitch que transforma texto en mel-espectrogramas y un vocoder HiFi-GAN que convierte esos espectrogramas en forma de onda de audio. FastPitch es un transformer no autoregresivo con prediccion de duracion y pitch, adecuado para sintesis rapida y paralelizable; HiFi-GAN aporta la reconstruccion de alta fidelidad de la senal. El modelo original fue entrenado por AI4Bharat sobre corpus de voz en odia con dos hablantes, aunque los detalles exactos de datos de entrenamiento (horas de audio, composicion del corpus, uso de RLHF/DPO) no estan disponibles en la informacion proporcionada.
+El modelo base es FastPitch, una arquitectura no autoregresiva de síntesis de voz que predice espectrogramas mel a partir de texto y los convierte en forma de onda mediante un vocoder HiFi-GAN. Soporta dos hablantes según la model card. No se dispone de información sobre el número de parámetros, la composición del dataset de entrenamiento ni el número de tokens o horas de audio utilizadas.
 
-La innovacion de este repositorio no esta en el entrenamiento sino en el empaquetado y la cuantizacion. Los paquetes de 6, 5, 4 y 3 bits se generaron el 2026-12-05 a partir de los valores del paquete de 16 bits, no del de 8 bits, segun indica la model card. El autor reporta que la velocidad en telefono movil es aproximadamente 2,1-2,2 veces la velocidad de reproduccion para los paquetes de 8 a 3 bits, frente a 1,3 veces en el paquete de 16 bits, lo que indica margen de inferencia en tiempo real en hardware movil.
+Las cuantizaciones de 6, 5, 4 y 3 bits se generaron el 5 de diciembre de 2026 a partir de los valores del paquete de 16 bits (no del de 8 bits), según indica el autor. La validación se realizó con cuatro frases en odia en un portátil y una frase en un teléfono Dimensity 1200, transcribiendo el audio con un reconocedor automático y comparando las palabras reconocidas. El autor advierte de que el reconocedor introduce sus propios errores y que la columna espectral es la que muestra la degradación real del audio.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) en odia a partir de texto de entrada.
-- Dos voces o hablantes distintos incluidos en el modelo base.
-- Generacion de audio en tiempo real en hardware movil (Dimensity 1200) con los paquetes de 8 bits o inferiores.
-- Ejecucion en portatiles convencionales con los paquetes cuantizados de menor tamano.
-- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo puramente acustico.
-- No soporta vision, audio de entrada ni modo thinking.
-- Capacidad multilingue limitada al odia; no se documentan otros idiomas.
+- Síntesis de voz en odia a partir de texto, con dos voces de hablante.
+- Generación de audio en formato de voz natural mediante vocoder HiFi-GAN.
+- Ejecución en dispositivos de gama media: el autor reporta inferencia con GPU Mali-G77 en un Dimensity 1200.
+- Variantes de cuantización de 3 a 16 bits con distintos compromisos de tamaño y fidelidad espectral.
+- No dispone de soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multimodales más allá del TTS.
+- No hay información sobre control de prosodia, emoción ni ajuste de velocidad.
 
 ## Casos de uso
 
-- Lectura de contenido en odia para accesibilidad: convertir articulos, noticias o documentos en audio para personas con discapacidad visual o dificultades de lectura, usando el paquete de 16 bits en servidor para maxima calidad.
-- Asistentes de voz embebidos en aplicaciones moviles: integrar el paquete de 8 o 6 bits en una app Android para respuestas habladas en odia sin depender de la nube, gracias a su tamano inferior a 75 MB y su velocidad de inferencia superior a la de reproduccion.
-- Interfaces conversacionales para servicios publicos en Odisha: generar avisos, menus telefonicos o respuestas automatizadas en odia con dos voces diferenciadas para turnos de locutor y usuario.
-- Sistemas de navegacion y anuncios por voz en vehiculos: sintetizar indicaciones de ruta en odia en tiempo real con latencia baja en hardware empotrado.
-- Educacion y aprendizaje de idiomas: producir material auditivo en odia para cursos, ejercicios de pronunciacion o audiolibros, eligiendo la cuantizacion segun la fidelidad requerida.
-- Prototipado rapido de productos de voz: usar el paquete de 3 bits (41,3 MB) para pruebas de concepto en entornos con recursos muy limitados, aceptando la perdida de calidad espectral documentada.
-- Generacion de audiolibros o podcasts en odia por lotes: desplegar el paquete de 16 bits en servidor con GPU para producir audio de alta fidelidad a mayor escala.
+- Lectura de noticias y artículos en odia: el modelo convierte texto en audio para aplicaciones de accesibilidad o consumo de contenido en dispositivos móviles, donde el paquete de 4 u 8 bits ocupa menos de 75 MB.
+- Asistentes de voz en aplicaciones Android: la inferencia con GPU en un Dimensity 1200 tarda 1,72 s para el paquete de 8 bits en una frase, lo que permite respuestas habladas en tiempo casi real.
+- Sistemas de megafonía y avisos en odia: integración en aplicaciones de transporte, comercio o servicios públicos que necesitan anuncios pregrabados o dinámicos en odia.
+- Aplicaciones educativas de aprendizaje de lectura: síntesis de texto en odia para apoyo a estudiantes o personas con dificultades de lectura.
+- Atención al cliente automatizada en odia: generación de respuestas de voz en sistemas IVR para poblaciones que hablan odia, usando el paquete de 16 bits para máxima calidad.
+- Dispositivos embebidos con memoria limitada: el paquete de 3 bits (41,3 MB) permite desplegar TTS en hardware con restricciones de almacenamiento, aunque el autor recomienda escucharlo antes de usarlo por su degradación espectral del 27-35%.
 
 ## Benchmarks y rendimiento
 
-La model card no incluye benchmarks estandar de TTS (MOS, WER, MCD) sino una evaluacion propia basada en reconocimiento automatico del habla sobre cuatro frases en odia. Se reproduce a continuacion.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor proporciona métricas propias de inteligibilidad y rendimiento:
 
-| Paquete | Bits | Tamano | Palabras distintas (portatil) | Palabras distintas (telefono) | Diferencia espectral media vs. 16 bits | Velocidad en telefono |
+| Metrica | f16 | q8 | q6 | q5 | q4 | q3 |
 |---|---|---|---|---|---|---|
-| `indictts-odia-f16.xrt` | 16 | 137,6 MB | 2 de 23 | 2 de 9 | referencia | 1,3x |
-| `indictts-odia-q8.xrt` | 8 | 73,6 MB | 3 de 23 | 2 de 9 | 1-4% | 2,2x |
-| `indictts-odia-q6.xrt` | 6 | 65,4 MB | 3 de 23 | 2 de 9 | 3-6% | 2,1x |
-| `indictts-odia-q5.xrt` | 5 | 57,4 MB | 3 de 23 | 2 de 9 | 3-8% | 2,2x |
-| `indictts-odia-q4.xrt` | 4 | 49,3 MB | 2 de 23 | 2 de 9 | 9-13% | 2,1x |
-| `indictts-odia-q3.xrt` | 3 | 41,3 MB | 2 de 23 | 2 de 9 | 27-35% | 2,1x |
+| Palabras distintas en portatil | 2/23 | 3/23 | 3/23 | 3/23 | 2/23 | 2/23 |
+| Palabras distintas en telefono | 2/9 | 2/9 | 2/9 | 2/9 | 2/9 | 2/9 |
+| Diferencia espectral vs. f16 | - | 1-4% | 3-6% | 3-8% | 9-13% | 27-35% |
+| Velocidad en telefono (x) | 1,3 | 2,2 | 2,1 | 2,2 | 2,1 | 2,1 |
 
-El propio autor advierte que el reconocedor comete errores propios, por lo que la fila de 16 bits es el nivel de referencia con el que comparar las demas. La columna espectral muestra que el paquete de 3 bits se aleja notablemente del original (27-35%) y deberia escucharse antes de usarse. No se han publicado resultados de benchmarks estandar en la informacion disponible.
+Tiempos de inferencia en Dimensity 1200 (Mali-G77), una frase, 2 de diciembre de 2026:
+
+| Paquete | CPU | GPU |
+|---|---|---|
+| 16 bits | 3,62 s | 2,30 s |
+| 8 bits | 2,13 s | 1,72 s |
+
+En la aplicación, una frase en odia hablada al micrófono y leída de vuelta tardó 1,04 s con GPU y 2,99 s con CPU.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; por el tamano de los paquetes (41-138 MB) la inferencia cabe holgadamente en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: no se especifican; el modelo esta disenado para ejecucion en portatil y en SoC movil Dimensity 1200, por lo que no requiere GPU dedicada.
-- Cabe en GPU consumer: si, en cualquier GPU con al menos 1 GB de memoria; tambien en CPU y en movil.
-- Opciones de despliegue: el formato XRT es propio del ecosistema de XformAI; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (herramientas orientadas a LLM, no a TTS). El modelo base puede desplegarse con el codigo de AI4Bharat Indic-TTS.
-- Latencia y throughput: en telefono movil los paquetes de 8 a 3 bits inferiores a 2,2 veces la velocidad de reproduccion, lo que permite sintesis en tiempo real; el paquete de 16 bits va a 1,3 veces la velocidad de reproduccion.
+- VRAM estimada: no disponible de forma explícita; el tamaño de los paquetes va de 41,3 MB (3 bits) a 137,6 MB (16 bits), por lo que el consumo de memoria es bajo y cabe en cualquier GPU consumer.
+- GPU recomendadas: no hay datos específicos; el autor valida en GPU Mali-G77 de un Dimensity 1200 y en un portátil no especificado.
+- Cabe en GPU consumer: sí, dado el tamaño reducido de los paquetes; también en CPU.
+- Opciones de despliegue: el formato XRT es específico del ecosistema del autor; no se mencionan vLLM, llama.cpp, Ollama ni TGI. El modelo base FastPitch + HiFi-GAN puede desplegarse con el repositorio de AI4Bharat.
+- Latencia y throughput: en Dimensity 1200, 1,72 s (8 bits, GPU) y 2,30 s (16 bits, GPU) por frase; velocidad de reproducción 2,2x en el paquete de 8 bits en teléfono, lo que indica margen para síntesis en tiempo real.
 
 ## Comparativa con modelos similares
 
 | Modelo | Arquitectura | Idiomas | Tamano | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| IndicTTS-Odia-xrt (este) | FastPitch + HiFi-GAN, cuantizado XRT | Odia | 41-138 MB por paquete | MIT | Hugging Face (XformAI-india) |
-| Indic-TTS original (AI4Bharat) | FastPitch + HiFi-GAN | Multiples idiomas indios, incluido odia | no disponible | no disponible en la informacion | GitHub AI4Bharat, release v1-checkpoints-release |
-| Coqui TTS / XTTS | Transformer + vocoder | Multilingue | cientos de MB a GB | MPL-2.0 / CPML segun version | Hugging Face, GitHub |
-| Piper TTS | VITS | Multilingue (incluye algunas lenguas indias) | decenas de MB | MIT | GitHub, Hugging Face |
+| IndicTTS-Odia-xrt | FastPitch + HiFi-GAN | odia | 41,3-137,6 MB (cuantizado) | MIT declarada (pesos base con licencia de AI4Bharat) | Hugging Face |
+| Indic-TTS (AI4Bharat, base) | FastPitch + HiFi-GAN | varias lenguas indias | no disponible | licencia de AI4Bharat | GitHub AI4Bharat |
+| Otros TTS en odia | no disponible | odia | no disponible | no disponible | no disponible |
 
-La comparativa con Coqui y Piper es orientativa por categoria (TTS ligero); no se dispone de datos de rendimiento comparables en la informacion proporcionada.
+No se dispone de datos suficientes para comparar con alternativas concretas en parámetros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- El paquete de 3 bits presenta una desviacion espectral del 27-35% respecto al de 16 bits; el autor recomienda escucharlo antes de usarlo en produccion.
-- La evaluacion se basa en solo cuatro frases en odia y en un reconocedor automatico con errores propios; no constituye una validacion robusta de calidad.
-- El modelo solo soporta odia y dos hablantes; no es adecuado para otros idiomas ni para clonacion de voz arbitraria.
-- Riesgo de alucinacion acustica: como todo TTS, puede producir pronunciaciones incorrectas en palabras fuera del dominio de entrenamiento (nombres propios, terminos tecnicos, numeros).
-- Sesgos: no se documentan sesgos de genero, dialecto o prosodia; al provenir de un corpus limitado, la variedad de acentos odia puede ser reducida.
-- Licencia MIT para el empaquetado, pero los pesos subyacentes pertenecen al modelo base de AI4Bharat y quedan sujetos a su licencia original, que no se detalla en la informacion disponible; conviene verificar antes de uso comercial.
-- El formato XRT es propietario y puede requerir el runtime de XformAI; no hay garantia de compatibilidad con herramientas TTS estandar.
-- No hay metadatos de idioma declarados en la ficha de Hugging Face ni pipeline asignado, lo que puede dificultar el descubrimiento y la integracion automatica.
+- El paquete de 3 bits presenta una diferencia espectral del 27-35% respecto al de 16 bits; el autor recomienda escucharlo antes de usarlo.
+- La validación de inteligibilidad se hizo con un reconocedor automático que introduce errores propios; los números de palabras distintas no son una medida absoluta de calidad.
+- Solo se soporta odia; no hay información sobre otros idiomas.
+- La licencia MIT está declarada en el repositorio, pero el autor indica que los pesos son del modelo base y quedan sujetos a su licencia original, lo que puede afectar al uso comercial.
+- No hay información sobre sesgos, prosodia, emociones ni control de hablante más allá de los dos hablantes indicados.
+- El formato XRT es propietario del ecosistema del autor; la portabilidad a otros runtimes no está documentada.
+- El repositorio tiene 0 descargas y 0 likes, sin pipeline declarado, lo que indica que no ha sido validado por la comunidad.
+- No se han publicado benchmarks estándar ni comparativas con otros modelos TTS en odia.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/XformAI-india/IndicTTS-Odia-xrt
-- Repositorio original de AI4Bharat Indic-TTS: https://github.com/AI4Bharat/Indic-TTS
-- Release de checkpoints v1 (or.zip): referenciada en la model card dentro del repositorio de GitHub de AI4Bharat
-- Perfil del autor: https://huggingface.co/XformAI-india
+- Hugging Face: https://huggingface.co/XformAI-india/IndicTTS-Odia-xrt
+- Repositorio AI4Bharat Indic-TTS: https://github.com/AI4Bharat/Indic-TTS

@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 19,
+  "downloads_30d": 22,
   "trending_score": 0,
   "parameters": 278045186,
   "parameters_human": "278.0M",
@@ -46,6 +46,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Binary toxicity classification",
+      "dataset": "Korean UnSmile (validation, 500-sample subset)",
+      "metric": null,
+      "value": 0.776
+    },
+    {
+      "task": "Binary toxicity classification",
+      "dataset": "Korean UnSmile (validation, 500-sample subset)",
+      "metric": null,
+      "value": 0.918
+    },
+    {
+      "task": "Binary toxicity classification",
+      "dataset": "Korean UnSmile (validation, 500-sample subset)",
+      "metric": null,
+      "value": 0.762
+    },
+    {
+      "task": "Binary toxicity classification",
+      "dataset": "Korean UnSmile (validation, 500-sample subset)",
+      "metric": null,
+      "value": 0.833
+    }
+  ],
   "sources": []
 }

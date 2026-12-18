@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "MundoMotor/motor-export-ia-taller",
+  "slug": "mundomotor-motor-export-ia-taller",
+  "author": "MundoMotor",
+  "url": "https://huggingface.co/MundoMotor/motor-export-ia-taller",
+  "created_at": "2026-12-18T10:51:20.000Z",
+  "updated_at": "2026-12-18T10:51:31.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "es"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "taller",
+    "motor-export",
+    "es",
+    "base_model:Qwen/Qwen2.5-0.5B-Instruct",
+    "base_model:quantized:Qwen/Qwen2.5-0.5B-Instruct",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 494032768,
+  "parameters_human": "494.0M",
+  "storage_bytes": 397813184,
+  "storage_human": "398 MB",
+  "context_length": 32768,
+  "base_model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

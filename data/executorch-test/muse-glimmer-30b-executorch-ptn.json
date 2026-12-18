@@ -20,7 +20,7 @@
     "text-generation",
     "conversational",
     "base_model:meta-models/Muse-Glimmer-30B",
-    "base_model:finetune:meta-models/Muse-Glimmer-30B",
+    "base_model:drafter:meta-models/Muse-Glimmer-30B",
     "license:apache-2.0",
     "region:us"
   ],

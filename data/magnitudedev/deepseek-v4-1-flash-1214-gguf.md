@@ -2,86 +2,92 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-GGUF es la cuantización en formato GGUF del modelo DeepSeek-V4.1-Flash-1214, publicada por magnitudedev para su uso dentro de la plataforma Magnitude. El modelo base es un transformer MoE de DeepSeek con 40 capas, 384 expertos enrutados más 1 experto compartido, enrutamiento top-6, memoria condicional Engram, ventana de contexto de 1M tokens, capacidad de visión y tool calling en paralelo. El paquete incluye tres niveles de cuantización (MXFP4 sin pérdida de 501,4 GB, IQ3_XXS de 328,5 GB e IQ2_XXS de 260,6 GB), un borrador especulativo DSpark de 7,94 GB y un proyector de visión BF16 de 971 MB.
+DeepSeek-V4.1-Flash-1214-GGUF es una distribucion cuantizada en formato GGUF del modelo DeepSeek-V4.1-Flash-1214, publicada por magnitudedev para su uso dentro de la aplicacion Magnitude. El modelo base es un transformer MoE de DeepSeek con 40 capas, 384 expertos enrutados mas 1 experto compartido, enrutamiento top-6, memoria condicional Engram, ventana de contexto de 1M tokens, soporte de vision y llamadas a herramientas en paralelo. Los pesos completos declarados en el Hub son 748.501.320.304 parametros (unos 748,5 mil millones).
 
-La relevancia de esta publicación radica en que preserva el núcleo denso sensible (atención, compresores KV, indexadores dispersos, expertos compartidos, routers, embeddings y LM head) al 100 % sin pérdida en el formato nativo FP8 (F8_E4M3 + escalas UE8M0) y BF16 de DeepSeek, en lugar de reconvertirlo a BF16 o Q8_0. Los niveles IQ3_XXS e IQ2_XXS aplican una rotación de base Walsh-Hadamard aleatorizada por bloques de 256 (rht256) sobre los expertos MoE enrutados. Esta aproximación exige un runtime específico: llama.cpp estándar no carga estos ficheros porque no soporta tensores de escala UE8M0 separados ni expertos rotados con rht256.
+La relevancia de esta publicacion radica en que ofrece tres niveles de cuantizacion con el nucleo denso sensible mantenido sin perdida en el formato nativo FP8 (`F8_E4M3` + escalas `UE8M0`) y `BF16`: MXFP4 (501,4 GB), IQ3_XXS (328,5 GB) e IQ2_XXS (275,0 GB), junto con un borrador especulativo DSpark (7,94 GB) y un proyector de vision BF16 (971 MB). El repo ocupa 1582,5 GB y acumula 44.716 descargas.
 
-El modelo está pensado para despliegue local en equipos de alta gama mediante Magnitude Desktop o la CLI de Magnitude, con API local compatible con OpenAI y Anthropic en el puerto 10100.
+Es importante advertir que estos archivos no cargan en `llama.cpp` estandar, porque este no soporta tensores de escala FP8 `UE8M0` separados; estan pensados para el runtime de Magnitude.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (40 capas, 384 expertos enrutados + 1 compartido, top-6) |
-| Parámetros totales | 748.501.320.304 |
-| Parámetros activos | no disponible |
+| Arquitectura | Transformer MoE (40 capas, 384 expertos enrutados + 1 compartido, top-6) con memoria condicional Engram |
+| Parametros totales | 748.501.320.304 (~748,5 B) |
+| Parametros activos | no disponible |
 | Longitud de contexto | 1M tokens |
-| Tipos de cuantización | MXFP4 (4 bits sin pérdida), IQ3_XXS (3 bits), IQ2_XXS (2 bits), FP8 nativo (F8_E4M3 + UE8M0) en capas densas, BF16 en proyector de visión, IQ4_NL en tabla Engram |
+| Tipos de cuantizacion | MXFP4 (501,4 GB), IQ3_XXS (328,5 GB), IQ2_XXS (275,0 GB); nucleo denso en FP8 F8_E4M3 + UE8M0 y BF16; tabla Engram en IQ4_NL (110,6 GB) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base sigue una arquitectura transformer con mezcla de expertos (MoE): 40 capas, 384 expertos enrutados más un experto compartido y enrutamiento top-6. Incorpora memoria condicional Engram, un mecanismo de memoria que el paquete cuantiza como tabla de consulta en IQ4_NL (110,6 GB). El contexto alcanza 1M tokens y el modelo integra visión mediante un proyector multimodal separado (mmproj en BF16, 971 MB) y soporte de tool calling en paralelo.
+El modelo base es un transformer de mezcla de expertos con 40 capas, 384 expertos enrutados mas un experto compartido y enrutamiento top-6. Incluye memoria condicional Engram (tabla de lookup offloaded, almacenada en IQ4_NL en las variantes de 3 y 2 bits), ventana de contexto de 1M tokens, vision y llamadas a herramientas en paralelo. El pipeline declarado es `image-text-to-text`.
 
-Los detalles de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada. La innovación técnica destacable de esta publicación es la preservación bit a bit del núcleo denso en FP8 con escalas UE8M0 aplicadas directamente en lectura sobre Metal, CUDA, Vulkan y CPU, junto con la rotación rht256 en los expertos MoE de los niveles de 3 y 2 bits. El paquete incluye además un borrador especulativo DSpark (7,94 GB) para decodificación especulativa.
+En esta publicacion, la cuantizacion preserva el nucleo denso (atencion, compresores KV, indexadores dispersos, expertos compartidos, routers, normas y mezcladores de hiperconexion) al 100% sin perdida en el formato nativo de DeepSeek (`F8_E4M3` + escalas `UE8M0` y `BF16`). Las variantes IQ3_XXS e IQ2_XXS cuantizan los expertos MoE enrutados mediante Block-GPTQ de 40 capas con `imatrix` de complemento de Schur hacia formatos canonicos de `libggml`. Se incluye un borrador especulativo DSpark (7,94 GB) para decodificacion especulativa y un proyector de vision BF16 (971 MB). No se dispone de datos sobre tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento conversacional multi-turno.
-- Comprensión de imágenes (pipeline image-text-to-text) mediante el proyector de visión BF16.
-- Tool calling y function calling, con soporte de llamadas a herramientas en paralelo.
-- Razonamiento multi-paso y uso en agentes, con integración directa en Pi, OpenCode, Hermes, OpenClaw, Codex, Claude Code, Oh My Pi y Cline.
-- Contexto extenso de hasta 1M tokens, adecuado para documentos y conversaciones largas.
-- Decodificación especulativa mediante el borrador DSpark incluido.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generacion de texto conversacional en modalidad image-text-to-text (entrada de imagen y texto).
+- Razonamiento y generacion de codigo (capacidades inferidas del modelo base; sin datos especificos en la informacion disponible).
+- Soporte de llamadas a herramientas en paralelo (parallel tool calling).
+- Ventana de contexto de hasta 1M tokens, adecuada para tareas de contexto largo.
+- Decodificacion especulativa mediante el borrador DSpark incluido.
+- Capacidades multilingues: no disponible.
+- Modo de razonamiento con etiquetas think: no confirmado en la informacion disponible.
 
 ## Casos de uso
 
-- Asistencia de programación en local: el modelo puede integrarse en agentes como Claude Code, Codex o Cline a través de la API compatible con OpenAI o Anthropic que expone Magnitude en el puerto 10100, aprovechando el tool calling en paralelo para editar ficheros y ejecutar comandos.
-- Análisis de documentos extensos: con 1M tokens de contexto, permite procesar repositorios completos, contratos o informes largos en una sola pasada sin troceado agresivo.
-- Automatización de agentes multi-paso: el soporte de razonamiento multi-paso y tool calling en paralelo lo hace adecuado para flujos agénticos que encadenan búsquedas, ejecución de código y consultas a APIs.
-- Procesamiento de imágenes con texto: el proyector de visión permite tareas como extracción de información de capturas de pantalla, diagramas o documentos escaneados combinadas con generación de texto.
-- Despliegue local con privacidad de datos: al ejecutarse íntegramente en hardware propio mediante Magnitude Desktop o la CLI, es apto para entornos donde los datos no pueden salir de la máquina.
-- Servidor de inferencia headless: la CLI de Magnitude y las opciones de Docker permiten montar un servidor SSH o contenedor que expone endpoints compatibles con OpenAI y Anthropic para equipos de desarrollo internos.
-- Atención al cliente o chat conversacional: el formato conversacional y la ventana de 1M tokens permiten mantener historiales largos con contexto persistente.
+- Agentes de codigo en local: el modelo puede integrarse en clientes como Codex, Claude Code, Cline, OpenCode o Pi a traves de las conexiones de Magnitude, aprovechando el soporte de llamadas a herramientas en paralelo y el contexto de 1M tokens para repositorios grandes.
+- Analisis de documentos extensos con vision: al aceptar image-text-to-text, permite procesar capturas, diagramas o PDF renderizados junto a texto en una misma ventana de 1M tokens.
+- Asistente conversacional de contexto largo: la ventana de 1M tokens permite mantener historiales muy extensos sin truncar, util en atencion al cliente o soporte tecnico multi-turno.
+- Despliegue en servidor headless: mediante `magnitude serve` y la CLI se expone una API compatible con OpenAI (`/inference/v1`) y Anthropic (`/inference/anthropic`), lo que facilita integrarlo en pipelines existentes.
+- Inferencia en Apple Silicon y CUDA: el nucleo denso en FP8 se aplica directamente sobre Metal, CUDA, Vulkan y CPU, lo que permite ejecutar la variante MXFP4 en equipos con memoria unificada grande.
+- Evaluacion de cuantizaciones: las tres variantes (MXFP4, IQ3_XXS, IQ2_XXS) permiten comparar calidad frente a huella de memoria en un mismo modelo, util para decidir el compromiso en produccion.
+- Pipelines de CI/CD con agentes: la conexion directa con herramientas de desarrollo permite automatizar tareas de revision o generacion de codigo con un modelo local.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; como referencia, el tamaño de los ficheros de pesos es de 501,4 GB (MXFP4), 328,5 GB (IQ3_XXS) y 260,6 GB (IQ2_XXS), a los que se suman 7,94 GB del borrador DSpark y 971 MB del proyector de visión. El requisito real de memoria depende del runtime y del offloading.
-- GPU recomendadas: no disponible en la información proporcionada. El runtime soporta Metal (Apple Silicon), CUDA, Vulkan y CPU.
-- Cabe en GPU de consumo: no disponible; los tamaños de pesos indicados superan con holgura la VRAM de cualquier GPU de consumo individual.
-- Opciones de despliegue: Magnitude Desktop, CLI de Magnitude (macOS, Linux, Windows) y Docker. llama.cpp estándar no es compatible con estos ficheros.
-- Latencia y throughput: no disponible; la aplicación Magnitude muestra una estimación de tok/s según el hardware antes de la descarga.
+- VRAM estimada: aproximadamente 501,4 GB para MXFP4, 328,5 GB para IQ3_XXS y 275,0 GB para IQ2_XXS, mas el borrador DSpark (7,94 GB) y el proyector de vision (971 MB).
+- GPU recomendadas: no disponible en la informacion; por el tamano, se requiere hardware de clase servidor con memoria agregada muy grande o memoria unificada de Apple Silicon de gama alta.
+- Cabe en GPU consumer: no, salvo configuraciones con memoria unificada muy elevada; no se especifican modelos concretos.
+- Opciones de despliegue: Magnitude Desktop, CLI `magnitude` y `magnitude serve` (contenedor Docker disponible). `llama.cpp` estandar no carga estos archivos por los tensores de escala `UE8M0` separados.
+- Latencia y throughput: no disponible; la aplicacion muestra estimaciones de tok/s por hardware antes de la descarga.
 
 ## Comparativa con modelos similares
 
-No hay información disponible sobre modelos comparables en la documentación proporcionada. Como referencia del ecosistema, el modelo base DeepSeek-V4.1-Flash-1214 y sus cuantizaciones alternativas no aparecen descritos en la información disponible.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1214 (base) | ~748,5 B | 1M | MIT (segun este repo) | Hugging Face |
+| DeepSeek-V4.1-Flash-1214-GGUF (esta ficha) | ~748,5 B | 1M | MIT | Hugging Face, runtime Magnitude |
+| Alternativas de misma categoria | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de rendimiento ni de modelos comparables concretos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Compatibilidad restringida: llama.cpp estándar no carga estos ficheros porque no soporta tensores de escala UE8M0 separados ni expertos rotados con rht256; el uso está atado al runtime de Magnitude.
-- Tamaño muy elevado: incluso la variante de 2 bits ocupa 260,6 GB, lo que exige hardware de servidor o estaciones de trabajo de gama alta.
-- Riesgo de alucinación: no se han publicado evaluaciones de benchmarks ni tasas de alucinación en la información disponible.
+- Los archivos no cargan en `llama.cpp` estandar debido a los tensores de escala FP8 `UE8M0` separados; requieren el runtime de Magnitude.
+- El tamano del repo (1582,5 GB) y de cada variante (275-501 GB) exige infraestructura de almacenamiento y memoria muy considerable.
+- Riesgo de alucinacion: no evaluado en la informacion disponible.
 - Sesgos conocidos: no disponible.
-- Idiomas soportados: no disponible; no se puede confirmar el rendimiento multilingüe.
-- Licencia MIT: permite uso comercial, pero conviene verificar las condiciones del modelo base DeepSeek-V4.1-Flash-1214 y del runtime Magnitude por separado.
-- El repositorio figura con 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de validación en producción.
-- La fecha de creación del repositorio es 2026-12-14, posterior a la mayoría de referencias conocidas; conviene verificar la disponibilidad y el soporte del runtime antes de adoptarlo.
+- Idiomas soportados: no disponible.
+- Licencia MIT declarada en el repo; conviene verificar la licencia del modelo base antes de uso comercial.
+- Las variantes IQ3_XXS e IQ2_XXS cuantizan los expertos MoE enrutados, por lo que cabe esperar cierta perdida de calidad frente a MXFP4; no se aportan metricas de degradacion.
+- Ajustes de generacion recomendados: `temperature=1.0`, `top_p=1.0`, `max_tokens >= 256K`.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/magnitudedev/DeepSeek-V4.1-Flash-1214-GGUF
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
 - Descarga de Magnitude: https://magnitude.dev/download
-- Documentación: https://docs.magnitude.dev
-- Instalación CLI only: https://docs.magnitude.dev/installation/cli-only
-- Instalación Docker: https://docs.magnitude.dev/installation/docker
+- Documentacion: https://docs.magnitude.dev
+- Instalacion CLI only: https://docs.magnitude.dev/installation/cli-only
+- Instalacion Docker: https://docs.magnitude.dev/installation/docker
 - Repositorio GitHub: https://github.com/magnitudedev/magnitude
 - Discord: https://discord.gg/EHt48pPWdC
 - Twitter/X: https://x.com/usemagnitude

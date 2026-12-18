@@ -2,86 +2,95 @@
 
 ## Resumen
 
-Holo-3.1-35B-A3B es un modelo de lenguaje y visión (vision-language model) con arquitectura de mezcla de expertos (MoE) desarrollado por H Company, disenado especificamente para agentes de uso de ordenador (computer-use agents). El modelo combina comprension de imagenes con razonamiento multi-paso y capacidad de invocar herramientas, lo que lo orienta a tareas de automatizacion de interfaces graficas, navegacion web y control de aplicaciones. Su arquitectura interna se identifica como `qwen3_5_moe` en el `config.json` del modelo fuente, lo que sugiere una base derivada de la familia Qwen 3.5.
+Holo-3.1-35B-A3B es un modelo vision-language de arquitectura MoE (Mixture of Experts) desarrollado por H Company, disenado especificamente para agentes de computer-use, es decir, agentes capaces de operar interfaces graficas mediante la interpretacion de capturas de pantalla y la generacion de acciones. El modelo combina procesamiento de texto e imagen (pipeline image-text-to-text) y esta orientado a tareas de automatizacion de escritorio, navegacion web y control de aplicaciones.
 
-Esta ficha documenta la publicacion de cuantizaciones GGUF realizada por el usuario barozp, que amplia la oferta oficial de H Company (que solo distribuia BF16 y Q4_K_M) con un rango de 16 cuantizaciones que van desde IQ2_S (10,65 GB) hasta Q8_0 (36,90 GB). Las cuantizaciones se generaron con `llama-quantize` de llama.cpp a partir del GGUF BF16 oficial y la matriz de importancia (imatrix) proporcionada por H Company, calculada sobre 934 fragmentos de 512 tokens.
+Esta ficha corresponde a la cuantizacion GGUF publicada por el usuario barozp, que ofrece los niveles IQ4_NL (19,78 GB) y Q4_K_M (21,17 GB) generados con `llama-quantize` de llama.cpp a partir del GGUF BF16 original de H Company y su importance matrix precalculada. El repositorio incluye tambien el proyector de vision `mmproj` en F16 (0,90 GB), necesario para el procesamiento de imagenes. La relevancia de esta publicacion radica en que facilita la ejecucion local del modelo en hardware de consumo mediante llama.cpp, Ollama o LM Studio, algo que el formato BF16 original (69,38 GB) no permite.
 
-El interes de esta publicacion radica en que permite ejecutar un modelo MoE de aproximadamente 34.660 millones de parametros totales en hardware de consumo, gracias a la reduccion de precision y a la activacion dispersa de expertos. La licencia Apache 2.0 facilita su adopcion tanto en investigacion como en entornos comerciales. No obstante, el autor no ha medido calidad, uso de memoria ni rendimiento de ninguna de las cuantizaciones publicadas.
+El modelo base tiene 34.660.610.688 parametros totales (aproximadamente 35B) con arquitectura MoE identificada como `qwen3_5_moe` en el `config.json` del modelo fuente, y esta publicado bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos), identificada como `qwen3_5_moe` en el config del modelo fuente; vision-language model |
-| Parametros totales | 34.660.610.688 (aproximadamente 34,66 mil millones) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de arranque usa `-c 32768`) |
-| Tipos de cuantizacion | IQ2_S, IQ2_M, Q2_K, IQ3_XXS, Q3_K_S, IQ3_S, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; proyector de vision en F16 |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); proyector de vision `mmproj` en F16 |
+| Arquitectura | MoE (Mixture of Experts), identificada como `qwen3_5_moe` en el config.json del modelo fuente; vision-language |
+| Parametros totales | 34.660.610.688 (aproximadamente 35B) |
+| Parametros activos | A3B segun la nomenclatura del modelo (aproximadamente 3B activos); cifra exacta no disponible |
+| Longitud de contexto | No disponible (el ejemplo de arranque usa `-c 32768`, pero no se documenta el maximo soportado) |
+| Tipos de cuantizacion | IQ4_NL (19,78 GB) y Q4_K_M (21,17 GB); el repo fuente ofrece BF16 y Q4_K_M |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp); proyector de vision mmproj en F16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer con arquitectura de mezcla de expertos (MoE), segun se desprende de la etiqueta `moe` y de la designacion `qwen3_5_moe` en el `config.json` del modelo fuente. Incorpora un proyector de vision (`mmproj`) que permite el procesamiento conjunto de imagenes y texto, lo que lo convierte en un modelo image-text-to-text. El numero total de parametros asciende a 34.660.610.688, aunque no se dispone del numero de parametros activos por token ni del numero de expertos.
+El modelo emplea una arquitectura MoE de tipo transformer con capacidad de vision-language, identificada en la configuracion fuente como `qwen3_5_moe`. La nomenclatura 35B-A3B indica aproximadamente 35.000 millones de parametros totales con alrededor de 3.000 millones activos por token, lo que reduce el coste computacional por inferencia respecto a un modelo denso del mismo tamano. Incluye un proyector de vision (`mmproj`) que permite procesar imagenes junto con texto, habilitando el caso de uso de computer-use basado en capturas de pantalla.
 
-No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de RLHF o DPO. La model card de esta publicacion se limita a documentar el proceso de cuantizacion: se partio del GGUF BF16 oficial (`main.bf16.gguf`, 69,38 GB) y de la matriz de importancia (`imatrix.gguf`, 192 MB) de H Company, y se aplico `llama-quantize` para generar cada tipo de cuantizacion. La imatrix se calculo, segun su propio log, sobre 934 fragmentos de 512 tokens, aunque el texto de calibracion no esta documentado. El proyector de vision es el archivo F16 original de H Company, renombrado sin modificaciones (sha256 identico: `d4baaa5ba48e097ed383aac6777677a3f3fbe0fa96d37174856f51c37028be70`).
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La cuantizacion GGUF de este repositorio se genero con `llama-quantize` a partir del BF16 GGUF de H Company (`main.bf16.gguf`) usando su importance matrix precalculada (`imatrix.gguf`, 192 MB), calculada segun su `imatrix.log` sobre 934 fragmentos de 512 tokens con texto de calibracion no documentado. El proyector de vision es el archivo F16 original de H Company, renombrado sin modificaciones (sha256 identico).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso, orientado a tareas de agente.
-- Comprension de imagenes (image-text-to-text) mediante el proyector de vision `mmproj`.
-- Uso de ordenador (computer-use): interaccion con interfaces graficas, segun la orientacion declarada del modelo.
-- Soporte de agentes y razonamiento encadenado para completar tareas complejas.
-- Capacidad de invocar herramientas (tool calling / function calling), inferida de las etiquetas `agent` y del ecosistema de agentes de H Company.
-- Capacidades multilingues limitadas al ingles segun los metadatos del Hub.
-- Integracion con llama.cpp y servidores compatibles con la API de OpenAI (etiqueta `endpoints_compatible`).
+- Generacion de texto y razonamiento conversacional (tag `conversational`).
+- Procesamiento de imagen y texto combinados (pipeline `image-text-to-text`): interpretacion de capturas de pantalla y contenido visual.
+- Computer-use: el modelo esta disenado para agentes que operan interfaces graficas, segun los tags `computer-use` y `agent`.
+- Soporte de agentes y razonamiento multi-paso orientado a tareas de automatizacion.
+- Capacidades multilingues limitadas al ingles (unico idioma declarado).
+- Integracion con servidores compatibles con OpenAI mediante `llama-server --jinja`.
+- No se documentan capacidades de tool calling, thinking mode, audio ni otros modos especiales en la informacion disponible.
 
 ## Casos de uso
 
-- Automatizacion de tareas de escritorio: el modelo puede interpretar capturas de pantalla y decidir acciones sobre la interfaz, lo que permite automatizar flujos repetitivos en aplicaciones de escritorio sin API programatica.
-- Navegacion web asistida: con entrada de imagen y texto, puede analizar el estado de una pagina renderizada y generar acciones de clic, escritura o desplazamiento dentro de un agente de navegador.
-- Agentes de soporte tecnico guiado: el modelo puede observar la pantalla del usuario y proponer pasos correctivos, combinando vision y razonamiento secuencial.
-- Pruebas de regresion de interfaces: integrado en pipelines de CI, puede verificar visualmente el estado de una aplicacion tras un despliegue y detectar regresiones en la UI.
-- Extraccion de datos de capturas y documentos: al ser image-text-to-text, puede transcribir y estructurar informacion contenida en imagenes dentro de un flujo automatizado.
-- Despliegue local en estaciones de trabajo: las cuantizaciones Q4_K_M (21,17 GB) o IQ4_XS (18,73 GB) permiten ejecutar el modelo en equipos con GPU de consumo alta, manteniendo el procesamiento de imagenes en local por motivos de privacidad.
-- Prototipado de agentes con llama.cpp: el servidor compatible con OpenAI que ofrece `llama-server` permite conectar el modelo a frameworks de agentes existentes sin infraestructura adicional.
+- Automatizacion de escritorio con agentes: el modelo puede interpretar capturas de pantalla y decidir la siguiente accion sobre una interfaz grafica, gracias a su soporte de vision-language y su orientacion a computer-use. Es adecuado para flujos RPA donde la interfaz no ofrece API.
+- Navegacion web automatizada: un agente puede leer el estado visual de una pagina y ejecutar clics o rellenar formularios, usando el proyector de vision para procesar la captura y el modelo MoE para planificar los pasos.
+- Asistentes de soporte tecnico visual: el modelo puede analizar una captura de pantalla enviada por un usuario y generar instrucciones o diagnosticos en ingles, aprovechando la entrada image-text-to-text.
+- Ejecucion local en estaciones de trabajo: con las cuantizaciones IQ4_NL o Q4_K_M (19,78-21,17 GB) el modelo puede desplegarse en llama.cpp u Ollama en equipos con GPU de consumo de gama alta, evitando dependencias de la nube para tareas de agentes.
+- Pruebas de automatizacion de QA sobre aplicaciones: un pipeline puede alimentar capturas de la aplicacion bajo prueba y verificar visualmente el estado esperado de la UI mediante el modelo.
+- Prototipado de agentes conversacionales con entrada visual: el servidor OpenAI-compatible de `llama-server` permite integrar el modelo en frameworks de agentes existentes sin adaptadores propios, con contexto configurable (el ejemplo usa 32.768 tokens).
+- Analisis de documentos con imagenes en ingles: extraccion de informacion de capturas, diagramas o interfaces para generar resumenes o descripciones, dentro de las capacidades image-text-to-text declaradas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no se ejecuto ninguna medida de divergencia KL, perplejidad ni benchmark de tarea sobre las cuantizaciones, y que no se comparo con otras alternativas del mismo tamano.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor de la cuantizacion indica explicitamente que no se midio divergencia KL, perplejidad ni benchmarks de tarea sobre estos archivos, ni la calidad frente al modelo fuente, ni la memoria pico, ni la velocidad de inferencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no medida por el autor. Como referencia orientativa por tamano de archivo, IQ2_S ocupa 10,65 GB, Q4_K_M 21,17 GB y Q8_0 36,90 GB; a estos valores hay que sumar el proyector de vision (0,90 GB) y el espacio de contexto KV.
-- GPU recomendadas: no disponible (no se realizo ninguna comprobacion de ejecucion).
-- GPU de consumo: las cuantizaciones de menor tamano (IQ2_S a Q3_K_L, entre 10,65 y 18,12 GB) podrian caber en GPU de consumo con 16-24 GB de VRAM, aunque no se ha verificado.
-- Opciones de despliegue: llama.cpp (`llama-server` con `--mmproj` y `--jinja`), y por extension LM Studio, Ollama u otras aplicaciones GGUF; ninguna verificada por el autor.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no medida por el autor. Como referencia por tamano de archivo, IQ4_NL ocupa 19,78 GB y Q4_K_M 21,17 GB, a lo que se suma el proyector de vision F16 de 0,90 GB y la memoria de contexto y overhead del runtime; se necesita una GPU con al menos 24 GB de VRAM para cargar el modelo completo en GPU (`-ngl 99` en el ejemplo), o mas si se amplia el contexto.
+- GPU recomendadas: no documentadas por el autor. Por capacidad de VRAM, encajan tarjetas de 24 GB o mas (por ejemplo, RTX 4090, RTX 3090, A100, H100); no se ha verificado el rendimiento en ninguna de ellas.
+- Cabe en GPU de consumo: si, en modelos de gama alta con 24 GB o mas de VRAM, segun el tamano de los archivos; no hay prueba de ejecucion registrada.
+- Opciones de despliegue: llama.cpp (`llama-server` con `--mmproj` y `--jinja`), Ollama (`ollama run hf.co/barozp/Holo-3.1-35B-A3B-GGUF`), LM Studio y otras aplicaciones GGUF. El autor advierte que no se ha probado la carga en ningun runtime.
+- Latencia y throughput: no disponibles; no se registraron mediciones de velocidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Holo-3.1-35B-A3B (esta publicacion, GGUF) | 34,66 mil millones | no disponible | apache-2.0 | GGUF en este repo (16 cuantizaciones) | Vision-language MoE para computer-use |
-| Holo-3.1-35B-A3B (oficial de H Company) | 34,66 mil millones | no disponible | apache-2.0 | GGUF BF16 y Q4_K_M | Fuente de esta cuantizacion; Q4_K_M oficial de 21,30 GB frente a 21,17 GB de este repo |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se identificaron comparaciones en la informacion proporcionada |
+El autor compara los archivos de esta cuantizacion con otras builds del mismo modelo base, no con modelos distintos. No se dispone de comparativa frente a otros modelos de la misma categoria.
+
+| Build | Cuantizacion | Tamano | Notas |
+|---|---|---|---|
+| Este repo, IQ4_NL | IQ4_NL | 19,78 GB | No se encontro otra build IQ4_NL del modelo |
+| mradermacher i1-Q4_0 | Q4_0 (imatrix) | 19,80 GB | Tipo de cuantizacion distinto; no comparado |
+| mradermacher i1-Q4_K_S | Q4_K_S (imatrix) | 19,89 GB | Tipo de cuantizacion distinto; no comparado |
+| Este repo, Q4_K_M | Q4_K_M | 21,17 GB | Cuantizacion por defecto que buscan llama.cpp y Ollama |
+| Hcompany q4_k_m | Q4_K_M | 21,30 GB | Mismo tipo; no comparado |
+| mradermacher i1-Q4_K_M | Q4_K_M (imatrix) | 21,17 GB | Mismo tipo, distinta importance matrix; no comparado |
+| mradermacher Q4_K_M static | Q4_K_M (sin imatrix) | 21,17 GB | Mismo tipo, sin importance matrix; no comparado |
 
 ## Limitaciones y advertencias
 
-- Calidad no medida: no se ejecuto divergencia KL, perplejidad ni benchmark de tarea sobre ninguna cuantizacion; el autor no reclama mejor calidad que otras compilaciones.
-- Memoria y hardware no verificados: no se registro ninguna prueba de ejecucion ni el hardware en el que cabe cada archivo.
-- Idiomas: los metadatos del Hub solo declaran ingles, por lo que el rendimiento en castellano no esta garantizado.
-- Contexto: la longitud de contexto no se documenta en la informacion disponible; el ejemplo de arranque usa 32.768 tokens, pero no se confirma como maximo.
-- Alucinacion y sesgos: no se documentan evaluaciones de sesgo ni tasas de alucinacion.
-- Dependencia del proyector de vision: para entrada de imagen es imprescindible descargar el archivo `mmproj` junto al modelo.
-- Version de herramienta no registrada: no se anoto la version de llama.cpp utilizada en la cuantizacion, lo que puede afectar a la reproducibilidad.
-- Uso comercial: la licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base de H Company.
+- Calidad no medida: no se ejecuto divergencia KL, perplejidad ni benchmarks de tarea sobre ningun archivo; no hay evidencia de que la calidad sea superior o inferior a otras builds.
+- Memoria y hardware no medidos: no hay datos de memoria pico ni de que GPU admite cada archivo; las estimaciones de VRAM son inferidas del tamano de archivo.
+- Comportamiento no verificado: no se probo la entrada de imagen, el comportamiento de computer-use, la velocidad ni la longitud de contexto con estos archivos.
+- Runtime no probado: el autor no registro pruebas de carga en llama.cpp, LM Studio, Ollama ni otras aplicaciones GGUF.
+- Idioma: solo ingles declarado; el rendimiento en castellano u otros idiomas no esta documentado.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; como modelo de agentes con vision, los errores de interpretacion de pantalla pueden propagarse a acciones erroneas.
+- Licencia: Apache 2.0, permisiva para uso comercial, pero sujeta a las condiciones del modelo base de H Company.
+- Fecha y trazabilidad: la build se creo el 3 de junio de 2026 sin registrar el entorno de compilacion ni la version exacta de llama.cpp utilizada; el repositorio elimino 14 niveles de cuantizacion adicionales el 18 de diciembre de 2026.
+- El proyector de vision debe descargarse por separado (`mmproj-Holo-3.1-35B-A3B-F16.gguf`) para usar entrada de imagen.
 
 ## Enlaces
 
-- Repositorio Hugging Face de esta cuantizacion: https://huggingface.co/barozp/Holo-3.1-35B-A3B-GGUF
-- Modelo base (Hugging Face): https://huggingface.co/Hcompany/Holo-3.1-35B-A3B
-- GGUF oficial de H Company: https://huggingface.co/Hcompany/Holo-3.1-35B-A3B-GGUF
+- Repositorio Hugging Face: https://huggingface.co/barozp/Holo-3.1-35B-A3B-GGUF
+- Modelo base: https://huggingface.co/Hcompany/Holo-3.1-35B-A3B
+- GGUF BF16 de H Company: https://huggingface.co/Hcompany/Holo-3.1-35B-A3B-GGUF
 - Guia de inicio rapido de H Company: https://hub.hcompany.ai/quickstart
 - llama.cpp: https://github.com/ggml-org/llama.cpp
+- Cuantizaciones alternativas de mradermacher (imatrix): https://huggingface.co/mradermacher/Holo-3.1-35B-A3B-i1-GGUF
+- Cuantizaciones alternativas de mradermacher (estaticas): https://huggingface.co/mradermacher/Holo-3.1-35B-A3B-GGUF

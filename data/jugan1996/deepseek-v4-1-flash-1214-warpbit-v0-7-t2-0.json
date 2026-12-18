@@ -5,7 +5,7 @@
   "author": "Jugan1996",
   "url": "https://huggingface.co/Jugan1996/DeepSeek-V4.1-Flash-1214-WarpBit-v0.7-T2.0",
   "created_at": "2026-12-16T03:07:52.000Z",
-  "updated_at": "2026-12-17T05:02:48.000Z",
+  "updated_at": "2026-12-17T10:29:24.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 39,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

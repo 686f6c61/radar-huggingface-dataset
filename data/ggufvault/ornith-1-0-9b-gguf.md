@@ -2,86 +2,96 @@
 
 ## Resumen
 
-Ornith-1.0-9B-GGUF es la version cuantizada en formato GGUF del modelo multimodal Ornith-1.0-9B, desarrollado por ornith-ai y convertido por ggufvault mediante llama.cpp. El modelo base emplea la arquitectura Qwen3_5ForConditionalGeneration y cuenta con 8.953.803.264 parametros (aproximadamente 9B), lo que lo situa en la categoria de modelos de rango medio aptos para despliegue local en hardware de consumo.
+Ornith-1.0-9B es un modelo multimodal de tipo image-text-to-text desarrollado por ornith-ai, distribuido en este repositorio como una coleccion de cuantizaciones GGUF estaticas (Q8_0, Q6_K, Q5_K_M, Q4_K_M) generadas por ggufvault con llama.cpp. El modelo base, ornith-ai/Ornith-1.0-9B, cuenta con 8.953.803.264 parametros (aproximadamente 8,95 mil millones) y emplea la arquitectura Qwen3_5ForConditionalGeneration, lo que lo situa en la familia de modelos Qwen 3.5 con soporte de vision.
 
-La relevancia de esta publicacion radica en que ofrece cuantizaciones estaticas K-Quant (Q8_0 y Q6_K) junto con el proyector multimodal mmproj, lo que permite ejecutar un modelo de vision-lenguaje en entornos como Ollama, llama.cpp, LM Studio o Jan sin necesidad de GPU de datacenter. El pipeline image-text-to-text indica que el modelo acepta imagenes y texto como entrada y genera texto como salida.
+El proposito de este repositorio es facilitar el despliegue local del modelo en entornos como Ollama, llama.cpp, LM Studio, Jan y Open WebUI mediante archivos GGUF pre-cuantizados, acompanados de un proyector multimodal (mmproj) para el procesamiento de imagenes y video. La licencia MIT y la disponibilidad de cuantizaciones de 4 a 8 bits lo convierten en una opcion accesible para inferencia en hardware de consumo.
 
-Al estar publicado bajo licencia MIT, el modelo puede utilizarse en aplicaciones comerciales sin restricciones significativas, lo que lo convierte en una opcion atractiva para prototipado y produccion en entornos con presupuesto limitado de infraestructura.
+Es relevante ahora porque combina capacidades multimodales (imagen y video) con generacion de texto conversacional y soporte de tool calling mediante plantilla ChatML, todo en un tamano de 9B que puede ejecutarse en GPUs de consumo con cuantizacion Q4_K_M. El repositorio tiene 1945 descargas y fue creado en diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal con proyector de vision) |
-| Parametros totales | 8.953.803.264 (~9B) |
+| Parametros totales | 8.953.803.264 (aproximadamente 8,95B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible en la model card (los ejemplos usan `-c 8192`) |
-| Tipos de cuantizacion | Q8_0, Q6_K (y se mencionan Q5_K_M y Q4_K_M en la descripcion del metodo); variantes iQuant en repositorio separado |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (estaticas); IQ4_NL, IQ4_XS, IQ3_M en repo i1-GGUF separado |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF (con mmproj para vision); repo base en safetensors via transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo base sigue la arquitectura Qwen3_5ForConditionalGeneration, un transformer multimodal disenado para tareas de image-text-to-text. Incluye un proyector multimodal (mmproj) que se distribuye como archivo GGUF independiente (`mmproj-Ornith-1.0-9B-Q8_0.gguf`, 0.62 GB) y que debe cargarse junto con los pesos principales para habilitar las capacidades de vision.
+El modelo emplea la arquitectura Qwen3_5ForConditionalGeneration, un transformer multimodal que integra un codificador de vision y un proyector para procesar imagenes y video junto con texto. La plantilla de chat es ChatML con soporte de modo thinking (etiquetas think), copiada del modelo base ornith-ai/Ornith-1.0-9B, con tokens de parada `<|im_end|>` y `<|im_start|>`. El tokenizador incluye tokens especiales de vision (`<|vision_start|>`, `<|image_pad|>`, `<|vision_end|>`) y de video (`<|video_pad|>`), lo que confirma el soporte multimodal nativo.
 
-La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal. La model card se centra en los aspectos de cuantizacion y despliegue, no en el proceso de entrenamiento del modelo base. Para obtener esos datos seria necesario consultar la model card del modelo original ornith-ai/Ornith-1.0-9B.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. La cuantizacion GGUF se genero con llama.cpp usando un corpus de calibracion denominado bartowski_v6 (GGUFVault v6 Hybrid), que combina datos de chat multi-turno, tool calling, codigo y chain-of-thought matematico, con una composicion basada en Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca. Los parametros de calibracion fueron `--chunks 40` y `--chunk 512`, equivalentes a unos 20.480 tokens de calibracion.
 
 ## Capacidades
 
-- Generacion de texto conversacional con formato ChatML (`<|im_start|>` / `<|im_end|>`).
-- Comprension de imagenes y texto (image-text-to-text) mediante el proyector mmproj.
-- Soporte de tool calling / function calling con formato `<tool_call>` y bloque `<tools>` en el prompt de sistema.
-- Capacidades multimodales de vision integradas en el pipeline.
-- Compatibilidad con endpoints OpenAI a traves de llama-server (`--jinja` para tool calling nativo).
-- Razonamiento y generacion de codigo (la model card menciona "near-perfect reasoning & coding retention" en Q6_K, aunque sin datos de benchmarks).
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generacion de texto conversacional multi-turno con plantilla ChatML.
+- Procesamiento de imagenes (image-text-to-text) mediante proyector mmproj.
+- Procesamiento de video, segun los tokens especiales de video en la plantilla.
+- Soporte de tool calling y function calling con formato estructurado `<tool_call>` y `<function=...>` con parametros.
+- Modo thinking (razonamiento extendido) mediante etiquetas think en la plantilla Qwen.
+- Generacion de codigo, segun la inclusion de datos de codigo Python en la calibracion.
+- Razonamiento matematico (datos de gsm8k en la calibracion).
+- Capacidades multilingues: no disponible (no se especifican idiomas).
+- Compatibilidad con endpoints y despliegue en llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
 
 ## Casos de uso
 
-- **Asistente local con vision para escritorio**: cargar el modelo con `llama-server --mmproj-auto` y exponer un endpoint OpenAI-compatible en `http://127.0.0.1:8080/v1` para que una aplicacion de escritorio pueda describir capturas de pantalla, analizar imagenes o responder preguntas sobre documentos escaneados sin enviar datos a la nube.
-- **Automatizacion de atencion al cliente multimodal**: el modelo puede gestionar conversaciones multi-turno en las que el usuario adjunta imagenes (capturas de error, fotos de productos) y el modelo responde en texto, usando el formato ChatML y tool calling para invocar APIs internas.
-- **Generacion de codigo asistida en IDE local**: integrar el modelo via Ollama o LM Studio con `num_ctx 8192` para autocompletado, explicacion de fragmentos y generacion de tests, aprovechando la retencion de capacidades de codigo en Q6_K.
-- **Analisis de imagenes en pipelines de documentacion**: procesar capturas de diagramas, esquemas o graficos y generar descripciones textuales o resumenes estructurados, usando el proyector mmproj junto con los pesos Q6_K.
-- **Agentes con tool calling en entornos air-gapped**: desplegar el modelo con `--jinja` en llama-server y conectarlo a herramientas locales (sistemas de archivos, bases de datos) mediante el formato `<tool_call>`, sin dependencia de servicios externos.
-- **Prototipado rapido de aplicaciones multimodales**: gracias a la licencia MIT y a la disponibilidad en Ollama (`ollama run hf.co/ggufvault/Ornith-1.0-9B-GGUF:Q6_K`), un equipo puede validar una idea de producto con vision y texto en cuestion de minutos en una RTX 4090 o incluso en una GPU de 12 GB con cuantizaciones menores.
-- **Evaluacion comparativa de cuantizaciones**: el repositorio incluye Q8_0 y Q6_K con tamanos y requisitos de VRAM documentados, lo que permite medir el impacto de la cuantizacion en calidad y velocidad antes de fijar una configuracion de produccion.
+- Atencion al cliente multimodal: el modelo puede recibir capturas de pantalla o fotos de productos junto con texto y mantener conversaciones multi-turno, gracias a su pipeline image-text-to-text y plantilla ChatML con soporte de sistema.
+- Asistentes de accesibilidad: descripcion de imagenes y videos para usuarios con discapacidad visual, usando el proyector mmproj y los tokens de vision integrados en la plantilla.
+- Automatizacion de agentes con tool calling: integracion en flujos donde el modelo decide llamar a funciones externas (APIs, bases de datos) mediante el formato `<tool_call>` documentado en la plantilla.
+- Analisis de documentos con imagenes: extraccion de informacion de capturas, diagramas o graficos combinando entrada visual y razonamiento textual en modo thinking.
+- Generacion de codigo asistida: el modelo puede generar y explicar codigo Python (presente en la calibracion) y usarse en entornos de desarrollo local con LM Studio o Ollama.
+- Despliegue local en estaciones de trabajo: al estar cuantizado en Q4_K_M, puede ejecutarse en GPUs de consumo para prototipado rapido sin depender de APIs en la nube.
+- Educacion y tutoria matematica: resolucion de problemas paso a paso con modo thinking, aprovechando los datos de gsm8k en la calibracion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona de forma cualitativa que Q8_0 es "virtually indistinguishable from BF16" y que Q6_K ofrece "near-perfect reasoning & coding retention", pero no incluye cifras de MMLU, HumanEval, GSM8K ni de ningun otro benchmark.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye la etiqueta `eval-results`, pero no se proporcionan cifras concretas de MMLU, HumanEval, GSM8K ni otros conjuntos de evaluacion en la model card.
 
 ## Requisitos de hardware
 
-- **VRAM/RAM estimada segun cuantizacion**:
-  - Q8_0 (9.53 GB): ~11.6 GB de VRAM/RAM recomendados.
-  - Q6_K (7.96 GB): ~9.8 GB de VRAM/RAM recomendados (opcion recomendada por el autor).
-  - mmproj (0.62 GB): ~1.2 GB adicionales para habilitar vision.
-- **GPU recomendadas**: el modelo cabe en GPU de consumo de gama alta como RTX 4090 (24 GB) con Q8_0 + mmproj sin problemas; en GPUs de 12 GB (RTX 3060 12 GB, RTX 4070) es viable con Q6_K y margen ajustado, o con cuantizaciones menores del repositorio i1-GGUF. Para despliegue en servidor, A100 o H100 permiten mayor contexto y concurrencia.
-- **Opciones de despliegue**: llama.cpp (`llama-cli`, `llama-server`, `llama serve`), Ollama, LM Studio, Jan, KoboldCpp y Open WebUI mediante conexion OpenAI-compatible.
-- **Latencia y throughput**: no disponibles en la informacion proporcionada. El autor recomienda `-ngl 99` (offload completo a GPU) y Flash Attention cuando este soportado para maximizar rendimiento.
+- VRAM estimada para inferencia (9B parametros, aproximada segun cuantizacion):
+  - Q8_0: aproximadamente 9-10 GB.
+  - Q6_K: aproximadamente 7-8 GB.
+  - Q5_K_M: aproximadamente 6-7 GB.
+  - Q4_K_M: aproximadamente 5-6 GB.
+  - Adicionalmente, el proyector mmproj para vision anade un consumo extra no cuantificado en la informacion disponible.
+- GPU recomendadas: A100, H100 o RTX 4090 para Q8_0 sin problemas; RTX 3090/4080 para Q6_K y Q5_K_M; GPUs de 8 GB (RTX 3060 Ti, RTX 4060) para Q4_K_M.
+- Cabe en GPU de consumo: si, en Q4_K_M y Q5_K_M en GPUs de 8 GB o mas; Q8_0 requiere 12 GB o mas.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI (todas mencionadas en la model card); el repo base es compatible con transformers.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable. Como referencia estructural, el modelo comparte arquitectura (Qwen3_5ForConditionalGeneration) con la familia Qwen3.5, pero no se han facilitado cifras que permitan contrastar parametros, contexto o rendimiento frente a alternativas concretas.
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Ornith-1.0-9B (GGUF) | 8,95B | no disponible | Si (imagen/video) | MIT | GGUF en este repo; base en HF |
+| Qwen2.5-VL-7B (referencia de categoria) | 7B | no disponible en esta ficha | Si (vision) | Apache 2.0 (segun Qwen) | HF y GGUF comunitarios |
+| Llama 3.2 Vision 11B (referencia) | 11B | no disponible en esta ficha | Si (vision) | Llama Community License | HF y GGUF comunitarios |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Ornith-1.0-9B-GGUF | ~9B | no disponible | MIT | GGUF en Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+Nota: los datos de los modelos comparables no provienen de la informacion proporcionada en esta busqueda y se incluyen solo como referencia de categoria; verificar en sus respectivas model cards. La arquitectura Qwen3_5ForConditionalGeneration sugiere que Ornith-1.0-9B deriva de la familia Qwen 3.5, lo que lo hace directamente comparable con otros modelos multimodales de ~7-11B.
 
 ## Limitaciones y advertencias
 
-- **Sesgos conocidos**: no disponibles en la informacion proporcionada; al ser un modelo derivado de Qwen3.5, hereda los sesgos del modelo base, que no se documentan aqui.
-- **Riesgo de alucinacion**: no se han publicado evaluaciones de fidelidad factual; como cualquier LLM de 9B, es propenso a alucinaciones en tareas de conocimiento abierto.
-- **Limitaciones de contexto e idioma**: la longitud de contexto no se especifica en la model card; los ejemplos usan 8192 tokens, pero no se confirma cual es el maximo soportado. Los idiomas soportados no estan documentados.
-- **Restricciones de licencia**: licencia MIT, permisiva para uso comercial, modificacion y redistribucion, con la obligacion habitual de incluir el aviso de copyright.
-- **Caveats para produccion**: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere que es una publicacion reciente y sin validacion comunitaria extensa. La cuantizacion Q6_K es la recomendada por el autor, pero no hay benchmarks que respalden la afirmacion de retencion de calidad. Para vision es obligatorio cargar el archivo mmproj junto con los pesos; omitirlo deshabilita las capacidades multimodales. El prompt de sistema debe respetar el formato ChatML para un funcionamiento correcto.
+- No se especifican los idiomas soportados; el rendimiento multilingue no esta garantizado fuera de los idiomas presentes en los datos de calibracion.
+- La longitud de contexto no esta documentada en la informacion disponible, lo que impide planificar aplicaciones con ventanas largas.
+- El riesgo de alucinacion no esta cuantificado; como todo modelo de 9B, puede generar contenido plausible pero incorrecto, especialmente en tareas visuales complejas.
+- La cuantizacion Q4_K_M y Q5_K_M introduce perdida de precision respecto al modelo base; para tareas sensibles se recomienda Q8_0 o el modelo original en safetensors.
+- El proyector multimodal (mmproj) anade consumo de VRAM no cuantificado y debe cargarse junto con el modelo para tareas de vision.
+- La licencia MIT permite uso comercial sin restricciones, pero el modelo base ornith-ai/Ornith-1.0-9B debe verificarse por si impone condiciones adicionales.
+- El repositorio tiene 0 likes y fue creado recientemente (diciembre de 2026); la validacion comunitaria es limitada.
+- La plantilla de chat requiere `--jinja` en llama.cpp para funcionar correctamente con tool calling y vision.
+- No se han publicado resultados de evaluacion, por lo que el rendimiento real frente a modelos comparables no esta verificado.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/ggufvault/Ornith-1.0-9B-GGUF
 - Modelo base: https://huggingface.co/ornith-ai/Ornith-1.0-9B
-- Repositorio iQuant (variantes IQ4_NL, IQ4_XS, IQ3_M): https://huggingface.co/ggufvault/Ornith-1.0-9B-i1-GGUF
+- Repositorio i1-GGUF (cuantizaciones IQ): https://huggingface.co/ggufvault/Ornith-1.0-9B-i1-GGUF
 - Perfil del cuantizador: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp

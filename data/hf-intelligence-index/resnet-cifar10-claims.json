@@ -4,14 +4,16 @@
   "slug": "hf-intelligence-index-resnet-cifar10-claims",
   "author": "hf-intelligence-index",
   "url": "https://huggingface.co/hf-intelligence-index/resnet-cifar10-claims",
-  "created_at": "2026-12-18T00:43:47.000Z",
-  "updated_at": "2026-12-18T00:43:49.000Z",
+  "created_at": "2026-12-18T10:50:02.000Z",
+  "updated_at": "2026-12-18T11:37:22.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
   "library": null,
   "languages": [],
   "tags": [
+    "ml-intern",
+    "arxiv:1512.03385",
     "region:us"
   ],
   "likes": 0,

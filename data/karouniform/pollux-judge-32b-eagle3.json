@@ -36,7 +36,7 @@
     "arxiv:2602.23881",
     "arxiv:2505.24616",
     "base_model:ai-forever/pollux-judge-32b",
-    "base_model:finetune:ai-forever/pollux-judge-32b",
+    "base_model:drafter:ai-forever/pollux-judge-32b",
     "license:mit",
     "region:us"
   ],

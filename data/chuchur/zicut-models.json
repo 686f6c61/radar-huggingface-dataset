@@ -1,0 +1,46 @@
+{
+  "schema": 2,
+  "id": "chuchur/zicut-models",
+  "slug": "chuchur-zicut-models",
+  "author": "chuchur",
+  "url": "https://huggingface.co/chuchur/zicut-models",
+  "created_at": "2026-12-18T08:47:22.000Z",
+  "updated_at": "2026-12-18T08:50:49.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "onnxruntime",
+  "languages": [
+    "zh"
+  ],
+  "tags": [
+    "onnxruntime",
+    "onnx",
+    "singing",
+    "forced-alignment",
+    "zh",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 267439782,
+  "storage_human": "267 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

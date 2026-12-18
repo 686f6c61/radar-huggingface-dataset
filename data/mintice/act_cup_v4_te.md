@@ -2,11 +2,11 @@
 
 ## Resumen
 
-`MintIce/act_cup_v4_te` es una política de referencia basada en ACT (Action Chunking with Transformers) entrenada para una tarea de apilamiento de vasos (cup-stacking) con un brazo robótico Franka Panda simulado en Isaac Sim. Lo publica el usuario MintIce como parte de un proyecto de curso de robótica, dentro de la librería LeRobot de Hugging Face, y se apoya en el dataset `MintIce/cup_v4` (170 episodios).
+`MintIce/act_cup_v4_te` es una politica de referencia basada en ACT (Action Chunking with Transformers) para una tarea de apilado de vasos (cup-stacking) sobre un brazo robotico Franka Panda simulado en Isaac Sim. Lo publica el usuario MintIce como parte de un proyecto de curso de IA fisica, y se distribuye en formato LeRobot con pesos safetensors de 51.673.736 parametros (unos 51,7 M).
 
-El modelo resuelve el problema de generar trayectorias de acción continuas a partir de observaciones robóticas, empleando *temporal ensembling* en inferencia (`temporal_ensemble_coeff=0.01`, `n_action_steps=1`, `chunk_size=100`) para suavizar las predicciones de acción. Con 51,7 millones de parámetros y un repositorio de 0,2 GB en formato safetensors, es una política ligera orientada a control robótico de imitación, no a generación de texto ni a tareas de lenguaje.
+No es un modelo de lenguaje: es un modelo de imitacion (behavior cloning) que predice secuencias de acciones a partir de observaciones visuales y de estado del robot. Su interes practico esta en que incluye temporal ensembling en inferencia (`temporal_ensemble_coeff=0.01`, `n_action_steps=1`, `chunk_size=100`), una tecnica que promedia predicciones solapadas de varios chunks para reducir el ruido de la politica y mejorar la tasa de exito.
 
-Es relevante como referencia reproducible y como línea base en un curso de robótica física: el autor reporta tasas de éxito de 80/100, 79/100 y 76/100 en tres semillas distintas, y señala que la política final del proyecto es `MintIce/act_cup_v8_te`.
+El modelo se entreno durante 40.000 pasos con batch 16 y semilla 1000 sobre el dataset `MintIce/cup_v4` (170 episodios). Segun la model card, alcanza 80/100, 79/100 y 76/100 de exito en tres semillas de evaluacion (31, 7 y 2026). Es una version intermedia de una serie: la politica final es `act_cup_v9_te` y la de la ronda 4 es `act_cup_v8_te`.
 
 ## Especificaciones tecnicas
 
@@ -15,84 +15,84 @@ Es relevante como referencia reproducible y como línea base en un curso de rob�
 | Arquitectura | ACT (Action Chunking with Transformers) |
 | Parametros totales | 51.673.736 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
+| Longitud de contexto | no disponible (no aplica: politica de robot) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo robótico, sin capacidades de lenguaje) |
+| Idiomas soportados | no disponible (no aplica) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
-| Libreria | lerobot |
+| Formato de pesos | safetensors (libreria LeRobot) |
 | Tamano del repositorio | 0,2 GB |
-| Pipeline | robotics |
 | Dataset de entrenamiento | MintIce/cup_v4 (170 episodios) |
+| Pasos de entrenamiento | 40.000 (batch 16, semilla 1000) |
+| Inferencia | temporal ensembling, coeff 0.01, n_action_steps 1, chunk_size 100 |
+| Entorno | Franka Panda en Isaac Sim |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura ACT, un transformer de tipo *chunking* que predice bloques de acciones futuras (chunks de 100 pasos según la configuración de inferencia) a partir de observaciones del entorno, en lugar de generar una acción por paso. En inferencia aplica *temporal ensembling* con coeficiente 0,01 y `n_action_steps=1`, técnica que promedia las predicciones de múltiples chunks solapados para reducir el ruido en las trayectorias de control.
+ACT es una arquitectura de transformer encoder-decoder disenada para imitacion robotica: el encoder procesa observaciones (imagenes de camaras y estado de las articulaciones) y el decoder genera un chunk de acciones futuras de forma condicional. La prediccion por chunks reduce el error de acumulacion tipico de las politicas paso a paso y permite ejecutar acciones de forma mas estable. En esta version se anade temporal ensembling: en cada paso se combinan las predicciones de varios chunks solapados con un coeficiente exponencial (`temporal_ensemble_coeff=0.01`), lo que suaviza la trayectoria y reduce la varianza.
 
-El entrenamiento se realizó sobre el dataset `MintIce/cup_v4`, compuesto por 170 episodios de demostración de la tarea de apilamiento de vasos con Franka Panda en Isaac Sim. Se entrenó durante 40.000 pasos con tamaño de batch 16 y semilla de entrenamiento 1000. La model card no detalla la composición exacta del dataset, el número total de tokens de acción ni si se aplicó algún tipo de refinamiento posterior (RLHF/DPO no aplica en este dominio). La innovación técnica destacable es precisamente el uso de *temporal ensembling* para estabilizar la política en tareas de manipulación.
+El entrenamiento es de tipo behavior cloning supervisado sobre 170 episodios de demostracion del dataset `MintIce/cup_v4`, durante 40.000 pasos con batch 16 y semilla 1000. No se indica en la informacion disponible si hubo aumento de datos, RLHF, DPO ni otras tecnicas de refinamiento. El modelo esta pensado como politica de referencia para una tarea concreta (apilar vasos) en un entorno simulado, no como modelo generalista.
 
 ## Capacidades
 
-- Control robótico de manipulación: generación de trayectorias de acción continuas para un brazo Franka Panda.
-- Ejecución de la tarea específica de apilamiento de vasos (cup-stacking) en entorno simulado Isaac Sim.
-- Predicción de chunks de acción de longitud 100 con *temporal ensembling* para suavizado.
-- Compatible con el ecosistema LeRobot de Hugging Face para entrenamiento e inferencia.
-- No dispone de capacidades de generación de texto, razonamiento, código, matemáticas, visión general ni multilingüismo.
-- No dispone de soporte de tool calling, function calling ni agentes multi-paso.
-- No dispone de modo *thinking*, audio ni otras capacidades especiales.
+- Prediccion de secuencias de acciones (chunks de 100 pasos) para el brazo Franka Panda en Isaac Sim.
+- Control visuomotor a partir de observaciones de camara y estado del robot.
+- Ejecucion de la tarea de apilado de vasos con temporal ensembling activado en inferencia.
+- Integracion con la libreria LeRobot para carga, evaluacion y despliegue.
+- No soporta generacion de texto, codigo, matematicas, vision general, tool calling, agentes ni capacidades multilingues: es una politica de robot especializada.
+- No dispone de modo de razonamiento (thinking) ni de otras capacidades especiales declaradas.
 
 ## Casos de uso
 
-- Línea base para proyectos de aprendizaje por imitación: sirve como política de referencia para comparar experimentos propios de ACT en tareas de manipulación con Franka Panda, gracias a que el autor documenta semilla, pasos y configuración de inferencia.
-- Reproducción de resultados en simulación: permite replicar las tasas de éxito reportadas (80/100, 79/100, 76/100 en semillas 31, 7 y 2026) en Isaac Sim para validar pipelines de evaluación propios.
-- Evaluación de *temporal ensembling*: útil para estudiar el efecto del coeficiente de ensamblado (0,01) y del tamaño de chunk (100) sobre la estabilidad de la política en tareas de apilamiento.
-- Docencia en robótica física: adecuado como ejemplo práctico de entrenamiento de ACT con LeRobot sobre un dataset pequeño (170 episodios), con código fuente disponible en el repositorio `physical-ai-labs`.
-- Punto de partida para *fine-tuning* en tareas de apilamiento: al ser una política ligera (51,7 M de parámetros, 0,2 GB), puede ajustarse en hardware modesto para variantes de la tarea (distintos objetos, posiciones o número de vasos).
-- Integración en pipelines de simulación a realidad: puede servir como política inicial para transferencia *sim-to-real* en un brazo Franka, dado que el entorno de entrenamiento es Isaac Sim y la acción se predice en chunks.
-- Comparación con la política final del proyecto: permite contrastar `act_cup_v4_te` frente a `MintIce/act_cup_v8_te` para analizar la mejora entre versiones.
+- Referencia para proyectos de aprendizaje por imitacion: sirve como linea base reproducible (pasos, batch, semilla y configuracion de inferencia documentados) para comparar nuevas politicas en la misma tarea de apilado de vasos.
+- Evaluacion de tecnicas de inferencia: permite medir el efecto del temporal ensembling frente a la ejecucion directa de chunks en un entorno Isaac Sim controlado.
+- Prototipado de pipelines LeRobot: util para validar el flujo completo de carga de safetensors, construccion del entorno y ejecucion de rollouts antes de pasar a politicas finales como `act_cup_v9_te`.
+- Docencia y practicas de IA fisica: el modelo y su dataset asociado (170 episodios) permiten reproducir el entrenamiento en un curso con recursos limitados, dado el tamano reducido (0,2 GB) y los 51,7 M de parametros.
+- Comparacion entre rondas de entrenamiento: al existir versiones v8 y v9, se puede analizar la evolucion de la tasa de exito (76-80 % en v4) y el impacto de cambios en datos o hiperparametros.
+- Simulacion de politicas antes de transferencia a robot real: aunque entrenado en Isaac Sim, el formato y la arquitectura son compatibles con flujos de evaluacion en simulacion previos a un posible despliegue fisico.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Resultado |
 |---|---|
-| Tasa de exito (semilla 31) | 80/100 |
-| Tasa de exito (semilla 7) | 79/100 |
-| Tasa de exito (semilla 2026) | 76/100 |
+| Exito con temporal ensembling (semilla 31) | 80/100 |
+| Exito con temporal ensembling (semilla 7) | 79/100 |
+| Exito con temporal ensembling (semilla 2026) | 76/100 |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que el modelo no es de lenguaje.
+No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros): no aplican a una politica de robot. Tampoco se detalla la tasa de exito sin temporal ensembling ni el numero de rollouts por semilla mas alla de los 100 indicados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 51,7 M de parámetros en safetensors y un repositorio de 0,2 GB, la política cabe holgadamente en cualquier GPU consumer moderna (por debajo de 1 GB de pesos en precisión completa).
-- GPU recomendadas: no disponibles en la información proporcionada; por tamaño, cualquier GPU con al menos unos pocos GB de VRAM es suficiente para la política, aunque la simulación Isaac Sim requiere una GPU con soporte RTX (por ejemplo, RTX 3060 o superior) para ejecutar el entorno.
-- Cabe en GPU consumer: sí, por el tamaño de la política; el cuello de botella real es el simulador Isaac Sim, no el modelo.
-- Opciones de despliegue: LeRobot (librería declarada en la model card); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de política robótica.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Con 51,7 M de parametros en safetensors (0,2 GB de repo), la huella de pesos es pequena; el consumo real dependera de las imagenes de entrada y del entorno de simulacion.
+- GPU recomendadas: no disponible. La evaluacion se realiza en Isaac Sim, que tipicamente requiere GPU con soporte RTX; no se especifica modelo concreto.
+- Cabe en GPU de consumo: previsiblemente si por tamano de pesos, pero no hay confirmacion en la informacion disponible.
+- Opciones de despliegue: libreria LeRobot (formato nativo); no se indican vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Tarea | Exito | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MintIce/act_cup_v4_te | 51,7 M | no disponible | 76-80/100 en tres semillas | no disponible | Hugging Face (LeRobot) |
-| MintIce/act_cup_v8_te | no disponible | no disponible | no disponible en la informacion | no disponible | Hugging Face (LeRobot) |
-| Otras politicas ACT de LeRobot | no disponible | no disponible | no disponible | no disponible | no disponible |
+| MintIce/act_cup_v4_te | 51,7 M | Apilado de vasos (Franka Panda, Isaac Sim) | 76-80/100 | no disponible | Hugging Face |
+| MintIce/act_cup_v8_te | no disponible | Apilado de vasos (ronda 4) | no disponible | no disponible | Hugging Face |
+| MintIce/act_cup_v9_te | no disponible | Apilado de vasos (politica final) | no disponible | no disponible | Hugging Face |
 
-La única alternativa directamente comparable documentada es `MintIce/act_cup_v8_te`, que el autor identifica como la política final del proyecto; no se han proporcionado sus métricas ni su tamaño en la información disponible.
+No se dispone de datos de otros modelos comparables fuera de la serie del mismo autor. Las versiones v8 y v9 se mencionan en la model card como rondas posteriores, pero no se detallan sus especificaciones ni resultados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada; al estar entrenado sobre 170 episodios de un único entorno simulado, es esperable una generalización limitada fuera de la distribución de demostraciones.
-- Riesgo de alucinación: no aplica en el sentido de lenguaje, pero la política puede generar trayectorias de acción erróneas o inestables fuera de las condiciones de entrenamiento.
-- Limitaciones de contexto o idioma: el modelo no procesa lenguaje ni tiene ventana de contexto textual; su entrada son observaciones robóticas.
-- Restricciones de licencia: la licencia no está disponible, por lo que no se puede asumir uso comercial sin consultar al autor.
-- Caveat para producción: las tasas de éxito reportadas (76-80 %) se obtuvieron en simulación (Isaac Sim) y con semillas concretas; no hay evidencia de transferencia a un robot físico ni de robustez ante variaciones de iluminación, posición o fricción.
-- El modelo está entrenado para una tarea muy específica (apilamiento de vasos con Franka Panda); no es reutilizable directamente en otras tareas sin reentrenamiento o *fine-tuning*.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el mismo día (15 de diciembre de 2026), lo que indica que es una publicación reciente y poco validada por la comunidad.
-- No se especifica el formato de cuantización ni requisitos de hardware oficiales; cualquier despliegue en producción requeriría validación propia.
+- Especializacion extrema: solo resuelve la tarea de apilado de vasos en el entorno y configuracion para los que fue entrenado; no generaliza a otras tareas ni a otros robots sin reentrenamiento.
+- Entrenado en simulacion (Isaac Sim): el rendimiento en un robot fisico no esta validado en la informacion disponible.
+- Dataset pequeno (170 episodios): riesgo de sobreajuste a las condiciones de las demostraciones (posiciones, iluminacion, variaciones de los vasos).
+- Tasa de exito no perfecta: entre 76 y 80 sobre 100 segun semilla, con variabilidad apreciable entre semillas de evaluacion.
+- Licencia no disponible: no se puede confirmar el uso comercial; conviene contactar con el autor antes de cualquier despliegue productivo.
+- Sin documentacion de sesgos, limites de contexto ni idioma porque no aplican a una politica de robot, pero tampoco se documentan riesgos de seguridad fisica ni protocolos de parada.
+- Version intermedia: la propia model card indica que la politica final es `act_cup_v9_te`, por lo que v4 no deberia usarse como referencia definitiva.
+- Repositorio con pocas descargas (21) y sin likes: ecosistema de validacion limitado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MintIce/act_cup_v4_te
-- Dataset de entrenamiento: https://huggingface.co/datasets/MintIce/cup_v4
-- Política final del proyecto: https://huggingface.co/MintIce/act_cup_v8_te
-- Código fuente: https://github.com/SoWiEee/physical-ai-labs (carpeta `final/`)
+- Dataset: https://huggingface.co/datasets/MintIce/cup_v4
+- Politica final: https://huggingface.co/MintIce/act_cup_v9_te
+- Politica ronda 4: https://huggingface.co/MintIce/act_cup_v8_te
+- Codigo fuente del proyecto: https://github.com/SoWiEee/physical-ai26-course-project

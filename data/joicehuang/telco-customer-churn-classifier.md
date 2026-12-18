@@ -2,80 +2,102 @@
 
 ## Resumen
 
-`joicehuang/telco-customer-churn-classifier` es un modelo publicado en Hugging Face por el usuario joicehuang bajo licencia MIT. Por su identificador y por la ausencia de cualquier descripción funcional en la model card, se trata presumiblemente de un clasificador binario orientado a predecir la baja de clientes (churn) en el sector de telecomunicaciones, una tarea tabular clasica de retencion. No obstante, esta interpretacion se deduce del nombre y no esta confirmada por documentacion alguna del autor.
+`joicehuang/telco-customer-churn-classifier` es un clasificador binario de abandono de clientes (churn) para el sector de telecomunicaciones, publicado por el usuario joicehuang en Hugging Face bajo licencia MIT. No es un modelo de lenguaje ni una red neuronal profunda: se trata de un pipeline de scikit-learn con un SVM de kernel RBF serializado en formato joblib, entrenado sobre el dataset público IBM Telco Customer Churn (7.043 filas y 21 columnas).
 
-La model card publicada se limita al bloque de metadatos de licencia, sin README descriptivo, sin pipeline declarado, sin idiomas especificados y sin informacion sobre arquitectura, datos de entrenamiento o rendimiento. El repositorio registra cero descargas y cero likes en la fecha de consulta, lo que indica que no ha sido validado ni utilizado por la comunidad.
+El modelo predice si un cliente causará baja (`Yes`) o no (`No`) a partir de 19 variables de entrada que cubren datos demográficos, servicios contratados, tipo de contrato y facturación. Su interés es fundamentalmente didáctico y de referencia: sirve como ejemplo reproducible de un flujo completo de clasificación tabular con validación cruzada estratificada y métricas de evaluación publicadas.
 
-Dado que no existe informacion tecnica verificable, esta ficha documenta de forma exhaustiva lo que se desconoce y advierte de que el modelo no es apto para uso en produccion sin una evaluacion independiente previa. Cualquier dato de arquitectura, tamano o rendimiento debe considerarse no disponible hasta que el autor publique documentacion.
+El repositorio tiene un tamaño de 0.0 GB, 0 descargas y 0 likes en el momento de la consulta, y no declara pipeline de Hugging Face ni idiomas. Es, por tanto, un artefacto de uso local mediante `joblib.load`, no un modelo servido por la infraestructura de inferencia de Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no se ha confirmado que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | SVM con kernel RBF (pipeline de scikit-learn) |
+| Parametros totales | No disponible (kernel `gamma='scale'`, `C=1`) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo tabular, no secuencial) |
+| Tipos de cuantizacion | No disponible (serializacion joblib; no hay cuantizacion) |
+| Idiomas soportados | No disponible (entradas tabulares, sin texto libre) |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | joblib (`model_artifact.joblib`, diccionario con clave `pipeline`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. El identificador sugiere un clasificador para datos tabulares de clientes de telefonia, lo que en la practica suele corresponder a modelos de gradient boosting (XGBoost, LightGBM, CatBoost) o a regresiones logisticas serializadas, pero no hay ningun artefacto, configuracion ni metadato en el repositorio que lo confirme.
+El artefacto es un pipeline de scikit-learn 1.6.1 cuyo estimador final es una Support Vector Machine con kernel RBF. Los hiperparametros seleccionados fueron `kernel='rbf'`, `gamma='scale'` y `C=1`. La validacion se realizo con validacion cruzada estratificada de 5 pliegues, obteniendo un F1 medio de 0.6240.
 
-Tampoco se dispone de datos sobre el conjunto de entrenamiento: numero de muestras, variables de entrada (antiguedad, tipo de contrato, cargos mensuales, servicios contratados, metodo de pago, etc.), tecnicas de preprocesado, balanceo de clases ni metricas de validacion. No consta que se hayan aplicado tecnicas de ajuste fino supervisado, RLHF o DPO, ni ninguna innovacion tecnica destacable.
+El entrenamiento se hizo sobre el dataset IBM Telco Customer Churn, de 7.043 registros y 21 columnas, con la variable objetivo `Churn` (`Yes`/`No`). Las variables de entrada son: `gender`, `SeniorCitizen`, `Partner`, `Dependents`, `tenure`, `PhoneService`, `MultipleLines`, `InternetService`, `OnlineSecurity`, `OnlineBackup`, `DeviceProtection`, `TechSupport`, `StreamingTV`, `StreamingMovies`, `Contract`, `PaperlessBilling`, `PaymentMethod`, `MonthlyCharges` y `TotalCharges`. La model card no detalla el preprocesado (codificacion de categoricas, escalado, tratamiento de nulos en `TotalCharges`) ni si hubo ajuste de umbral de decision; esa informacion no esta disponible.
+
+No se emplearon tecnicas de RLHF, DPO ni ajuste fino de modelos generativos: es un entrenamiento clasico de aprendizaje supervisado sobre datos tabulares.
 
 ## Capacidades
 
-- Clasificacion binaria de churn: capacidad inferida del nombre del modelo, no documentada por el autor.
-- Generacion de texto: no disponible; no hay evidencia de que sea un modelo de lenguaje.
-- Razonamiento, codigo y matematicas: no disponible.
-- Tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Clasificacion binaria tabular de churn (`Yes`/`No`) a partir de 19 variables de cliente.
+- Prediccion por lotes mediante `model.predict(sample)` sobre un `DataFrame` o matriz con el esquema de columnas esperado.
+- Integracion directa en pipelines de Python con scikit-learn y joblib.
+- No soporta generacion de texto, razonamiento, codigo ni matematicas.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingues ni de vision, audio o modo de pensamiento.
+- No expone probabilidades calibradas de forma documentada (aunque el pipeline SVM permite `decision_function` o `predict_proba` si se configuro `probability=True`, dato no disponible).
 
 ## Casos de uso
 
-Los siguientes escenarios son hipoteticos y se basan exclusivamente en la interpretacion del nombre del modelo. Requieren validacion empirica antes de cualquier adopcion.
-
-- Priorizacion de campañas de retencion: si el modelo funciona como clasificador de churn, podria puntuar carteras de clientes y ordenar las acciones del equipo de retencion por probabilidad de baja.
-- Segmentacion de riesgo en CRM: integrado en un pipeline batch, permitiria etiquetar mensualmente la base de clientes con un score de riesgo y activar flujos de marketing diferenciados.
-- Analisis de cohortes: combinado con datos historicos, podria ayudar a identificar que perfiles de contrato o de uso concentran mayor riesgo de abandono.
-- Pruebas A/B de ofertas: el score podria usarse como variable de estratificacion para medir el impacto de descuentos o upgrades en segmentos de riesgo alto.
-- Enrutamiento a agentes humanos: en un contact center, las llamadas de clientes con score elevado podrian derivarse a agentes especializados en retencion.
-- Prototipado academico: util como ejemplo de referencia para practicas de clasificacion tabular, siempre que se audite su procedencia y calidad.
-
-En todos los casos, la ausencia de documentacion sobre el dataset de entrenamiento impide garantizar que el modelo generalice fuera del conjunto de datos de origen.
+- Priorizacion de campañas de retencion: el modelo puntua cada cliente con riesgo de baja y permite ordenar la cartera para que el equipo comercial contacte primero a los perfiles con mayor probabilidad de churn, usando las variables de contrato y tenure como palancas.
+- Analisis exploratorio de cohortes: al ser un pipeline reproducible, se puede reentrenar con subconjuntos por tipo de contrato o metodo de pago para comparar patrones de abandono entre segmentos.
+- Material docente de clasificacion tabular: sirve como ejemplo completo de pipeline de scikit-learn con validacion cruzada estratificada, hiperparametros documentados y metricas de test publicadas.
+- Prueba de concepto de scoring en un CRM: el artefacto joblib se puede cargar en un servicio Python interno que reciba los campos del cliente y devuelva una etiqueta de riesgo, antes de invertir en un sistema de produccion.
+- Baseline para comparar modelos mas complejos: sus metricas (ROC-AUC 0.8211, F1 0.6155) permiten evaluar si un gradient boosting o una red tabular aportan mejora real sobre un SVM.
+- Deteccion de sesgos en datos de ejemplo: al estar el dataset publico y documentado, el modelo se puede usar para ilustrar como variables como `SeniorCitizen` o `Contract` correlacionan con el churn y que riesgos de equidad implican.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados en la model card sobre el conjunto de test:
+
+| Metrica | Valor |
+|---|---|
+| Accuracy | 0.7438 |
+| Precision (Yes) | 0.5115 |
+| Recall (Yes) | 0.7727 |
+| F1-score (Yes) | 0.6155 |
+| ROC-AUC | 0.8211 |
+| F1 en validacion cruzada (5-Fold estratificado) | 0.6240 |
+
+No se han publicado resultados comparativos frente a otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende por completo de la arquitectura, que se desconoce.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable sin conocer el modelo.
-- Opciones de despliegue: no disponible; si se tratase de un modelo tabular serializado, bastaria con CPU y bibliotecas como scikit-learn o XGBoost, pero es una suposicion.
-- Latencia y throughput estimados: no disponible.
+- Inferencia en CPU: suficiente para el tamano del dataset (7.043 filas) y para el modelo SVM resultante; no requiere GPU.
+- VRAM estimada: 0 GB; el artefacto se carga en memoria RAM con `joblib.load`.
+- GPU recomendadas: no aplica. El pipeline de scikit-learn no aprovecha aceleracion GPU por defecto.
+- Cabe en cualquier equipo consumer, incluido un portatil basico.
+- Opciones de despliegue: script Python con joblib, API REST con FastAPI o Flask, o integracion en un notebook. No es compatible con vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
+- Latencia y throughput: no disponibles en la informacion proporcionada; en la practica seran del orden de milisegundos por lote en CPU para este volumen de datos.
 
 ## Comparativa con modelos similares
 
-No disponible. No se ha identificado ningun modelo comparable dentro de la informacion proporcionada, y la falta de especificaciones del modelo impide establecer una comparacion rigurosa con alternativas de clasificacion de churn.
+| Modelo | Tipo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| joicehuang/telco-customer-churn-classifier | SVM RBF (scikit-learn) | No disponible | No aplica | ROC-AUC 0.8211, F1 0.6155 | MIT | Hugging Face (joblib) |
+| Baseline de regresion logistica sobre IBM Telco | Modelo lineal | No disponible | No aplica | No disponible | No disponible | No disponible |
+| Gradient boosting (XGBoost/LightGBM) sobre IBM Telco | Arboles potenciados | No disponible | No aplica | No disponible | No disponible | No disponible |
+
+No se dispone de resultados de benchmarks de alternativas concretas en la informacion proporcionada; la comparativa se limita a familias de modelos habituales para la misma tarea.
 
 ## Limitaciones y advertencias
 
-- Documentacion inexistente: la model card solo contiene la licencia, sin descripcion, sin pipeline y sin ejemplos de uso.
-- Procedencia no verificada: cero descargas y cero likes; no hay evidencia de validacion por terceros.
-- Riesgo de sesgo desconocido: al no publicarse el dataset de entrenamiento, no puede evaluarse el sesgo demografico ni la representatividad de los datos.
-- Riesgo de alucinacion no aplicable si es un clasificador, pero riesgo de predicciones erroneas sin calibracion documentada.
-- Ambito de aplicacion incierto: se desconoce si el modelo esta entrenado con datos de una operadora concreta y si generalizara a otros mercados o paises.
-- Licencia MIT: permite uso comercial y modificacion, pero no exime al usuario de responsabilidad sobre el cumplimiento normativo (por ejemplo, RGPD si se procesan datos personales de clientes).
-- No apto para produccion sin auditoria: se recomienda validar el modelo contra un conjunto de datos propio antes de cualquier despliegue.
+- El dataset IBM Telco Customer Churn es una muestra didactica, no datos operativos actuales de una compania; los patrones aprendidos pueden no reflejar el comportamiento real de los clientes.
+- El modelo debe revalidarse con datos actuales de la empresa antes de usarse para decisiones de retencion, tal como advierte el propio autor.
+- Precision (Yes) de 0.5115: aproximadamente la mitad de las alertas de churn son falsos positivos, lo que puede generar costes innecesarios en campanas de retencion.
+- Recall (Yes) de 0.7727: se escapan alrededor de un 23% de los clientes que realmente abandonan.
+- Riesgo de deriva de datos: cambios en tarifas, contratos o servicios invalidan el modelo sin reentrenamiento.
+- No se documenta el preprocesado ni el umbral de decision, lo que dificulta reproducir exactamente las predicciones.
+- Sesgos potenciales en variables como `SeniorCitizen`, `gender` o `Partner`; no hay analisis de equidad publicado.
+- Licencia MIT: permite uso comercial, pero sin garantia alguna por parte del autor.
+- Al ser un SVM, la interpretabilidad por coeficientes no es directa; se requeririan tecnicas como SHAP o permutation importance.
+- No es un modelo de lenguaje: no admite prompts, texto libre ni conversacion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/joicehuang/telco-customer-churn-classifier
+- Hugging Face: https://huggingface.co/joicehuang/telco-customer-churn-classifier
+- Dataset IBM Telco Customer Churn (repositorio): https://github.com/IBM/telco-customer-churn-on-icp4d
+- CSV del dataset: https://raw.githubusercontent.com/IBM/telco-customer-churn-on-icp4d/master/data/Telco-Customer-Churn.csv

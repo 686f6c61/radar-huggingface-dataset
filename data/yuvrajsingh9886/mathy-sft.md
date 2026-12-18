@@ -2,88 +2,85 @@
 
 ## Resumen
 
-Mathy SFT es un ajuste fino completo (*full fine-tune*) del modelo SmolLM2-360M-Instruct de HuggingFaceTB, realizado por el usuario YuvrajSingh9886 sobre el conjunto de datos GSM8K. El modelo está entrenado para producir respuestas matemáticas estructuradas con etiquetas `<reasoning>` y `<answer>`, es decir, un formato de razonamiento explícito seguido de la respuesta final. Se trata de un modelo pequeño, de 361,8 millones de parámetros, orientado a tareas de aritmética escolar y razonamiento matemático de varios pasos.
+Mathy SFT es un ajuste fino completo (full fine-tuning) del modelo base SmolLM2-360M-Instruct de HuggingFaceTB, publicado por el usuario YuvrajSingh9886 bajo licencia Apache 2.0. El modelo está orientado a tareas de razonamiento matemático, específicamente al conjunto de datos GSM8K, y se distribuye en formato safetensors con 361.821.120 parámetros de pesos completos. La model card indica que se entrenó con el trainer `final/` (sin checkpoints intermedios) y que se evaluó en el conjunto de test de GSM8K con tres semillas y eval-k=0.
 
-El modelo se publica bajo licencia Apache 2.0 y en formato safetensors, con un tamaño de repositorio de 1,4 GB. No es un LoRA: el autor indica explícitamente que se trata de un ajuste de todos los parámetros y que este repositorio contiene únicamente el estado final del entrenamiento (`final/`), no checkpoints intermedios. El modelo base es SmolLM2-360M-Instruct, lo que implica que hereda la arquitectura transformer decoder-only de SmolLM2 y su tokenizador.
+Se trata de un modelo pequeño (aproximadamente 360 millones de parámetros) pensado para experimentación y evaluación rápida de técnicas de SFT sobre un backbone compacto. Su relevancia radica en que demuestra el ajuste completo de SmolLM2-360M-Instruct en un dominio acotado (matemáticas básicas de tipo GSM8K) y publica los artefactos del dataset asociado en `YuvrajSingh9886/Mathy/sft/full-k0/`.
 
-Su relevancia radica en ser un ejemplo reproducible de ajuste fino completo sobre un modelo de menos de 400 millones de parámetros para una tarea concreta de razonamiento matemático, útil como referencia para experimentos de SFT de bajo coste y para despliegues en hardware muy limitado.
+La información pública disponible es escasa: la model card no detalla hiperparámetros de entrenamiento, composición del dataset, ni resultados numéricos de benchmarks más allá de la referencia a la evaluación en GSM8K.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de SmolLM2-360M-Instruct) |
+| Arquitectura | Transformer (derivada de SmolLM2-360M-Instruct) |
 | Parametros totales | 361.821.120 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones GGUF no publicadas) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de SmolLM2-360M-Instruct, un transformer decoder-only de 360 millones de parámetros desarrollado por HuggingFaceTB. Sobre esa base se ha realizado un ajuste fino completo (todos los parámetros, no LoRA) utilizando el conjunto GSM8K, un benchmark de problemas matemáticos de nivel escolar que requieren razonamiento de varios pasos. El formato de entrenamiento emplea etiquetas `<reasoning>` y `<answer>` para separar la cadena de razonamiento de la respuesta final.
+El modelo hereda la arquitectura de SmolLM2-360M-Instruct, un transformer decoder-only de aproximadamente 360 millones de parámetros. Sobre esa base se realizó un ajuste fino completo (full fine-tuning), es decir, se actualizaron todos los parámetros del modelo, no solo adaptadores o capas superiores. La model card indica que se usó únicamente el estado final del entrenamiento (`trainer final/`, sin checkpoints intermedios) y que el ajuste se realizó con la configuración `k0` (eval-k=0 y train-k=0).
 
-El autor etiqueta el experimento con `k0` (k=0) y lo enmarca en una colección denominada Mathy, que incluye también una variante LoRA (`mathy-sft-lora`). No se proporcionan en la información disponible detalles sobre el número de tokens de entrenamiento, la composición exacta del dataset, el uso de RLHF/DPO ni innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+El dataset de entrenamiento está vinculado a los artefactos publicados en `YuvrajSingh9886/Mathy/sft/full-k0/` y el objetivo declarado es GSM8K, el conjunto de problemas matemáticos de primaria. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras. La evaluación reportada se realizó sobre el conjunto de test de GSM8K con tres semillas distintas y eval-k=0, pero no se publican los valores numéricos obtenidos.
 
 ## Capacidades
 
-- Generación de texto con formato estructurado de razonamiento matemático (`<reasoning>` seguido de `<answer>`).
-- Resolución de problemas aritméticos de varios pasos del estilo GSM8K.
-- Razonamiento matemático básico de nivel escolar.
-- Hereda las capacidades conversacionales del modelo base SmolLM2-360M-Instruct (instrucciones generales), aunque el ajuste está orientado a matemáticas.
+- Generación de texto y razonamiento matemático básico orientado a problemas de tipo GSM8K.
+- Resolución de problemas aritméticos de varios pasos propios de matemáticas de primaria.
+- Hereda las capacidades conversacionales de SmolLM2-360M-Instruct (instrucciones, chat básico), aunque el ajuste se centra en matemáticas.
 - Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente; el formato `<reasoning>` sugiere razonamiento interno, pero no se documenta soporte de agentes.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales (visión, audio, modo thinking): no disponibles.
+- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente; el razonamiento multi-paso se limita al dominio matemático del ajuste.
+- Capacidades multilingües: no disponible.
+- Capacidades especiales (thinking mode, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Resolución automática de problemas matemáticos escolares: el modelo genera una cadena de razonamiento y una respuesta final en formato parseable, adecuado para evaluar ejercicios de aritmética de varios pasos.
-- Generación de datos sintéticos de razonamiento matemático: al producir trazas `<reasoning>`/`<answer>`, puede usarse para ampliar datasets de entrenamiento de modelos mayores.
-- Evaluación de pipelines de SFT: sirve como referencia reproducible de ajuste fino completo sobre un modelo pequeño para comparar con variantes LoRA (como `mathy-sft-lora`).
-- Despliegue en entornos con recursos muy limitados: con 361,8 millones de parámetros, cabe en GPU de consumo y en CPU, útil para prototipos educativos o demos locales.
-- Investigación sobre formatos de razonamiento estructurado: permite estudiar cómo el formato de etiquetas `<reasoning>`/`<answer>` afecta al rendimiento en tareas matemáticas.
-- Componente de sistemas de tutoría matemática: integrado en una aplicación educativa que plantee problemas y valide la respuesta final extraída de la etiqueta `<answer>`.
+- Evaluación de técnicas de SFT en modelos pequeños: el modelo sirve como referencia para comparar configuraciones de ajuste completo (k0, full-FT) sobre SmolLM2-360M-Instruct en un dominio acotado.
+- Experimentación académica en razonamiento matemático: útil para reproducir y analizar el efecto del SFT sobre GSM8K en un backbone de 360M parámetros con recursos limitados.
+- Prototipado de asistentes matemáticos educativos: el modelo puede resolver problemas aritméticos de primaria en entornos de bajo coste computacional.
+- Benchmarking de pipelines de evaluación: al haberse evaluado con tres semillas en GSM8K test, sirve para validar scripts de evaluación y métricas de exactitud.
+- Generación de datos sintéticos matemáticos: puede emplearse como generador base para crear problemas o soluciones paso a paso en pipelines de aumento de datos.
+- Despliegue en dispositivos con recursos muy limitados: con 361M parámetros, es viable en CPU o GPUs consumer para tareas de matemáticas básicas en entornos educativos o de demostración.
+- Investigación sobre sobreajuste y generalización: el ajuste completo sobre un dataset específico permite estudiar el equilibrio entre especialización y pérdida de capacidades generales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una evaluación en GSM8K test con tres semillas y eval-k=0, pero no incluye los valores numéricos obtenidos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 361,8 millones de parámetros en fp16 se estiman aproximadamente 0,7 GB de pesos, y en cuantización de 4 bits alrededor de 0,2 GB (estimación orientativa, no confirmada por el autor).
-- GPU recomendadas: no disponible; por tamaño, cualquier GPU de consumo moderna es suficiente.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con al menos 1-2 GB de VRAM (estimación orientativa).
-- Opciones de despliegue: no documentadas por el autor; al ser un modelo de la familia SmolLM2 en safetensors, es compatible con frameworks estándar de Hugging Face (transformers), y previsiblemente con llama.cpp/Ollama tras conversión a GGUF (no confirmado).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 0,7 GB en FP16 (361M parámetros × 2 bytes), alrededor de 0,4 GB en int8 y 0,2 GB en int4 (estimación basada en el número de parámetros; no publicada por el autor).
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es sobrada; también funciona en CPU.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con más de 1 GB de VRAM, e incluso en CPU.
+- Opciones de despliegue: transformers (formato safetensors nativo); llama.cpp, Ollama y vLLM requerirían conversión a GGUF o configuración adicional, no publicadas.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Mathy SFT (este modelo) | 361,8 M | no disponible | Apache 2.0 | Full-FT de SmolLM2-360M-Instruct sobre GSM8K |
-| SmolLM2-360M-Instruct | ~360 M | no disponible en esta ficha | Apache 2.0 | Modelo base; instrucciones generales, sin ajuste específico en matemáticas |
-| mathy-sft-lora | no disponible | no disponible | no disponible | Variante LoRA del mismo autor sobre la misma base |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Mathy SFT (este modelo) | 361.821.120 | no disponible | SFT en GSM8K sobre SmolLM2-360M-Instruct | apache-2.0 | Hugging Face |
+| SmolLM2-360M-Instruct (base) | ~360M | no disponible en esta ficha | Instrucciones generales | apache-2.0 | Hugging Face |
+| SmolLM2-135M-Instruct | ~135M | no disponible en esta ficha | Instrucciones generales | apache-2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+La comparativa se limita al modelo base y a la variante de menor tamaño de la familia SmolLM2, ya que no se dispone de datos de rendimiento publicados para Mathy SFT que permitan comparaciones cuantitativas con otros modelos matemáticos de tamaño similar.
 
 ## Limitaciones y advertencias
 
-- Modelo muy pequeño (361,8 M de parámetros): capacidad limitada para razonamiento matemático complejo más allá del nivel GSM8K.
-- Riesgo de alucinación en pasos intermedios del razonamiento; el formato `<reasoning>`/`<answer>` no garantiza corrección.
-- No se documentan idiomas soportados; probablemente limitado al inglés del dataset GSM8K, aunque no está confirmado.
-- Longitud de contexto no documentada; no se recomienda asumir ventanas largas.
-- Licencia Apache 2.0: permite uso comercial con atribución y cumplimiento de sus términos.
-- El repositorio contiene solo el estado final del entrenamiento (`final/`), no checkpoints intermedios, lo que limita la reproducibilidad del proceso de entrenamiento.
-- No se documentan detalles de cuantización ni de despliegue en producción; requiere validación adicional antes de uso en producción.
-- Etiquetas think: la model card menciona etiquetas `<reasoning>`/`<answer>`, no etiquetas think; el parseo de la salida debe adaptarse a ese formato.
+- Sesgos conocidos: no disponible en la información proporcionada; al derivar de SmolLM2-360M-Instruct, hereda los sesgos del modelo base y de sus datos de entrenamiento.
+- Riesgo de alucinación: presente, como en cualquier modelo de 360M parámetros; el ajuste en GSM8K no garantiza corrección en problemas matemáticos fuera de la distribución del dataset.
+- Limitaciones de contexto o idioma: no se especifican la longitud de contexto efectiva ni los idiomas soportados; el ajuste se centra en un dataset en inglés (GSM8K).
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución y aviso de cambios; conviene revisar las obligaciones de la licencia del modelo base.
+- Caveats para producción: el modelo es un experimento de ajuste con 49 descargas y 0 likes en el momento de la ficha; no hay pipeline declarado, ni resultados numéricos de evaluación, ni documentación de hiperparámetros. No se recomienda su uso en producción sin una evaluación propia exhaustiva.
+- La model card no documenta el número de tokens de entrenamiento ni la composición exacta del dataset, lo que dificulta la reproducibilidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/YuvrajSingh9886/mathy-sft
-- Variante LoRA: https://huggingface.co/YuvrajSingh9886/mathy-sft-lora
-- Dataset de artefactos: https://huggingface.co/datasets/YuvrajSingh9886/Mathy/tree/main/sft/full
-- Colección Mathy: https://huggingface.co/collections/YuvrajSingh9886/mathy-6b1ffb436ee1c7bb16e4cfb1
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct
+- Artefactos del dataset (referenciados en la model card): `YuvrajSingh9886/Mathy/sft/full-k0/` en Hugging Face
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

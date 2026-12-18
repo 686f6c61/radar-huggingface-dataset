@@ -30,7 +30,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 145,
+  "downloads_30d": 147,
   "trending_score": 0,
   "parameters": 204896256,
   "parameters_human": "204.9M",
@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Profundal/wind-edge-1.7-gguf",
+  "renamed_at": "2026-12-18T06:09:41.424Z",
   "benchmarks": [],
   "sources": [
     {

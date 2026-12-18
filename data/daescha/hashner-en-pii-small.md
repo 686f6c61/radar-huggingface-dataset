@@ -2,94 +2,92 @@
 
 ## Resumen
 
-hashner-en-pii-small es un modelo de reconocimiento de entidades nombradas (NER) especializado en la deteccion de informacion personal identificable (PII) en texto en ingles. Lo desarrolla daescha y se distribuye en el formato de exportacion de hashner, una libreria de inferencia escrita en Rust. El modelo detecta tres tipos de entidad: PERSON, LOCATION y ORGANIZATION, y esta pensado para tareas de anonimizacion y filtrado de datos sensibles en pipelines de produccion.
+hashner-en-pii-small es un modelo de reconocimiento de entidades nombradas (NER) especializado en la deteccion de informacion personal identificable (PII) en texto en ingles, desarrollado por el usuario daescha. Detecta tres tipos de entidad: PERSON, LOCATION y ORGANIZATION. Se distribuye en el formato de exportacion de la libreria hashner, una herramienta de inferencia escrita en Rust.
 
-La propuesta diferencial es el tamano: 6 MB de pesos, sin vectores estaticos, lo que lo hace apto para despliegues con restricciones severas de memoria o latencia. Se entrena desde cero con la configuracion `configs/novec.cfg` sobre texto de Gretel y Enron etiquetado con GLiNER, mas los spans gold del dataset OpenPII. El tokenizador es el de spaCy `en_core_web_lg`, lo que vincula parte del preprocesado a esa libreria.
+El modelo destaca por su tamano reducido: 6 MB, sin vectores estaticos, lo que lo hace adecuado para despliegues con recursos muy limitados. Se entreno desde cero sobre texto de Gretel y Enron etiquetado con GLiNER, junto con spans gold del dataset OpenPII 1.5M de Ai4Privacy. A pesar de su tamano, sus resultados en recall/precision son comparables e incluso superiores en algunos casos a spaCy `en_core_web_lg` y cercanos a la variante grande hashner-en-pii de 407 MB.
 
-Es relevante en el contexto actual de cumplimiento normativo (RGPD, redaccion de documentos, preprocesado de datasets) porque ofrece una alternativa de muy bajo coste computacional frente a modelos NER Transformer de cientos de megabytes, con una perdida de recall y precision acotada y documentada en la propia model card. La licencia CC-BY-4.0 permite uso comercial con atribucion.
+Su relevancia actual radica en la necesidad creciente de anonimizar o enmascarar datos personales en pipelines de procesamiento de texto, con un coste computacional minimo y una licencia permisiva (CC-BY-4.0).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo NER en formato hashner (libreria Rust), sin vectores estaticos; arquitectura interna no detallada en la model card |
-| Parametros totales | no disponible (pesos de 6 MB) |
+| Arquitectura | NER sin vectores estaticos (modelo hashner, entrenado desde cero con `configs/novec.cfg`) |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el modelo se distribuye ya en un formato compacto propio) |
-| Idiomas soportados | en (ingles) |
-| Licencia | cc-by-4.0 |
-| Formato de pesos | formato de exportacion hashner (carpeta de modelo cargada con `hashner::Model::load`) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ingles (en) |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | formato de exportacion hashner (carpeta de modelo local) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna mas alla de indicar que es un modelo NER sin vectores estaticos, entrenado desde cero con la configuracion `configs/novec.cfg` de la libreria hashner. La inferencia se realiza con esa libreria, escrita en Rust, y los pesos se cargan desde un directorio local. El tokenizador es el de spaCy `en_core_web_lg` (licencia MIT), por lo que el texto debe tokenizarse de forma compatible con ese modelo.
+El modelo es un NER ligero de 6 MB sin vectores estaticos, entrenado desde cero mediante la configuracion `configs/novec.cfg` del proyecto hashner. Utiliza el tokenizador de spaCy `en_core_web_lg` (licencia MIT). La arquitectura concreta de la red (capas, dimensiones, mecanismo de atencion) no se detalla en la informacion disponible.
 
-El entrenamiento combina texto de Gretel y Enron etiquetado automaticamente con GLiNER, junto con los spans gold del dataset ai4privacy/pii-masking-openpii-1.5m (OpenPII 1.5M, de Ai4Privacy / Ai Suisse SA, CC-BY-4.0). No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo fases de ajuste con RLHF o DPO. La evaluacion sobre OpenPII usa el split de validacion, que segun el autor no solapa con los textos de entrenamiento.
+El entrenamiento combino texto de Gretel y Enron etiquetado con GLiNER, junto con spans gold del dataset OpenPII 1.5M de Ai4Privacy / Ai Suisse SA. La evaluacion sobre OpenPII procede del split de validacion, por lo que no solapa con los textos de entrenamiento. El codigo de entrenamiento y la preparacion de datos estan en el repositorio `daescha/pii-distill`. No se especifica el numero de tokens de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO (no aplicables a un modelo NER).
 
 ## Capacidades
 
-- Reconocimiento de entidades nombradas en ingles para tres categorias: PERSON, LOCATION y ORGANIZATION.
-- Deteccion de PII orientada a anonimizacion y redaccion de documentos.
-- Inferencia de muy bajo coste: pesos de 6 MB y carga mediante la libreria Rust hashner.
-- Ejecucion local sin dependencia de servicios externos ni GPU dedicada.
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision, audio, tool calling ni agentes.
-- Soporte multilingue limitado al ingles.
+- Deteccion de entidades nombradas en ingles: PERSON, LOCATION y ORGANIZATION.
+- Enfoque especifico en PII (informacion personal identificable) para tareas de anonimizacion y enmascarado.
+- Inferencia mediante la libreria hashner (Rust), con carga del modelo desde directorio local.
+- Modelo extremadamente ligero (6 MB) sin vectores estaticos, apto para entornos con memoria reducida.
+- No soporta tool calling, agentes, razonamiento multi-paso, vision, audio ni modo thinking (es un modelo NER, no un LLM generativo).
+- Capacidad multilingue: limitada a ingles.
 
 ## Casos de uso
 
-- Redaccion de documentos legales y expedientes: pasar el texto por el modelo antes de archivarlo y sustituir las entidades PERSON, LOCATION y ORGANIZATION detectadas por marcadores, reduciendo la exposicion de datos personales en repositorios internos.
-- Preprocesado de datasets para entrenamiento: filtrar o enmascarar PII en corpus en ingles antes de publicarlos o de usarlos en el entrenamiento de otros modelos, con un coste de 6 MB por instancia.
-- Cumplimiento del RGPD en logs de aplicaciones: integrar el modelo en el pipeline de logging para anonimizar nombres y organizaciones antes de enviar los registros a un sistema de observabilidad externo.
-- Enmascarado en atencion al cliente: procesar transcripciones o correos entrantes en ingles para eliminar datos identificativos antes de que lleguen a herramientas de analitica o a modelos de lenguaje de terceros.
-- Filtrado en entornos con recursos limitados: desplegar el modelo en dispositivos edge, contenedores pequenos o funciones serverless donde un NER Transformer de cientos de megabytes no cabe en memoria.
-- Anonimizacion de correo corporativo (dominio Enron): el modelo se evalua especificamente sobre texto de Enron, por lo que encaja en la limpieza de buzones y archivos de correo historicos antes de su publicacion o analisis.
-- Componente de un pipeline Rust: al cargarse con `hashner::Model::load`, se integra de forma nativa en servicios escritos en Rust sin necesidad de un runtime de Python.
+- Anonimizacion de datos antes de entrenar modelos: el modelo permite enmascarar nombres, ubicaciones y organizaciones en corpus de texto en ingles antes de usarlos en pipelines de entrenamiento o analisis, reduciendo el riesgo de filtrar PII.
+- Cumplimiento de RGPD/GDPR en procesamiento de documentos: integrado en un pipeline previo al almacenamiento o envio a terceros, detecta y sustituye entidades personales en textos como correos o tickets.
+- Procesamiento de correos corporativos (dominio Enron): el modelo se evaluo especificamente sobre texto de Enron, por lo que es adecuado para detectar entidades en correos empresariales con vocabulario y estructura similares.
+- Despliegue en entornos con recursos minimos: con 6 MB y la libreria hashner en Rust, puede ejecutarse en dispositivos edge, contenedores ligeros o servicios con poca RAM donde spaCy `en_core_web_lg` (cientos de MB) no es viable.
+- Preprocesado para sistemas de atencion al cliente: enmascarar nombres y organizaciones en conversaciones o transcripciones antes de almacenarlas o analizarlas.
+- Filtrado de datos en pipelines de ingesta: detectar entidades sensibles en flujos de texto entrantes para decidir si un documento requiere revision o redaccion adicional.
+- Etiquetado asistido de datasets: generar spans preliminares de PERSON/LOCATION/ORGANIZATION que luego se revisan manualmente, acelerando la creacion de datos anotados.
 
 ## Benchmarks y rendimiento
 
-Resultados de recall/precision reportados por el autor. Las puntuaciones de Enron miden la concordancia con las etiquetas de GLiNER.
+Resultados de recall/precision con hashner. Las puntuaciones de Enron holdout miden la concordancia con etiquetas de GLiNER.
 
 | Modelo | Gretel PER | Gretel LOC | Gretel ORG | OpenPII PER | OpenPII LOC | Enron PER | Enron ORG |
 |---|---|---|---|---|---|---|---|
 | en_core_web_lg | .769/.498 | .521/.435 | .747/.243 | .760/.788 | .473/.876 | .569/.684 | .323/.385 |
 | hashner-en-pii (407 MB) | .802/.410 | .912/.645 | .767/.411 | .934/.928 | .776/.959 | .709/.787 | .445/.618 |
-| hashner-en-pii-small (6 MB) | .837/.383 | .912/.613 | .762/.304 | .905/.873 | .716/.941 | .663/.752 | .483/.574 |
-
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de proposito general en la informacion disponible, ya que el modelo no es un modelo generativo.
+| this model (6 MB) | .837/.383 | .912/.613 | .762/.304 | .905/.873 | .716/.941 | .663/.752 | .483/.574 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision; con 6 MB de pesos, la huella en memoria es minima y cabe en CPU.
-- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU. Cualquier GPU consumer (por ejemplo, RTX 3060 o superior) seria mas que suficiente si se desea acelerar.
-- Cabe en cualquier GPU consumer y en entornos sin GPU.
-- Opciones de despliegue: libreria hashner (Rust); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo generativo.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita; el modelo ocupa 6 MB en disco, por lo que la huella en memoria es muy reducida.
+- GPU recomendadas: no se especifican; por su tamano puede ejecutarse en CPU sin problema.
+- Cabe en cualquier GPU consumer (e incluso en CPU y dispositivos edge) dado su tamano de 6 MB.
+- Opciones de despliegue: libreria hashner (Rust) mediante `hashner::Model::load("models/en")`; descarga con `hf download daescha/hashner-en-pii-small --local-dir models/en`.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano | Entidades | Licencia | Formato | Notas |
+| Modelo | Tamano | Idiomas | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| hashner-en-pii-small | 6 MB | PERSON, LOCATION, ORGANIZATION | CC-BY-4.0 | hashner | Objeto de esta ficha |
-| hashner-en-pii | 407 MB | PERSON, LOCATION, ORGANIZATION | no disponible en la informacion | hashner | Mayor recall y precision en la mayoria de categorias, a costa de ~68x mas peso |
-| spaCy en_core_web_lg | no disponible | NER general (incluye PER, LOC, ORG) | MIT | spaCy | Peor rendimiento en PII segun los datos del autor; mayor ecosistema y soporte |
+| hashner-en-pii-small (este modelo) | 6 MB | en | NER PII (hashner) | CC-BY-4.0 | Hugging Face |
+| hashner-en-pii | 407 MB | en | NER PII (hashner) | no disponible en la informacion | Hugging Face |
+| spaCy en_core_web_lg | cientos de MB (no especificado) | en | NER general (spaCy) | MIT (tokenizador; licencia del modelo no detallada) | spaCy / Hugging Face |
 
-No se dispone de datos comparativos con otros modelos NER especializados en PII en la informacion proporcionada.
+El modelo pequeno mantiene un recall alto (superior a spaCy en casi todas las categorias y cercano a la variante de 407 MB) con una precision algo menor, a cambio de un tamano 68 veces inferior al de hashner-en-pii.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se ha validado su comportamiento en otros idiomas.
-- Cubre unicamente tres tipos de entidad (PERSON, LOCATION, ORGANIZATION); no detecta otras categorias de PII como correos, telefonos, direcciones, numeros de tarjeta o identificadores fiscales.
-- Parte del etiquetado de entrenamiento es automatico (GLiNER sobre Gretel y Enron), por lo que puede heredar sesgos y errores de ese etiquetador; las puntuaciones de Enron miden concordancia con GLiNER, no verdad absoluta.
-- Precision moderada en ORGANIZATION (por ejemplo, .304 en Gretel ORG y .574 en Enron ORG), lo que puede generar falsos positivos en textos con muchas mayusculas o nombres propios ambiguos.
-- El modelo se distribuye como repositorio de 0.0 GB segun Hugging Face y con 0 descargas; no hay evidencia de uso en produccion ni de mantenimiento posterior a la creacion (diciembre de 2026).
-- La licencia CC-BY-4.0 permite uso comercial pero exige atribucion al autor y al dataset OpenPII; conviene revisar los terminos de las fuentes de entrenamiento (Gretel, Enron, spaCy) antes de un despliegue comercial.
-- La tokenizacion depende de spaCy `en_core_web_lg`, lo que anade una dependencia externa al pipeline.
-- No es un modelo generativo: no puede redactar, resumir ni razonar; solo etiqueta spans.
+- Solo soporta ingles; no hay capacidades multilingues.
+- Precision relativamente baja en algunas categorias (por ejemplo, Gretel ORG .304 y Gretel PER .383), lo que puede generar falsos positivos en produccion.
+- Solo detecta tres tipos de entidad (PERSON, LOCATION, ORGANIZATION); no cubre otras categorias de PII como emails, telefonos, direcciones o identificadores.
+- Las puntuaciones de Enron holdout miden concordancia con etiquetas de GLiNER, no con anotacion humana gold, por lo que deben interpretarse con cautela.
+- Licencia CC-BY-4.0: permite uso comercial con atribucion obligatoria a Ai4Privacy / Ai Suisse SA por el dataset OpenPII y a spaCy por el tokenizador.
+- Modelo con 0 descargas y 0 likes en el momento de la consulta; ecosistema y soporte limitados (libreria hashner en Rust, poco extendida).
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion (no aplica a NER) ni latencia en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/daescha/hashner-en-pii-small
-- Modelo mayor de la misma familia: https://huggingface.co/daescha/hashner-en-pii
-- Repositorio de la libreria hashner: https://github.com/daescha/hashner
+- Variante grande: https://huggingface.co/daescha/hashner-en-pii
+- Repositorio hashner: https://github.com/daescha/hashner
+- Codigo de entrenamiento y preparacion de datos: https://github.com/daescha/pii-distill
 - Dataset OpenPII 1.5M: https://huggingface.co/datasets/ai4privacy/pii-masking-openpii-1.5m

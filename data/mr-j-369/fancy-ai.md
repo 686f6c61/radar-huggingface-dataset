@@ -2,50 +2,50 @@
 
 ## Resumen
 
-Fancy-AI es un modelo de lenguaje publicado en Hugging Face por el usuario Mr-J-369 bajo el identificador `Mr-J-369/Fancy-AI`. Se distribuye principalmente en formato GGUF para su uso con llama.cpp, con un enfoque declarado hacia el despliegue en dispositivos Android. El repositorio contiene pesos safetensors que suman 8.036.552.768 parametros, lo que lo situa en la categoria de modelos de aproximadamente 8.000 millones de parametros, un tamano habitual para inferencia en hardware de consumo.
+Fancy-AI es un modelo de lenguaje conversacional publicado por el usuario Mr-J-369 en Hugging Face, distribuido en formato GGUF y orientado explicitamente a su ejecucion con llama.cpp en dispositivos Android. Los metadatos del Hub indican un total de 8.036.552.768 parametros de pesos, lo que lo situa en la categoria de modelos de aproximadamente 8.000 millones de parametros, con un repositorio de 37,8 GB que sugiere la presencia de multiples cuantizaciones.
 
-La model card publicada es practicamente vacia: unicamente incluye metadatos de licencia (`other`), idioma (`en`) y etiquetas tecnicas (`gguf`, `llama.cpp`, `android`). No se documentan la arquitectura concreta, el proceso de entrenamiento, los datos utilizados ni los resultados de evaluacion. Esta ausencia de documentacion es una limitacion importante a la hora de evaluar el modelo para uso en produccion.
+El modelo esta etiquetado como conversacional, compatible con endpoints y con licencia de tipo "other" (no estandar). Su relevancia practica reside en su enfoque de despliegue local en movilidad: al ofrecerse en GGUF y con soporte explicito para llama.cpp y Android, esta pensado para inferencia en dispositivo sin depender de GPU de servidor. La model card publicada es minima y no aporta informacion sobre arquitectura, datos de entrenamiento ni evaluaciones.
 
-El modelo acumula 884 descargas y 7 likes en el momento de la consulta, con un tamano de repositorio de 37,8 GB, coherente con la publicacion de multiples cuantizaciones GGUF ademas de los pesos originales. Su relevancia actual es limitada y deriva principalmente de su orientacion a inferencia local en Android mediante llama.cpp, un nicho con demanda creciente pero en el que existen alternativas mucho mejor documentadas.
+La informacion disponible es muy escasa: no se documentan tipo de arquitectura, longitud de contexto, idiomas completos ni resultados de benchmarks, por lo que muchos campos de esta ficha se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (los pesos safetensors suman 8.036.552.768 parametros, compatible con un transformer denso de ~8B; la arquitectura exacta no se documenta) |
-| Parametros totales | 8.036.552.768 |
+| Arquitectura | no disponible |
+| Parametros totales | 8.036.552.768 (segun metadatos del Hub) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (el repositorio incluye formato GGUF; no se detallan los niveles concretos publicados) |
-| Idiomas soportados | ingles (segun metadatos de la model card) |
-| Licencia | other (licencia no estandar; condiciones no especificadas) |
-| Formato de pesos | safetensors y GGUF |
+| Tipos de cuantizacion | GGUF (cuantizaciones concretas no especificadas; el repo ocupa 37,8 GB, compatible con varios niveles) |
+| Idiomas soportados | ingles (etiqueta `language: en` en la model card) |
+| Licencia | other (licencia personalizada no detallada) |
+| Formato de pesos | GGUF (orientado a llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo. El recuento de parametros (8.036.552.768) es consistente con un transformer denso de aproximadamente 8.000 millones de parametros, pero la model card no confirma la familia arquitectonica, la presencia de mecanismos de atencion agrupada (GQA), la funcion de activacion ni la estrategia de normalizacion. Tampoco se indica si deriva de un modelo base conocido mediante fine-tuning o si fue entrenado desde cero.
+No se ha publicado informacion sobre la arquitectura del modelo en la documentacion disponible. Los metadatos del Hub indican un total de 8.036.552.768 parametros, pero no se especifica si se trata de un transformer denso, un modelo MoE ni si incorpora mecanismos alternativos como SSM o arquitecturas hibridas. Tampoco se detalla el numero de capas, dimensiones de atencion ni el esquema de atencion utilizado.
 
-Respecto al entrenamiento, no se publican datos sobre el volumen de tokens, la composicion del corpus, el uso de RLHF, DPO u otras tecnicas de alineacion, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. La unica informacion operativa es la orientacion a llama.cpp y Android, lo que sugiere que el autor ha priorizado la portabilidad de la inferencia sobre la documentacion del proceso de entrenamiento.
+Respecto al entrenamiento, la model card no documenta el volumen de tokens, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o SFT. No hay informacion sobre innovaciones tecnicas destacables (decodificacion especulativa, atencion lineal, etc.). El unico dato operativo relevante es la orientacion del artefacto a la inferencia con llama.cpp en Android, lo que implica que el modelo se distribuye ya cuantizado en GGUF.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la etiqueta `conversational` y el tag `endpoints_compatible` indican uso previsto para dialogos multi-turno.
-- Inferencia local en llama.cpp: el modelo se publica en GGUF, por lo que es ejecutable con el runtime de llama.cpp y derivados.
-- Despliegue en Android: la etiqueta `android` sugiere compatibilidad con aplicaciones de inferencia en dispositivo movil.
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` apunta a que puede servirse mediante APIs compatibles con el formato de endpoints de Hugging Face.
-- Soporte de tool calling: no disponible.
-- Capacidades de agente o razonamiento multi-paso: no disponible.
-- Capacidades multilingues: solo se declara ingles; no hay evidencia de soporte de otros idiomas.
-- Vision, audio o modo thinking: no disponible.
+- Generacion de texto conversacional: el modelo esta etiquetado como `conversational` en el Hub, por lo que su uso previsto es el dialogo multi-turno.
+- Idiomas: soporte documentado unicamente para ingles (`language: en`). No se confirma soporte de castellano ni de otros idiomas.
+- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` indica que el artefacto puede servirse a traves de la infraestructura de inference endpoints del Hub.
+- Ejecucion local en Android mediante llama.cpp: el tag `android` y el formato GGUF apuntan a despliegue en dispositivo movil.
+- Tool calling / function calling: no disponible en la informacion publicada.
+- Razonamiento multi-paso y agentes: no disponible.
+- Modo de razonamiento extendido (etiquetas think): no disponible.
+- Vision, audio u otras modalidades: no disponible.
 
 ## Casos de uso
 
-- Asistente conversacional en dispositivo Android: el modelo puede integrarse en aplicaciones moviles mediante llama.cpp y ejecutarse localmente, sin depender de la nube, lo que resulta adecuado para escenarios con requisitos de privacidad o conectividad intermitente. El tamano de ~8B permite cuantizaciones que caben en la memoria de telefonos de gama alta.
-- Prototipado rapido de chatbots en local: gracias al formato GGUF y a la etiqueta `endpoints_compatible`, se puede levantar un servidor de inferencia compatible con APIs de chat en una estacion de trabajo para pruebas de concepto sin infraestructura GPU dedicada.
-- Aplicaciones de escritorio con inferencia offline: integrable en herramientas de escritorio que requieran generacion de texto sin conexion, usando llama.cpp como backend y cuantizaciones de 4 a 8 bits.
-- Educacion y experimentacion: util como banco de pruebas para estudiar el comportamiento de modelos de ~8B en entornos con recursos limitados, aunque la falta de documentacion limita su valor como referencia reproducible.
-- Generacion de texto asistida en entornos air-gapped: al poder ejecutarse completamente en local, encaja en entornos sin acceso a internet donde se necesite un asistente de redaccion basico en ingles.
-- Evaluacion comparativa de cuantizaciones GGUF: el repositorio, de 37,8 GB, parece incluir varias cuantizaciones, lo que permite medir el impacto de la compresion en calidad y velocidad sobre un mismo modelo base.
+- Asistente conversacional en Android: el modelo puede integrarse en una aplicacion movil mediante llama.cpp y ejecutarse localmente en el telefono. El formato GGUF y la etiqueta `android` lo hacen adecuado para escenarios sin conectividad o con requisitos de privacidad, ya que la inferencia no sale del dispositivo.
+- Chat de soporte en ingles embebido en aplicaciones: al estar etiquetado como conversacional y existir una aplicacion publicada en Google Play (`com.fancyai`), encaja en asistentes de atencion al usuario en ingles dentro de apps moviles.
+- Prototipado rapido de chatbots: la compatibilidad con endpoints del Hub permite desplegar el modelo como servicio gestionado para validar un producto conversacional antes de invertir en infraestructura propia.
+- Inferencia en entornos con recursos limitados: con aproximadamente 8.000 millones de parametros y cuantizacion GGUF, es viable en equipos sin GPU dedicada, como portatiles o mini-PC, usando llama.cpp.
+- Pruebas de pipelines de IA generativa en local: util para desarrolladores que quieran evaluar un modelo conversacional en ingles sin depender de APIs externas ni de costes por token.
+- Aplicaciones de escritorio multiplataforma: llama.cpp permite compilar el mismo artefacto GGUF en Linux, macOS y Windows, por lo que el modelo puede reutilizarse en clientes de escritorio con el mismo binario de inferencia.
 
 ## Benchmarks y rendimiento
 
@@ -53,37 +53,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: para un modelo de ~8B, las cuantizaciones Q4_K_M requieren aproximadamente 5-6 GB de memoria; Q8_0 en torno a 8-9 GB; FP16 alrededor de 16 GB. Estas cifras son estimaciones basadas en el recuento de parametros, no en datos publicados por el autor.
-- GPU recomendadas: RTX 3060 12 GB o RTX 4060 Ti 16 GB para cuantizaciones de 4-8 bits; A100 o H100 solo si se busca throughput alto con FP16, innecesario para este tamano.
-- Viabilidad en GPU de consumo: si, un modelo de ~8B en Q4 cabe en GPUs con 8 GB o mas de VRAM, y en Q8 en GPUs de 12-16 GB.
-- Despliegue en CPU y movil: llama.cpp es el runtime previsto; tambien puede usarse a traves de Ollama si se importa el GGUF. Para Android, existen frontends basados en llama.cpp compatibles con GGUF.
-- vLLM y TGI: no se documenta soporte; requeriria convertir los pesos a un formato compatible y conocer la arquitectura exacta, dato no disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no se especifica en la documentacion. Como referencia orientativa para un modelo denso de ~8.000 millones de parametros en GGUF, las cuantizaciones de 4 bits suelen requerir del orden de 5-6 GB de memoria, las de 8 bits alrededor de 9 GB y FP16 unos 16 GB; estos valores son estimaciones generales, no datos publicados por el autor.
+- GPU recomendadas: no disponible. El modelo esta orientado a CPU via llama.cpp y a Android, no a GPU de servidor.
+- GPU de consumo: no se confirma compatibilidad con RTX 4090 u otras tarjetas; por tamano, un modelo de ~8.000 millones en cuantizacion de 4 bits cabria en tarjetas con 8 GB o mas, pero no hay verificacion oficial.
+- Opciones de despliegue: llama.cpp (soporte explicito via tag), GGUF como formato de pesos y endpoints compatibles del Hub. No se documenta soporte de vLLM, TGI, Ollama ni otros motores.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formatos | Documentacion |
-|---|---|---|---|---|---|
-| Fancy-AI (Mr-J-369) | 8.036.552.768 | no disponible | other (no especificada) | safetensors, GGUF | Practicamente inexistente |
-| Llama 3.1 8B (Meta) | ~8B | 128K tokens | Llama 3.1 Community License | safetensors, GGUF | Completa, con benchmarks |
-| Mistral 7B (Mistral AI) | ~7,3B | 32K tokens | Apache 2.0 | safetensors, GGUF | Completa, con benchmarks |
-| Qwen2.5 7B (Alibaba) | ~7,6B | 128K tokens | Apache 2.0 (mayoria de variantes) | safetensors, GGUF | Completa, con benchmarks |
+No se dispone de datos de rendimiento del modelo, por lo que la comparativa se limita a parametros y formato. Los modelos alternativos de ~8.000 millones de parametros en GGUF mas conocidos son Llama 3 8B y Mistral 7B, pero no hay informacion oficial que permita comparar calidad.
 
-La comparativa se basa en caracteristicas publicas de modelos de tamano equivalente; no se dispone de datos de rendimiento de Fancy-AI que permitan una comparacion cuantitativa. Frente a las alternativas citadas, Fancy-AI carece de documentacion de arquitectura, contexto declarado y evaluaciones, lo que dificulta justificar su eleccion en produccion.
+| Modelo | Parametros | Contexto | Licencia | Formato GGUF | Observaciones |
+|---|---|---|---|---|---|
+| Fancy-AI (Mr-J-369) | 8.036.552.768 | no disponible | other | Si | Orientado a Android y llama.cpp; idioma ingles; sin benchmarks |
+| Llama 3 8B | ~8.000 millones | 8.192 tokens | Llama 3 Community License | Si | Ampliamente documentado y evaluado; no disponible en la informacion de esta ficha como comparacion oficial |
+| Mistral 7B | ~7.000 millones | 32.768 tokens | Apache 2.0 | Si | Referencia de la categoria; no disponible como comparacion oficial |
+
+Nota: los datos de Llama 3 8B y Mistral 7B se incluyen como referencia de categoria y no provienen de la informacion proporcionada sobre Fancy-AI; no se han verificado contra la model card de este modelo.
 
 ## Limitaciones y advertencias
 
-- Documentacion insuficiente: la model card no especifica arquitectura, contexto, datos de entrenamiento ni evaluaciones, lo que impide validar su comportamiento de forma reproducible.
-- Licencia ambigua: la licencia `other` no detalla condiciones de uso comercial, redistribucion ni atribucion; es imprescindible contactar con el autor antes de cualquier uso en produccion.
-- Sesgos desconocidos: al no documentarse el corpus de entrenamiento ni el proceso de alineacion, no es posible evaluar sesgos sociales, culturales o de dominio.
-- Riesgo de alucinacion: no cuantificado; sin benchmarks ni evaluaciones de fidelidad, no hay evidencia sobre su tasa de alucinacion.
-- Cobertura idiomatica limitada: solo se declara ingles; el rendimiento en castellano u otros idiomas es desconocido y probablemente deficiente.
-- Contexto desconocido: la ausencia de longitud de contexto declarada impide disenar aplicaciones que dependan de ventanas largas.
-- Procedencia y mantenimiento: el modelo lo publica un autor individual, sin garantias de soporte, actualizaciones ni correccion de errores.
-- Fecha de creacion anomala: los metadatos indican creacion en 2026-06-01 y actualizacion en 2026-11-26, fechas posteriores a la consulta; conviene verificar la integridad de los metadatos antes de confiar en ellos.
+- Documentacion insuficiente: la model card no describe arquitectura, datos de entrenamiento, contexto ni evaluaciones. No es posible validar el comportamiento del modelo en produccion con la informacion publicada.
+- Idioma: solo se declara ingles. El uso en castellano no esta soportado ni verificado.
+- Licencia "other": la licencia personalizada no se detalla en la informacion disponible, por lo que no se puede confirmar si permite uso comercial. Es imprescindible revisar los terminos completos antes de desplegarlo en produccion.
+- Riesgo de alucinacion: no hay datos de evaluacion que permitan acotar la tasa de alucinacion; debe asumirse el riesgo habitual de los modelos de ~8.000 millones de parametros.
+- Sesgos: no se documentan sesgos conocidos ni la composicion del dataset de entrenamiento.
+- Contexto: se desconoce la longitud maxima de contexto, lo que impide planificar casos de uso con ventanas largas.
+- Origen y procedencia: el modelo lo publica un usuario individual (Mr-J-369) sin afiliacion institucional documentada; conviene auditar el artefacto antes de integrarlo en sistemas criticos.
+- Formato: al distribuirse solo en GGUF, no se dispone de pesos en safetensors para fine-tuning o inspeccion con herramientas estandar de Hugging Face Transformers.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Mr-J-369/Fancy-AI
-- llama.cpp (runtime previsto): https://github.com/ggml-org/llama.cpp
-- No se han encontrado en la informacion disponible papers, blogs, repositorios adicionales ni demos asociados al modelo.
+- Aplicacion en Google Play: https://play.google.com/store/apps/details?id=com.fancyai
+- Apoyo al autor (Ko-fi): https://ko-fi.com/mrj369

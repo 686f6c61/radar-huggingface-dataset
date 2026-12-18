@@ -21,7 +21,7 @@
     "json",
     "tool-calling",
     "base_model:yuhuili/EAGLE3-LLaMA3.3-Instruct-70B",
-    "base_model:finetune:yuhuili/EAGLE3-LLaMA3.3-Instruct-70B",
+    "base_model:drafter:yuhuili/EAGLE3-LLaMA3.3-Instruct-70B",
     "license:apache-2.0",
     "region:us"
   ],

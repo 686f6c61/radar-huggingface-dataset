@@ -5,7 +5,7 @@
   "author": "aflah",
   "url": "https://huggingface.co/aflah/Qwen2.5-1.5B-SFT-Augmented-Tool-Use",
   "created_at": "2026-12-17T18:00:03.000Z",
-  "updated_at": "2026-12-17T19:51:18.000Z",
+  "updated_at": "2026-12-17T22:20:51.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -22,7 +22,7 @@
     "full-finetuning",
     "bf16",
     "conversational",
-    "dataset:aflah/dolci-tool-use-10k-augmented",
+    "dataset:Tool-Deference/dolci-tool-use-10k-augmented",
     "base_model:Qwen/Qwen2.5-1.5B-Instruct",
     "base_model:finetune:Qwen/Qwen2.5-1.5B-Instruct",
     "text-generation-inference",
@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Tool-Deference/Qwen2.5-1.5B-SFT-Augmented-Tool-Use",
+  "renamed_at": "2026-12-18T08:33:42.598Z",
   "benchmarks": [],
   "sources": []
 }

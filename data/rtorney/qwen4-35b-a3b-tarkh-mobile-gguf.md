@@ -2,105 +2,108 @@
 
 ## Resumen
 
-`Qwen4-35B-A3B-Tarkh-Mobile-GGUF` es una coleccion de cuantizaciones GGUF del modelo base `Qwen/Qwen4-35B-A3B`, publicada por el usuario RTorney bajo el paraguas del proyecto Tarkh. El objetivo es ejecutar un modelo MoE de 35B parametros (39.401.452.672 parametros totales segun los metadatos del Hub) en dispositivos con recursos muy limitados: telefonos Android de 12-16 GB de RAM sin root y Raspberry Pi 5 de 16 GB, mediante kernels ARM64 `i8mm`, cache LRU de expertos en RAM y aceleracion Vulkan.
+`Qwen4-35B-A3B-Tarkh-Mobile-GGUF` es una coleccion de cuantizaciones GGUF del modelo base `Qwen/Qwen4-35B-A3B` (arquitectura hibrida MoE con Gated DeltaNet, vision nativa y decodificacion especulativa MTP), publicada por el usuario RTorney bajo el paraguas del proyecto Tarkh Mobile. Su objetivo es ejecutar un modelo de 35B parametros totales con aproximadamente 3B activos en dispositivos de 12-16 GB de RAM, como smartphones Android arm64 sin root y Raspberry Pi 5, mediante kernels optimizados (`quanta_core v6.3`) y soporte Vulkan.
 
-El modelo base combina arquitectura MoE con Gated DeltaNet, soporte nativo de vision y decodificacion especulativa mediante MTP/DFlash2. Esta variante GGUF se distribuye en varios ficheros con distintos niveles de poda de expertos (256E sin podar y 96E con un 62,5% de poda), lo que permite elegir entre maxima calidad y maxima velocidad. La licencia es Apache 2.0 y el repositorio ocupa 92,4 GB.
-
-Es relevante porque demuestra inferencia local de un modelo de 35B en hardware movil con velocidades de entre 15 y 32 tokens por segundo, un rango historicamente reservado a GPUs dedicadas. No obstante, el propio autor indica que esta version `v1.3.1` es legacy y recomienda migrar a la release nativa `.tarkh` v2.1.
+El repositorio contiene variantes con distintos niveles de poda de expertos (`256E` sin poda y `96E` con un 62,5 % de expertos podados) y cuantizaciones mixtas Q4/Q2 por bloque. Segun la model card, la variante sin poda alcanza 17,83 tok/s en un Galaxy S24 Ultra (12 GB) y 15,20 tok/s en una Raspberry Pi 5 (16 GB), con 256K de contexto en la version v2.2 del proyecto. Es relevante porque demuestra inferencia local de un MoE de 35B en hardware movil de consumo, un escenario historicamente reservado a GPUs de datacenter.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE hibrido con Gated DeltaNet (segun la model card) |
-| Parametros totales | 39.401.452.672 (metadatos del Hub); etiquetado como 35B-A3B |
-| Parametros activos | 3B (inferido de la nomenclatura A3B; no confirmado en la informacion disponible) |
-| Longitud de contexto | 256K mencionado para la release v2.1; 64K verificado en el fichero 96E-BalREAP de esta release |
-| Tipos de cuantizacion | GGUF: IQ4XS-Q4Core-SymQ2-PerBlockPV, BF16-BalREAP-Q4Core-SymQ2-PerBlockPV, Q4Core-Q2-PV |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (mas fichero `mmproj` para vision) |
+| Arquitectura | Transformer MoE hibrido con Gated DeltaNet, MTP y vision nativa (ViT) |
+| Parametros totales | 39.401.452.672 (metadatos Hub); ~35B segun nombre del modelo |
+| Parametros activos | ~3B (denominacion A3B) |
+| Longitud de contexto | 256K en Tarkh v2.2; 64K verificado en variante 96E-BF16-BalREAP |
+| Tipos de cuantizacion | GGUF mixta: IQ4XS, Q4Core, SymQ2, PerBlockPV, Q2, BF16 en capas selectas |
+| Idiomas soportados | no disponible (la app Tarkh soporta 16 idiomas; no se detalla el soporte linguistico del modelo) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (repo de 92,4 GB con multiples variantes) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe el modelo base como un MoE hibrido que combina capas de atencion con Gated DeltaNet, una variante de atencion lineal con estado recurrente. Incluye decodificacion especulativa nativa mediante MTP (multi-token prediction) y DFlash2, y soporte nativo de vision con un codificador ViT que en Raspberry Pi 5 procesa una imagen 256x256 en 2,93 segundos.
+El modelo base `Qwen/Qwen4-35B-A3B` emplea una arquitectura Mixture of Experts con atencion hibrida que combina Gated DeltaNet (mecanismo de estado recurrente lineal) con atencion estandar, lo que reduce el coste de contexto largo. Incluye Multi-Token Prediction (MTP) nativo, que la model card asocia a la decodificacion especulativa DFlash2, y un codificador de vision ViT nativo (se menciona una codificacion 256x256 en 2,93 s en Raspberry Pi 5).
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Las cuantizaciones de RTorney aplican poda de expertos selectiva (de 256 a 96 expertos, un 62,5% de reduccion) y esquemas de cuantizacion mixta por bloques, con una variante "Turbo" orientada a velocidad maxima y una "Unpruned" que conserva el 100% de los expertos.
+Las cuantizaciones de RTorney aplican una estrategia de cuantizacion por bloques con mezcla de precisiones (IQ4XS, Q4Core, SymQ2, PerBlockPV) y, en las variantes 96E, poda de expertos (62,5 % eliminados) con tecnicas de reescalado tipo REAP/BalREAP. El runtime `quanta_core v6.3` anade kernels `i8mm` de una pasada para capas densas y MoE, cache LRU de expertos en RAM, bloqueo Vulkan KGSL (`--vk-lock`) y un sesgo de expertos calientes (`--moe-hot-bias`). No se proporcionan datos sobre el corpus de entrenamiento, numero de tokens, ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato multi-turno.
-- Razonamiento y resolucion de problemas matematicos (la model card reporta mejoras del 59,7% en tareas de matematicas con `--moe-hot-bias`).
-- Generacion de codigo en Python (mejora del 38,2% reportada en pruebas en vivo).
-- Salida estructurada JSON con exactitud del 100% en modo `K=8` segun el autor.
-- Capacidades de vision mediante el fichero `mmproj` y el codificador ViT integrado.
-- Decodificacion especulativa con MTP y DFlash2 para acelerar la generacion.
-- Servidor HTTP integrado con sincronizacion de KV cache del prompt.
-- Soporte multilingue: la aplicacion Tarkh se distribuye en 16 idiomas, aunque no se detallan los idiomas del modelo en si.
+- Generacion de texto conversacional multi-turno con contexto largo (hasta 256K en v2.2, 64K verificado en 96E-BF16).
+- Razonamiento y matematicas: la model card reporta mejoras de +59,7 % en tareas de matematicas con `--moe-hot-bias 0.50`.
+- Generacion de codigo: se cita una mejora de +38,2 % en Python con la misma configuracion.
+- Vision nativa: codificador ViT integrado para entrada de imagenes (archivo `mmproj` en el repo).
+- Decodificacion especulativa MTP/DFlash2 con tasas de aceptacion del 85,7-87,5 %.
+- Salida JSON exacta (`K=8`) con streaming SSE.
+- Ejecucion en Android arm64 sin root, Raspberry Pi 5 y escritorio (APK, `.ipa`, binario Rust de 700 KB).
+- Continuidad USB-C y Bluetooth mediante la app Tarkh.
+- No se documenta soporte explicito de tool calling ni de agentes multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente conversacional offline en telefono Android: con 5,90 GiB de RAM activa en el fichero sin podar y 17,83 tok/s en Galaxy S24 Ultra, el modelo puede mantener conversaciones multi-turno sin conexion a red ni servicios en la nube.
-- Generacion de codigo en movilidad: la variante 96E-Turbo alcanza 16,68 tok/s en tareas de Python, suficiente para autocompletado y generacion de scripts en un portatil o telefono.
-- Automatizacion de tareas en Raspberry Pi 5: con 15,20 tok/s en CLI y 14,41 tok/s en servidor HTTP, puede actuar como backend de agentes ligeros en un dispositivo de 16 GB de RAM y bajo consumo.
-- Procesamiento de documentos con vision: el codificador ViT integrado permite extraer informacion de imagenes (2,93 s por imagen 256x256 en Pi 5), util para digitalizacion de recibos o formularios en local.
-- Servidor de inferencia personal con salida JSON: el modo `K=8` con exactitud del 100% permite integrar el modelo en pipelines que requieran respuestas estructuradas, como extraccion de entidades o clasificacion.
-- Prototipado de agentes multi-paso: el soporte de MTP y la ventana de contexto de 64K en la variante 96E permiten mantener el estado de tareas largas en un dispositivo sin GPU dedicada.
-- Evaluacion comparativa de tecnicas de cuantizacion: el repositorio ofrece tres configuraciones con metricas de calidad (PPL, KLD) y velocidad, util para investigadores que estudien el compromiso entre poda de expertos y rendimiento.
+- Asistente local en smartphone: ejecutar un MoE de 35B en un Galaxy S24 Ultra de 12 GB sin conexion, con 17,83 tok/s y 256K de contexto, adecuado para resumen de documentos largos y conversaciones multi-turno privadas.
+- Vision en dispositivo: clasificacion o descripcion de imagenes mediante el ViT nativo (2,93 s por codificacion 256x256 en Pi 5), util para accesibilidad o inventario fotografico offline.
+- Servidor HTTP local en Raspberry Pi 5: exponer el modelo via SSE (14,41 tok/s, 0,32 s TTFT) para automatizacion domestica o prototipos de agentes en el borde.
+- Generacion de codigo asistida offline: la mejora del +38,2 % en Python con `--moe-hot-bias` lo hace viable para autocompletado y explicacion de codigo en entornos sin red.
+- Razonamiento matematico en el aula o campo: +59,7 % en tareas matematicas con ajuste de sesgo de expertos, para tutoria offline en dispositivos de bajo coste.
+- Salida JSON estructurada para integracion: el modo Exact `K=8` con streaming SSE (16,30 tok/s) permite alimentar pipelines que requieren respuestas parseables sin servidor remoto.
+- Evaluacion de cuantizaciones: el repo ofrece variantes 256E sin poda y 96E podadas con metricas PPL/KLD, util para investigar el impacto de la poda de expertos en calidad.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en la model card para `quanta_core v6.3`:
+Datos publicados en la model card (no son benchmarks academicos estandar, sino mediciones del autor en hardware concreto):
 
-| Fichero | RAM activa | Poda | Calidad | Galaxy S24 Ultra (12 GB) | Raspberry Pi 5 (16 GB) |
-|---|---|---|---|---|---|
-| 256E-Unpruned-IQ4XS-v2 | 5,90 GiB | 0% (256E) | 8,9/10 | 17,83 tok/s B=1; 16,30 Exact JSON; 31,29 pp256 | 15,20 CLI; 14,41 Live SSE |
-| 96E-BF16-BalREAP | 4,54 GiB | 62,5% (96E) | PPL EN 12,29; ML-6 15,31 | 18,8-20,9 tok/s B=1; 15,0 tok/s a 64K; 39,4 pp256 | no disponible |
-| 96E-Turbo-Q4Core-Q2 | 4,74 GiB | 62,5% (96E) | PPL 12,78; KLD 0,850 | 67,02 pp128; 32,34 CLI MTP; 25,73 Live DF2; 22,32 Live MTP | 13,10 tok/s (3,53 GiB RAM) |
+| Metrica | 256E-Unpruned-v2 (0 % poda) | 96E-BF16-BalREAP | 96E-Turbo |
+|---|---|---|---|
+| Tamano en disco / RAM activa | 15,42 / 5,90 GiB | 10,10 / 4,54 GiB | 10,10 / 4,74 GiB |
+| Calidad (Live / PPL) | 8,9/10 | EN PPL 12,29 · ML-6 15,31 | PPL 12,78 · KLD 0,850 |
+| Galaxy S24 Ultra B=1 | 17,83 tok/s | 18,8-20,9 tok/s | 32,34 tok/s (MTP) |
+| SSE en vivo | 16,30 tok/s (JSON exacto) | 15,0 tok/s @ 64K | 25,73 tok/s (DFlash2) |
+| Prefill | 31,29 tok/s (pp256) | 39,4 tok/s (pp256) | 67,02 tok/s (pp128) |
+| Raspberry Pi 5 | 15,20 tok/s CLI / 14,41 SSE | no disponible | 13,10 tok/s |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las cifras anteriores son mediciones de velocidad y calidad interna del autor, no comparables con benchmarks academicos.
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: entre 3,53 GiB (96E-Turbo en Pi 5) y 5,90 GiB de RAM activa (256E-Unpruned en S24 Ultra); el fichero completo en disco ocupa 10,10 GiB (96E) o 15,42 GiB (256E).
-- GPU recomendadas: no se mencionan GPU dedicadas; el diseno apunta a SoC moviles ARM64 (Snapdragon 8 Gen 3 del Galaxy S24 Ultra) y Cortex-A76 de Raspberry Pi 5.
-- Cabe en GPU consumer: no disponible; el enfoque es CPU/GPU integrada con Vulkan.
-- Opciones de despliegue: llama.cpp con backend Vulkan (`--vk-lock`), aplicacion Tarkh v1.3.1 (APK ARM64 de 19,68 MB, escritorio Rust de 700 KB, Pi 5 nativo), servidor HTTP integrado con SSE.
-- Latencia y throughput: TTFT de 0,14-0,32 s segun configuracion; throughput de 13,10 a 67,02 tok/s segun dispositivo y fichero.
+- VRAM/RAM estimada: 4,54-5,90 GiB de RAM activa con `--vk-lock`; el archivo completo ocupa 10,10-15,42 GiB en disco.
+- Smartphones: Galaxy S24 Ultra (12 GB, sin root) validado; la model card indica que la variante 96E esta pensada para telefonos de 12 GB y la 256E para 12-16 GB.
+- SBC: Raspberry Pi 5 de 16 GB (Cortex-A76 a 2,4 GHz), con 3,53 GiB de RAM en la variante Turbo.
+- GPUs de escritorio: no se documentan pruebas en A100, H100 ni RTX 4090; el foco es arm64 con Vulkan.
+- Despliegue: runtime propio Tarkh (`quanta_core v6.3`) con backend Vulkan KGSL; los GGUF son compatibles con llama.cpp segun los tags, y se menciona un servidor HTTP con SSE y sincronizacion de KV para MTP.
+- Latencia: TTFT de 0,14-0,32 s en SSE; throughput de 13-67 tok/s segun dispositivo y variante.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Qwen4-35B-A3B-Tarkh-Mobile-GGUF (este) | 39,4B totales, MoE A3B | 64K verificado (256K en v2) | Apache 2.0 | Hugging Face, GGUF |
-| Qwen4-35B-A3B-Tarkh-v2 (RTorney) | 39,4B totales, MoE A3B | 256K | Apache 2.0 | Hugging Face, formato `.tarkh` nativo |
-| Qwen/Qwen4-35B-A3B (base) | 39,4B totales, MoE A3B | no disponible | Apache 2.0 | Hugging Face, safetensors |
-| MiniCPM5-15B-A2.5B-Tarkh-Mobile-GGUF | 15B totales, MoE A2.5B | no disponible | no disponible | Hugging Face, GGUF |
+| Qwen4-35B-A3B-Tarkh-Mobile (este) | 39,4B totales / ~3B activos | 256K (v2.2) | Apache 2.0 | GGUF en HF + app Tarkh |
+| Qwen/Qwen4-35B-A3B (base) | 39,4B totales / ~3B activos | no disponible | Apache 2.0 | Pesos originales en HF |
+| RTorney/Qwen4-35B-A3B-Tarkh-Mobile-v2 | mismo base | 256K | Apache 2.0 | Formato nativo `.tarkh` |
+| RTorney/MiniCPM5-15B-A2.5B-Tarkh-Mobile-GGUF | 15B / 2,5B activos | no disponible | no disponible | GGUF en HF |
 
-La comparativa con modelos de otros autores no esta disponible en la informacion proporcionada. Frente a la version base, esta release anade cuantizacion GGUF, poda de expertos y kernels optimizados para ARM64; frente a la v2 del mismo autor, la v1.3.1 es mas lenta (hasta 2x segun el autor) y conserva el fichero `mmproj` de vision.
+La comparativa con alternativas de otros fabricantes (por ejemplo, otros MoE de ~30-40B) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Version legacy: el autor recomienda explicitamente no usar los GGUF podados 96E en instalaciones nuevas y migrar a la release `.tarkh` v2.1.
-- La poda del 62,5% de expertos en las variantes 96E degrada la calidad (PPL de 12,78 frente a 8,9/10 en la variante sin podar).
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad factual; al ser un modelo de 35B con 3B activos, la capacidad de razonamiento profundo es limitada en comparacion con modelos densos de mayor tamano.
-- Idiomas soportados no documentados en la model card; la aplicacion Tarkh soporta 16 idiomas, pero no se garantiza que el modelo los domine por igual.
-- Las metricas de rendimiento son mediciones del autor en hardware concreto (Galaxy S24 Ultra, Raspberry Pi 5) y no han sido replicadas de forma independiente.
-- El repositorio ocupa 92,4 GB, lo que exige espacio en disco considerable aunque solo se descargue un fichero.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base y las condiciones de la aplicacion Tarkh deben verificarse por separado.
-- No se dispone de informacion sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad.
+- Las variantes `96E` podan el 62,5 % de los expertos; la propia model card advierte de no usar GGUFs podados en instalaciones nuevas por perdida de calidad.
+- Este repositorio aloja la version legacy v1.3.1; el autor recomienda migrar a `.tarkh` v2.1/v2.2 para el doble de velocidad y 0 % de poda.
+- Las cifras de rendimiento son mediciones del autor en hardware concreto, no benchmarks reproducibles de terceros.
+- No hay datos publicados de sesgos, tasas de alucinacion ni evaluaciones academicas.
+- El soporte de idiomas del modelo no esta documentado; los 16 idiomas citados corresponden a la interfaz de la app Tarkh.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y las obligaciones de atribucion deben verificarse en `Qwen/Qwen4-35B-A3B`.
+- El runtime propietario Tarkh (`quanta_core`) es necesario para las optimizaciones anunciadas; con llama.cpp generico el rendimiento puede diferir.
+- El repo ocupa 92,4 GB por incluir multiples variantes; descargar solo el archivo necesario.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/RTorney/Qwen4-35B-A3B-Tarkh-Mobile-GGUF
-- Release v2 nativa: https://huggingface.co/RTorney/Qwen4-35B-A3B-Tarkh-v2
-- Aplicacion Tarkh (releases): https://github.com/RubenTorney/tarkh/releases/latest
-- Repositorio GitHub: https://github.com/RubenTorney/tarkh
-- Guia de la aplicacion: https://github.com/RubenTorney/tarkh/blob/main/docs/APP-GUIDE.md
-- Servidor USB-C: https://github.com/RubenTorney/tarkh/blob/main/docs/USB-COMPUTE-SERVER.md
-- Guia de benchmarks moviles: https://rubentorney.com/blog/en/ia-locale-smartphone-tarkh-limites-materiel.html
+- Hugging Face: https://huggingface.co/RTorney/Qwen4-35B-A3B-Tarkh-Mobile-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Release v2 nativo: https://huggingface.co/RTorney/Qwen4-35B-A3B-Tarkh-Mobile-v2
+- App Tarkh (releases): https://github.com/RubenTorney/tarkh/releases/latest
+- Repositorio Tarkh: https://github.com/RubenTorney/tarkh
+- Guia de la app: https://github.com/RubenTorney/tarkh/blob/main/docs/APP-GUIDE.md
+- Servidor USB-C: https://github.com/RubenTorney/tarkh/blob/main/docs/USB-COMPUTE-SERVER.md
+- Blog con benchmarks moviles: https://rubentorney.com/blog/en/ia-locale-smartphone-tarkh-limites-materiel.html
 - Nanbeige4.3-3B Tarkh Boost: https://huggingface.co/RTorney/Nanbeige4.3-3B-Tarkh-Boost-GGUF
 - Tarkh-Agent-Mobile: https://huggingface.co/RTorney/Tarkh-Agent-Mobile-GGUF
-- MiniCPM5-15B-A2.5B: https://huggingface.co/RTorney/MiniCPM5-15B-A2.5B-Tarkh-Mobile-GGUF
-- Inkling-2-Mini: https://huggingface.co/RTorney/Inkling-2-Mini-Tarkh-Mobile
+- MiniCPM5-15B-A2.5B Tarkh Mobile: https://huggingface.co/RTorney/MiniCPM5-15B-A2.5B-Tarkh-Mobile-GGUF
+- Inkling-2-Mini Tarkh Mobile: https://huggingface.co/RTorney/Inkling-2-Mini-Tarkh-Mobile

@@ -42,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "OP12138/model-9cfb29b6d4",
+  "renamed_at": "2026-12-18T06:11:18.673Z",
   "benchmarks": [],
   "sources": []
 }

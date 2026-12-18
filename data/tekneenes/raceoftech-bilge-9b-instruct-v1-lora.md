@@ -2,90 +2,87 @@
 
 ## Resumen
 
-RaceOfTech-Bilge-9B-Instruct-v1-LoRA es un adaptador LoRA de instrucciones y código en turco e inglés, desarrollado por el usuario independiente `tekneenes` sobre el modelo base `BILGEM-AI/Bilge-9B-base` de TÜBİTAK BİLGEM (arquitectura Qwen3ForCausalLM, 9.220 millones de parámetros). El adaptador se entrenó con QLoRA de rango 64 sobre 29.164 ejemplos únicos (13,91 millones de tokens) procedentes de datasets auditados con licencias Apache-2.0 y MIT, con un enfoque explícito en conversación en turco, razonamiento paso a paso y generación y depuración de código.
+RaceOfTech-Bilge-9B-Instruct-v1-LoRA es un adaptador LoRA de instrucciones y codigo en turco e ingles, desarrollado por el usuario independiente `tekneenes` sobre el modelo base BILGEM-AI/Bilge-9B-base de TUBITAK BILGEM (arquitectura Qwen3ForCausalLM, 9.220 millones de parametros totales). El fine-tune se realizo con QLoRA de rango 64 sobre 29.164 ejemplos unicos (13,91 millones de tokens) procedentes de datasets auditados con licencias Apache-2.0 y MIT, combinando instrucciones de codigo, depuracion, chat turco y Chain-of-Thought en turco.
 
-El modelo resuelve el problema de adaptar un modelo base turco de 9B a tareas de instrucción y programación sin necesidad de reentrenar los pesos completos: el adaptador ocupa solo 0,4 GB y añade 188,7 millones de parámetros entrenables (2,047 % del total). Es relevante porque documenta de forma reproducible todo el proceso (composición del dataset, curva de convergencia, configuración de entrenamiento en una NVIDIA L4) y porque advierte de un detalle crítico de inferencia: el `generation_config.json` del modelo base trae `repetition_penalty=1.1`, que degrada la generación y la parada en el token de fin de turno.
+El adaptador entrena 188.743.680 parametros (el 2,047% del total) en una unica epoca de 893 pasos sobre una NVIDIA L4 de 22 GB de VRAM, alcanzando una perdida de validacion final de 1,0061 y una precision media por token del 73,72%. Su relevancia radica en que es un fine-tune comunitario reproducible, con configuracion de entrenamiento y curva de convergencia documentadas, orientado a un nicho poco cubierto: asistencia en programacion y conversacion tecnica en turco. El autor advierte de que existe una version posterior (v2.2) con alineamiento RL y una media del 56,12% en cuatro tareas de benchmark.
 
-No es un lanzamiento oficial de TÜBİTAK ni de TÜBİTAK BİLGEM, sino un fine-tune comunitario independiente, y se distribuye bajo la licencia `bilge-community-1.0`.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only Qwen3 (`Qwen3ForCausalLM`) con adaptador LoRA (PEFT) |
-| Parámetros totales | 9.220.436.992 en el modelo base; 188.743.680 entrenables en el adaptador (2,047 %) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (el entrenamiento usó `max_length=1536`) |
-| Tipos de cuantización | 4-bit NF4 con doble cuantización y cómputo en `bfloat16` (configuración usada en entrenamiento e inferencia de ejemplo) |
-| Idiomas soportados | Turco (`tr`) e inglés (`en`) |
-| Licencia | `bilge-community-1.0` (enlace: https://bilge.gov.tr/license) |
-| Formato de pesos | Adaptador PEFT en `safetensors` (repo de 0,4 GB); requiere el modelo base `BILGEM-AI/Bilge-9B-base` |
+| Arquitectura | Transformer decoder-only (Qwen3ForCausalLM) con adaptador PEFT LoRA |
+| Parametros totales | 9.220.436.992 (modelo base); adaptador LoRA con 188.743.680 parametros entrenables (2,047%) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible de forma explicita; `max_length=1536` durante el entrenamiento |
+| Tipos de cuantizacion | 4-bit NF4 con doble cuantizacion y computo en bfloat16 (usada en entrenamiento e inferencia); el adaptador se distribuye en safetensors |
+| Idiomas soportados | Turco (tr) e ingles (en) |
+| Licencia | bilge-community-1.0 (enlace: https://bilge.gov.tr/license) |
+| Formato de pesos | Adaptador PEFT en safetensors (repo de 0,4 GB); los pesos base estan en el repositorio BILGEM-AI/Bilge-9B-base |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre `BILGEM-AI/Bilge-9B-base`, un modelo Qwen3 de 9B parámetros. El fine-tune emplea QLoRA con cuantización 4-bit NF4, doble cuantización y cómputo nativo en `bfloat16`, con rango `r=64`, `lora_alpha=128`, `lora_dropout=0.05` y adaptadores en las siete proyecciones lineales. El entrenamiento se realizó durante 1 época (893 pasos, batch efectivo de 32, `max_length=1536`, LR coseno de 1,0e-4) con `completion_only_loss=True`, es decir, enmascarando la pérdida para calcularla solo sobre los tokens del asistente. Se ejecutó en una NVIDIA L4 de 22 GB con un pico de VRAM de 8,53 GB y un tiempo total de 543,4 minutos.
+El modelo es un adaptador LoRA de rango 64 (`lora_alpha=128`, `lora_dropout=0.05`) aplicado sobre las siete proyecciones lineales del transformer Qwen3 que constituye el modelo base Bilge-9B-base. El entrenamiento uso cuantizacion 4-bit NF4 con doble cuantizacion y computo nativo en bfloat16, con enmascarado de perdida solo en los tokens del asistente (`completion_only_loss=True`). Se ejecuto una epoca de 893 pasos con batch efectivo de 32, longitud maxima de 1536 tokens y tasa de aprendizaje coseno de 1,0e-4, en una NVIDIA L4 de 22 GB con pico de VRAM de 8,53 GB y 543,4 minutos de duracion total.
 
-El dataset final consta de 29.164 filas únicas (28.564 de entrenamiento y 600 de validación), con 13,91 millones de tokens vistos y cero solapamiento con benchmarks. Las fuentes incluidas son `m-a-p/CodeFeedback-Filtered-Instruction` (dividida en un bloque de funciones Python cortas verificadas con `ast.parse()` y otro de código multi-lenguaje), `kd13/CodeDebug-Instruct-v2-Reasoning`, `cisimcik/turkish-chat-max-25k`, `serhatkagans/turkish-chat-sft-v4`, `AlicanKiraz0/Turkish-CoT-Instruct-Dataset` y `HuggingFaceH4/ultrachat_200k`. Se excluyeron datasets corruptos o sin licencia clara, se deduplicó por hash MD5 del texto completo y se eliminaron etiquetas think y cadenas de persona ajenas. La curva de validación muestra una pérdida final de 1,0061 (mínimo en el paso 700) y una precisión media de token del 73,72 %.
+El conjunto de datos final consta de 29.164 filas unicas (28.564 de entrenamiento y 600 de validacion) tras auditar 11 candidatos, descartar datasets corruptos o sin licencia y deduplicar por hash MD5. Las fuentes incluidas son CodeFeedback-Filtered-Instruction, CodeDebug-Instruct-v2-Reasoning, turkish-chat-max-25k, turkish-chat-sft-v4, Turkish-CoT-Instruct-Dataset y ultrachat_200k. Se eliminaron cadenas de etiquetas think y personajes ajenos, y las funciones Python pasaron validacion con `ast.parse()`. La curva de entrenamiento muestra una perdida de validacion que desciende de 1,0617 en el paso 100 a 1,0058 en el paso 700 y 1,0061 al final, con precision media por token estabilizada en torno al 73,7%.
 
 ## Capacidades
 
-- Generación de texto conversacional en turco e inglés con formato ChatML (`<|im_start|>` / `<|im_end|>`).
-- Generación de código Python limpio y verificado sintácticamente, incluyendo funciones con complejidad algorítmica declarada (por ejemplo, `O(√n)`).
-- Depuración de código, con casos documentados como la resolución de `ZeroDivisionError`.
-- Razonamiento matemático paso a paso en turco.
-- Razonamiento de cadena de pensamiento (CoT) en turco, procedente del dataset `Turkish-CoT-Instruct-Dataset`.
-- Respuestas sobre normativa turca, con ejemplos documentados sobre KVKK (protección de datos) y códigos HTTP 401 frente a 403.
-- Instrucciones generales de chat e instrucción, procedentes de `ultrachat_200k` y datasets de chat turco.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Generacion de texto conversacional en turco e ingles con formato ChatML.
+- Generacion y depuracion de codigo, con especial enfasis en Python (funciones optimizadas, manejo de excepciones como ZeroDivisionError).
+- Razonamiento matematico paso a paso en turco (la model card cita aritmetica resuelta con `repetition_penalty=1.0`).
+- Razonamiento encadenado (Chain-of-Thought) en turco, entrenado con Turkish-CoT-Instruct-Dataset.
+- Respuestas sobre normativa turca, como explicaciones de la regulacion KVKK y diferencias entre codigos HTTP 401 y 403.
+- Conversacion multi-turno en formato de chat con rol de sistema definible por prompt.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de pensamiento explicito.
 
 ## Casos de uso
 
-- Asistente de programación en turco: el modelo genera funciones Python completas y depura errores en conversaciones de varios turnos, con pérdida enmascarada solo sobre el asistente durante el entrenamiento, lo que favorece respuestas directas y limpias.
-- Soporte técnico sobre normativa turca: respuestas sobre KVKK y códigos de estado HTTP, útiles en equipos de desarrollo que necesitan explicaciones en turco de cumplimiento y errores de API.
-- Tutoría de matemáticas en turco: resolución paso a paso de problemas aritméticos, con la advertencia de fijar `repetition_penalty=1.0` para evitar degradación.
-- Chatbot conversacional en turco: conversaciones multi-turno con formato ChatML, apoyado en los datasets de chat turco de 25.000 y 4.000 ejemplos.
-- Generación de código multi-lenguaje: el bloque `code_feedback` (25,7 % del dataset) cubre lenguajes más allá de Python, adecuado para tareas de autocompletado y explicación de fragmentos.
-- Evaluación de modelos turcos: el repositorio documenta la composición del dataset y la curva de convergencia, lo que permite reproducir el entrenamiento y comparar con otros fine-tunes sobre el mismo base.
-- Integración en pipelines de desarrollo: al ser un adaptador PEFT de 0,4 GB, se puede cargar sobre el base con `PeftModel` y servir con `transformers` en entornos con GPU de 22 GB o menos usando cuantización 4-bit.
+- Asistencia a desarrolladores turcos: el modelo responde en turco a peticiones de codigo Python con funciones completas y depuracion de errores, gracias al entrenamiento combinado de CodeFeedback y CodeDebug-Instruct.
+- Generacion de funciones de utilidad: peticiones como escribir una funcion `asal_mi(n)` optimizada se resuelven con codigo limpio y comentarios, segun los ejemplos de la model card.
+- Tutoria de matematicas en turco: el modelo resuelve problemas aritmeticos paso a paso, adecuado para entornos educativos en turco siempre que se fije `repetition_penalty=1.0`.
+- Chat de soporte tecnico en turco: con ventana de hasta 1536 tokens en entrenamiento y formato ChatML, puede gestionar conversaciones multi-turno sobre temas tecnicos y normativos (KVKK, codigos HTTP).
+- Prototipado rapido en entornos con VRAM limitada: al ser un adaptador LoRA sobre base cuantizada 4-bit, se puede cargar en GPUs de gama media (el entrenamiento cupo en una L4 de 22 GB con pico de 8,53 GB).
+- Base para fine-tunes comunitarios: el autor documenta la receta completa (datasets, hiperparametros, curva de perdida), lo que permite reproducir o extender el adaptador con nuevos datos turcos o de codigo.
+- Evaluacion de modelos turcos en investigacion: sirve como referencia de fine-tune QLoRA reproducible con datos auditados y sin fuga de benchmarks.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card incluye únicamente métricas de entrenamiento y validación:
-
-| Métrica | Valor final (paso 893) |
-|---|---|
-| Pérdida de entrenamiento | 0,9406 |
-| Pérdida de validación | 1,0061 (mínimo de 1,0058 en el paso 700) |
-| Entropía | 0,9735 |
-| Precisión media de token | 73,72 % |
-| Tokens vistos | 13.913.412 |
+No se han publicado resultados de benchmarks en la informacion disponible para esta version v1. La model card menciona que la version posterior RaceOfTech-Bilge-9B-Instruct-v2.2 alcanza una media del 56,12% en cuatro tareas, pero no se detallan los benchmarks concretos ni los resultados de la v1.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el entrenamiento usó un pico de 8,53 GB en cuantización 4-bit NF4 sobre una NVIDIA L4 de 22 GB; la inferencia en 4-bit debería situarse en un rango similar, aunque no se publica una medición específica de inferencia.
-- GPU recomendadas: NVIDIA L4 (22 GB) es la plataforma documentada; por tamaño, cabría esperar compatibilidad con GPUs de 16-24 GB como RTX 4090 o A10G en 4-bit, aunque no está verificado en la información proporcionada.
-- Cabe en GPU de consumo: no confirmado; con cuantización 4-bit y 9,2B parámetros el peso ronda los 5-6 GB, pero el modelo base completo debe cargarse junto al adaptador.
-- Opciones de despliegue: `transformers` con `BitsAndBytesConfig` (4-bit NF4) y `peft.PeftModel`, según el ejemplo de la model card. No se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: con cuantizacion 4-bit NF4, el modelo base de 9.220 millones de parametros ocupa aproximadamente 5-6 GB de pesos mas el adaptador (0,4 GB en el repo); el pico de VRAM documentado durante el entrenamiento fue de 8,53 GB en una L4 de 22 GB.
+- GPU recomendadas: NVIDIA L4 (22 GB) es la GPU usada por el autor; tambien cabe en RTX 3090, RTX 4090, A10G, A100 y H100.
+- Cabe en GPU de consumo: si, en GPUs con 8 GB o mas de VRAM usando cuantizacion 4-bit; en configuracion bfloat16 completa requiere aproximadamente 18-20 GB.
+- Opciones de despliegue: el autor documenta Transformers con BitsAndBytesConfig y peft (PeftModel); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponible.
+- Configuracion critica de inferencia: fijar `repetition_penalty=1.0` y `add_special_tokens=False` con `eos_token_id=1`; el `generation_config.json` del modelo base trae `repetition_penalty=1.1`, que suprime el token de parada `<|im_end|>` y degrada la aritmetica y la generacion de codigo.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables ni datos de rendimiento frente a alternativas.
+| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| RaceOfTech-Bilge-9B-Instruct-v1-LoRA | 9.220M base + 188,7M adaptador | No disponible (entrenado con 1536) | Perdida de validacion 1,0061; sin benchmarks publicados | bilge-community-1.0 | Hugging Face (adaptador PEFT) |
+| RaceOfTech-Bilge-9B-Instruct-v2.2 | Misma base Bilge-9B | No disponible | 56,12% media en 4 tareas (segun model card) | bilge-community-1.0 | Hugging Face (tambien en GGUF) |
+| BILGEM-AI/Bilge-9B-base | 9.220M | No disponible | No disponible | bilge-community-1.0 | Hugging Face (modelo base) |
+
+No se dispone de datos de benchmarks de la v1 ni de modelos comparables de terceros en la informacion proporcionada, por lo que la comparativa se limita a las variantes de la misma familia.
 
 ## Limitaciones y advertencias
 
-- Configuración crítica de inferencia: el modelo base trae `repetition_penalty=1.1` por defecto; debe fijarse a `1.0` y usar `add_special_tokens=False` con `eos_token_id=1`, o la generación se degrada y no se detiene correctamente en `<|im_end|>`.
-- Es un fine-tune comunitario independiente, no oficial de TÜBİTAK ni de TÜBİTAK BİLGEM, y no está respaldado ni validado por ellos.
-- Licencia `bilge-community-1.0`: las condiciones de uso comercial deben consultarse en https://bilge.gov.tr/license; no se detallan en la información disponible.
-- Cobertura lingüística limitada a turco e inglés; no hay datos sobre otros idiomas.
-- Longitud de contexto no documentada; el entrenamiento se realizó con `max_length=1536`, por lo que ventanas mayores no están verificadas.
-- Sin benchmarks publicados: el rendimiento real en tareas estandarizadas (MMLU, HumanEval, GSM8K) no está medido.
-- Riesgo de alucinación no evaluado; no hay datos sobre sesgos.
-- El adaptador requiere cargar el modelo base de 9B, por lo que el consumo de memoria total es el del base más el adaptador.
-- Con solo 37 descargas y 0 likes, el modelo tiene una validación comunitaria muy limitada.
+- Sesgos conocidos: no documentados por el autor; el modelo se entrena con datasets comunitarios en turco e ingles sin analisis de sesgo publicado.
+- Riesgo de alucinacion: presente como en cualquier modelo de 9B sin alineamiento RL en esta version; el autor recomienda usar la v2.2 con alineamiento RL para mayor fiabilidad.
+- Limitaciones de contexto e idioma: solo turco e ingles; la longitud de contexto maxima no esta documentada y el entrenamiento se hizo con 1536 tokens.
+- Restricciones de licencia: licencia bilge-community-1.0 (https://bilge.gov.tr/license), distinta de las licencias open source habituales; es necesario revisar sus terminos antes de uso comercial.
+- El modelo es un fine-tune comunitario independiente y no cuenta con el respaldo, certificacion ni validacion de TUBITAK ni de TUBITAK BILGEM, segun declara el propio autor.
+- Configuracion de inferencia obligatoria: con `repetition_penalty=1.1` (valor por defecto del modelo base) el modelo no se detiene correctamente en `<|im_end|>` y empeora en aritmetica y codigo; hay que fijar `repetition_penalty=1.0`.
+- Es un adaptador LoRA, no un modelo completo: requiere descargar y cargar el modelo base BILGEM-AI/Bilge-9B-base para funcionar.
+- Version obsoleta: el autor recomienda la version v2.2 como reemplazo; la v1 tiene solo 47 descargas y 0 likes en el momento de la consulta.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tekneenes/RaceOfTech-Bilge-9B-Instruct-v1-LoRA
+- Repositorio Hugging Face del adaptador: https://huggingface.co/tekneenes/RaceOfTech-Bilge-9B-Instruct-v1-LoRA
 - Modelo base: https://huggingface.co/BILGEM-AI/Bilge-9B-base
-- Licencia: https://bilge.gov.tr/license
+- Version posterior v2.2: https://huggingface.co/tekneenes/RaceOfTech-Bilge-9B-Instruct-v2.2
+- Version v2.2 en GGUF: https://huggingface.co/tekneenes/RaceOfTech-Bilge-9B-Instruct-v2.2-GGUF
+- Licencia Bilge Community 1.0: https://bilge.gov.tr/license

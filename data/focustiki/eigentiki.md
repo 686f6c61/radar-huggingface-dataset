@@ -2,95 +2,93 @@
 
 ## Resumen
 
-eigentiki es un adaptador LoRA entrenado por el usuario focustiki sobre el modelo base google/gemma-2-9b-it. No se trata de un modelo completo, sino de un ajuste fino orientado a tareas de agente de programacion: llamadas a herramientas, ejecucion de comandos bash y razonamiento paso a paso. El autor lo entrenó con 6.625 ejemplos reales de trabajo de agente de codificacion extraidos del dataset focustiki/sft-coding-agent-traces.
+eigentiki es un adaptador LoRA de tipo SFT entrenado sobre el modelo base google/gemma-2-9b-it, publicado por el usuario focustiki en Hugging Face. Su objetivo es especializar un modelo de 9.000 millones de parametros en tareas de agente de codigo y uso de herramientas (tool calling), partiendo de un conjunto de 6.238 ejemplos limpios de sesiones de agente de programacion (focustiki/sft-coding-agent-traces).
 
-El entrenamiento se realizó con QLoRA en 4 bits mediante la libreria Unsloth, con un barrido de tres configuraciones de hiperparametros del que se seleccionó la de menor pérdida de evaluacion (run_1, eval_loss=4,5200, con lr=0,0002, rango LoRA r=16 y longitud de secuencia 4096). El repositorio ocupa 1,1 GB y contiene pesos en formato safetensors.
+El adaptador se entreno con QLoRA de 4 bits usando Unsloth y enmascaramiento de perdida solo en los turnos de completado, lo que concentra el aprendizaje en las respuestas del asistente y en las llamadas a herramientas. El resultado seleccionado (run_2) alcanza una eval_loss de 0,4379 con rango LoRA 32 y longitud de secuencia 8192, manteniendo el rendimiento del modelo base en HumanEval (65,24% pass@1) y una tasa del 100% de JSON valido en las tareas de tool calling evaluadas.
 
-Su relevancia es limitada y hay que contextualizarla: se publica bajo licencia apache-2.0, cuenta con 0 descargas y 0 "likes" en el momento de redactar esta ficha, y no incluye resultados de benchmarks publicos. Es, por tanto, un experimento reproducible y de tamano contenido, adecuado para quien quiera inspeccionar un pipeline de SFT con LoRA sobre Gemma 2 para agentes de codigo, pero sin evidencia publica de rendimiento frente a alternativas consolidadas.
+Es relevante porque demuestra un flujo reproducible de ajuste fino ligero para convertir un modelo instruct generalista en un agente de codigo con formato de llamada a herramientas, con licencia Apache 2.0 y pesos en safetensors. El repositorio ocupa 1,8 GB y no registra descargas ni likes en el momento de la consulta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 2) con adaptador LoRA; no es MoE ni SSM |
-| Parametros totales | 9.000 millones en el modelo base; adaptador LoRA con rango r=16 (repositorio de 1,1 GB) |
-| Parametros activos | no aplica (no es un modelo de mezcla de expertos) |
-| Longitud de contexto | 8.192 tokens en el modelo base (valor indicado en el ejemplo de uso); el adaptador ganador se entrenó con seq_len=4096 |
-| Tipos de cuantizacion | La model card solo documenta carga en 4 bits (QLoRA/bitsandbytes via Unsloth); no se listan otras cuantizaciones |
-| Idiomas soportados | no disponible (la model card no especifica idiomas) |
-| Licencia | apache-2.0 (el modelo base Gemma 2 se rige por sus propios terminos de uso) |
-| Formato de pesos | safetensors (adaptador LoRA; requiere el modelo base google/gemma-2-9b-it) |
+| Arquitectura | Transformer decoder-only (Gemma 2) con adaptador LoRA sobre google/gemma-2-9b-it |
+| Parametros totales | 9.000 millones (modelo base); parametros del adaptador LoRA no disponibles |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 8192 tokens (longitud de secuencia usada en entrenamiento); contexto nativo del base no disponible en la informacion |
+| Tipos de cuantizacion | 4 bits (QLoRA/bnb-4bit) durante entrenamiento e inferencia segun el ejemplo de uso |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador LoRA) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Gemma 2 9B, un transformer decoder-only de 9.000 millones de parametros. Sobre ella se aplica un adaptador LoRA de bajo rango, de modo que los pesos originales permanecen congelados y solo se entrenan las matrices de baja dimension insertadas. El autor empleó QLoRA con cuantizacion a 4 bits y la libreria Unsloth, lo que reduce de forma notable los requisitos de memoria frente a un ajuste completo.
+El modelo es un adaptador LoRA de rango 32 montado sobre google/gemma-2-9b-it, un transformer decoder-only de 9.000 millones de parametros. El entrenamiento se realizo con QLoRA de 4 bits mediante Unsloth, con enmascaramiento de perdida solo en los turnos de completado (valor -100 en tokens de sistema, usuario y salida de herramienta), de modo que el gradiente se aplica unicamente a las respuestas del asistente y a las llamadas a herramientas.
 
-Los datos de entrenamiento son 6.625 ejemplos de trazas de agente de codificacion (llamadas a herramientas, bash y razonamiento), procedentes del dataset focustiki/sft-coding-agent-traces. Se ejecutó un barrido de tres configuraciones y se eligió la mejor por pérdida de evaluacion. La configuracion ganadora usa lr=0,0002, rango LoRA r=16 y longitud de secuencia 4096, con eval_loss=4,5200 y train_loss=5,6922. Las otras dos configuraciones (lr=0,0001 con r=32 y seq_len=8192; lr=5e-05 con r=64 y seq_len=8192) obtuvieron pérdidas peores. La model card no documenta uso de RLHF, DPO ni ninguna innovacion de atencion o decodificacion especulativa.
+Se probaron tres configuraciones y se selecciono la de menor eval_loss en el conjunto de validacion. La ganadora (run_2) usa learning rate 0,0001, rango LoRA 32 y longitud de secuencia 8192, con eval_loss 0,4379 y train_loss 0,4849. Las otras dos configuraciones fueron run_1 (lr 0,0002, r 16, seq 4096; eval_loss 0,5167) y run_3 (lr 0,00005, r 64, seq 8192; eval_loss 0,4417). El dataset de entrenamiento contiene 6.238 ejemplos de sesiones de agente de codigo.
 
 ## Capacidades
 
-- Generacion de codigo y edicion de ficheros dentro de un flujo de trabajo de agente, segun el tipo de datos de entrenamiento (trazas de agente de codificacion).
-- Uso de herramientas (tool calling / function calling): el dataset de entrenamiento contiene llamadas a herramientas, por lo que el adaptador esta orientado a emitir invocaciones estructuradas.
-- Ejecucion de comandos bash: las trazas incluyen comandos de shell, lo que sugiere soporte para tareas de terminal dentro de un bucle de agente.
-- Razonamiento multi-paso y agentes: el ajuste se plantea explicitamente sobre flujos de agente con varios pasos encadenados.
-- Capacidades multilingues: no disponible; la model card no especifica idiomas, y el comportamiento heredado de Gemma 2 9B no se documenta en esta ficha.
-- Vision, audio o modos de pensamiento explicito: no disponibles; no se mencionan en la informacion proporcionada.
+- Generacion de codigo en Python, evaluada sobre las 164 pruebas oficiales de HumanEval con decodificacion greedy.
+- Uso de herramientas (tool calling) con etiquetas de llamada a herramienta y salida en JSON; el autor reporta 100% de tasa de etiqueta y 100% de JSON valido en 5 tareas de prueba.
+- Razonamiento de agente de varios pasos orientado a sesiones de programacion, segun la composicion del dataset de trazas.
+- Conversacion instruct heredada del modelo base google/gemma-2-9b-it.
+- Capacidades multilingues: no disponibles en la informacion.
+- Vision, audio o modo de razonamiento extendido: no disponibles en la informacion.
 
 ## Casos de uso
 
-- Agente de codificacion en local: el adaptador puede cargarse con Unsloth o integrarse en un bucle de agente que lea ficheros, proponga parches y ejecute comandos bash en un entorno de desarrollo controlado, aprovechando el formato de trazas con el que fue entrenado.
-- Automatizacion de tareas de mantenimiento de repositorios: ejecucion de comandos de build, tests y linting mediante llamadas a herramientas, con el modelo decidiendo la secuencia de acciones a partir del resultado de cada comando.
-- Prototipado de pipelines de SFT para agentes: sirve como caso de referencia reproducible para estudiar hiperparametros (lr, rango LoRA, longitud de secuencia) y su impacto en la pérdida de evaluacion sobre un dataset propio.
-- Asistente de terminal en equipos con GPU de consumo: al ser un adaptador sobre un modelo de 9B, cabe en GPUs de 24 GB en 4 bits, lo que permite desplegarlo como asistente de linea de comandos sin infraestructura de servidor dedicada.
-- Generacion de scripts de automatizacion: dado un objetivo en lenguaje natural, el modelo puede emitir un script de shell y las llamadas necesarias para validarlo, apoyandose en el entrenamiento sobre trazas de bash.
-- Evaluacion comparativa de adaptadores: al publicarse con licencia apache-2.0 y pesos safetensors, es util como punto de partida para medir el efecto de un ajuste LoRA pequeño frente al modelo base en tareas de codigo.
-- Base para fusion de pesos y posterior cuantizacion: el adaptador puede fusionarse con Gemma 2 9B y convertirse a GGUF para su uso en llama.cpp u Ollama, si el equipo necesita despliegue sin dependencias de Python.
+- Asistente de programacion en IDE o terminal: el adaptador responde en formato de agente con llamadas a herramientas estructuradas en JSON, lo que permite integrarlo en bucles de ejecucion de comandos y edicion de archivos con contexto de hasta 8192 tokens.
+- Automatizacion de tareas de refactorizacion: el modelo puede recibir el contenido de un archivo y devolver una llamada a herramienta con el parche propuesto, aprovechando el entrenamiento con trazas reales de sesiones de agente.
+- Generacion de codigo en pipelines de CI: con tool calling y JSON valido al 100% en las pruebas del autor, puede actuar como paso de generacion o correccion de codigo dentro de un flujo automatizado.
+- Evaluacion comparativa de adaptadores LoRA: el repositorio incluye los informes JSON de HumanEval del modelo base y del adaptador, lo que lo convierte en una referencia reproducible para medir retencion de habilidad tras el ajuste fino.
+- Prototipado de agentes de codigo en entornos con recursos limitados: al cargarse en 4 bits con Unsloth, el adaptador puede ejecutarse en una unica GPU de consumo para experimentos de investigacion.
+- Fine-tuning posterior: al ser un adaptador LoRA sobre Gemma 2 9B, puede servir como punto de partida para nuevos ajustes con datos propios de agente sin reentrenar el modelo base completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El unico dato numerico de rendimiento son las pérdidas del barrido de entrenamiento:
+| Metrica | Base (gemma-2-9b-it-bnb-4bit) | eigentiki |
+|---|---|---|
+| HumanEval pass@1 (164 problemas) | 65,24% (107/164) | 65,24% (107/164) |
+| Retencion de habilidad vs base | Linea base | 100% (0,0% de caida) |
+| Tasa de etiqueta de llamada a herramienta | 100% (5/5) | 100% (5/5) |
+| Tasa de JSON valido en tool calling | 100% (5/5) | 100% (5/5) |
 
-| Run | LR | LoRA r | Seq len | Eval loss | Train loss |
-|---|---|---|---|---|---|
-| run_1 (seleccionado) | 0,0002 | 16 | 4096 | 4,5200 | 5,6922 |
-| run_2 | 0,0001 | 32 | 8192 | 4,6942 | 5,9130 |
-| run_3 | 5e-05 | 64 | 8192 | 4,8814 | 6,1487 |
+Los resultados se obtuvieron con decodificacion greedy sobre las 164 pruebas oficiales de HumanEval en Python y 5 tareas de formato JSON de llamada a herramienta. Los informes completos (eval_focustiki_eigentiki.json y eval_unsloth_gemma-2-9b-it-bnb-4bit.json) estan almacenados en el repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (modelo base de 9.000 millones de parametros, mas el adaptador, cuyo coste adicional es despreciable): en torno a 6-7 GB solo para pesos en 4 bits, y aproximadamente 8-10 GB contando cache KV y overhead con contexto de 4096-8192 tokens.
-- Cuantizacion en 8 bits: aproximadamente 10-12 GB de VRAM.
-- Precision completa (bf16/fp16): aproximadamente 18 GB solo para pesos; se recomienda al menos 24 GB para trabajar con contexto largo.
-- GPU recomendadas: RTX 3090 o RTX 4090 (24 GB) para 4 y 8 bits; A100 40 GB, A100 80 GB o H100 80 GB para precision completa y mayor concurrencia.
-- Compatibilidad con GPU de consumo: si, en 4 bits cabe en tarjetas de 12 GB (por ejemplo RTX 3060 12 GB) con contexto reducido, y con holgura en GPUs de 16-24 GB (RTX 4070 Ti Super, RTX 4080, RTX 4090).
-- Opciones de despliegue: Unsloth (metodo documentado por el autor), llama.cpp u Ollama tras fusionar el adaptador y convertir a GGUF, y vLLM o TGI si se fusionan los pesos y se sirve el modelo completo (vLLM tambien admite adaptadores LoRA sin fusionar).
-- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
+- VRAM estimada en 4 bits: aproximadamente 6-8 GB para el modelo base de 9B mas el adaptador y las activaciones con contexto de 8192 tokens (estimacion orientativa; no publicada por el autor).
+- VRAM estimada en 16 bits (bf16): alrededor de 18-20 GB, segun el tamano del base de 9B.
+- GPU recomendadas: A100, H100 o L40S para inferencia en bf16 con contexto largo; RTX 4090 (24 GB) para bf16 o 4 bits.
+- GPU de consumo: cabe en tarjetas de 8-12 GB en cuantizacion de 4 bits, como RTX 3060 12 GB o RTX 4070.
+- Opciones de despliegue: el ejemplo oficial usa Unsloth (FastLanguageModel con load_in_4bit=True); al ser un adaptador LoRA sobre Gemma 2, puede desplegarse con vLLM o TGI soportando adaptadores, o fusionarse con el base y convertirse a GGUF para llama.cpp u Ollama (no documentado por el autor).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Datos comparativos |
-|---|---|---|---|---|
-| focustiki/eigentiki (adaptador LoRA) | 9.000 M (base) + LoRA r=16 | 8.192 tokens (base) | apache-2.0 (adaptador) | Solo pérdidas de entrenamiento; sin benchmarks publicos |
-| google/gemma-2-9b-it (modelo base) | 9.000 M | 8.192 tokens | Terminos de uso de Gemma | Modelo de referencia sobre el que se aplica el ajuste; no se han publicado comparativas directas en esta informacion |
-| Otros adaptadores LoRA de codigo y agentes | no disponible | no disponible | no disponible | No disponible |
+| Modelo | Parametros | Contexto | HumanEval pass@1 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| eigentiki (este modelo) | 9B + LoRA | 8192 (entrenamiento) | 65,24% (4 bits, greedy) | Apache 2.0 | Hugging Face |
+| google/gemma-2-9b-it | 9B | No disponible en la informacion | 65,24% (4 bits, greedy, segun el autor) | Gemma Terms of Use (no disponible en detalle) | Hugging Face |
+| Adaptadores de agente de codigo comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de benchmarks que permitan comparar este adaptador con alternativas de la misma categoria (por ejemplo, ajustes de codigo sobre modelos de 7-9B). Cualquier comparacion de rendimiento seria especulativa con la informacion disponible.
+La unica comparacion documentada por el autor es frente al modelo base google/gemma-2-9b-it en cuantizacion de 4 bits, donde eigentiki iguala el pass@1 de HumanEval y mantiene el 100% de validez en las tareas de tool calling evaluadas. No se han publicado comparativas frente a otros adaptadores de agente de codigo en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de validacion externa: 0 descargas y 0 "likes" en el momento de la consulta, sin benchmarks publicos ni evaluaciones de terceros.
-- Pérdida de evaluacion relativamente alta (4,5200) y pérdida de entrenamiento de 5,6922, coherentes con un ajuste de pocas épocas sobre 6.625 ejemplos; el grado de ajuste real y el sobreajuste no estan documentados.
-- Riesgo de alucinacion en la generacion de codigo y, especialmente, en la emision de comandos bash: un agente que ejecute salidas del modelo sin sandbox puede provocar daños en el sistema o el repositorio.
-- Tamano de dataset reducido (6.625 ejemplos) y de un unico origen, lo que limita la diversidad de lenguajes de programacion, herramientas y estilos cubiertos.
-- Idiomas soportados no especificados; no hay garantia de buen comportamiento en castellano ni en otros idiomas distintos del dominante en las trazas de entrenamiento.
-- Restricciones de licencia: el adaptador se declara apache-2.0, pero el modelo base Gemma 2 se rige por los terminos de uso de Gemma de Google, que imponen condiciones adicionales (por ejemplo, sobre redistribucion y uso aceptable). El uso comercial requiere revisar ambas licencias y verificar que se cumplen los requisitos de atribucion y de la politica de uso prohibido.
-- El repositorio contiene unicamente el adaptador: es imprescindible descargar aparte google/gemma-2-9b-it para poder ejecutarlo, lo que anula la ventaja de tamano de 1,1 GB.
-- Fecha de creacion registrada como 2026-09-24, posterior a la actualizacion del mismo dia; conviene verificar la trazabilidad del repositorio antes de usarlo en produccion.
-- No se documentan sesgos especificos, pero al heredar el modelo base Gemma 2 9B es razonable esperar los sesgos propios de ese modelo, no evaluados en esta ficha.
+- El adaptador se entreno con solo 6.238 ejemplos, por lo que su cobertura de dominios de programacion y de formatos de herramientas puede ser limitada.
+- La evaluacion de tool calling se realizo sobre solo 5 tareas, una muestra demasiado pequena para garantizar robustez en produccion.
+- El rendimiento en HumanEval es identico al del base, lo que indica que el ajuste no mejora la generacion de codigo en ese benchmark; su aporte se centra en el formato de agente.
+- Riesgo de alucinacion en llamadas a herramientas y en argumentos JSON fuera de los casos vistos en entrenamiento; no hay evaluacion publicada al respecto.
+- Idiomas soportados no disponibles; el dataset de trazas es de codigo y presumiblemente en ingles, aunque no se detalla.
+- La licencia del adaptador es Apache 2.0, pero el uso esta sujeto tambien a los terminos del modelo base Gemma 2, que no se detallan en la informacion disponible.
+- El modelo no registra descargas ni likes en el momento de la consulta y no tiene pipeline declarado, lo que sugiere un estado temprano o experimental.
+- No se documentan requisitos de hardware, latencia ni throughput medidos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/focustiki/eigentiki
-- Modelo base: https://huggingface.co/google/gemma-2-9b-it
 - Dataset de entrenamiento: https://huggingface.co/datasets/focustiki/sft-coding-agent-traces
-- Libreria de entrenamiento citada por el autor (Unsloth): https://github.com/unslothai/unsloth
+- Codigo y notebooks: https://github.com/tolani007/sft-coding-agent
+- Modelo base: https://huggingface.co/google/gemma-2-9b-it

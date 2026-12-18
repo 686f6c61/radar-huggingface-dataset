@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 83,
+  "downloads_30d": 89,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -54,11 +54,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "NFT-Fi in 2026: The Rise of NFT Collateralization and Perpetual Rentals",
-      "url": "https://www.codezeros.com/nftfi-in-2025-the-rise-of-nft-collateralization-and-perpetual-rentals",
-      "snippet": "May 29, 2025 · NFT-Fi is redefining ownership in 2026. This blog covers NFT lending, rentals, and smart contract use cases for …Read more"
-    }
-  ]
+  "sources": []
 }

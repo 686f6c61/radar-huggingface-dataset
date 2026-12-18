@@ -2,85 +2,87 @@
 
 ## Resumen
 
-Trajectory-aware-vlm es un planificador de trayectorias para conducción autónoma desarrollado por Ádám Márk Biró (Universidad de Tecnología y Economía de Budapest) como parte de su tesis de máster. El modelo adapta Qwen3.5-4B mediante LoRA para seleccionar un plan de movimiento a partir de un vocabulario fijo de 16.384 trayectorias candidatas, utilizando seis imágenes de cámara, el estado del vehículo (ego state) y el comando de navegación como entradas.
+Trajectory-Aware VLM es un planificador de trayectorias para conduccion autonoma desarrollado por Adam Mark Biro (Universidad de Tecnologia y Economia de Budapest, 2026) como parte de su tesis de master. El modelo adapta el VLM Qwen3.5-4B mediante LoRA para seleccionar una trayectoria entre un vocabulario fijo de 16.384 candidatas, a partir de seis imagenes de camara, el estado del ego y la orden de navegacion.
 
-La arquitectura combina el backbone de lenguaje y visión congelado de Qwen3.5-4B con adaptadores LoRA entrenados, queries de planificación, un codificador de estado del ego y varias cabeceras de salida. Una cabecera de política asigna una probabilidad a cada trayectoria candidata, mientras que ocho cabeceras de puntuación predicen las subpuntuaciones de NAVSIM. En tiempo de inferencia, reglas de selección combinan ambas señales para elegir el plan final.
+La relevancia del modelo reside en su enfoque de planificacion como clasificacion sobre un vocabulario discreto de trayectorias, combinando una cabeza de politica (probabilidad por candidata) con ocho cabezas de puntuacion que predicen los sub-scores de NAVSIM. En tiempo de inferencia, reglas de seleccion combinan ambas senales. Alcanza 91.8 PDMS en navtest (NAVSIM v1) y 90.6 EPDMS en navtest (NAVSIM v2), resultados competitivos en el benchmark.
 
-El modelo es relevante porque demuestra que un VLM de tamaño medio (4B parámetros) puede alcanzar resultados competitivos en el benchmark NAVSIM de conducción autónoma end-to-end, con 91,8 PDMS en navtest (NAVSIM v1) y 90,6 EPDMS en navtest (NAVSIM v2). Se publica bajo licencia Apache 2.0 junto con los checkpoints de las etapas 3 y 4 del entrenamiento.
+El modelo se distribuye como checkpoints de solo parametros entrenados (adaptadores LoRA, queries del planificador, codificador de estado del ego y cabezas), cargando el backbone congelado desde Qwen/Qwen3.5-4B. No es un modelo de proposito general: esta disenado y evaluado exclusivamente sobre splits de NAVSIM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language model (Qwen3.5-4B) con LoRA, cabecera de política y ocho cabeceras de puntuación; decoder BEV auxiliar en la etapa 3 |
-| Parametros totales | Backbone base de 4B (Qwen3.5-4B) más adaptadores LoRA y cabeceras; el checkpoint de política ocupa 364 MB y el del scorer 395 MB |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (checkpoints en float32) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Checkpoints PyTorch (.ckpt) en float32; backbone cargado desde Qwen/Qwen3.5-4B |
+| Arquitectura | VLM Qwen3.5-4B adaptado con LoRA + cabezas de politica y puntuacion |
+| Parametros totales | no disponible (backbone Qwen3.5-4B congelado + adaptadores LoRA; tamano del repo 0.8 GB) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (checkpoints en float32) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | checkpoints PyTorch (.ckpt), float32 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-4B como backbone congelado y le añade adaptadores LoRA tanto en el modelo de lenguaje como en el codificador visual. Sobre esa base se incorporan queries de planificación, un codificador del estado del ego y un conjunto de cabeceras: una cabecera de política que distribuye probabilidad sobre 16.384 trayectorias candidatas y ocho cabeceras de puntuación que predicen las subpuntuaciones de NAVSIM. La etapa 3 incluye además un decoder BEV auxiliar.
+El planificador parte de Qwen3.5-4B congelado y anade adaptadores LoRA en el modelo de lenguaje y en el codificador visual. Sobre esa base incorpora queries del planificador, un codificador de estado del ego y dos conjuntos de cabezas: una cabeza de politica que asigna probabilidad a cada una de las 16.384 trayectorias candidatas, y ocho cabezas de puntuacion que predicen los sub-scores de NAVSIM. La entrada combina seis imagenes de camara, el estado del ego y la orden de navegacion.
 
-El entrenamiento se realizó exclusivamente sobre el split navtrain de NAVSIM (OpenScene, derivado de nuPlan). El proceso consta de cuatro etapas: la etapa 3 entrena la cabecera de política sobre el modelo de la etapa 2 congelado, y la etapa 4 aplica aprendizaje por refuerzo (RL-3, β = 0,005) durante una época. Las cabeceras de puntuación permanecen congeladas durante la etapa de RL, por lo que el checkpoint de la etapa 4 no las incluye y las subpuntuaciones finales se toman del checkpoint de la etapa 3. En test se aplican reglas de selección que combinan la probabilidad de la política con las puntuaciones predichas (por ejemplo, regla mixture con log p + 10 · log score predicho) y, opcionalmente, un paso de consistencia.
+El entrenamiento se realizo en cuatro etapas segun los checkpoints publicados: una etapa 2 congelada, una etapa 3 donde se entrena la cabeza de politica sobre el modelo de la etapa 2 congelado (incluye un decodificador BEV auxiliar), y una etapa 4 de aprendizaje por refuerzo con beta = 0.005 en la que las cabezas de puntuacion permanecen congeladas. Los datos de entrenamiento provienen exclusivamente de NAVSIM navtrain (OpenScene, derivado de nuPlan). En inferencia, las reglas finales combinan la probabilidad de la politica con los sub-scores predichos por el scorer (por ejemplo, regla de mezcla con lambda = 10) y una etapa de consistencia temporal que compara con el plan de 0.5 s antes.
 
 ## Capacidades
 
-- Planificación de trayectorias end-to-end: selecciona un plan entre 16.384 candidatas a partir de seis imágenes de cámara, estado del ego y comando de navegación.
-- Predicción de subpuntuaciones NAVSIM: ocho cabeceras estiman métricas parciales que alimentan las reglas de selección.
-- Razonamiento viso-lingüístico heredado del backbone Qwen3.5-4B (capacidades generales del modelo base, no evaluadas específicamente en esta ficha).
-- Procesamiento multimodal: integra percepción visual (cámaras) con estado numérico del vehículo y comandos de navegación.
-- Selección guiada por reglas: combina probabilidad de política y puntuaciones predichas, con paso opcional de consistencia.
-- Evaluación en simulación no reactiva y two-stage sobre los splits navtest y navhard_two_stage.
+- Planificacion de trayectorias en conduccion autonoma: selecciona una trayectoria entre 16.384 candidatas a partir de seis camaras, estado del ego y orden de navegacion.
+- Prediccion de sub-scores de NAVSIM mediante ocho cabezas de puntuacion.
+- Razonamiento multimodal sobre imagenes de camara combinadas con estado numerico del ego.
+- Seleccion con reglas de mezcla (log p + lambda * log score predicho) y consistencia temporal entre pasos.
+- Decodificacion BEV auxiliar (presente en el checkpoint de la etapa 3).
+- No dispone de tool calling, soporte de agentes generico ni capacidades multilingues de proposito general.
 
 ## Casos de uso
 
-- Investigación en conducción autónoma end-to-end: sirve como referencia reproducible para estudiar planificadores basados en VLM sobre NAVSIM, con código y guía de reproducción en el repositorio de GitHub.
-- Benchmarking de planificadores: permite comparar estrategias de selección (mixture, shortlist, consistency) sobre las mismas predicciones, ya que el modelo separa política y scorer.
-- Estudio de adaptación LoRA sobre VLMs: el diseño con backbone congelado y adaptadores facilita analizar cuánto rendimiento aporta el ajuste fino ligero frente al modelo base.
-- Experimentos de aprendizaje por refuerzo en planificación: la etapa 4 (RL-3) documenta cómo aplicar RL sobre una política de selección discreta con cabeceras congeladas.
-- Generación de datos sintéticos de trayectorias para simulación: las 16.384 candidatas y sus puntuaciones pueden usarse para analizar distribuciones de planes en escenarios de NAVSIM.
-- Docencia y tesis: el modelo y su guía de reproducción sirven como material didáctico para cursos de percepción y planificación en conducción autónoma.
+- Evaluacion en el benchmark NAVSIM: el modelo esta pensado para reproducir los resultados oficiales en navtest y navhard_two_stage, usando los scripts del repositorio y los checkpoints de politica y scorer.
+- Investigacion en planificacion end-to-end: sirve como linea base para estudiar la seleccion sobre vocabulario discreto de trayectorias frente a metodos de regresion directa.
+- Analisis de reglas de seleccion: permite comparar reglas de mezcla, shortlist y consistencia temporal sobre las mismas predicciones, aislando el efecto de cada componente.
+- Estudio de adaptacion LoRA sobre VLMs: el diseno (backbone congelado + adaptadores + cabezas) es replicable para otros dominios de planificacion con vocabulario discreto.
+- Comparacion de estrategias de RL: la etapa 4 con beta = 0.005 y cabezas de puntuacion congeladas permite analizar el efecto del refuerzo sobre la politica.
+- Reproduccion academica: el repositorio incluye guia completa de reproduccion, configuraciones Hydra y scripts de evaluacion para validar los numeros publicados.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Regla de selección | Media ± SD de 4 ejecuciones | Este checkpoint |
+| Benchmark | Regla de seleccion | Media ± SD (4 ejecuciones) | Este checkpoint |
 |---|---|---|---|
-| navtest PDMS (NAVSIM v1) | mixture | 91,8 ± 0,1 | 91,8 |
-| navtest EPDMS (NAVSIM v2) | mixture + consistency | 90,6 ± 0,2 | 90,6 |
-| navhard two-stage EPDMS | shortlist + consistency | 43,5 ± 0,7 | 43,4 |
+| navtest PDMS (NAVSIM v1) | mixture | 91.8 ± 0.1 | 91.8 |
+| navtest EPDMS (NAVSIM v2) | mixture + consistency | 90.6 ± 0.2 | 90.6 |
+| navhard two-stage EPDMS | shortlist + consistency | 43.5 ± 0.7 | 43.4 |
 
-Los resultados corresponden a la media y desviación estándar de cuatro entrenamientos completos; los pesos publicados son una de esas cuatro ejecuciones (seed 0).
+La regla de mezcla sola (lambda = 10) obtiene 89.5 EPDMS en navtest. Los pesos publicados corresponden a la ejecucion con semilla 0 de las cuatro.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; requiere cargar el backbone Qwen3.5-4B (aproximadamente 8 GB en float32, menos con cuantización) más los checkpoints LoRA y cabeceras (364 MB y 395 MB).
-- GPU recomendadas: no disponible en la información proporcionada; por el tamaño del backbone, una GPU con al menos 16 GB de VRAM es un punto de partida razonable, aunque no confirmado por el autor.
-- Cabe en GPU de consumo: probablemente sí en modelos con 16-24 GB de VRAM (por ejemplo, RTX 4090), aunque no está confirmado en la documentación.
-- Opciones de despliegue: el flujo oficial usa scripts del repositorio de GitHub (`predict_vision_llm_lora.py`, `run_vision_llm_lora_score_predictions_slurm.sh`) sobre NAVSIM; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible de forma explicita; el repo ocupa 0.8 GB y los checkpoints son de 364 MB y 395 MB en float32, pero la inferencia requiere cargar el backbone Qwen3.5-4B congelado.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Cabe en GPU consumer: no disponible; depende del backbone Qwen3.5-4B y de la carga de seis imagenes de camara.
+- Opciones de despliegue: scripts propios del repositorio (`predict_vision_llm_lora.py`) y scripts Slurm de evaluacion; no se mencionan vLLM, llama.cpp ni Ollama.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con otros modelos en la información disponible. El modelo se evalúa únicamente sobre NAVSIM y no se ofrecen resultados frente a planificadores alternativos en la documentación proporcionada.
+No se han publicado comparativas con otros modelos en la informacion disponible. El modelo pertenece a la categoria de planificadores VLM para NAVSIM, pero no se proporcionan datos de alternativas comparables (parametros, contexto, rendimiento o licencia de otros modelos).
 
 ## Limitaciones y advertencias
 
-- El modelo predice trayectorias para el benchmark NAVSIM a partir de datos de sensores registrados; solo se evaluó en simulación no reactiva y two-stage.
-- No está destinado a su uso en un vehículo real, tal como indica explícitamente el autor.
-- Entrenado y evaluado exclusivamente en splits de NAVSIM (navtrain, navtest, navhard_two_stage); no se garantiza generalización a otros dominios o datasets.
-- Los checkpoints contienen solo parámetros entrenados (LoRA, queries, codificador del ego y cabeceras); es imprescindible descargar el backbone Qwen3.5-4B por separado.
-- El checkpoint de la etapa 4 no incluye las cabeceras de puntuación, que deben tomarse del checkpoint de la etapa 3; usar solo el de política produce resultados incompletos.
-- Sesgos conocidos: no disponibles.
-- Riesgo de alucinación: no evaluado en la documentación; el modelo selecciona entre candidatas fijas, lo que acota el espacio de salida pero no elimina errores de planificación.
-- Licencia Apache 2.0: permite uso comercial, pero las limitaciones de seguridad del dominio (conducción) deben respetarse.
+- El planificador predice trayectorias para el benchmark NAVSIM a partir de datos de sensores registrados; fue evaluado solo en simulacion no reactiva y de dos etapas.
+- No esta destinado a uso en un vehiculo real.
+- Entrenado y evaluado exclusivamente en splits de NAVSIM (navtrain); no hay evidencia de generalizacion fuera de ese dominio.
+- Los checkpoints contienen solo parametros entrenados; es obligatorio descargar Qwen/Qwen3.5-4B para reconstruir el modelo.
+- La etapa 4 de RL no incluye las cabezas de puntuacion (congeladas), por lo que la evaluacion final requiere ambos checkpoints (`stage3_scorer.ckpt` y `stage4_rl_policy.ckpt`).
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion en el sentido de VLM generico, ni sobre idiomas soportados.
+- Licencia apache-2.0: permite uso comercial, pero el modelo base Qwen3.5-4B tiene su propia licencia que debe verificarse.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/BiroAd/trajectory-aware-vlm
 - Repositorio GitHub: https://github.com/BiroAd/trajectory-aware-vlm
+- Guia de reproduccion (seccion 7.2, scores oficiales): https://github.com/BiroAd/trajectory-aware-vlm/blob/main/docs/vision_llm_lora_reproduce.md#72-official-navtest--navhard-scores
+- Guia de reproduccion (seccion 7.3, regla de consistencia): https://github.com/BiroAd/trajectory-aware-vlm/blob/main/docs/vision_llm_lora_reproduce.md#73-final-rule-consistency-ec-rule-on-top-of-a-base-rule
+- Guia de reproduccion (seccion 7.4, PDMS v1): https://github.com/BiroAd/trajectory-aware-vlm/blob/main/docs/vision_llm_lora_reproduce.md#74-navsim-v1-pdms-with-the-v1-comfort-term
+- Guia de reproduccion (seccion 7.7, envio al leaderboard navhard): https://github.com/BiroAd/trajectory-aware-vlm/blob/main/docs/vision_llm_lora_reproduce.md#77-navhard-leaderboard-submission
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Cita de la tesis: Biró, Ádám Márk. *Trajectory-Aware Vision-Language Models for End-to-End Autonomous Driving*. Tesis de máster, Budapest University of Technology and Economics, 2026.

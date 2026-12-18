@@ -2,50 +2,49 @@
 
 ## Resumen
 
-`neovation/lightspeedpdf-models` es un repositorio publicado en Hugging Face por el usuario neovation bajo licencia Apache 2.0. El nombre sugiere un conjunto de modelos orientados al procesamiento de documentos PDF, aunque la model card no contiene descripción funcional alguna: únicamente incluye el bloque de metadatos con la licencia. El repositorio ocupa 1,7 GB, lo que indica que contiene pesos de uno o varios modelos, pero no se especifica su naturaleza.
+LightSpeedPDF AI models es un repositorio de archivos GGUF empaquetados por neovation para el asistente de IA offline de la aplicación LightSpeedPDF. No es un modelo entrenado desde cero, sino una colección de cuantizaciones derivadas de tres modelos de la familia Qwen3 de Alibaba Cloud: Qwen3-1.7B (chat ligero), Qwen3-4B (chat de mayor calidad) y Qwen3-Embedding-0.6B (recuperación para documentos largos). La inferencia se ejecuta localmente con llama.cpp, sin envío de datos a servidores externos.
 
-La información disponible es mínima: no se detallan arquitectura, número de parámetros, longitud de contexto, idiomas soportados ni formato de pesos. Tampoco consta pipeline declarado, etiquetas de tarea ni idiomas. El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y las fechas de creación y actualización son idénticas (15 de diciembre de 2026), lo que sugiere una publicación sin iteraciones posteriores ni documentación asociada.
+El interés del repositorio radica en su enfoque de despliegue: ofrece una cuantización Q4_K_M de Qwen3-1.7B que el autor original no publica (Qwen solo distribuye Q8_0 para ese tamaño), generada con `llama-quantize --allow-requantize`. Esto reduce el peso del modelo de chat ligero a 1,03 GiB, lo que facilita su ejecución en equipos con recursos limitados.
 
-Su relevancia actual es limitada desde el punto de vista técnico, ya que no hay evidencia pública de benchmarks, casos de uso documentados ni integración con frameworks de inferencia. Se recomienda tratar esta ficha como un registro descriptivo del estado del repositorio y no como una evaluación de capacidades.
+El repositorio ocupa 4,2 GB en total, está bajo licencia Apache 2.0 y acumula 394 descargas. Su propósito es servir como conjunto de pesos listo para usar en un pipeline de RAG local sobre PDF, combinando un modelo de chat y un modelo de embeddings.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer (familia Qwen3); detalles no disponibles en la informacion proporcionada |
+| Parametros totales | 1,7B (Qwen3-1.7B), 4B (Qwen3-4B), 0,6B (Qwen3-Embedding-0.6B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q4_K_M (chat 1.7B y 4B), Q8_0 (embeddings 0.6B) |
+| Idiomas soportados | No disponibles en la informacion proporcionada |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el repositorio ocupa 1,7 GB) |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No consta si se trata de un transformer, un modelo MoE, una arquitectura híbrida o un conjunto de modelos especializados en extracción de información de PDF. Tampoco hay datos sobre el corpus de entrenamiento, el número de tokens procesados, la composición del dataset ni si se aplicaron técnicas de ajuste como RLHF o DPO.
+El repositorio no contiene entrenamiento propio: redistribuye pesos de Qwen3 en formato GGUF. Qwen3-1.7B y Qwen3-4B son modelos de chat de la familia Qwen3, y Qwen3-Embedding-0.6B es un modelo de embeddings orientado a recuperación de información. La model card no detalla la arquitectura interna, el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO.
 
-El único dato estructural disponible es el tamaño del repositorio (1,7 GB), que podría corresponder a pesos en precisión completa o media de un modelo de tamaño moderado, o a varios checkpoints empaquetados, pero sin el listado de ficheros no es posible determinarlo. No se documentan innovaciones técnicas como decodificación especulativa, atención lineal o modos de razonamiento extendido.
+La única intervención técnica documentada es la recuantización de Qwen3-1.7B: Qwen publica únicamente Q8_0 para ese tamaño, y neovation generó un Q4_K_M mediante `llama-quantize --allow-requantize Qwen3-1.7B-Q8_0.gguf Qwen3-1.7B-Q4_K_M.gguf Q4_K_M`. Los archivos de Qwen3-4B y Qwen3-Embedding-0.6B se distribuyen sin modificar. La model card incluye hashes SHA-256 de los tres archivos para verificación de integridad.
 
 ## Capacidades
 
-- No se documentan capacidades específicas en la información disponible.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni razonamiento multi-paso.
-- No se especifican capacidades multilingües.
-- No se mencionan capacidades especiales como modo de pensamiento, visión o audio.
-- Por el nombre del repositorio, es plausible que esté orientado a tareas de procesamiento de PDF, pero esta afirmación no está respaldada por documentación del autor.
+- Generación de texto conversacional mediante Qwen3-1.7B (modo ligero) y Qwen3-4B (modo de mayor calidad).
+- Recuperación de información sobre documentos largos mediante Qwen3-Embedding-0.6B, pensado para RAG sobre PDF.
+- Ejecución completamente local con llama.cpp, sin dependencia de red ni envío de datos a servidores.
+- Dos perfiles de chat seleccionables por tamaño y calidad (1,7B frente a 4B).
+- Capacidades de razonamiento, código, matemáticas y multilingüismo heredadas de Qwen3: no detalladas en la model card, por lo que no se confirman en esta ficha.
+- Soporte de tool calling y agentes: no documentado en la información proporcionada.
 
 ## Casos de uso
 
-- Procesamiento de documentos PDF: el nombre del repositorio sugiere un uso orientado a extracción o análisis de contenido PDF, aunque no hay documentación que confirme la tarea concreta ni el formato de entrada y salida.
-- Clasificación documental: si el modelo estuviera entrenado para ello, podría emplearse en pipelines de archivado, pero no hay evidencia publicada de esta capacidad.
-- Extracción de campos estructurados: plausible en un contexto de automatización de facturas o formularios, pero sin model card que lo respalde.
-- Indexación semántica de PDFs: podría integrarse en un pipeline RAG si se confirmara su naturaleza de modelo de embeddings, dato no disponible.
-- Resumen de documentos largos: no se puede evaluar sin conocer la longitud de contexto soportada.
-- Atención al cliente con base documental: no hay información sobre idiomas, tool calling ni contexto que permita valorar su idoneidad.
-
-En todos los casos anteriores, la recomendación es validar el contenido real del repositorio antes de considerar su uso en producción, dado que no existe documentación técnica publicada.
+- Asistente de preguntas y respuestas sobre PDF en local: el pipeline combina Qwen3-Embedding-0.6B para indexar y recuperar fragmentos del documento y Qwen3-1.7B o 4B para generar la respuesta, todo con llama.cpp y sin conexión.
+- Procesamiento de documentos confidenciales: al ejecutarse íntegramente en el equipo del usuario, es adecuado para contratos, informes médicos o documentación interna que no puede salir de la organización.
+- Búsqueda semántica dentro de un visor de PDF: el modelo de embeddings de 0,6B en Q8_0 (610 MiB) permite construir un índice vectorial local y recuperar pasajes relevantes por similitud.
+- Despliegue en equipos modestos: la cuantización Q4_K_M de 1,03 GiB de Qwen3-1.7B permite ofrecer chat local en portátiles sin GPU dedicada.
+- Modo de alta calidad bajo demanda: Qwen3-4B en Q4_K_M (2,33 GiB) se usa cuando se requiere mayor fidelidad en las respuestas, a costa de más memoria y latencia.
+- Integración en aplicaciones de escritorio: al ser archivos GGUF estándar, se pueden cargar con llama.cpp o bindings (llama-cpp-python, Ollama) dentro de una app de escritorio sin infraestructura de servidor.
+- Verificación de integridad en producción: los hashes SHA-256 publicados permiten validar los pesos antes de desplegarlos en un pipeline.
 
 ## Benchmarks y rendimiento
 
@@ -53,29 +52,39 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al no conocerse el número de parámetros ni el formato de pesos.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable con los datos actuales.
-- Opciones de despliegue: no consta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni otros motores de inferencia.
-- Latencia y throughput estimados: no disponible.
-
-El tamaño del repositorio (1,7 GB) sugiere que, si se trata de un único modelo en precisión de 16 bits, el número de parámetros sería del orden de cientos de millones, pero esta estimación es especulativa y no sustituye a la información oficial.
+- VRAM/RAM estimada para inferencia (según tamaño del archivo GGUF):
+  - Qwen3-1.7B Q4_K_M: 1,03 GiB de pesos; aproximadamente 1,5-2 GB de memoria total con overhead de contexto.
+  - Qwen3-4B Q4_K_M: 2,33 GiB de pesos; aproximadamente 3-4 GB de memoria total.
+  - Qwen3-Embedding-0.6B Q8_0: 610 MiB de pesos; aproximadamente 1 GB de memoria total.
+- GPU recomendadas: no especificadas en la información proporcionada. Por tamaño, cualquiera con 4 GB o más de VRAM puede ejecutar los modelos de chat; el modelo de embeddings cabe en GPUs de 2 GB.
+- Cabe en GPU de consumo: sí, los tres archivos caben en GPUs de consumo como RTX 3060, RTX 4060 o superiores; el modelo de 1,7B también puede ejecutarse en CPU.
+- Opciones de despliegue: llama.cpp (mencionado explícitamente en la model card), y por compatibilidad GGUF, Ollama, llama-cpp-python y servidores compatibles con GGUF. vLLM y TGI no se mencionan.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de información sobre la arquitectura, el tamaño ni la tarea del modelo que permita identificar alternativas comparables de forma fundamentada.
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| LightSpeedPDF (Qwen3-1.7B Q4_K_M) | 1,7B | no disponible | GGUF | Apache 2.0 | Recuantizado desde Q8_0; 1,03 GiB |
+| Qwen/Qwen3-1.7B-GGUF (oficial) | 1,7B | no disponible | GGUF | Apache 2.0 | Solo Q8_0 publicado; mayor peso |
+| Qwen/Qwen3-4B-GGUF (oficial) | 4B | no disponible | GGUF | Apache 2.0 | Archivo Q4_K_M sin modificar |
+| Qwen/Qwen3-Embedding-0.6B-GGUF (oficial) | 0,6B | no disponible | GGUF | Apache 2.0 | Archivo Q8_0 sin modificar |
+
+La diferencia principal frente a los repositorios oficiales de Qwen es la disponibilidad de una versión Q4_K_M de Qwen3-1.7B, que reduce el peso a aproximadamente la mitad respecto al Q8_0 oficial. Los otros dos archivos son copias directas de los pesos oficiales.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay descripción funcional, arquitectura, datos de entrenamiento ni instrucciones de uso.
-- No se especifican idiomas soportados, lo que impide evaluar su comportamiento multilingüe.
-- No se documentan sesgos conocidos ni riesgos de alucinación, pero la falta de información impide descartarlos.
-- No se indica la longitud de contexto, por lo que no se puede garantizar el manejo de documentos largos.
-- La licencia Apache 2.0 permite uso comercial, pero la ausencia de documentación técnica limita la evaluación de idoneidad para producción.
-- El repositorio registra 0 descargas y 0 likes, sin evidencia de adopción ni mantenimiento posterior a la fecha de creación.
-- Se recomienda inspeccionar el listado de ficheros del repositorio y verificar la integridad de los pesos antes de cualquier uso.
+- No es un modelo propio: las capacidades, sesgos y riesgos de alucinación son los de los modelos Qwen3 subyacentes, no evaluados en esta ficha.
+- La model card no documenta idiomas soportados, longitud de contexto, benchmarks ni comportamiento de tool calling; conviene consultar las fichas oficiales de Qwen3 antes de usarlo en producción.
+- La cuantización Q4_K_M de Qwen3-1.7B es una recuantización desde Q8_0, lo que introduce pérdida adicional de precisión frente al original.
+- El modelo de embeddings está pensado para recuperación; no debe usarse como modelo generativo.
+- Licencia Apache 2.0: permite uso comercial con atribución y conservación de avisos (LICENSE-Qwen3.txt y NOTICE.txt).
+- El repositorio está orientado a la aplicación LightSpeedPDF; no se documenta soporte ni mantenimiento fuera de ese contexto.
+- Riesgo de alucinación inherente a modelos de 1,7B y 4B en tareas de razonamiento complejo; el modo de 4B reduce pero no elimina este riesgo.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/neovation/lightspeedpdf-models
-- No se han encontrado otros enlaces relevantes (papers, blogs, repositorios de código o demos) en la información proporcionada.
+- Qwen3-1.7B GGUF oficial: https://huggingface.co/Qwen/Qwen3-1.7B-GGUF
+- Qwen3-4B GGUF oficial: https://huggingface.co/Qwen/Qwen3-4B-GGUF
+- Qwen3-Embedding-0.6B GGUF oficial: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B-GGUF

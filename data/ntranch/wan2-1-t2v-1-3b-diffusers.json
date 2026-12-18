@@ -21,11 +21,11 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 16,
+  "downloads_30d": 18,
   "trending_score": 0,
   "parameters": 1418996800,
   "parameters_human": "1.42B",
-  "storage_bytes": 28928720056,
+  "storage_bytes": 28935465418,
   "storage_human": "28.9 GB",
   "context_length": null,
   "base_model": "Wan-AI/Wan2.1-T2V-1.3B-Diffusers",

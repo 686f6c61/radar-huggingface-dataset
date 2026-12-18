@@ -2,101 +2,113 @@
 
 ## Resumen
 
-scn5a-lof-v7 es un modelo computacional especializado en la predicción del efecto funcional de variantes missense en el gen SCN5A, que codifica el canal de sodio Nav1.5 (UniProt Q14524). Lo desarrolla OmKadam16 y se distribuye como un paquete de puntuaciones precalculadas para las 38.304 variantes missense posibles del gen, junto con un motor de inferencia en Rust y un servidor MCP para su uso desde agentes. No es un modelo de lenguaje generativo al uso, sino un ensemble de cabezas ESM-2/ESM-1v plegadas con un stacker y un paso de calibración que produce dos salidas: `lof_score` (probabilidad de pérdida de función) y `fraction_normal_current` (estimación calibrada de la corriente de sodio máxima respecto al tipo silvestre).
+`scn5a-lof-v7` (identificado como `scn_gof_v7` en la model card) es un modelo de prediccion del efecto de variantes (variant-effect prediction) sobre el canal de sodio cardiaco SCN5A (Nav1.5, UniProt Q14524), desarrollado por OmKadam16. No es un modelo generativo en el sentido habitual: el artefacto publicado es una tabla precomputada de puntuaciones para las 38.304 variantes missense de SCN5A, acompanada de un motor en Rust que permite consultar cualquier variante en unos 15 ms.
 
-El problema que aborda es la clasificación de variantes de significado incierto en un canal iónico de relevancia clínica directa en arritmias hereditarias (síndrome de Brugada, síndrome de QT largo tipo 3). El modelo se posiciona explícitamente como herramienta de investigación, no de decisión clínica. Su valor diferencial frente a AlphaMissense no es la discriminación —donde queda en empate estadístico— sino la estimación cuantitativa de corriente, la apertura de pesos y código, la latencia de milisegundos en consultas y la exposición vía protocolo MCP.
+El modelo combina nueve ingredientes (incluyendo ESM-2 650M/3B, cinco modelos ESM-1v, AlphaMissense, gnomAD v4.1 y estructura AlphaFold) mediante un stacker entrenado sobre 272 mediciones de corriente de la literatura (Kroncke 2020, O'Neill 2026). Produce tres salidas: `lof_score` (puntuacion de ranking, no probabilidad), `fraction_normal_current` (estimacion funcional comprimida y preservadora de rango) y un flag `in_training` para distinguir variantes vistas en entrenamiento.
 
-La relevancia temporal viene de su enfoque de publicación: el autor reporta honestamente que no alcanza el umbral pre-registrado de AUROC 0,90 y documenta la comparación con AlphaMissense y con una cabeza ESM-2 650M, además de empaquetar el modelo como servidor MCP para agentes. La arquitectura subyacente combina proteína-lenguaje (ESM-2/ESM-1v) con features estructurados (AlphaFold, gnomAD v4.1, AlphaMissense) y medidas funcionales de Kroncke 2020 y O'Neill 2026.
+Su relevancia radica en la velocidad de consulta frente a ejecutar los modelos de lenguaje de proteinas directamente (33 s por variante en CPU para ESM-2 650M), en la apertura de pesos y codigo (CC BY 4.0) y en la exposicion via servidor MCP para agentes. El rendimiento en el conjunto de test bloqueado (88 variantes) es de AUROC 0,862, estadisticamente empatado con AlphaMissense (0,844) y por debajo del umbral pre-registrado de 0,90.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ensemble de cabezas ESM-2/ESM-1v plegadas + stacker + calibración (bundle.json) |
-| Parametros totales | no disponible (el bundle incluye cabezas ESM-2/ESM-1v; no se especifica el recuento) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de contexto; opera sobre variantes puntuales) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo biológico, no lingüístico) |
+| Arquitectura | Stacker (ensemble) sobre features de ESM-2 650M/3B, cinco modelos ESM-1v, AlphaMissense, gnomAD v4.1, AlphaFold y mediciones de literatura |
+| Parametros totales | No disponible (el artefacto es una tabla de scores; los modelos base incluyen ESM-2 650M y 3B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (prediccion por variante puntual) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (modelo de biologia computacional) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | `bundle.json` (modelo exportado) y `scn5a_scores.csv` (tabla de puntuaciones); motor de inferencia en Rust |
+| Formato de pesos | Tabla CSV (`scn5a_scores.csv`, `scn5a_scores_annotated.csv`) y `bundle.json` con cabezas ESM plegadas, stacker y referencias de percentil |
 
 ## Arquitectura y entrenamiento
 
-El modelo no es un transformer generativo sino un pipeline de puntuación de variantes. Combina representaciones de proteína-lenguaje (ESM-2 y ESM-1v, de Meta AI, licencia MIT) con features derivados de AlphaMissense (puntuaciones de patogenicidad), gnomAD v4.1 (recuentos alélicos) y AlphaFold (estructura AF-Q14524). Sobre estas representaciones se apilan cabezas ("folded ESM heads") y un stacker que produce la puntuación final, seguido de un paso de calibración que mapea la salida a `fraction_normal_current`.
+El modelo no es una red neuronal unica entrenada de extremo a extremo, sino un stacker que combina nueve ingredientes: representaciones de ESM-2 en dos tamanos (650M y 3B), cinco modelos ESM-1v, puntuaciones de patogenicidad de AlphaMissense, frecuencias alelicas de gnomAD v4.1, informacion estructural de AlphaFold (AF-Q14524) y mediciones de corriente de la literatura. El stacker se ajusto sobre 272 mediciones de corriente pico (Kroncke 2020 y O'Neill 2026), y el mapa isotonico que produce `fraction_normal_current` se calibro sobre esas mismas mediciones.
 
-El entrenamiento usa medidas de corriente de pico de Kroncke 2020 y O'Neill 2026. La definición operativa de pérdida de función es corriente de pico ≤ 50 % del tipo silvestre; la ganancia de función no se modela. La validación se hizo sobre 88 variantes bloqueadas (33 LoF, 55 no LoF) con bloques de 20 residuos nunca vistos en entrenamiento, lo que evita fuga de información entre posiciones cercanas. El autor indica que las variantes usadas en entrenamiento tienen puntuaciones in-sample, un caveat relevante para interpretar la tabla CSV. La reproducción se documenta en el repositorio de código mediante `python -m zoo.jobs.release_v7`.
+La evaluacion se realizo sobre 88 variantes en un conjunto de test bloqueado (33 con perdida de funcion, 55 sin ella), con bloques de 20 residuos nunca vistos en entrenamiento. El conjunto de test se reutilizo entre versiones v6 y v7, lo que la propia model card senala como caveat. La etiqueta "likely loss of function / likely tolerated" fue eliminada en esta version porque solo detectaba 7 de las 33 variantes LoF del test (sensibilidad del 21%); en su lugar se reportan categorias de evidencia descriptivas basadas en `fraction_normal_current`.
+
+La innovacion tecnica destacable es la implementacion en Rust puro del motor de inferencia (ESM-2 650M y ESM-1v) y de la consulta de tabla, con una discrepancia maxima respecto a los scores almacenados de 0,0011 (cabeza ESM-2 650M) y 0,019 (ESM-1v LLR), dentro del ruido de media precision de la ejecucion en GPU.
 
 ## Capacidades
 
-- Predicción de pérdida de función para las 38.304 variantes missense de SCN5A, con `lof_score` (mayor = más probable LoF).
-- Estimación calibrada de corriente de sodio de pico respecto al tipo silvestre (`fraction_normal_current`).
-- Consulta de variantes por notación HGVS o por identificador corto (p. ej. `R1193Q`, `p.Arg1193Gln`), con soporte opcional de numeración MANE (`--mane`).
-- Motor de inferencia en Rust con parsing de variantes y ejecución de ESM-2/ESM-1v en Rust puro.
-- Servidor MCP (`mcp_server/scn5a_server.py`) con las herramientas `score_scn5a_variants` y `scn5a_model_info`, para uso desde Claude y otros agentes compatibles con MCP.
-- Las respuestas del servidor MCP incorporan automáticamente los caveats de uso (investigación, no clínico).
-- No soporta tool calling genérico, agentes multi-paso, visión, audio ni capacidades multilingües: su alcance es estrictamente la puntuación de variantes.
+- Prediccion de efecto de variantes missense para SCN5A: puntuacion `lof_score` (ranking, no probabilidad) y percentil asociado.
+- Estimacion funcional cuantitativa (`fraction_normal_current`) como proxy comprimido de corriente pico relativa a wild type.
+- Consulta de cualquier variante en aproximadamente 15 ms mediante lookup en Rust.
+- Categorizacion de evidencia en tres niveles: senal fuerte de corriente reducida (<= 0,5), incierto / borderline (0,5-0,8) y sin senal fuerte (> 0,8).
+- Servidor MCP con herramientas `score_scn5a_variants`, `scn5a_model_info` y `live_esm_components` (opcional, recalcula solo los dos ingredientes ESM en Rust).
+- Procesamiento por lotes con manejo de errores por variante (una variante invalida no interrumpe el lote).
+- Soporte de numeracion MANE (`--mane`) y parsers de variantes en formato `R1193Q` y `p.Arg1193Gln`.
+- Explorador interactivo con vista 3D de estructura en Hugging Face Spaces.
 
 ## Casos de uso
 
-- Triaje de variantes de significado incierto en investigación genética: dado un VUS en SCN5A, consultar `lof_score` y `fraction_normal_current` para priorizar variantes candidatas a validación funcional en laboratorio, con latencia de milisegundos frente a ensayos patch-clamp.
-- Análisis por lotes en pipelines bioinformáticos: leer `scn5a_scores.csv` directamente o invocar el motor Rust para anotar cohortes completas de exoma sin dependencia de GPU.
-- Asistencia a agentes LLM en genómica clínica de investigación: exponer el servidor MCP a Claude u otro agente para que consulte puntuaciones durante la redacción de informes, con los caveats embebidos en cada respuesta.
-- Comparación con predictores generalistas: usar las puntuaciones como señal complementaria a AlphaMissense y a cabezas ESM-2 en estudios de concordancia, dado que el modelo reporta empate estadístico con AlphaMissense pero añade estimación cuantitativa de corriente.
-- Priorización en cribado de variantes en síndrome de Brugada y QT largo tipo 3 (ámbito de investigación): filtrar variantes con alta probabilidad de LoF antes de estudios funcionales dirigidos.
-- Reproducibilidad y auditoría metodológica: el bundle, el CSV y el código permiten reproducir el pipeline completo (`release_v7`), útil para grupos que quieran auditar o extender el enfoque a otros canales iónicos.
-- Integración en herramientas de anotación genómica: el motor Rust puede incrustarse en pipelines existentes que necesiten puntuación local sin servicios externos.
+- **Priorizacion de variantes en investigacion genomica**: dado un listado de variantes missense de SCN5A obtenido de un panel o exoma, consultar la tabla para ordenar candidatos por `lof_score` y percentil antes de disenar experimentos funcionales, aprovechando los 15 ms por variante frente a los 33 s de ejecutar ESM-2 650M en CPU.
+- **Integracion en pipelines de anotacion**: incorporar el motor Rust o la lectura directa del CSV en un pipeline bioinformatico para anadir columnas `lof_score`, `fraction_normal_current` y categoria de evidencia a las variantes de SCN5A, con el flag `in_training` para filtrar variantes vistas en entrenamiento.
+- **Agentes conversacionales con acceso a herramientas (MCP)**: exponer el servidor MCP a un agente compatible (Claude u otros) para que un investigador pueda preguntar por variantes concretas y recibir score, percentil, categoria y caveats sin salir del flujo de conversacion.
+- **Analisis de variantes en cohortes de canalopatias**: combinar las puntuaciones con frecuencia alelica de gnomAD v4.1 ya integrada en el modelo para separar variantes raras con senal fuerte de corriente reducida de variantes comunes o con senal debil, siempre como evidencia de investigacion.
+- **Revision de literatura asistida**: usar `fraction_normal_current` como estimacion cuantitativa preliminar para comparar variantes reportadas en estudios de corriente pico, teniendo en cuenta que en el rango 0,65-0,77 la prediccion sobreestima la corriente medida (que fue de aproximadamente 0,50).
+- **Exploracion estructural interactiva**: emplear el Hugging Face Space con vista 3D para visualizar variantes sobre la estructura AF-Q14524 y contextualizar su localizacion en el canal antes de priorizar estudios funcionales.
+- **Prototipado de modelos de efecto de variantes**: reutilizar el codigo de `genomic-model-zoo` (`python -m zoo.jobs.release_v7`) como plantilla para construir tablas precomputadas similares en otros genes con mediciones funcionales disponibles.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor sobre 88 variantes bloqueadas (33 LoF, 55 no LoF; bloques de 20 residuos no vistos en entrenamiento):
+Evaluacion sobre 88 variantes en test bloqueado (33 LoF, 55 no LoF; bloques de 20 residuos nunca vistos en entrenamiento):
 
-| Modelo | AUROC | IC 95 % |
+| Modelo | AUROC | IC 95% |
 |---|---|---|
-| Este modelo (scn5a-lof-v7) | 0,862 (0,8617 en la tabla final) | 0,778-0,934 |
+| Este modelo (`scn5a-lof-v7`) | 0,862 (0,8617 recalculado) | 0,778-0,934 |
 | AlphaMissense | 0,844 | 0,751-0,919 |
-| Cabeza ESM-2 650M | 0,770 | 0,664-0,864 |
+| ESM-2 650M head | 0,770 | 0,664-0,864 |
 
-El autor califica el resultado como empate estadístico con AlphaMissense y señala que no alcanza el umbral pre-registrado de 0,90. No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K no aplican a este dominio).
+Rendimiento por categoria de evidencia (descriptivo, n = 88):
+
+| Categoria | `fraction_normal_current` | Comportamiento en test |
+|---|---|---|
+| Senal fuerte de corriente reducida | <= 0,5 | 7 de 7 fueron LoF; detecto solo 7 de 33 LoF (alta especificidad, baja sensibilidad) |
+| Incierto / borderline | 0,5-0,8 | 18 de 28 fueron LoF |
+| Sin senal fuerte | > 0,8 | 8 de 53 fueron LoF; no es evidencia de funcion normal |
+
+Correlacion de rango de `fraction_normal_current` con corriente medida: 0,52. El modelo no alcanzo el umbral pre-registrado de AUROC 0,90. La comparacion con AlphaMissense es un empate estadistico segun el propio autor.
 
 ## Requisitos de hardware
 
-- Inferencia por tabla: leer `scn5a_scores.csv` no requiere GPU; es una búsqueda en fichero.
-- Motor Rust (`zoo-engine`): compilación con `cd engine && cargo build --release`; ejecución en CPU. No se especifican requisitos de VRAM porque el motor está pensado para consulta de tabla y parsing de variantes.
-- Inferencia ESM-2/ESM-1v en Rust puro: incluida en el motor; el coste depende del tamaño del modelo ESM cargado, no documentado en la información disponible.
-- GPU recomendadas: no disponible. No se documentan requisitos de VRAM ni GPU concretas.
-- Despliegue: binario Rust, CSV, servidor MCP en Python (`mcp_server/scn5a_server.py`). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: el autor indica "millisecond lookups" para consultas de variantes; no se aportan cifras de throughput ni de latencia de inferencia ESM.
+- **Inferencia por lookup**: practicamente sin requisitos de GPU; la consulta sobre la tabla CSV o mediante el motor Rust tarda aproximadamente 15 ms por variante en CPU.
+- **Ejecucion directa de los modelos base** (no requerida para el uso normal): ESM-2 650M en CPU tarda aproximadamente 33 s por variante y ESM-1v aproximadamente 5 s por variante, segun la model card.
+- **Herramienta `live_esm_components` del servidor MCP**: recalcula los dos ingredientes ESM en Rust puro; requiere las carpetas exportadas (`scripts/export_esm_safetensors.py`) y es lenta en CPU.
+- **GPU recomendadas**: no disponible en la informacion proporcionada; el uso normal no necesita GPU.
+- **Despliegue**: motor Rust (`cd engine && cargo build --release`), lectura directa del CSV, servidor MCP en Python (`mcp_server/scn5a_server.py`) y Hugging Face Space interactivo.
+- **Latencia y throughput**: aproximadamente 15 ms por consulta de variante en el motor Rust; no se han publicado cifras de throughput por lotes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Cobertura | AUROC (held-out) | Licencia | Disponibilidad |
+| Modelo | Tipo | Cobertura | AUROC en el test del autor | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| scn5a-lof-v7 | Ensemble ESM + features, específico SCN5A | 38.304 variantes missense SCN5A | 0,862 | CC BY 4.0 | Pesos, CSV, código y MCP abiertos |
-| AlphaMissense | Predictor de patogenicidad generalista | Genoma humano, todas las missense | 0,844 (en el mismo held-out) | CC BY 4.0 (pesos) | Pesos abiertos, sin estimación de corriente |
-| Cabeza ESM-2 650M | Proteína-lenguaje con cabeza supervisada | Específica del entrenamiento | 0,770 (en el mismo held-out) | MIT (ESM-2) | Pesos abiertos |
+| `scn5a-lof-v7` | Tabla precomputada + stacker | 38.304 variantes missense de SCN5A | 0,862 | CC BY 4.0 | Hugging Face, codigo en GitHub, Space, servidor MCP |
+| AlphaMissense | Tabla precomputada de patogenicidad | Genoma humano (missense) | 0,844 en este test | CC BY 4.0 | Google DeepMind |
+| ESM-2 650M head | Modelo de lenguaje de proteinas con cabeza | Cualquier proteina | 0,770 en este test | MIT (ESM-2) | Meta AI |
 
-La diferencia clave frente a AlphaMissense es la salida cuantitativa (`fraction_normal_current`), la especificidad de gen y la integración MCP; AlphaMissense ofrece cobertura genómica mucho mayor pero solo patogenicidad, no efecto funcional sobre corriente.
+La ventaja diferencial de `scn5a-lof-v7` frente a AlphaMissense es que anade una estimacion funcional cuantitativa (`fraction_normal_current`) y acceso via agente (MCP), ademas de codigo abierto para reproduccion. Frente a ejecutar ESM-2 o ESM-1v directamente, la ganancia es de velocidad (15 ms frente a 33 s y 5 s por variante en CPU) y de agregacion de nueve ingredientes en una sola puntuacion. No se dispone de otros modelos especificos de SCN5A en la informacion proporcionada para comparar.
 
 ## Limitaciones y advertencias
 
-- Uso exclusivo en investigación: el autor declara explícitamente "Research use only. Not for clinical decisions".
-- No modela ganancia de función; solo pérdida de función (corriente de pico ≤ 50 % del tipo silvestre).
-- Las variantes presentes en entrenamiento tienen puntuaciones in-sample, potencialmente optimistas; la tabla CSV no distingue claramente este caso.
-- No alcanza el umbral pre-registrado de AUROC 0,90; el empate con AlphaMissense limita su valor como discriminador único.
-- Sesgos conocidos: no documentados en la información disponible; el rendimiento depende de la composición de los datos de Kroncke 2020 y O'Neill 2026, con posible sesgo hacia variantes bien caracterizadas funcionalmente.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero las puntuaciones son estimaciones estadísticas con incertidumbre; el IC 95 % del AUROC (0,778-0,934) es amplio.
-- Limitación de alcance: solo SCN5A; no extrapolable a otros canales iónicos sin reentrenamiento.
-- Restricciones de licencia: CC BY 4.0 permite uso comercial con atribución; sin embargo, la licencia no sustituye la advertencia de no uso clínico.
-- Dependencia de features de terceros (AlphaMissense, gnomAD v4.1, AlphaFold) con sus propias licencias y posibles actualizaciones que alteren la reproducibilidad.
-- El servidor MCP requiere configuración de variables de entorno (`ZOO_ENGINE`, `ZOO_TABLE`) y un motor Rust compilado; no es un servicio listo para producción sin ese montaje.
+- **No es una interpretacion clinica**: la model card indica explicitamente que las predicciones son solo para investigacion, no para diagnostico, y no constituyen evidencia de que una variante sea patogenica o benigna.
+- **`lof_score` no es una probabilidad**: es una puntuacion de ranking; solo `lof_percentile` tiene interpretacion de rango.
+- **`fraction_normal_current` no esta calibrada clinicamente**: en el rango 0,65-0,77 sobreestima la corriente (medida real de aproximadamente 0,50) y su correlacion de rango con corriente medida es 0,52.
+- **Baja sensibilidad**: la categoria de senal fuerte detecto solo 7 de 33 variantes LoF del test (21%); la etiqueta binaria anterior fue eliminada por este motivo.
+- **"Sin senal fuerte" no implica funcion normal**: 8 de 53 variantes de esa categoria resultaron LoF en el test.
+- **Solo modela perdida de funcion**: la ganancia de funcion no esta modelada; LoF se define como corriente pico <= 50% de wild type.
+- **Variantes en entrenamiento**: 385 variantes tienen `in_training = true` y sus scores son in-sample y optimistas; deben filtrarse en evaluaciones.
+- **Test reutilizado**: el conjunto de test bloqueado se uso en v6 y v7, por lo que las cifras son descriptivas y no un clasificador validado.
+- **Umbral no alcanzado**: el AUROC de 0,862 queda por debajo del umbral pre-registrado de 0,90.
+- **Cobertura limitada**: solo SCN5A y solo variantes missense (38.304); no cubre indels, splicing ni otros genes.
+- **Licencia CC BY 4.0**: permite uso comercial con atribucion; la tabla es una obra derivada que requiere atribuir AlphaFold, AlphaMissense, gnomAD, Kroncke 2020, O'Neill 2026, ESM-2 y ESM-1v segun la model card.
+- **Dependencia de datos de terceros**: la calidad de las puntuaciones hereda las limitaciones de AlphaMissense, gnomAD v4.1 y las mediciones de literatura que componen el ensemble.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/OmKadam16/scn5a-lof-v7
-- Repositorio de código: https://github.com/OmKadam16/genomic-model-zoo
-- AlphaFold protein structure database (AF-Q14524): https://alphafold.ebi.ac.uk/entry/Q14524
-- AlphaMissense: https://github.com/google-deepmind/alphamissense
-- gnomAD v4.1: https://gnomad.broadinstitute.org/
-- ESM-2 / ESM-1v (Meta AI): https://github.com/facebookresearch/esm
-- Referencia Kroncke et al. 2020 y O'Neill et al. 2026: citadas en la model card, sin URL directa disponible en la información proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/OmKadam16/scn5a-lof-v7
+- Explorador interactivo con vista 3D: https://huggingface.co/spaces/OmKadam16/scn5a-lof-scores
+- Codigo y reproduccion: https://github.com/OmKadam16/genomic-model-zoo
+- Figura de velocidad: https://raw.githubusercontent.com/OmKadam16/genomic-model-zoo/main/kaggle_pkg/figures/speed.png
+- Figura de precision: https://raw.githubusercontent.com/OmKadam16/genomic-model-zoo/main/kaggle_pkg/figures/accuracy.png
+- Referencias citadas en la model card: Jumper et al. 2021 (AlphaFold), Varadi et al. 2022 (AlphaFold DB), Cheng et al. 2023 (AlphaMissense), Karczewski et al. / Chen et al. (gnomAD v4.1), Kroncke et al. 2020, O'Neill et al. 2026, ESM-2 y ESM-1v (Meta AI).

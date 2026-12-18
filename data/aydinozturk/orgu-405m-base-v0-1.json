@@ -5,7 +5,7 @@
   "author": "aydinozturk",
   "url": "https://huggingface.co/aydinozturk/Orgu-405M-Base-v0.1",
   "created_at": "2026-12-16T06:35:49.000Z",
-  "updated_at": "2026-12-16T07:58:59.000Z",
+  "updated_at": "2026-12-17T12:54:20.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 16,
+  "downloads_30d": 149,
   "trending_score": 0,
   "parameters": 405387520,
   "parameters_human": "405.4M",

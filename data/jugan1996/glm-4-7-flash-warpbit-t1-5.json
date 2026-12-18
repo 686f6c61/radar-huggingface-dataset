@@ -5,7 +5,7 @@
   "author": "Jugan1996",
   "url": "https://huggingface.co/Jugan1996/GLM-4.7-Flash-WarpBit-T1.5",
   "created_at": "2026-12-14T10:43:15.000Z",
-  "updated_at": "2026-12-17T05:04:23.000Z",
+  "updated_at": "2026-12-17T10:36:38.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -17,6 +17,7 @@
   "tags": [
     "safetensors",
     "glm4_moe_lite",
+    "rocm",
     "warpbit",
     "warpbit-v6",
     "zero-calibration",
@@ -41,7 +42,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 60,
+  "downloads_30d": 75,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

@@ -2,97 +2,97 @@
 
 ## Resumen
 
-MANTA-4B es un modelo de decisión médica desarrollado por el Gevaert Lab del Department of Computational Medicine de la Universidad de Stanford. A diferencia de un modelo generativo convencional, MANTA no produce texto: recibe un caso clínico (texto o JSON), opcionalmente acompañado de imágenes médicas, junto con un conjunto de preguntas y sus opciones de respuesta, y devuelve en un único forward pass una probabilidad calibrada para cada opción. Está construido sobre el backbone vision-language Qwen3.5-4B, al que se le añade una cabeza de decisión entrenada desde cero.
+MANTA-4B (Medical Answers, Natively from Text And images) es un modelo de decisión multimodal desarrollado por el Gevaert Lab del Departamento de Medicina Computacional de la Universidad de Stanford. A diferencia de un LLM generativo convencional, MANTA-4B no produce texto: recibe un caso clínico (texto o JSON), imágenes médicas opcionales y entre 1 y 64 preguntas con sus opciones de respuesta, y devuelve en un único forward pass una probabilidad calibrada para cada opción de cada pregunta.
 
-El modelo se presenta en dos releases: MANTA-4B (esta ficha, más pequeño y rápido) y MANTA-27B (más preciso). MANTA-4B almacena 5.287.287.300 parámetros en BF16 (el embedding de salida es una copia almacenada del embedding de entrada del backbone), ocupa unos 10,6 GB en tres shards de safetensors y requiere aproximadamente 16 GB de VRAM en una sola GPU. Su ventana de prompt es de hasta 4.096 tokens y admite entre 1 y 64 preguntas con sus opciones por petición.
+El modelo parte del backbone vision-lenguaje Qwen3.5-4B, al que se añade una cabeza de decisión entrenada desde cero y se adaptan de forma end-to-end tanto la torre de lenguaje como la de visión mediante un entrenamiento multi-etapa orientado a la calibración de probabilidades. El checkpoint almacena 5,3 mil millones de parámetros en BF16 (tres shards safetensors, 10,6 GB), con una ventana de prompt de hasta 4.096 tokens y un consumo de VRAM de aproximadamente 16 GB en una sola GPU.
 
-Su relevancia actual radica en el enfoque: en lugar de generar respuestas que luego hay que parsear, puntúa directamente cada opción con calibración explícita (ECE-15 de 0,028 en los test in-domain) y con una latencia mediana de 68 ms por petición en una H100 a batch size 1. Según la model card, alcanza un 85,3 % de accuracy en MANTA-Bench medical, superando a modelos frontera como Gemini 3.8 Flash (76,0 %) o Claude Sonnet 5.5 (74,6 %) en el mismo conjunto de 6.700 preguntas clínicas.
+Su relevancia actual radica en el rendimiento declarado en tareas de decisión médica: 85,3 % de exactitud en MANTA-Bench medical (puesto 2 de 20 modelos de decisión, solo por detrás de MANTA-27B) y 86,1 % en 6.700 preguntas clínicas, por delante de modelos propietarios como Gemini 3.8 Flash (76,0 %) o Claude Sonnet 5.5 (74,6 %), con una latencia mediana de 68 ms por petición en una H100. Se distribuye bajo licencia Apache 2.0 y está orientado a investigación, no a uso clínico directo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone vision-language Qwen3.5-4B adaptado + cabeza de decisión entrenada desde cero |
-| Parametros totales | 5.287.287.300 (5,3B almacenados; el embedding de salida es copia del embedding de entrada del backbone) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | hasta 4.096 tokens de prompt |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
-| Idiomas soportados | inglés (en) |
-| Licencia | Apache 2.0 (con licencia separada del modelo base Qwen3.5-4B en `LICENSE_base_model`) |
-| Formato de pesos | safetensors (BF16, 3 shards, 10,6 GB, con `SHA256SUMS`) |
+| Arquitectura | Backbone vision-lenguaje Qwen3.5-4B adaptado + cabeza de decisión nueva entrenada desde cero |
+| Parametros totales | 5.287.287.300 (5,3B almacenados; el embedding de salida es una copia almacenada del embedding de entrada atado del backbone) |
+| Parametros activos | No es MoE; no aplica |
+| Longitud de contexto | Hasta 4.096 tokens de prompt |
+| Tipos de cuantizacion | No disponible (el checkpoint se distribuye en BF16) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache 2.0 (con licencia del modelo base Qwen3.5-4B en `LICENSE_base_model`) |
+| Formato de pesos | Safetensors (BF16, 3 shards, 10,6 GB; sha256 en `SHA256SUMS`) |
 
 ## Arquitectura y entrenamiento
 
-MANTA-4B parte del backbone vision-language Qwen3.5-4B y le incorpora una cabeza de decisión nueva, entrenada desde cero, que puntúa directamente cada opción de respuesta en lugar de generar texto. Tanto la torre de lenguaje como la torre de visión se adaptan de extremo a extremo mediante un proceso de entrenamiento multi-etapa diseñado específicamente para producir probabilidades de opción calibradas. La entrada admite un caso en texto o JSON, imágenes opcionales y de 1 a 64 preguntas con sus opciones; la salida es una probabilidad calibrada por opción en un solo forward pass.
+MANTA-4B es un modelo de decisión, no un generador de texto. Sobre el backbone multimodal Qwen3.5-4B se añade una cabeza de decisión entrenada desde cero que puntúa directamente cada opción de respuesta, en lugar de generar tokens. Tanto la torre de lenguaje como la torre de visión se adaptan end-to-end en un proceso de entrenamiento multi-etapa diseñado específicamente para producir probabilidades de opción calibradas. El modelo acepta hasta 64 preguntas con sus opciones en un solo forward pass y devuelve una probabilidad por opción.
 
-El entrenamiento se realizó sobre aproximadamente 8,5 millones de peticiones de decisión, de las cuales el 68 % son médicas (texto e imágenes), con unas 600 horas-GPU de H100 dedicadas a los pasos de entrenamiento. En cuanto a modalidades, los datos combinan imagen y texto: las señales fisiológicas se renderizan como imágenes, los volúmenes 3D de CT y MRI se usan como cortes 2D y los vídeos médicos como fotogramas individuales. La cobertura médica incluye radiología (radiografía de tórax, radiografía digital, mamografía, radiografía dental panorámica, CT convencional y con contraste, micro-CT, y MRI en secuencias T1, T1 con contraste, T2, FLAIR, densidad protónica, difusión y mapas de perfusión CBF, CBV, MTT, Tmax y TTP, entre otras).
+El entrenamiento utilizó aproximadamente 8,5 millones de peticiones de decisión, de las cuales el 68 % son médicas (texto e imágenes), con unas 600 horas de GPU H100 de pasos de entrenamiento. Las modalidades de entrada son imagen y texto: las señales fisiológicas se renderizan como imágenes, los volúmenes 3D de TC y RM se emplean como cortes 2D y los vídeos médicos como fotogramas individuales. No se detalla en la información disponible si hubo RLHF o DPO, ni la composición exacta del dataset más allá del porcentaje médico.
 
 ## Capacidades
 
-- Clasificación y decisión médica multimodal: devuelve una probabilidad calibrada por cada opción de respuesta a partir de texto clínico e imágenes médicas.
-- Procesamiento de imagen radiológica y patológica: rayos X de tórax, mamografía, radiografía dental panorámica, CT (convencional, con contraste y micro-CT) y MRI en múltiples secuencias y mapas de perfusión.
-- Procesamiento de texto clínico: casos en texto libre o JSON estructurado.
-- Manejo de múltiples preguntas por petición: de 1 a 64 preguntas con sus opciones, todas resueltas en un único forward pass.
-- Conversión de modalidades auxiliares: señales fisiológicas renderizadas como imágenes, volúmenes 3D como cortes 2D y vídeo médico como fotogramas.
-- Calibración explícita de probabilidades (ECE-15 de 0,028 en test in-domain).
-- No genera texto: es un modelo de decisión, no un modelo conversacional.
-- No se documenta soporte de tool calling ni de razonamiento multi-paso con agentes.
+- Clasificación y decisión sobre opciones múltiples: devuelve una probabilidad calibrada por cada opción de cada pregunta (hasta 64 preguntas por petición).
+- Entrada multimodal: texto clínico (caso en texto o JSON) e imágenes médicas opcionales en la misma petición.
+- Procesamiento de imagen médica: radiología (radiografía de tórax, radiografía digital, mamografía, ortopantomografía dental), tomografía computarizada (convencional, con contraste, micro-CT) y otras modalidades citadas en la model card.
+- Patología y texto clínico: la model card incluye etiquetas de patología y clinical-text.
+- Calibración de probabilidades: ECE-15 de 0,028 en los conjuntos de test in-domain.
+- No genera texto: la salida es exclusivamente un vector de probabilidades por opción.
+- No se documenta soporte de tool calling, function calling, agentes ni modo de razonamiento explícito (etiquetas think).
 - Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Triaje radiológico asistido: dado un estudio de imagen (radiografía de tórax, mamografía, corte de CT o MRI) y un conjunto de preguntas con opciones diagnósticas, el modelo devuelve probabilidades calibradas por opción en un solo forward pass, lo que permite priorizar casos con alta incertidumbre para revisión humana.
-- Segunda lectura estructurada en patología y radiología: integrado en un visor clínico, puede puntuar opciones de hallazgos o categorías diagnósticas sobre imágenes y texto de informe, sirviendo como señal de contraste para el radiólogo.
-- Preguntas de examen médico y evaluación de conocimiento: con 76,1 % de media en MedQA, MedMCQA, PubMedQA y HEAD-QA, es adecuado para construir bancos de evaluación de conocimiento clínico con puntuación probabilística en lugar de generación libre.
-- Investigación en calibración de modelos médicos: su ECE-15 de 0,028 y su salida probabilística por opción lo hacen útil para estudiar calibración, incertidumbre y selección selectiva en pipelines de decisión clínica.
-- Filtrado y priorización de casos en grandes volúmenes: con 68 ms de latencia mediana por petición en una H100 a batch size 1, puede procesar lotes de casos clínicos con preguntas estandarizadas para preclasificar antes de la revisión especializada.
-- Extracción de decisiones estructuradas desde texto clínico: recibiendo notas o casos en JSON junto con preguntas de opción múltiple, devuelve una distribución de probabilidad sobre las opciones, apta para tareas de anotación asistida o armonización de cohortes en investigación.
-- Evaluación comparativa de sistemas de decisión médica: al no generar texto y devolver directamente probabilidades, simplifica la comparación justa entre modelos sobre el mismo conjunto de preguntas y opciones.
+- Triaje asistido sobre casos clínicos estructurados: se envía un caso en JSON con antecedentes, hallazgos y una batería de preguntas con opciones; MANTA-4B devuelve probabilidades calibradas por opción en una sola pasada, lo que permite ordenar hipótesis por probabilidad y aplicar umbrales de derivación a revisión humana.
+- Apoyo a lectura de radiología: para una radiografía de tórax o una mamografía, el modelo puntúa opciones de hallazgos o categorías diagnósticas; su calibración (ECE-15 de 0,028) permite usar las probabilidades directamente en flujos de priorización de estudios.
+- Evaluación de exámenes médicos y bancos de preguntas: con 76,1 % de media en MedQA, MedMCQA, PubMedQA y HEAD-QA, sirve para validar ítems de evaluación, estimar dificultad de preguntas o construir líneas base en investigación educativa médica.
+- Investigación en patología computacional: combinando texto clínico e imágenes de patología, el modelo puede puntuar opciones de clasificación en estudios retrospectivos, siempre con validación independiente y revisión clínica.
+- Sistemas de segunda opinión en pipelines de investigación: al ejecutarse en unos 16 GB de VRAM con 68 ms de latencia mediana por petición en H100, puede desplegarse como servicio de scoring dentro de un pipeline de análisis por lotes de casos y comparar sus probabilidades con las de otros modelos de decisión.
+- Filtrado y priorización de literatura o informes clínicos: usando la entrada de texto, el modelo puede clasificar resúmenes o informes contra opciones predefinidas (relevancia, categoría diagnóstica, nivel de evidencia) para reducir el volumen que revisa un especialista.
+- Benchmarking interno de modelos médicos: al devolver probabilidades calibradas y admitir hasta 64 preguntas por petición, es adecuado como referencia local para comparar con APIs propietarias en conjuntos de evaluación propios.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | MANTA-4B | Referencia comparada |
-|---|---|---|
-| MANTA-Bench medical (accuracy) | 85,3 % | MANTA-27B 86,0 %; mejor modelo no-MANTA: liquid-d1-ultra 71,0 % |
-| Decisiones clínicas (6.700 preguntas) | 86,1 % | Gemini 3.8 Flash 76,0 %; Claude Sonnet 5.5 74,6 %; GPT-6 Luna (chat) 62,4 %; MedGemma 27B (local) 52,3 % |
-| Media en modelos open-weight comparados | 71,4 % (puesto 4 de 11) | MANTA-27B 76,1 %; mammoth-1 75,5 %; pplx-decider-v1.2 72,9 % |
-| Medical QA (MedQA, MedMCQA, PubMedQA, HEAD-QA), media | 76,1 % (puesto 20 de 27 modelos de decisión) | no disponible por subconjunto |
-| ECE-15 (test in-domain) | 0,028 | no disponible para comparativas |
-| Latencia mediana por petición (H100, batch 1) | 68 ms | MANTA-27B 148 ms |
+| Benchmark | MANTA-4B | MANTA-27B | Mejor no-MANTA citado | Otros modelos citados |
+|---|---|---|---|---|
+| MANTA-Bench medical (exactitud) | 85,3 % (puesto 2 de 20) | 86,0 % | liquid-d1-ultra 71,0 % | — |
+| Decisiones clínicas (6.700 preguntas) | 86,1 % | no disponible | — | Gemini 3.8 Flash 76,0 %; Claude Sonnet 5.5 74,6 %; GPT-6 Luna (chat) 62,4 %; MedGemma 27B (local) 52,3 % |
+| Media de los 6 grupos de la tabla resumen (modelos open-weight) | 71,4 % (puesto 4 de 11) | 76,1 % | mammoth-1 75,5 %; pplx-decider-v1.2 72,9 % | — |
+| Medical QA (MedQA, MedMCQA, PubMedQA, HEAD-QA) | 76,1 % de media (puesto 20 de 27) | no disponible | — | — |
+| Calibración ECE-15 (test in-domain) | 0,028 | no disponible | — | — |
+| Latencia mediana por petición (H100, batch 1) | 68 ms | 148 ms | — | — |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 16 GB en BF16 (pesos de 10,6 GB más overhead de activaciones y prompt).
-- GPU recomendadas: una H100 es la configuración de referencia reportada (68 ms de latencia mediana a batch size 1); una A100 de 40 GB o 80 GB es holgada para el modelo en BF16.
-- Cabe en GPU de consumo: sí, en tarjetas con 16 GB o más de VRAM (por ejemplo, RTX 4090 de 24 GB, RTX 4080 de 16 GB al límite). No se documentan pesos cuantizados en el repositorio, por lo que la cuantización requeriría conversión propia.
-- Opciones de despliegue: biblioteca `transformers` con `custom_code` (el repositorio incluye código propio, por lo que requiere `trust_remote_code=True`). No se documenta soporte verificado en vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: 68 ms de latencia mediana por petición en una H100 a batch size 1 según la model card. No se publica throughput agregado.
+- VRAM estimada: aproximadamente 16 GB en una sola GPU para inferencia en BF16.
+- GPU recomendadas: H100 (latencia medida de 68 ms por petición con batch 1); cualquier GPU con 16 GB o más de memoria debería poder alojar el checkpoint en BF16, aunque no se documentan mediciones en otras tarjetas.
+- GPU de consumo: el tamaño de 16 GB queda fuera de las tarjetas de consumo de 8-12 GB; encajaría en tarjetas de 16 GB o más (por ejemplo, gama de 16 GB), pero no hay datos publicados de rendimiento en ellas.
+- Opciones de despliegue: la model card indica `transformers` con `custom_code`; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, y al no ser un modelo generativo las herramientas orientadas a generación de texto no aplican directamente.
+- Latencia y throughput: latencia mediana de 68 ms por petición en H100 a batch 1; no se publica throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | MANTA-Bench medical | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MANTA-4B | 5,3B almacenados | 4.096 tokens de prompt | 85,3 % | Apache 2.0 | Pesos abiertos en Hugging Face |
-| MANTA-27B | no disponible | no disponible | 86,0 % | no disponible | Pesos abiertos en Hugging Face |
-| MedGemma 27B | 27B (según la model card) | no disponible | 52,3 % en decisiones clínicas | no disponible | Local |
-| liquid-d1-ultra | no disponible | no disponible | 71,0 % | no disponible | no disponible |
+| Modelo | Backbone | Parámetros | Contexto | MANTA-Bench medical | VRAM | Licencia |
+|---|---|---|---|---|---|---|
+| MANTA-4B | Qwen3.5-4B | 5,3B almacenados | 4.096 tokens de prompt | 85,3 % | ~16 GB | Apache 2.0 |
+| MANTA-27B | Qwen3.8-27B | no disponible | no disponible | 86,0 % | ~60 GB | no disponible en la información |
+| MedGemma 27B | no disponible | 27B (según nombre) | no disponible | 52,3 % en decisiones clínicas | no disponible | no disponible en la información |
+| liquid-d1-ultra | no disponible | no disponible | no disponible | 71,0 % | no disponible | no disponible en la información |
 
-Comparado con MANTA-27B, MANTA-4B sacrifica 0,7 puntos de accuracy en MANTA-Bench medical a cambio de reducir el requisito de VRAM de unos 60 GB a unos 16 GB y la latencia mediana de 148 ms a 68 ms. Frente a MedGemma 27B en el conjunto de decisiones clínicas, la diferencia reportada es de 86,1 % frente a 52,3 %. No se dispone de datos de contexto ni de licencia de los modelos alternativos en la información proporcionada.
+Entre los modelos open-weight comparados en la model card, MANTA-4B ocupa el puesto 4 de 11 por media de exactitud (71,4 %), por detrás de MANTA-27B (76,1 %), mammoth-1 (75,5 %) y pplx-decider-v1.2 (72,9 %), y es primero junto a MANTA-27B en decisiones médicas. Frente a modelos propietarios de propósito general, supera a Gemini 3.8 Flash, Claude Sonnet 5.5 y GPT-6 Luna en el conjunto de 6.700 decisiones clínicas, aunque estos se evalúan en modo chat y no como modelos de decisión dedicados.
 
 ## Limitaciones y advertencias
 
-- No es un dispositivo médico: la model card indica explícitamente que es un modelo de investigación y que no debe usarse para diagnóstico, tratamiento ni ninguna decisión sobre un paciente sin validación independiente sobre datos propios y revisión por clínicos cualificados.
-- No genera texto: no puede usarse como asistente conversacional ni para redactar informes; su salida es únicamente una distribución de probabilidad sobre opciones predefinidas.
-- Sesgos: no se documentan análisis de sesgo por subgrupo demográfico, equipo o centro; el rendimiento puede degradarse fuera de la distribución de los datos de entrenamiento.
-- Riesgo de alucinación: al ser un modelo de clasificación, el riesgo se traslada a asignar alta probabilidad a opciones incorrectas; la calibración reportada es in-domain y no garantiza calibración fuera de ese dominio.
-- Limitaciones de idioma: solo inglés, lo que limita su uso directo en entornos clínicos en castellano sin traducción previa.
-- Limitaciones de contexto: 4.096 tokens de prompt, insuficiente para informes clínicos extensos o múltiples estudios completos en una sola petición.
-- Restricciones de licencia: el modelo se distribuye bajo Apache 2.0, pero el modelo base Qwen3.5-4B tiene su propia licencia en `LICENSE_base_model`, que debe revisarse antes de un uso comercial.
-- Requiere `trust_remote_code=True` por el código personalizado incluido en el repositorio; conviene auditar dicho código antes de desplegarlo en producción.
-- No se documentan pesos cuantizados ni soporte verificado en motores de inferencia de alto rendimiento distintos de `transformers`.
+- Modelo de investigación, no dispositivo médico: la model card advierte explícitamente de que no debe usarse para diagnóstico, tratamiento ni ninguna decisión sobre pacientes sin validación independiente en datos propios y revisión por clínicos cualificados.
+- No genera texto: no sirve para respuestas abiertas, resúmenes ni diálogo; solo puntúa opciones predefinidas.
+- Solo inglés: el soporte multilingüe no está documentado.
+- Ventana de contexto limitada a 4.096 tokens de prompt, lo que restringe casos clínicos muy extensos o baterías de preguntas con mucho texto.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de probabilidades mal calibradas fuera de dominio: la calibración reportada (ECE-15 de 0,028) es en conjuntos de test in-domain.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; el entrenamiento mayoritariamente médico (68 %) y en inglés puede limitar su comportamiento en otros dominios o poblaciones.
+- Restricciones de licencia: Apache 2.0 para el modelo, pero debe respetarse además la licencia del modelo base Qwen3.5-4B incluida en `LICENSE_base_model`.
+- Requiere `custom_code` en `transformers`, lo que implica confiar en código remoto del repositorio al cargar el modelo.
+- El checkpoint almacena una copia del embedding de salida atado del backbone, por lo que el recuento de 5,3B parámetros incluye pesos redundantes respecto al backbone de 4B.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/gevaertlab/MANTA-4B
-- Release MANTA-27B: https://huggingface.co/gevaertlab/MANTA-27B
-- Modelo base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
+- MANTA-27B: https://huggingface.co/gevaertlab/MANTA-27B
+- Paper (arXiv): https://arxiv.org/abs/2612.23439
+- Backbone Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B

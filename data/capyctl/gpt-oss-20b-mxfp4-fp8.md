@@ -2,116 +2,118 @@
 
 ## Resumen
 
-gpt-oss-20b-MXFP4-FP8 es una conversión cuantizada del modelo openai/gpt-oss-20b, publicada por el usuario capyctl. No se trata de un modelo nuevo entrenado desde cero, sino de un checkpoint derivado en el que se preservan los expertos originales en MXFP4 (grupo 32, escalas E8M0) del modelo de OpenAI y se convierten las 96 matrices de atención Q/K/V/O a FP8 E4M3 con escalas multiplicativas FP32 por canal de salida. La cabeza de salida, el embedding de entrada, los routers, las normas y los sesgos se mantienen en BF16 original, byte a byte.
+`capyctl/gpt-oss-20b-MXFP4-FP8` es una cuantización híbrida del modelo `openai/gpt-oss-20b` publicada por el usuario capyctl, construida sobre el trabajo de conversión de Keystone (shardiolabs). El checkpoint mantiene los pesos expertos originales en MXFP4 (grupo 32, escalas E8M0), convierte las 96 matrices de atención Q/K/V/O a FP8 E4M3 con escalas multiplicativas FP32 por canal de salida, y conserva en BF16 la cabeza de salida, el embedding de entrada, los routers, las normas y los sesgos. El resultado reduce el payload de tensores de 13,76 GB a 13,13 GB y las lecturas estimadas de pesos por token en batch uno de 3,708 GB a 3,072 GB (un 17,2 % menos).
 
-El checkpoint está pensado para servirse con vLLM (validado sobre vLLM 0.32.0 en una única NVIDIA GB10) y emplea el formato de serialización Quark para los pesos de los expertos. El objetivo declarado es reducir el tráfico de pesos por token en decodificación batch-uno, pasando de 3,708 GB/token en el checkpoint de OpenAI a 3,072 GB/token, una reducción aritmética del 17,2 % del payload.
+El modelo base es un transformer con mezcla de expertos (MoE) de OpenAI, con 11.359.608.384 parámetros totales según los metadatos del Hub y una ventana de contexto de 131.072 tokens, orientado a generación de texto, razonamiento y uso de herramientas. Esta variante está pensada para servirse en vLLM 0.32.0 sobre hardware NVIDIA GB10 (por ejemplo, DGX Spark), con cuantización FP8 de la caché KV y sin modelo borrador de decodificación especulativa.
 
-La relevancia de esta ficha es doble: por un lado documenta una receta concreta de cuantización mixta (MXFP4 + FP8 + BF16) sobre un MoE ya cuantizado nativamente, y por otro aporta mediciones de velocidad, precisión y recuperación en contexto largo frente al checkpoint original y a otras builds públicas. La licencia es Apache 2.0, heredada del modelo base.
+La relevancia de esta ficha radica en que el autor publica mediciones reproducibles frente al checkpoint original de OpenAI, al checkpoint BF16 de LMSYS, a ggml-org en llama.cpp y a otras cuantizaciones NVFP4 de la comunidad, además de una auditoría de 459 tensores fuente y 5.019 tensores candidatos. No obstante, se trata de un artefacto de la comunidad con 76 descargas y 0 likes en el momento de la consulta, por lo que su adopción en producción debe evaluarse con cautela.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (familia gpt-oss), expertos MXFP4 originales, atención FP8 E4M3, cabeza y routers BF16 |
-| Parametros totales | 11.359.608.384 (dato real de safetensors); el nombre comercial "20b" no coincide con el conteo del repo |
-| Parametros activos | no disponible en la informacion proporcionada |
-| Longitud de contexto | 131.072 tokens (contexto de servicio medido) |
-| Tipos de cuantizacion | MXFP4 (expertos, grupo 32, escalas E8M0), FP8 E4M3 (atención Q/K/V/O, escalas FP32 por canal de salida), BF16 (cabeza de salida, embedding, routers, normas, sesgos); KV cache FP8 E4M3 en las pruebas |
+| Arquitectura | Transformer con mezcla de expertos (MoE), derivada de `openai/gpt-oss-20b` |
+| Parametros totales | 11.359.608.384 (metadatos del Hub) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 131.072 tokens (configuración de servicio medida) |
+| Tipos de cuantizacion | MXFP4 (expertos, grupo 32, escalas E8M0), FP8 E4M3 (atención Q/K/V/O, escalas FP32 por canal de salida), BF16 (cabeza de salida, embedding, routers, normas y sesgos), FP8 E4M3 para KV cache en la configuración medida |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (layout Quark para vLLM); 13,2 GB de repo, payload de tensores de 13.125.022.848 bytes |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (librería declarada: vllm) |
+| Tamano del repositorio | 13,2 GB |
+| Payload de tensores | 13.125.022.848 bytes (frente a 13.761.264.768 bytes del checkpoint de OpenAI) |
+| Lecturas estimadas de pesos por token (batch 1) | 3,072 GB/token (frente a 3,708 GB/token del original) |
+| Modelo base | openai/gpt-oss-20b (revisión `6cee5e81ee83917806bbde320786a8fb61efebee`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos (MoE) de la familia gpt-oss de OpenAI. Esta conversión no reentrena ni hace fine-tuning: parte del commit `6cee5e81ee83917806bbde320786a8fb61efebee` de openai/gpt-oss-20b y aplica una transformación de layout y precisión. Los pesos de los expertos conservan el MXFP4 original con grupo de 32 y escalas E8M0, serializados de forma reversible por experto en formato Quark; los sesgos de experto permanecen en BF16 idénticos byte a byte. Las 96 matrices de atención Q/K/V/O se convierten a FP8 E4M3 con escalas multiplicativas FP32 por canal de salida y cuantización dinámica por token en tiempo de ejecución. La cabeza de salida y el embedding de entrada siguen sin atar (untied) y en BF16 original, igual que routers, normas, attention sinks y demás sesgos.
+El checkpoint hereda íntegramente la arquitectura y el entrenamiento de `openai/gpt-oss-20b`: no se ha reentrenado ni ajustado con datos adicionales. La conversión afecta únicamente a la representación numérica de los pesos. Los bancos de expertos se serializan por experto en formato Quark reversible, manteniendo el empaquetado MXFP4 original con grupo 32 y escalas E8M0; los sesgos de experto permanecen en BF16 byte a byte idénticos. Las 96 matrices de atención Q/K/V/O se convierten a FP8 E4M3 con escalas multiplicativas FP32 por canal de salida, y en tiempo de ejecución se aplica cuantización dinámica FP8 por token a la entrada. La cabeza de salida y el embedding de entrada siguen sin atar (untied) y en BF16, porque la implementación instalada de GPT-OSS en vLLM no propaga la configuración de cuantización a la cabeza.
 
-La model card documenta una auditoría de conversión sobre 459 tensores de origen y 5.019 candidatos: los 144 tensores empaquetados de pesos, escalas y sesgos de experto se reconstruyen de forma byte-idéntica, los 96 pares peso/escala de atención cumplen la regla de conversión y el resto queda sin cambios. La innovación técnica destacable no es algorítmica sino de empaquetado: mantener los expertos en MXFP4 nativo evita recuantizar el componente de mayor peso, mientras que mover solo la atención a FP8 reduce lecturas sin tocar la cabeza, que en la implementación instalada de GPT-OSS en vLLM no propaga configuración de cuantización a su head. No se especifican en la información disponible datos de entrenamiento (tokens, composición del dataset, RLHF/DPO) más allá de los heredados del modelo base de OpenAI.
+La auditoría publicada cubre 459 tensores fuente y 5.019 tensores candidatos: los 144 tensores empaquetados de pesos, escalas y sesgos de experto se reconstruyen byte a byte, los 96 pares de peso y escala de atención cumplen la regla de conversión y el resto de tensores queda sin cambios. El autor no documenta datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF o DPO, ya que todo ello corresponde al modelo base y no se detalla en la información disponible. Tampoco se documentan innovaciones de decodificación especulativa: las mediciones se realizan sin modelo borrador.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno, con pipeline text-generation y tags conversational.
-- Razonamiento con esfuerzo configurable (las mediciones usan reasoning effort low) y un tope de tokens de finalización que incluye el razonamiento.
-- Resolución de problemas matemáticos de tipo GSM8K: 237/250 en la evaluación reportada.
-- Uso de herramientas (tool calling / function calling): 30/30 en el conjunto de pruebas de herramientas del autor.
-- Recuperación en contexto largo: 48/48 observaciones correctas con documentos de 32k, 64k, 96k y 111k tokens de entrada exactos.
-- Servicio con KV cache en FP8 E4M3 y contexto de 131.072 tokens en vLLM.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo thinking, visión o audio: no disponible en la información proporcionada (la model card no los documenta para este checkpoint).
+- Generación de texto conversacional en inglés y otros idiomas (los idiomas concretos no están listados en la ficha del repositorio).
+- Razonamiento con modo de esfuerzo configurable (las mediciones usan "reasoning effort low").
+- Resolución de problemas matemáticos: 237/250 en GSM8K con un límite de 8.192 tokens totales, sin errores HTTP ni truncamientos por precisión.
+- Uso de herramientas y function calling: 30/30 en la batería de herramientas del autor.
+- Recuperación en contexto largo: 48/48 observaciones correctas en documentos de 32k, 64k, 96k y 111k tokens, con las tres claves presentes y en orden exacto.
+- Servido con vLLM 0.32.0 y caché KV en FP8 E4M3; compatible con despliegue mediante Keystone 0.1.12 (TP1).
+- Capacidades multimodales, de audio o de visión: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Servicio de chat en producción con vLLM: el checkpoint está validado sobre vLLM 0.32.0 en una GB10 con 131k de contexto y KV en FP8; encaja en despliegues donde se quiere reducir el tráfico de pesos por token (3,072 GB/token frente a 3,708 GB/token del original) sin cambiar de motor.
-- Razonamiento matemático asistido: con 237/250 en GSM8K bajo un tope de 8.192 tokens totales, es adecuado para pipelines de resolución de problemas con verificación posterior, no para cálculo crítico sin revisión.
-- Agentes con tool calling: 30/30 en las pruebas de herramientas del autor permiten integrarlo en flujos de llamada a APIs, consulta de datos y orquestación multi-paso, con la cautela de que el conjunto de pruebas es reducido.
-- Análisis de documentos largos y recuperación: con contexto de 131k y 48/48 aciertos de recuperación entre 32k y 111k tokens, sirve para resumir contratos, extraer datos de informes extensos o responder preguntas sobre corpus de decenas de miles de tokens.
-- Generación de código en asistentes IDE: el conjunto de pruebas incluye prompts de chat y código; el rendimiento de 57,77 tokens/s en un stream y 196,71 tokens/s agregados con ocho streams permite autocompletado y generación de funciones en entornos con una sola GPU.
-- Evaluación comparativa de cuantizaciones: al publicar auditoría de tensores y mediciones frente a OpenAI, LMSYS BF16, NVFP4 de shanjiaz y mmangkad, RedHatAI y llama.cpp, es útil como referencia para decidir qué build desplegar en vLLM.
-- Despliegue en hardware de una sola GPU con memoria limitada: el payload de 13,2 GB y la reducción de lecturas lo hacen candidato para nodos con una GB10 u otras GPU de capacidad similar, siempre que se acepte la dependencia del layout Quark.
+- Atención al cliente automatizada: el modelo soporta conversaciones multi-turno con hasta 131.072 tokens de contexto, lo que permite mantener el historial completo de un cliente y documentación de producto en la misma ventana sin truncar. Las mediciones de recuperación a 96k y 111k tokens (48/48 correctas) respaldan este escenario.
+- Generación y revisión de código en pipelines de CI/CD: el modelo pasa 30/30 en la batería de herramientas, por lo que puede integrarse como agente que invoca funciones de compilación, ejecución de tests o consulta de repositorios. En un GB10 rinde 57,77 tokens/s en un flujo y 196,71 tokens/s agregados en ocho flujos, suficiente para tareas de revisión por lotes.
+- Análisis de documentos largos: con 131.072 tokens de contexto y decodificación sostenida de 42,54 tokens/s a 110.000 tokens de entrada, es adecuado para resumir contratos, informes técnicos o expedientes que no caben en modelos de contexto corto.
+- Asistente de razonamiento matemático y tutoría: el resultado de 237/250 en GSM8K con límite de 8.192 tokens permite usarlo en problemas de aritmética de varios pasos, con la cautela de que una diferencia de una respuesta no establece ventaja de precisión frente al original.
+- Servicio de inferencia en hardware de un solo nodo: la reducción del 17,2 % en lecturas de pesos por token y el rendimiento medido en un GB10 lo hacen apto para despliegues on-premise donde no hay acceso a GPU de datacenter, con vLLM y sin drafter.
+- Evaluación comparativa de cuantizaciones: el repositorio incluye auditoría tensor a tensor y mediciones frente a OpenAI, LMSYS BF16, ggml-org en llama.cpp y dos checkpoints NVFP4, lo que lo convierte en referencia para equipos que comparan estrategias de cuantización MXFP4/FP8 en modelos MoE.
+- Procesamiento por lotes con alto rendimiento agregado: los 196,71 tokens/s agregados en ocho flujos permiten servir varias peticiones concurrentes en un único GB10 con caché KV FP8 y LMCache desactivado.
 
 ## Benchmarks y rendimiento
 
-Mediciones del autor sobre una NVIDIA GB10, TP1, contexto 131.072, KV FP8 E4M3, LMCache off, temperatura cero y reasoning effort low. Ocho prompts fijos de chat/código, un calentamiento y tres rondas medidas, tope de 512 tokens de finalización incluyendo razonamiento.
+Mediciones del autor en un NVIDIA GB10, vLLM 0.32.0, TP1, contexto de 131.072 tokens, KV en FP8 E4M3, LMCache desactivado, temperatura cero, esfuerzo de razonamiento bajo, ocho prompts fijos de chat y código, un calentamiento y tres rondas medidas, límite de 512 tokens totales de finalización incluyendo razonamiento.
 
-| Checkpoint y setup | 1 stream (tok/s) | 8 streams agregado (tok/s) | TTFT 24k, 1/4 streams (s) | GSM8K | Tools |
+| Checkpoint y configuración | 1 flujo (tokens/s) | 8 flujos agregado (tokens/s) | TTFT 24k, 1/4 flujos (s) | GSM8K | Herramientas |
 |---|---:|---:|---|---:|---:|
 | Este checkpoint, vLLM 0.32.0, sin drafter | 57,77 | 196,71 | 3,543 / 9,601 | 237/250 | 30/30 |
 | OpenAI, mismo vLLM 0.32.0 | 45,81 | 184,07 | 3,760 / 10,141 | 236/250 | 30/30 |
-| OpenAI en SGLang 0.5.22, 131k, sin drafter | 44,85 | 178,67 | 3,180 / 12,236 | 232/250 | 30/30 |
-| LMSYS gpt-oss-20b-bf16, mismo vLLM, MoE BF16 | 28,22 | 70,14 | no medido | 237/250 | 30/30 |
-| ggml-org MXFP4/Q8_0, llama.cpp b12242, sin drafter | 76,16 | 145,87 | 6,092 / 18,688 | 237/250, un cap hit | 30/30 |
+| OpenAI en SGLang 0.5.22, ajustes de 131k, sin drafter | 44,85 | 178,67 | 3,180 / 12,236 | 232/250 | 30/30 |
+| LMSYS `gpt-oss-20b-bf16`, mismo vLLM, MoE en BF16 | 28,22 | 70,14 | no medido | 237/250 | 30/30 |
+| ggml-org MXFP4/Q8_0, llama.cpp b12242, sin drafter | 76,16 | 145,87 | 6,092 / 18,688 | 237/250 (un tope alcanzado) | 30/30 |
 
-Decodificación en contexto largo (un stream, tres rondas por documento, tope 512 tokens, sin prefix caching):
+Según el autor, este checkpoint es un 26,1 % más rápido en un flujo y un 6,9 % más en ocho flujos que el checkpoint de OpenAI en el mismo vLLM. llama.cpp lidera la decodificación en un solo flujo, pero su resultado de GSM8K incluye un truncamiento por límite de tokens con espacios Unicode repetidos, por lo que no es una pasada limpia de revisión de salida.
 
-| Tokens de entrada exactos | Este checkpoint (tok/s) | OpenAI, mismo vLLM | Referencia |
+Decodificación en contexto largo (tres rondas por documento fijo, límite de 512 tokens totales, decodificación sin TTFT, caché de prefijos desactivada):
+
+| Tokens de entrada exactos | Este checkpoint (tokens/s) | OpenAI, mismo vLLM (tokens/s) | Referencia (tokens/s) |
 |---:|---:|---:|---:|
 | 8.000 | 56,35 | 44,85 | 43,67 |
 | 32.000 | 52,23 | 42,18 | 40,32 |
 | 64.000 | 47,57 | 39,17 | 36,71 |
 | 110.000 | 42,54 | 35,50 | 32,48 |
 
-El autor reporta un 26,1 % más de velocidad a un stream y un 6,9 % a ocho streams frente al checkpoint de OpenAI en el mismo vLLM. La comparación con SGLang y llama.cpp mezcla motor y checkpoint, por lo que no aísla el efecto de la cuantización. La diferencia de un acierto en GSM8K no se presenta como ventaja de precisión.
-
 ## Requisitos de hardware
 
-- VRAM estimada: el repo ocupa 13,2 GB y el payload de tensores es de 13.125.022.848 bytes; a ello hay que sumar KV cache (FP8 E4M3 en las pruebas), activaciones y scratch. Con contexto de 131k la KV cache crece de forma significativa y no se cuantifica en la información disponible.
-- GPU validadas: una NVIDIA GB10 con vLLM 0.32.0, TP1, sin drafter.
-- GPU recomendadas: no se documentan otras; por tamaño de pesos cabría esperar GPUs con 24 GB o más, pero no hay medición publicada en la información disponible.
-- Cabe en GPU de consumo: no confirmado; el peso en sí (13,2 GB) es compatible con GPUs de 24 GB, pero la KV cache a 131k y el soporte del layout Quark en vLLM deben validarse.
-- Opciones de despliegue: vLLM 0.32.0 es el motor validado; el layout Quark es específico de este checkpoint. No se documenta soporte en llama.cpp, Ollama o TGI para esta conversión concreta.
-- Latencia y throughput: 57,77 tok/s a un stream y 196,71 tok/s agregados a ocho streams en GB10; TTFT de 3,543 s a 24k con un stream y 9,601 s con cuatro; decodificación de 56,35 tok/s a 8k de entrada y 42,54 tok/s a 110k.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 13,2 GB y el payload de tensores es de 13,13 GB, por lo que el peso en memoria ronda esa cifra más el estado de KV y las activaciones.
+- GPU recomendadas: NVIDIA GB10 es el hardware validado por el autor (vLLM 0.32.0, TP1). El soporte de MXFP4 y FP8 E4M3 en otras GPU depende de la implementación de kernels de vLLM y no está documentado en la información disponible.
+- Cabe en GPU de consumo: no disponible; no se documenta compatibilidad con RTX 4090 u otras GPU consumer.
+- Opciones de despliegue: vLLM 0.32.0 (validado), Keystone 0.1.12 como capa de servicio, y SGLang 0.5.22 como referencia comparativa sobre el checkpoint de OpenAI. llama.cpp se menciona únicamente para el checkpoint de ggml-org, no para este.
+- Latencia y throughput: 57,77 tokens/s en un flujo y 196,71 tokens/s agregados en ocho flujos; TTFT de 3,543 s (un flujo) y 9,601 s (cuatro flujos) con 24k tokens de entrada; decodificación de 56,35 a 42,54 tokens/s entre 8.000 y 110.000 tokens de entrada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros (repo) | Contexto | Rendimiento medido | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento medido | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| capyctl/gpt-oss-20b-MXFP4-FP8 | 11.359.608.384 | 131.072 | 57,77 tok/s 1 stream; 237/250 GSM8K; 30/30 tools | apache-2.0 | Hugging Face, vLLM 0.32.0 |
-| openai/gpt-oss-20b | no disponible en la informacion | 131.072 en las pruebas | 45,81 tok/s 1 stream; 236/250 GSM8K; 30/30 tools | apache-2.0 (heredada) | Hugging Face, vLLM y SGLang |
-| lmsys/gpt-oss-20b-bf16 | no disponible en la informacion | no medido | 28,22 tok/s 1 stream; 237/250 GSM8K; 30/30 tools | no disponible | Hugging Face |
-| shanjiaz/gpt-oss-20b-nvfp4-modelopt | no disponible en la informacion | no disponible | falla al cargar en vLLM 0.32.0 (KeyError en w2_bias) | no disponible | Hugging Face |
-| mmangkad/gpt-oss-20b-nvfp4 | no disponible en la informacion | no disponible | mismo fallo de loader; sin métricas | no disponible | Hugging Face |
-| RedHatAI/gpt-oss-20b | no disponible en la informacion | no disponible | shards idénticos byte a byte a OpenAI; sin benchmark duplicado | no disponible | Hugging Face |
-| ggml-org MXFP4/Q8_0 (llama.cpp) | no disponible en la informacion | no disponible | 76,16 tok/s 1 stream; 145,87 agregado; 237/250 GSM8K con un cap hit | no disponible | llama.cpp b12242 |
+| `capyctl/gpt-oss-20b-MXFP4-FP8` | 11.359.608.384 | 131.072 | 57,77 tok/s (1 flujo), 196,71 tok/s (8 flujos), GSM8K 237/250 | Apache 2.0 | 76 descargas, 0 likes |
+| `openai/gpt-oss-20b` | no disponible en la información | 131.072 (configuración medida) | 45,81 tok/s (1 flujo), 184,07 tok/s (8 flujos), GSM8K 236/250 | Apache 2.0 | Checkpoint oficial |
+| `lmsys/gpt-oss-20b-bf16` | no disponible | no disponible | 28,22 tok/s (1 flujo), 70,14 tok/s (8 flujos), GSM8K 237/250 | no disponible | Público en Hugging Face |
+| `shanjiaz/gpt-oss-20b-nvfp4-modelopt` | no disponible | no disponible | Falla al cargar en vLLM 0.32.0 (`KeyError: layers.0.mlp.experts.w2_bias`) | no disponible | Público en Hugging Face |
+| `mmangkad/gpt-oss-20b-nvfp4` | no disponible | no disponible | Mismo fallo de carga de sesgos de experto | no disponible | Público en Hugging Face |
+| `RedHatAI/gpt-oss-20b` | no disponible | no disponible | Los tres shards raíz coinciden byte a byte con OpenAI; sin benchmark duplicado | no disponible | Público en Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El checkpoint depende del layout Quark y de vLLM 0.32.0; fuera de ese entorno no hay garantía de carga. Las builds NVFP4 comparadas fallan en el mismo vLLM por el sesgo de experto, lo que ilustra la fragilidad de estos layouts.
-- La comparación de velocidad frente a SGLang y llama.cpp mezcla motor y checkpoint; no debe atribuirse toda la diferencia a la cuantización.
-- La ventaja de GSM8K es de un solo acierto (237 frente a 236); no constituye evidencia de mayor precisión.
-- El resultado de llama.cpp en GSM8K incluye un cap hit por espacios Unicode, por lo que no es una pasada limpia de revisión de salida.
-- La cabeza de salida permanece en BF16 porque la implementación instalada de GPT-OSS en vLLM no propaga la configuración de cuantización a su head; no se puede habilitar una cabeza FP8 solo con la declaración del checkpoint.
-- El nombre "20b" no coincide con los 11.359.608.384 parámetros del repo; conviene usar el conteo real para planificar memoria.
-- No hay datos publicados de sesgos, idiomas soportados ni evaluación de alucinación en la información disponible.
-- El conjunto de pruebas de herramientas es de 30 casos y el de GSM8K de 250; son muestras pequeñas para conclusiones de producción.
-- La licencia Apache 2.0 permite uso comercial, pero se heredan las condiciones y avisos del modelo base de OpenAI; conviene revisar la model card original.
-- El autor no reporta mediciones de VRAM con contexto largo ni de throughput con prefix caching activado, lo que limita la planificación de capacidad.
+- Artefacto de la comunidad: 76 descargas y 0 likes; no es una publicación oficial de OpenAI ni de shardiolabs, aunque la conversión siga el recetario de Keystone.
+- Solo se ha validado en vLLM 0.32.0 sobre un único NVIDIA GB10 con TP1; no hay datos de escalado a múltiples GPU ni de otras arquitecturas.
+- La cabeza de salida permanece en BF16 porque la implementación instalada de GPT-OSS en vLLM no propaga la configuración de cuantización a la cabeza; no existe una declaración en el checkpoint que habilite una cabeza FP8 en esa implementación.
+- Las lecturas de pesos por token (3,072 GB/token) son aritmética de payload, no ancho de banda observado; excluyen tráfico de KV, activaciones, espacio de trabajo y reutilización de caché.
+- Las mediciones de velocidad usan ocho prompts fijos, temperatura cero y un límite de 512 tokens totales; no representan cargas de producción diversas.
+- La diferencia de una respuesta en GSM8K (237 frente a 236) no establece ventaja de precisión frente al checkpoint de OpenAI.
+- El resultado de llama.cpp en GSM8K incluye un truncamiento por límite de tokens con espacios Unicode repetidos, por lo que no es una pasada limpia de revisión.
+- Los checkpoints NVFP4 comparados fallan al cargar en el entorno de evaluación por un problema del cargador (no se asignan los sesgos de experto solicitados); no es evidencia de que sus archivos omitan los sesgos.
+- Riesgo de alucinación, sesgos conocidos e idiomas soportados: no disponibles en la información proporcionada; deben evaluarse en el modelo base `openai/gpt-oss-20b`.
+- Licencia Apache 2.0: permite uso comercial con atribución y aviso de cambios, pero conviene verificar las condiciones del modelo base y de las herramientas de conversión (Keystone, Quark) antes de desplegar.
+- La cuantización FP8 de atención y KV puede degradar la precisión en tareas sensibles; el autor no publica una comparativa de precisión frente al original más allá de GSM8K y la batería de herramientas.
 
 ## Enlaces
 
-- Hugging Face del checkpoint: https://huggingface.co/capyctl/gpt-oss-20b-MXFP4-FP8
+- Repositorio del modelo: https://huggingface.co/capyctl/gpt-oss-20b-MXFP4-FP8
 - Modelo base: https://huggingface.co/openai/gpt-oss-20b
-- Repositorio CapyCTL: https://github.com/edurdias/capyctl
-- Recetas de conversión CapyCTL: https://github.com/edurdias/capyctl-recipes/blob/main/vllm/gpt-oss-20b-capyctl-gb10/convert/checkpoint-audit.json
-- LMSYS gpt-oss-20b-bf16: https://huggingface.co/lmsys/gpt-oss-20b-bf16
-- shanjiaz gpt-oss-20b-nvfp4-modelopt: https://huggingface.co/shanjiaz/gpt-oss-20b-nvfp4-modelopt
-- mmangkad gpt-oss-20b-nvfp4: https://huggingface.co/mmangkad/gpt-oss-20b-nvfp4
-- RedHatAI gpt-oss-20b: https://huggingface.co/RedHatAI/gpt-oss-20b
+- Auditoría del checkpoint: https://github.com/shardiolabs/recipes/blob/main/vllm/gpt-oss-20b-shardiolabs-gb10/convert/checkpoint-audit.json
+- Keystone: https://github.com/shardiolabs/keystone
+- Checkpoint BF16 de LMSYS: https://huggingface.co/lmsys/gpt-oss-20b-bf16
+- NVFP4 de shanjiaz: https://huggingface.co/shanjiaz/gpt-oss-20b-nvfp4-modelopt
+- NVFP4 de mmangkad: https://huggingface.co/mmangkad/gpt-oss-20b-nvfp4
+- Checkpoint de RedHatAI: https://huggingface.co/RedHatAI/gpt-oss-20b

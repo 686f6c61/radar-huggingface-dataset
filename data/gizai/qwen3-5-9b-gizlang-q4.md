@@ -1,102 +1,96 @@
 # gizai/Qwen3.5-9B-Gizlang-Q4
 
 ## Resumen
+Qwen3.5-9B-Gizlang-Q4 es una cuantización de 4 bits del modelo multimodal Qwen3.5-9B de Qwen, empaquetada en el formato propietario gizstack por el autor gizai. El modelo base combina 24 capas de atención lineal Gated DeltaNet con 8 capas de atención completa, una cabeza de predicción multi-token (MTP) para decodificación especulativa y una torre de visión nativa, lo que permite procesar entradas de imagen y texto.
 
-Qwen3.5-9B-Gizlang-Q4 es un paquete de pesos cuantizados del modelo Qwen/Qwen3.5-9B, publicado por el usuario gizai bajo el formato propietario gizstack. No se trata de un checkpoint estándar en safetensors, GGUF ni NVFP4: emplea lineales de 4 bits con codebook, cabeza LM de 6 bits y decodificación especulativa MTP integrada, y solo puede cargarse con el motor de inferencia @giz/llm, un binario cerrado distribuido bajo la GizStack Inference Free License. La arquitectura subyacente del modelo base combina 24 capas de atención lineal Gated DeltaNet con 8 capas de atención completa, una torre de visión nativa y una cabeza MTP para predicción multi-token.
+La relevancia de esta versión radica en que reduce el checkpoint BF16 original de unos 19 GB a un paquete de 7,43 GB (2,6× de compresión) mediante cuantización Q4 con codebooks y Hadamard, más una cabeza LM de 6 bits, de modo que pesos y caché KV de 4 bits (hasta 122,5K posiciones) caben en una GPU de consumo de 8 GB. El paquete incluye decodificación especulativa MTP integrada y se sirve mediante el motor `@giz/llm` de GizStack con APIs compatibles con OpenAI, Anthropic y MCP.
 
-El paquete ocupa 7,43 GB y reduce el checkpoint BF16 original de aproximadamente 19 GB en un factor de 2,6, permitiendo que los pesos y más de 120.000 posiciones de caché KV de 4 bits quepan en una GPU de consumo de 8 GB. Según el autor, alcanza unos 193 tok/s en decodificación de un solo flujo y 359 tok/s en concurrencia 2 sobre una RTX 4060 Laptop, con una tasa de aceptación MTP del 56 % frente a los 51 tok/s sin borrador.
-
-Es relevante ahora porque demuestra una vía de despliegue de un modelo multimodal de 9B con contexto largo en hardware muy modesto, a costa de atarse a un runtime cerrado y a un ecosistema propio (GizStack, Gizlang, API compatible con OpenAI, Anthropic y MCP). Para evaluación técnica conviene separar el modelo base Qwen3.5-9B, de licencia Apache-2.0, del formato y motor de gizai, cuyos términos de uso son distintos.
+Es importante señalar que no se trata de un checkpoint estándar NVFP4, FP8 ni GGUF: vLLM, Transformers y llama.cpp no pueden cargarlo, y el motor de inferencia es un binario cerrado gratuito bajo la GizStack Inference Free License, aunque el compilador, runtime y CLI son de código abierto (Apache-2.0).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: 24 capas Gated DeltaNet (atención lineal) + 8 capas de atención completa + 1 capa MTP; torre de visión nativa (Qwen3_5ForConditionalGeneration) |
-| Parametros totales | 5.425.826.960 (metadatos del Hub); el autor cita 9B como denominación comercial del modelo base |
+| Arquitectura | Híbrida transformer: 24 capas Gated DeltaNet (atención lineal) + 8 capas de atención completa + 1 capa MTP; torre de visión nativa (Qwen3_5ForConditionalGeneration) |
+| Parametros totales | 5.425.826.960 (metadatos del Hub) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Hasta 131.072 tokens según configuración de servidor; el autor reporta 118K–122,5K posiciones KV de 4 bits en 8 GB de VRAM |
-| Tipos de cuantizacion | Q4 (lineales de 4 bits con codebook) + cabeza LM de 6 bits; caché KV conmutable a 2, 4 u 8 bits (--kv 2/4/8) |
+| Longitud de contexto | Hasta 131.072 tokens configurable; 122.500 posiciones de caché KV en 4 bits dentro de 8 GB de VRAM |
+| Tipos de cuantizacion | Q4 con codebook y Hadamard en lineales, cabeza LM en 6 bits, caché KV de 4 bits (opción `--kv 2` de 2 bits disponible) |
 | Idiomas soportados | en, zh, ko, ja, multilingual |
-| Licencia | apache-2.0 (pesos); el motor de inferencia @giz/llm es binario cerrado bajo GizStack Inference Free License |
-| Formato de pesos | gizstack (ramas cb4/main); safetensors internos (model.safetensors 6.510.158.272 B, visual.safetensors 912.053.704 B); no compatible con GGUF, NVFP4 ni FP8 estándar |
+| Licencia | apache-2.0 |
+| Formato de pesos | gizstack (ramas por formato, p. ej. `cb4`); safetensors de 6,51 GB (`model.safetensors`) + 912 MB (`visual.safetensors`); no compatible con GGUF, NVFP4 ni FP8 estándar |
 
 ## Arquitectura y entrenamiento
+El modelo base Qwen3.5-9B emplea una arquitectura híbrida de 32 capas: 24 capas de Gated DeltaNet, un mecanismo de atención lineal con estado recurrente que reduce el coste de contexto largo, y 8 capas de atención completa estándar. Incluye además una cabeza Multi-Token Prediction (MTP) para decodificación especulativa y una torre de visión que habilita el pipeline image-text-to-text.
 
-El modelo base Qwen3.5-9B emplea una arquitectura híbrida de 32 capas: 24 capas de Gated DeltaNet, un mecanismo de atención lineal con estado recurrente que reduce el coste de contexto largo, y 8 capas de atención completa que preservan la capacidad de recuperación exacta. Incorpora además una cabeza de Multi-Token Prediction (MTP) que actúa como borrador para decodificación especulativa, y una torre de visión que habilita la entrada image-text-to-text. El paquete de gizai no reentrena el modelo: cuantiza los lineales a 4 bits con codebook y la cabeza LM a 6 bits, y reorganiza los pesos por niveles (lineales residentes en GPU, embeddings y visión en niveles separados).
-
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni las etapas de alineación (RLHF/DPO) del modelo base en la información proporcionada. La innovación destacable del paquete es la combinación de cuantización codebook con decodificación especulativa MTP nativa, que el autor cifra en una aceleración de 3,8× en decodificación sobre una GPU de 8 GB, junto con el soporte de caché KV de 2 bits (--kv 2) y la opción --script-guard para bloquear fugas entre alfabetos sin ralentizar el borrador MTP.
+Esta versión Gizlang-Q4 no reentrena el modelo: es una conversión del checkpoint BF16 de Qwen/Qwen3.5-9B a formato gizstack con cuantización de 4 bits mediante codebooks y transformadas de Hadamard en las capas lineales, cabeza LM en 6 bits y pesos de embeddings y visión organizados en niveles. El paquete pesa 7,43 GB en el repositorio (6,51 GB de lineales GPU-residentes más 912 MB de visión). No se dispone de información sobre el dataset de entrenamiento, número de tokens, composición ni si hubo RLHF o DPO en el modelo original.
 
 ## Capacidades
-
-- Generación de texto y razonamiento conversacional multi-turno en inglés, chino, coreano, japonés y otros idiomas.
-- Comprensión de imágenes (image-text-to-text) mediante torre de visión nativa.
-- Entrada de vídeo a través de las APIs compatibles con OpenAI y Anthropic (añadido en v0.2.2).
-- Tool calling y function calling, con soporte del protocolo MCP (Model Context Protocol).
-- Razonamiento multi-paso y modo thinking (el autor menciona etiquetas think preservadas durante el filtrado de script-guard).
-- Decodificación especulativa MTP integrada para acelerar la generación.
-- Servidor compatible con las APIs de OpenAI y Anthropic, con reporte de capacidades en /v1/models (vision, video, tool_calling, reasoning).
-- Concurrencia mediante slots (hasta 16 en configuraciones de 12–24 GB) y cancelación instantánea de conexión.
+- Generación de texto y razonamiento conversacional multi-turno.
+- Comprensión de imagen y texto (pipeline image-text-to-text) con torre de visión nativa; soporte de entradas de vídeo añadido en la versión v0.2.2.
+- Generación de código y matemáticas (capacidades heredadas del modelo base; sin benchmarks publicados en la información disponible).
+- Tool calling / function calling, con reporte de capacidades vía `/v1/models` (`vision`, `video`, `tool_calling`, `reasoning`).
+- Soporte de agentes mediante MCP (Model Context Protocol) y APIs compatibles con OpenAI y Anthropic.
+- Decodificación especulativa MTP integrada (hasta 3,8× de aceleración según el autor).
+- Capacidades multilingües en inglés, chino, coreano, japonés y otros idiomas.
+- Modo de razonamiento (etiquetas think) reportado en las capacidades del servidor.
+- Inferencia en CPU y GPU; caché KV cuantizada de 2 y 4 bits; `--script-guard` para bloquear fugas entre escrituras.
 
 ## Casos de uso
-
-- Asistente local con contexto largo: con 65.536 tokens de contexto y 4 slots en una GPU de 8 GB, permite mantener conversaciones multi-turno extensas o procesar documentos largos sin salir del equipo.
-- Análisis de documentos con imágenes: la torre de visión permite extraer información de capturas, diagramas o páginas escaneadas combinadas con texto en el mismo prompt.
-- Automatización de agentes con herramientas: el soporte de tool calling y MCP facilita integrar el modelo en flujos de agente que consultan APIs externas o ejecutan acciones multi-paso.
-- Procesamiento de vídeo en pipelines de análisis: la entrada de vídeo vía API compatible con OpenAI permite clasificar o resumir clips en aplicaciones de monitorización o archivado.
-- Desarrollo sobre hardware de consumo: un equipo con RTX 4060 Laptop puede servir un modelo multimodal de 9B a velocidades interactivas, útil para prototipado y demos sin infraestructura cloud.
-- Atención al cliente multilingüe: el soporte de en, zh, ko, ja y otros idiomas permite desplegar un asistente que responde en el idioma del usuario con contexto de conversación amplio.
-- Evaluación comparativa de runtimes: sirve como banco de pruebas para medir latencia de prefill (1.532 tok/s reportados en 1K prefill) y throughput en distintos hardwares (NVIDIA, ROCm, Metal).
+- Asistente multimodal local en portátil con GPU de 8 GB: el paquete cabe completo en VRAM (4,4 GB de lineales más caché KV de 4 bits) y permite conversaciones con imágenes sin conexión a la nube, con latencia de ~193 tok/s en RTX 4060 Laptop.
+- Atención al cliente automatizada: la ventana de hasta 131.072 tokens y 122,5K posiciones de caché KV permiten gestionar conversaciones multi-turno con historial extenso y adjuntos de imagen.
+- Agentes con tool calling en pipelines MCP: la compatibilidad con OpenAI, Anthropic y MCP permite integrar el modelo como backend de agentes que invocan herramientas externas en flujos multi-paso.
+- Análisis de documentos con imágenes: al soportar image-text-to-text, se puede usar para extraer información de capturas, gráficos o documentos escaneados combinados con texto.
+- Generación de código asistida en local: el modelo puede servir como copiloto en entornos sin acceso a internet, con decodificación especulativa MTP para reducir latencia en prompts de código.
+- Procesamiento de vídeo en flujos de inspección o monitorización: el soporte de entradas de vídeo (v0.2.2) permite analizar secuencias en aplicaciones de vigilancia o control de calidad, con cancelación instantánea de conexiones.
+- Despliegue en hardware AMD (Strix Halo) o Apple Silicon: el motor soporta ROCm/HIP y Metal, con ~48 tok/s en Radeon 8060S y contexto completo en memoria unificada.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor sí publica métricas de rendimiento de inferencia:
 
-Datos de rendimiento reportados por el autor (no son benchmarks académicos estándar):
+| Hardware | Configuración | Decodificación (1 stream) | Multi-stream / Prefill | Capacidad KV |
+|---|---|---|---|---|
+| RTX 4060 Laptop (8 GB, sm_89) | `--slots 4 --context 65536 --kv 4` | ~193 tok/s (MTP 56% aceptación; 51 tok/s sin draft) | 359 tok/s (c2); 1.532 tok/s (prefill 1K) | 118K–122,5K posiciones (1,47 GB VRAM libre) |
+| AMD Radeon 8060S (Strix Halo, gfx1151) | `--slots 4 --context 32768 --kv 4` | ~48 tok/s (greedy) | 886–895 tok/s (prefill 1K) | Contexto completo en UMA |
 
-| Escenario | Hardware | Configuración | Decodificación 1 flujo | Multi-flujo / prefill | KV en VRAM |
-|---|---|---|---|---|---|
-| Gizstack Q4 / Q6-head + MTP | RTX 4060 Laptop (sm_89, 8 GB) | --slots 4 --context 65536 --kv 4 | ~193 tok/s (MTP 56 % aceptación) | 359 tok/s (c2); 1.532 tok/s (prefill 1K) | 118K–122,5K posiciones (1,47 GB libres) |
-| Gizstack Q4 / Q6-head + MTP | AMD Radeon 8060S (Strix Halo, gfx1151) | --slots 4 --context 32768 --kv 4 | ~48 tok/s (greedy) | 886–895 tok/s (prefill 1K) | Contexto UMA completo |
-| Sin borrador MTP | RTX 4060 Laptop | — | 51 tok/s | — | — |
-
-No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K) en la información disponible.
+Nota metodológica del autor: las formas de tensor son idénticas a las de Ornith-1.5-9B-Gizlang-Q4 (24 capas DeltaNet + 8 de atención + 1 MTP), por lo que los tiempos de prefill y paso son equivalentes; los tok/s efectivos con MTP varían según la tasa de aceptación por dominio.
 
 ## Requisitos de hardware
-
-- VRAM estimada: 8 GB suficientes para pesos (6,51 GB) y 118K–122,5K posiciones KV de 4 bits con 1,47 GB libres; 12–24 GB permiten 16 slots y caché KV de 8 bits.
-- GPU recomendadas: RTX 4060 Laptop, RTX 3060 Ti, RTX 4070 Laptop (8 GB); RTX 4090 y A100/H100 para mayor concurrencia y contexto completo.
-- Cabe en GPU de consumo: sí, en GPUs de 8 GB; también en AMD Strix Halo (ROCm) y Apple Silicon (Metal).
-- Opciones de despliegue: exclusivamente el motor @giz/llm mediante el CLI giz (npm install -g @gizai/cli o instalador directo). No carga en vLLM, Transformers ni llama.cpp.
-- Latencia y throughput: ~193 tok/s en decodificación de un solo flujo y 1.532 tok/s en prefill de 1K sobre RTX 4060 Laptop; ~48 tok/s en Radeon 8060S. El autor reporta reducción de latencia de prefill en /monitor de 1,4 s a 0,07 s en la versión v0.1.8.
+- VRAM estimada: 4,4 GB de lineales GPU-residentes más embeddings y visión en niveles; el paquete completo ocupa 7,43 GB en disco y cabe en 8 GB de VRAM con 1,47 GB libres para caché KV de 4 bits.
+- GPU recomendadas: RTX 4060 Laptop, RTX 3060 Ti, RTX 4070 Laptop (8 GB); para mayor concurrencia y caché KV de 8 bits, GPUs de 12–24 GB o superiores.
+- GPU de consumo: sí, cabe en GPUs consumer de 8 GB; también soporta AMD ROCm/HIP (Radeon 8060S) y Apple Silicon (Metal).
+- Opciones de despliegue: exclusivamente el motor `@giz/llm` de GizStack mediante `giz serve` (instalación vía `npm install -g @gizai/cli` o binario directo). No es compatible con vLLM, Transformers, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ~193 tok/s en RTX 4060 Laptop con MTP (56% de aceptación) frente a 51 tok/s sin draft; prefill de 1K a 1.532 tok/s; ~48 tok/s en Radeon 8060S; prefill de 886–895 tok/s en esa misma GPU.
+- Requisitos de sistema: sin Python, PyTorch ni CUDA toolkit; binario compilado único con plugins firmados; soporte de Linux, macOS y Windows.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato / runtime | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-9B-Gizlang-Q4 | 5.425.826.960 (metadatos) | Hasta 131.072 (según configuración) | gizstack, solo @giz/llm | Pesos Apache-2.0; motor cerrado | Hugging Face (95 descargas) |
-| Qwen/Qwen3.5-9B (base) | 9B (denominación) | no disponible en la información | safetensors BF16 (~19 GB), Transformers/vLLM | Apache-2.0 | Hugging Face |
-| gizai/Qwen4-35B-A3B-Gizlang-NV4 | MoE 35B-A3B | no disponible | gizstack NV4 | no disponible | Hugging Face (citado por el autor) |
-| Ornith-1.5-9B-Gizlang-Q4 | 9B (mismas formas tensoriales) | no disponible | gizstack Q4 | no disponible | Hugging Face (citado por el autor) |
+| Qwen3.5-9B-Gizlang-Q4 (este) | 5,43B (Q4) | Hasta 131K; 122,5K KV en 8 GB | ~193 tok/s en RTX 4060 Laptop (MTP) | Apache-2.0 (pesos); motor cerrado | Solo GizStack (`giz serve`) |
+| Qwen/Qwen3.5-9B (BF16 original) | ~9B (BF16, ~19 GB) | No disponible en la información | No disponible | Apache-2.0 | Hugging Face; carga en vLLM/Transformers |
+| Ornith-1.5-9B-Gizlang-Q4 | Misma forma de tensor (24 DeltaNet + 8 atención + 1 MTP) | 122,5K KV en 8 GB (según nota del autor) | Idéntico en prefill y paso; MTP variable | No disponible en la información | GizStack |
+
+No se dispone de datos de benchmarks comparativos ni de otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- El formato gizstack no es estándar: vLLM, Transformers y llama.cpp no pueden cargarlo, lo que impide reutilizar tooling habitual y ata el despliegue al runtime de gizai.
-- El motor de inferencia @giz/llm es un binario cerrado bajo la GizStack Inference Free License; el compilador, runtime y CLI son Apache-2.0, pero el motor no es auditable ni modificable.
-- La licencia Apache-2.0 se aplica a los pesos; conviene verificar los términos del motor cerrado antes de un uso comercial en producción.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones de fidelidad ni benchmarks académicos en la información disponible.
-- Idiomas soportados limitados a en, zh, ko, ja y multilingüe genérico; el rendimiento en castellano no está documentado.
-- El paquete depende de la arquitectura Qwen3.5-9B; los datos de rendimiento proceden del autor y no de una evaluación independiente.
-- La cuantización a 4 bits con codebook y la caché KV a 2 bits pueden degradar la calidad respecto al BF16 original; el autor no publica métricas de degradación.
-- El repositorio tiene 95 descargas y 0 likes, lo que indica una adopción muy baja y escasa validación comunitaria.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al heredar el modelo base, es previsible que arrastre los sesgos de Qwen3.5-9B.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad; como todo modelo generativo, puede producir contenido incorrecto, especialmente en tareas de razonamiento o visión sin verificación.
+- Limitaciones de contexto e idioma: los idiomas declarados son en, zh, ko, ja y multilingual; el rendimiento en castellano no está verificado. La ventana máxima práctica depende de la VRAM disponible (118K–122,5K posiciones en 8 GB con KV de 4 bits).
+- Restricciones de licencia: los pesos son Apache-2.0, pero el motor de inferencia `@giz/llm` es un binario cerrado gratuito bajo la GizStack Inference Free License; el uso comercial del motor está sujeto a esa licencia, no a Apache-2.0.
+- Caveat de portabilidad: el formato gizstack no es compatible con vLLM, Transformers, llama.cpp, Ollama ni TGI; el despliegue queda atado al ecosistema GizStack.
+- Caveat de cuantización: la cuantización Q4 con codebooks y Hadamard puede degradar la precisión respecto al BF16 original; no se publican evaluaciones de calidad que lo cuantifiquen.
+- Métricas del autor: los tok/s y la aceleración de 3,8× provienen de mediciones del propio autor y no han sido verificadas de forma independiente.
+- Repositorio con 166 descargas y 0 likes en el momento de la consulta; comunidad reducida y poca validación externa.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/gizai/Qwen3.5-9B-Gizlang-Q4
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Repositorio del toolchain: https://github.com/gizai/gizlang
-- Documentación de formatos: https://gizstack.com/docs/platform/llm-formats
-- Licencia del motor: https://gizstack.com/license
+- Rama de formato cb4: https://huggingface.co/gizai/Qwen3.5-9B-Gizlang-Q4/tree/cb4
+- Documentación de formatos GizStack: https://gizstack.com/docs/platform/llm-formats#gizstack-the-gizstack-weights-format
+- Licencia del motor de inferencia: https://gizstack.com/license#gizstack-inference
+- Repositorio gizlang: https://github.com/gizai/gizlang
 - Changelog: https://gizstack.com/changelog
-- Benchmarks del autor: https://bench.gizstack.com
-- Servicio giz.ai: https://giz.ai
+- GizBench: https://bench.gizstack.com
 - Modelo MoE relacionado: https://huggingface.co/gizai/Qwen4-35B-A3B-Gizlang-NV4
-- Instalador: https://gizstack.com/install
+- Plataforma giz.ai: https://giz.ai

@@ -132,7 +132,7 @@
     "region:us"
   ],
   "likes": 45,
-  "downloads_30d": 1631,
+  "downloads_30d": 1628,
   "trending_score": 0,
   "parameters": 1543490560,
   "parameters_human": "1.54B",
@@ -156,12 +156,12 @@
     {
       "title": "GitHub - sunbird-tools/sunbird: Plugins for Discord's native client on ...",
       "url": "https://github.com/sunbird-tools/sunbird",
-      "snippet": "Nov 22, 2026 · Sunbird is a client modification for Discord Phoenix, Discord's native Rust client. If you know Vencord or …"
+      "snippet": "Sunbird runs on Android, iOS, Windows, Linux, and macOS. No root or Xposed is needed, and on desktop the mod never patches …Read more"
     },
     {
       "title": "Télécharger Mozilla Sunbird (gratuit) Windows, Mac - Clubic",
       "url": "https://www.clubic.com/telecharger-fiche11130-mozilla-sunbird.html",
-      "snippet": "Dec 7, 2026 · Sunbird, comme son nom l'indique, est étroitement lié à Firefox (ex Firebird) et Thunderbird, et propose un calendrier …"
+      "snippet": "1 day ago · Sunbird, comme son nom l'indique, est étroitement lié à Firefox (ex Firebird) et Thunderbird, et propose un calendrier aux …Read more"
     },
     {
       "title": "Sunbird - Download - Mozilla",
@@ -171,7 +171,12 @@
     {
       "title": "Télécharger Mozilla Sunbird pour Windows, Mac, Web, Linux - 01net",
       "url": "https://www.01net.com/telecharger/bureautique/agenda/mozilla-sunbird.html",
-      "snippet": "Mozilla Sunbird est un agenda permettant de répertorier vos différents rendez-vous et travaux en cours. L'enregistrement …"
+      "snippet": "Mozilla Sunbird est un agenda permettant de répertorier vos différents rendez-vous et travaux en cours. L'enregistrement …Read more"
+    },
+    {
+      "title": "Sunbird - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Sunbird",
+      "snippet": "Where species, like the buff-throated sunbird, breed in the dry season, it is thought to be associated with the flowering of favoured …Read more"
     }
   ]
 }

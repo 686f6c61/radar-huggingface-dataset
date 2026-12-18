@@ -2,105 +2,100 @@
 
 ## Resumen
 
-Valen-Decision-1.5-4B es un modelo especializado en toma de decisiones estructuradas sobre entradas multimodales (texto e imagen) desarrollado por Valen-Team. Se construye como un fine-tuning de Qwen/Qwen3.5-4B y no está pensado para generar texto libre, sino para responder preguntas tipificadas (predicados, elecciones, puntuaciones y cajas delimitadoras) devolviendo probabilidades y coordenadas en una única pasada hacia delante.
+Valen-Decision-1.5-4B es un modelo de decisión multimodal desarrollado por Valen-Team, ajustado a partir de Qwen/Qwen3.5-4B. No es un modelo generativo de texto al uso: su función es responder preguntas estructuradas sobre entradas de texto, imagen y vídeo, devolviendo probabilidades para predicados, elecciones y puntuaciones, así como cajas delimitadoras (bounding boxes) para preguntas de tipo grounding, todo en un único forward pass.
 
-El modelo incorpora dos innovaciones técnicas: atención bidireccional por bloques (block-bidirectional attention) y una cabeza de grounding (bbox grounding head). Con 4.547.291.949 parámetros y licencia Apache 2.0, se posiciona como una alternativa ligera para clasificación de mensajes, verificación de imágenes y etiquetado de vídeo en pipelines de producción.
+El modelo incorpora dos innovaciones técnicas destacables: atención bidireccional por bloques (block-bidirectional attention) y una cabeza de grounding de bounding boxes. Esto lo posiciona como una alternativa especializada frente a pipelines que combinan un VLM genérico con post-procesado para tareas de clasificación y verificación.
 
-La familia Valen-Decision-1.5 se publica en cinco tamaños (0.8B, 2B, 4B, 9B y 27B) y tres formatos (pesos nativos para Transformers, ONNX y GGUF para el runtime Valen llama.cpp 0.2.0). El modelo base es Qwen3.5-4B, lo que le aporta capacidades multimodales heredadas.
+Con 4.547.291.949 parámetros y licencia Apache 2.0, se publica en formato nativo (safetensors), ONNX y GGUF, y forma parte de una familia de cinco tamaños (0.8B, 2B, 4B, 9B y 27B). Su relevancia actual radica en que cubre un nicho concreto —decisión estructurada sobre texto, imagen y vídeo— con un protocolo de API propio y compatible con formatos tipo Decisions/SystemOne.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Qwen/Qwen3.5-4B con block-bidirectional attention y bbox grounding head |
-| Parametros totales | 4.547.291.949 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (backbone), FP32 (cabezas de decisión y grounding); versiones GGUF y ONNX publicadas aparte |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (pesos nativos), ONNX, GGUF |
-| Tamano del repo | 9.1 GB |
-| Pipeline | image-text-to-text |
-| Modelo base | Qwen/Qwen3.5-4B |
+| Arquitectura | Transformer con block-bidirectional attention y cabeza de grounding (base: Qwen/Qwen3.5-4B) |
+| Parámetros totales | 4.547.291.949 |
+| Parámetros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (se publican variantes nativa, ONNX y GGUF; cuantizaciones concretas no detalladas) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (nativo, backbone en BF16 y cabezas en FP32), ONNX, GGUF |
 
 ## Arquitectura y entrenamiento
 
-Valen-Decision-1.5-4B parte del backbone Qwen3.5-4B y añade dos componentes específicos: atención bidireccional por bloques y una cabeza de grounding para cajas delimitadoras. El modelo devuelve, en una sola pasada hacia delante, probabilidades para preguntas de tipo predicado, elección y puntuación, además de una caja para cada pregunta de tipo bbox. Los pesos nativos almacenan el backbone en BF16 y las cabezas de decisión y grounding en FP32.
+El modelo se construye sobre el backbone Qwen/Qwen3.5-4B y añade dos componentes propios: atención bidireccional por bloques y una cabeza de grounding de bounding boxes. La atención bidireccional por bloques permite que el modelo procese la pregunta y la entrada de forma conjunta en lugar de generar token a token, lo que encaja con su objetivo de clasificación y decisión estructurada. La cabeza de grounding devuelve una caja delimitadora para cada pregunta de tipo bbox.
 
-Los datos de entrenamiento de Valen-Decision-1.5 no son públicos. El código de entrenamiento sí está disponible en el repositorio GitHub de Valen-Team, lo que permite reentrenar o ajustar el modelo con datos propios. No se detalla en la información disponible el número de tokens, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
+El modelo base fue ajustado (finetune) por Valen-Team. Los datos de entrenamiento de Valen-Decision-1.5 no son públicos, y no se detalla en la información disponible el número de tokens, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. El repositorio incluye código de entrenamiento en GitHub, lo que permite reajustar el modelo con datos propios.
 
 ## Capacidades
 
-- Clasificación de mensajes de cliente mediante preguntas de tipo predicado con salida probabilística.
-- Verificación de imágenes frente a requisitos definidos, con probabilidades por pregunta.
-- Identificación de acciones en vídeos.
-- Grounding visual: devuelve cajas delimitadoras (bbox) para preguntas de localización.
-- Salida estructurada tipada (predicate, choice, score, bbox) en una sola pasada.
-- Soporte de dos formatos de API de decisión: SystemOne (Jev) y Decisions (OpenAI).
-- Procesamiento multimodal imagen-texto a través del backbone Qwen3.5-4B.
-- No es un modelo de generación de texto libre; su salida es estructurada por diseño.
+- Clasificación de mensajes de cliente mediante preguntas de tipo predicado, elección y puntuación, devolviendo probabilidades.
+- Verificación de imágenes contra requisitos definidos en lenguaje natural (predicados y elecciones).
+- Identificación de acciones en vídeo.
+- Grounding visual: devolución de bounding boxes para preguntas de tipo bbox en una sola pasada.
+- Entrada multimodal de texto, imagen y vídeo (pipeline image-text-to-text).
+- Salida estructurada tipada (image-text-to-typed-output) con probabilidades, elecciones, puntuaciones y cajas.
+- Soporte de dos formatos de API de decisión: SystemOne (Jev) y Decisions (OpenAI), ambos sobre el mismo modelo.
+- Estado compartido (shared-state) entre preguntas de una misma llamada.
+- No se documenta soporte de tool calling, agentes multi-paso ni modo de razonamiento extendido (etiquetas think) en la información disponible.
 
 ## Casos de uso
 
-- Enrutado de tickets de soporte: el modelo clasifica mensajes de cliente con preguntas de tipo choice o predicate y devuelve probabilidades que permiten aplicar umbrales de confianza antes de asignar el ticket a un equipo.
-- Cribado de imágenes de producto: se definen requisitos (fondo blanco, producto centrado, ausencia de texto) como preguntas predicate y el modelo devuelve la probabilidad de cumplimiento de cada uno en una sola pasada.
-- Etiquetado de vídeo: identificación de acciones concretas mediante preguntas predicate sobre fotogramas o clips, útil para indexación y búsqueda.
-- Localización de objetos en imagen: las preguntas de tipo bbox devuelven coordenadas de caja, aprovechables en pipelines de inspección visual o recorte automático.
-- Moderación de contenido multimodal: combinación de preguntas predicate sobre texto e imagen para detectar contenido no permitido con umbrales de probabilidad configurables.
-- Puntuación de calidad: preguntas de tipo score permiten obtener una valoración numérica de imagen o texto, por ejemplo para ranking de anuncios o selección de miniaturas.
-- Integración vía API sin GPU: el modelo se sirve en los IDs `valen-0.8b`, `valen-2b` y `valen-4b` en la API gratuita de Valen-Team, lo que permite prototipar sin descargar pesos.
-- Ajuste fino con datos propios: el código de entrenamiento público permite adaptar el modelo a dominios específicos (por ejemplo, catálogos internos o taxonomías de tickets).
+- Enrutado de tickets de atención al cliente: el modelo clasifica el mensaje entrante con preguntas de tipo elección (por ejemplo, categoría del ticket) y devuelve la probabilidad de cada opción, permitiendo asignar el ticket a la cola adecuada con umbrales de confianza.
+- Cribado de imágenes de producto en marketplaces: se formulan predicados como "el producto aparece sobre fondo blanco" o "la etiqueta es legible" y el modelo devuelve la probabilidad de cumplimiento, integrándose en un pipeline de moderación previo a la publicación.
+- Etiquetado de acciones en vídeo: el modelo identifica acciones presentes en un clip mediante preguntas de elección y predicado, útil para indexación y búsqueda de vídeo.
+- Verificación de requisitos documentales con grounding: las preguntas de tipo bbox devuelven la caja del elemento verificado (por ejemplo, un sello o una firma), lo que permite auditar visualmente la decisión.
+- Sistemas de recomendación con criterios estructurados: el modelo puntúa ítems frente a criterios definidos (score questions) en una sola pasada, sustituyendo pipelines de reranking basados en LLM generativo.
+- Moderación de contenido multimodal: combinando predicados sobre texto e imagen en una misma llamada con estado compartido, se evalúan múltiples criterios de política de contenido de forma coherente.
+- Despliegue en entornos con recursos limitados: las variantes GGUF y ONNX permiten ejecutar el modelo en CPU o GPUs de gama media para tareas de decisión de baja latencia, sin necesidad de un VLM generativo completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona un "Decision Index" como métrica propia en la que los tamaños mayores obtienen puntuaciones superiores, pero no se proporcionan cifras concretas en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona un "Decision Index" como métrica propia en la que los tamaños mayores obtienen puntuaciones superiores, pero no se incluyen valores numéricos ni comparaciones en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 9-10 GB para los 4.547 millones de parámetros más overhead de activaciones y cabezas en FP32.
-- El tamaño del repositorio es de 9.1 GB, coherente con pesos en BF16 más ficheros auxiliares.
-- GPU recomendadas: A100, H100 o L40S para producción; RTX 4090 (24 GB) para inferencia local cómoda.
-- Cabe en GPU de consumo: sí, en RTX 4090, RTX 3090 y previsiblemente en GPUs de 12 GB o más usando las versiones GGUF cuantizadas.
-- Opciones de despliegue: Transformers con `trust_remote_code=True` y `attn_implementation="sdpa"`; ONNX Runtime mediante la versión ONNX publicada; runtime Valen llama.cpp 0.2.0 mediante la versión GGUF.
-- Latencia y throughput estimados: no disponible.
-- Requiere `torch`, `torchvision`, `transformers`, `pillow` y `av` para entrada de imagen y vídeo.
+- VRAM estimada para inferencia: no disponible de forma explícita. Con 4.547.291.949 parámetros, en BF16 el peso ronda los 9,1 GB (tamaño del repo), por lo que se requiere aproximadamente 10-12 GB de VRAM en BF16 contando overhead; las variantes GGUF/ONNX permiten reducir este requisito según la cuantización elegida.
+- GPU recomendadas: no especificadas por el autor. Por tamaño, cabría en GPUs de consumo de gama alta (RTX 4090, 24 GB) en BF16, y en GPUs de datacenter (A100, H100) para mayor throughput.
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 4090 y modelos con 12 GB o más en BF16; con cuantización, en GPUs de 8 GB.
+- Opciones de despliegue: Transformers (carga nativa con `trust_remote_code=True`), ONNX, y runtime Valen llama.cpp 0.2.0 para los pesos GGUF. No se mencionan vLLM, TGI ni Ollama.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Valen-Decision-1.5-4B | 4.547M | no disponible | Decisiones estructuradas multimodales | Apache 2.0 | HF, ONNX, GGUF, API gratuita |
-| Valen-Decision-1.5-2B | no disponible | no disponible | Igual, menor tamano | Apache 2.0 | HF, API gratuita |
-| Valen-Decision-1.5-9B | no disponible | no disponible | Igual, mayor tamano | Apache 2.0 | HF |
-| Qwen/Qwen3.5-4B (base) | 4B aprox. | no disponible | Generacion multimodal general | no disponible | HF |
+| Valen-Decision-1.5-4B | 4,55B | No disponible | Decisión estructurada multimodal (texto/imagen/vídeo) | Apache 2.0 | HF, ONNX, GGUF, API gratuita |
+| Valen-Decision-1.5-2B | No disponible | No disponible | Igual, menor tamaño | Apache 2.0 | HF |
+| Valen-Decision-1.5-9B | No disponible | No disponible | Igual, mayor tamaño | Apache 2.0 | HF |
+| Qwen/Qwen3.5-4B (base) | No disponible | No disponible | LLM generativo multimodal | No disponible | HF |
 
-No se dispone de comparativas con modelos de otras familias en la información proporcionada.
+No se dispone de datos de benchmarks ni de modelos comparables de otras familias especializados en decisión estructurada multimodal en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo no genera texto libre: solo responde a preguntas tipificadas (predicate, choice, score, bbox). No es adecuado para tareas generativas.
-- Los datos de entrenamiento no son públicos, lo que dificulta auditar sesgos y cobertura de dominios.
-- No se especifican los idiomas soportados; conviene validar el rendimiento en castellano antes de usarlo en producción.
-- La longitud de contexto no está documentada, lo que limita el diseño de entradas largas.
-- Riesgo de alucinación en las probabilidades: al ser salidas calibradas por el modelo, es recomendable aplicar umbrales de confianza y validación humana en decisiones críticas.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar código personalizado del repositorio; auditar antes de desplegar.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-4B tiene su propia licencia que debe verificarse por separado.
-- El modelo está orientado a decisiones y grounding; no se documentan capacidades de tool calling ni de agentes multi-paso.
+- Los datos de entrenamiento no son públicos, lo que dificulta evaluar sesgos y cobertura.
+- No se documentan idiomas soportados; el comportamiento multilingüe no está garantizado.
+- La longitud de contexto no está especificada, lo que limita la planificación de entradas largas.
+- Al devolver probabilidades, existe riesgo de calibración deficiente; se recomienda validar umbrales de confianza en el dominio de aplicación.
+- Requiere `trust_remote_code=True` y código personalizado, lo que implica revisar el código antes de ejecutarlo en producción.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen/Qwen3.5-4B.
+- El modelo está orientado a decisión estructurada, no a generación de texto libre; no debe emplearse como chatbot generativo.
+- No se documentan salvaguardas de contenido ni políticas de uso responsable en la información disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Valen-Team/Valen-Decision-1.5-4B
-- Versión 0.8B: https://huggingface.co/Valen-Team/Valen-Decision-1.5-0.8B
-- Versión 2B: https://huggingface.co/Valen-Team/Valen-Decision-1.5-2B
-- Versión 9B: https://huggingface.co/Valen-Team/Valen-Decision-1.5-9B
-- Versión 27B: https://huggingface.co/Valen-Team/Valen-Decision-1.5-27B
-- Versión ONNX: https://huggingface.co/Valen-Team/Valen-Decision-1.5-4B-ONNX
-- Versión GGUF: https://huggingface.co/Valen-Team/Valen-Decision-1.5-4B-GGUF
-- Demo web y API: https://valen-team.github.io/
-- Space de playground: https://huggingface.co/spaces/Valen-Team/Valen-API
+- Paper (arXiv): https://arxiv.org/abs/2612.19976
+- HF Daily Paper: https://huggingface.co/papers/2612.19976
 - Repositorio GitHub: https://github.com/Valen-Team/Valen
+- Demo web y API gratuita: https://valen-team.github.io/
+- Playground Space: https://huggingface.co/spaces/Valen-Team/Valen-API
 - Cookbook: https://valen-team.github.io/cookbook/
 - Documentación Transformers: https://valen-team.github.io/docs/valen/quickstart/
-- Documentación API: https://valen-team.github.io/docs/valen/api/
-- Referencia arXiv: arxiv:2612.19976
+- Variante 0.8B: https://huggingface.co/Valen-Team/Valen-Decision-1.5-0.8B
+- Variante 2B: https://huggingface.co/Valen-Team/Valen-Decision-1.5-2B
+- Variante 9B: https://huggingface.co/Valen-Team/Valen-Decision-1.5-9B
+- Variante 27B: https://huggingface.co/Valen-Team/Valen-Decision-1.5-27B
+- Variante ONNX: https://huggingface.co/Valen-Team/Valen-Decision-1.5-4B-ONNX
+- Variante GGUF: https://huggingface.co/Valen-Team/Valen-Decision-1.5-4B-GGUF

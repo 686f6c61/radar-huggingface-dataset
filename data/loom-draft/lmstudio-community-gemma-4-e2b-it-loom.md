@@ -2,103 +2,115 @@
 
 ## Resumen
 
-`loom-draft/lmstudio-community-gemma-4-E2B-it-loom` es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) generado a partir del checkpoint GGUF sin modificar `lmstudio-community/gemma-4-E2B-it-GGUF` (concretamente `gemma-4-E2B-it-Q4_K_M.gguf`). No es un modelo entrenado desde cero ni un fine-tune: es una conversión de formato producida por la herramienta `loom-port` (commit `40c6eb6cf9`), sin LLM en el bucle, para ejecutar el modelo Gemma 4 E2B instruct en el runtime Loom sobre GPUs AMD (ROCm/hrx-system).
+`loom-draft/lmstudio-community-gemma-4-E2B-it-loom` es un paquete de despliegue para el runtime Loom (ecosistema ROCm/hrx-system) que empaqueta el checkpoint GGUF `gemma-4-E2B-it-Q4_K_M.gguf` de LM Studio Community, derivado a su vez del modelo Gemma 4 E2B instruction-tuned de Google. No es un modelo nuevo ni un fine-tune: es una conversión de formato (programas `.loom` y una tarjeta `model.json`) generada automaticamente con la herramienta `loom-port`, sin intervencion de un LLM en el proceso.
 
-El interés de este repositorio es de infraestructura más que de modelado: permite servir el modelo con el stack Loom/Lemonade en hardware AMD como el Ryzen AI Max+ 395 "Strix Halo" (gfx1151), con una API compatible con OpenAI (`/v1/chat/completions`). El paquete se publica como borrador ("Draft runtime"): requiere compilar `loom-serve` desde el mismo commit de `loom-port`, ya que la versión publicada `hrx-loom 0.3.0` y Lemonade todavía no pueden servirlo.
+Su relevancia es acotada pero concreta: permite ejecutar el modelo sobre GPU AMD Strix Halo (APU con memoria unificada) mediante el servidor `loom-serve` con API compatible con OpenAI, ofreciendo mejor throughput de decodificacion que llama.cpp ROCm en el mismo hardware. Es un paquete experimental ("draft runtime") publicado por un autor de terceros, con 71 descargas y 0 likes en el momento de la consulta, y cuyos propios tests de correctitud figuran como "sin evidencia".
 
-El modelo subyacente es Gemma 4 E2B instruct en cuantización Q4_K_M, con una ventana de contexto configurada de 40.960 tokens por petición y un máximo de 4.096 tokens de salida en el preset. La licencia declarada del paquete es MIT.
+El modelo base Gemma 4 E2B se presenta como un modelo de ~2B parametros (la nomenclatura "E2B" sugiere una variante eficiente de ese orden de magnitud) con capacidades multimodales en su version upstream, aunque el runtime Loom no expone imagen ni audio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Gemma 4 E2B; arquitectura interna no detallada en la informacion proporcionada) |
-| Parametros totales | no disponible (la denominacion "E2B" sugiere ~2B efectivos, dato no confirmado en la informacion) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 40.960 tokens por peticion (segun la tabla de features del paquete) |
-| Tipos de cuantizacion | Q4_K_M (checkpoint `gemma-4-E2B-it-Q4_K_M.gguf`) |
-| Idiomas soportados | no disponible |
-| Licencia | MIT (paquete Loom); licencia del modelo base no disponible en la informacion |
-| Formato de pesos | GGUF de origen, empaquetado como programas `.loom` y `weights.loom` |
-| Maximo de tokens de salida | 4.096 (preset `max_tokens`) |
-| Concurrencia | 1 peticion concurrente |
-| API | OpenAI-style `/v1/chat/completions` |
-| Runtime | Loom (`loom-serve`, hrx-loom) sobre ROCm/hrx-system; integracion con Lemonade |
-| Hardware objetivo | AMD (amdgpu), probado/objetivo en Strix Halo gfx1151 |
+| Arquitectura | No disponible (no se detalla en la informacion proporcionada; el modelo base es Gemma 4 E2B) |
+| Parametros totales | No disponible (la nomenclatura E2B sugiere ~2B, sin confirmar) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 40.960 tokens por peticion (segun la tabla de features del paquete Loom) |
+| Tipos de cuantizacion | Q4_K_M (unica incluida en el paquete) |
+| Idiomas soportados | No disponibles |
+| Licencia | MIT |
+| Formato de pesos | GGUF (checkpoint original) empaquetado como programas `.loom` + `model.json` para el runtime Loom |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no contiene entrenamiento propio: es un artefacto de portabilidad generado por `loom-port` a partir de un GGUF ya existente (`lmstudio-community/gemma-4-E2B-it-GGUF`, revision `eed445c`). El generador produce kernels y programas Loom (`.loom`) más un `model.json` con los metadatos y hashes de los ficheros fuente, verificados por `loom-fetch`. No hay datos sobre el número de tokens de entrenamiento, composición del dataset ni si el modelo base usó RLHF o DPO, porque esa información no aparece en la documentación proporcionada.
+No se dispone de informacion sobre la arquitectura interna del modelo base Gemma 4 E2B en la documentacion proporcionada: no se especifica si es un transformer denso, MoE, hibrido o SSM, ni el numero exacto de capas, dimensiones o cabezas de atencion. Tampoco hay datos sobre el corpus de entrenamiento, numero de tokens, composicion del dataset ni si se aplicaron tecnicas de RLHF, DPO o similares. La unica referencia es que se trata de la variante instruction-tuned (`-it`) de Gemma 4 E2B, distribuida originalmente por LM Studio Community en formato GGUF.
 
-La innovación técnica relevante está en el runtime: Loom compila el grafo del modelo a programas nativos para GPUs AMD, con opciones como `completion_spin_ns=4294967295` (espera activa de finalizaciones de GPU, que consume CPU mientras hay trabajo en vuelo) y `--pool_backing=fixed` (reserva fija del pool de memoria en lugar de crecimiento elástico). El paquete declara gates de corrección (`kernel_tests`, `golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `sampling`, `logits`, `decision`) frente a referencias de llama.cpp, pero todos figuran como "not yet re-measured" en Strix Halo, es decir, sin evidencia registrada todavía.
+La innovacion tecnica relevante de este repositorio no esta en el modelo sino en el runtime: Loom compila kernels especificos para la GPU Strix Halo a partir del GGUF sin modificar los pesos, y el paquete incluye un preset con `completion_spin_ns=4294967295` (espera activa de finalizacion en GPU) y `--pool_backing=fixed` (reserva fija del pool de memoria). Segun las mediciones del autor, esto produce un 12-16 % mas de velocidad de decodificacion que llama.cpp ROCm, a costa de un prefill entre un 37 % y un 49 % mas lento.
 
 ## Capacidades
 
-- Generación de texto conversacional mediante API compatible con OpenAI (`/v1/chat/completions`).
-- Ventana de contexto de 40.960 tokens por petición, adecuada para documentos largos y conversaciones multi-turno.
-- Salida limitada a 4.096 tokens por petición según el preset.
-- Tool calling: estado "not determined" (no determinado) en la tabla de features del paquete.
-- Razonamiento / modo thinking: estado "not determined"; el campo "reasoning effort" figura como "not applicable".
-- Decodificación especulativa: "not applicable" en este paquete.
-- Entrada de imagen: no soportada por Loom en este paquete, aunque el modelo upstream sí la tiene.
-- Entrada/salida de audio: no soportada por Loom en este paquete, aunque el modelo upstream sí la tiene.
-- Muestreo (temperature, top_k, seed, etc.): estado "not determined".
-- Concurrencia: 1 petición simultánea.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generacion de texto en formato conversacional (chat) mediante API compatible con OpenAI (`/v1/chat/completions`).
+- Longitud de contexto de 40.960 tokens por peticion.
+- Concurrencia limitada a 1 peticion simultanea.
+- Limite de salida de 4.096 tokens (valor `max_tokens` del preset).
+- Tool calling / function calling: no determinado en la documentacion del paquete.
+- Razonamiento / modo thinking: no determinado.
+- Razonamiento multi-paso / agentes: no determinado.
+- Capacidades multilingues: no disponibles.
+- Entrada de imagen: no soportada por Loom (el modelo upstream si la tiene, segun la propia model card).
+- Entrada/salida de audio: no soportada por Loom (el modelo upstream si la tiene).
+- Decodificacion especulativa: no aplicable (no hay cabeza MTP en el GGUF ni drafter publicado para este modelo exacto).
 
 ## Casos de uso
 
-- Servir Gemma 4 E2B instruct en equipos AMD con Strix Halo (gfx1151): el paquete está pensado para ejecutar el modelo en GPUs AMD mediante `loom-serve` o Lemonade, evitando depender de CUDA. Es adecuado porque el port se genera específicamente para el backend ROCm/hrx-system.
-- Asistente conversacional local con contexto largo: con 40.960 tokens por petición se pueden mantener conversaciones multi-turno o procesar documentos extensos (por ejemplo, 1k-32k tokens, rango que la propia documentación usa en sus gates `golden` y `kl`).
-- Integración en pipelines con API OpenAI-compatible: el endpoint `/v1/chat/completions` permite sustituir clientes existentes que hablan el protocolo de OpenAI sin reescribir el código de integración.
-- Evaluación y benchmarking de runtimes alternativos: el paquete incluye gates de corrección (`compare`, `kl`, `sampling`, `logits`) diseñados para comparar Loom contra llama.cpp token a token, útil para equipos que validan un runtime nuevo frente a una referencia conocida.
-- Prototipado en Lemonade: con `lemonade pull loom-draft/lmstudio-community-gemma-4-E2B-it-loom` se puede incorporar el modelo al catálogo local de Lemonade para pruebas de desarrollo.
-- Despliegue de un modelo pequeño (~2B efectivos en Q4_K_M) en un único equipo con GPU integrada AMD: el tamaño reducido y la cuantización Q4_K_M permiten ejecución local sin infraestructura de servidor dedicada.
-- Pruebas de portabilidad de checkpoints GGUF a Loom: el repositorio sirve como ejemplo reproducible de cómo `loom-port` convierte un GGUF de terceros en un paquete `.loom` con hashes verificables.
+- Chat local en APU AMD Strix Halo: el paquete esta disenado para ejecutarse con `loom-serve` sobre `amdgpu://`, aprovechando la memoria unificada del chip y ofreciendo una API compatible con OpenAI para integrarse en aplicaciones de escritorio o prototipos sin GPU dedicada.
+- Evaluacion de rendimiento de runtimes alternativos: sirve como banco de pruebas para comparar Loom frente a llama.cpp ROCm/Vulkan en el mismo GGUF, mismo prompt y mismo hardware; el autor publica la metodologia y los numeros en la model card.
+- Procesamiento de documentos de hasta 32k tokens: con 40.960 tokens de contexto y un prefill medido de 2.864,8 tok/s a 32k, es viable resumir o extraer informacion de documentos largos en una sola peticion, aunque el prefill es mas lento que en llama.cpp.
+- Generacion de texto interactiva de baja latencia: la decodificacion de 110,7 tok/s en prompt corto (106,5 tok/s con 2k de contexto) permite respuestas casi en tiempo real en un unico hilo de conversacion.
+- Integracion en pipelines con API OpenAI: al exponer `/v1/chat/completions`, puede sustituir a un endpoint remoto en herramientas que ya hablan el protocolo OpenAI, siempre que se acepte la limitacion de 1 peticion concurrente.
+- Pruebas de portabilidad de pesos GGUF: util para validar que un mismo checkpoint Q4_K_M produce salidas coherentes en distintos motores de inferencia, aunque los tests de correctitud del paquete figuran como no superados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que las mediciones de rendimiento frente a llama.cpp en Strix Halo (gfx1151) "are not yet re-measured", y todos los gates de corrección figuran como "not yet re-measured".
+Datos publicados por el autor en la model card, medidos en runners AMD DevLab Dispatch Strix Halo a 85 W, comparando Loom frente a la mejor variante de llama.cpp (ROCm o Vulkan):
+
+| Metrica | Loom | Margen vs mejor llama.cpp |
+|---|---|---|
+| Decode tok/s, prompt corto | 110,7 | +16 % |
+| Decode tok/s, contexto 2k | 106,5 | +12 % |
+| Decode tok/s, contexto 32k | 84,6 | +16 % |
+| Prefill tok/s, documento 1k | 4.658,4 | -45 % |
+| Prefill tok/s, documento 2k | 4.538,8 | -49 % |
+| Prefill tok/s, documento 8k | 4.608,8 | -43 % |
+| Prefill tok/s, documento 16k | 3.755,1 | -43 % |
+| Prefill tok/s, documento 32k | 2.864,8 | -37 % |
+| 4 streams, decode agregado | No medido | No medido |
+| Decodificacion especulativa | No aplicable | No aplicable |
+
+Metodologia declarada: mediana de 3 sesiones, llama.cpp ROCm b1411 con `-ngl 99 -cram 0 -c 65536 -np 1`, sin barrido de ajustes en ninguno de los dos motores. No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el modelo base es un checkpoint Q4_K_M de la familia "E2B" (del orden de unos pocos GB de pesos), pero no se proporciona la cifra exacta.
-- GPU recomendadas: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) es el objetivo declarado; el runtime usa `--device=amdgpu://`.
-- GPU consumer: no hay confirmación de compatibilidad con GPUs NVIDIA o consumer AMD distintas de las cubiertas por ROCm/hrx-system; no disponible.
-- Opciones de despliegue: `loom-serve` (instalado vía `pipx install "hrx-loom[hf]==0.3.0"`, aunque para este paquete hace falta compilarlo desde el commit `40c6eb6cf9` de `loom-port` con Bazel) y Lemonade (`lemonade pull`).
-- Concurrencia: 1 petición concurrente; no hay datos de throughput ni latencia medidos para este paquete.
-- Memoria: el preset admite `--pool_backing=fixed` para reservar el pool de memoria por adelantado.
+- VRAM estimada: no disponible de forma explicita; un GGUF Q4_K_M de un modelo de ~2B parametros suele ocupar del orden de 1,5-2 GB, pero el dato no figura en la documentacion.
+- GPU objetivo: AMD Strix Halo (APU con memoria unificada), unica plataforma validada en las mediciones del autor.
+- GPU recomendadas: no disponibles; el paquete esta orientado a ROCm/hrx-system y no se mencionan A100, H100 ni RTX 4090.
+- Compatibilidad con GPU de consumo: no confirmada; el runtime Loom y los programas `.loom` generados son especificos para Strix Halo.
+- Despliegue: `loom-serve` (instalado via `pipx install "hrx-loom[hf]==0.3.0"`) o Lemonade (`lemonade pull loom-draft/lmstudio-community-gemma-4-E2B-it-loom`). No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI con este paquete concreto.
+- Latencia y throughput: 110,7 tok/s de decode en prompt corto y 4.658,4 tok/s de prefill en documento de 1k, segun las mediciones del autor en Strix Halo a 85 W.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Runtime | Licencia | Estado |
-|---|---|---|---|---|---|---|
-| `loom-draft/lmstudio-community-gemma-4-E2B-it-loom` | no disponible (familia E2B) | 40.960 tokens | `.loom` (desde GGUF Q4_K_M) | Loom / Lemonade (AMD) | MIT (paquete) | Borrador, gates sin re-medir |
-| `lmstudio-community/gemma-4-E2B-it-GGUF` | no disponible (familia E2B) | no disponible | GGUF | llama.cpp y compatibles | no disponible | Checkpoint fuente |
-| Gemma 4 E2B instruct (upstream) | no disponible (familia E2B) | no disponible | no disponible | múltiples | no disponible | Modelo original con visión y audio |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| gemma-4-E2B-it via Loom (este paquete) | No disponible (~2B por nomenclatura) | 40.960 | 110,7 tok/s decode, 4.658,4 tok/s prefill (Strix Halo, 85 W) | MIT | Hugging Face, runtime Loom draft |
+| lmstudio-community/gemma-4-E2B-it-GGUF | No disponible (~2B) | No disponible | Referencia de comparacion en la model card (llama.cpp ROCm) | No disponible | Hugging Face |
+| Gemma 4 E2B-it upstream (Google) | No disponible (~2B) | No disponible | No disponible | No disponible | No disponible |
 
-La comparación se limita al mismo checkpoint en distintos empaquetados; no se dispone de datos de rendimiento para comparar contra alternativas de otros fabricantes.
+No se dispone de datos suficientes para comparar con alternativas de otros fabricantes (por ejemplo, modelos de ~2B de Meta, Qwen o Mistral); la informacion proporcionada solo cubre el checkpoint base y este paquete.
 
 ## Limitaciones y advertencias
 
-- Estado de borrador: el paquete requiere compilar `loom-serve` desde el commit `40c6eb6cf9` de `loom-port`; `hrx-loom 0.3.0` publicado y Lemonade no pueden servirlo todavía.
-- Sin evidencia de corrección registrada: todos los gates (`kernel_tests`, `golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `sampling`, `logits`, `decision`) figuran como "not yet re-measured" en Strix Halo.
-- Capacidades del upstream no disponibles: visión y audio no están soportados por Loom en este paquete, aunque el modelo original sí los tiene.
-- Tool calling y modo thinking sin determinar: el estado es "not determined", por lo que no se debe asumir su funcionamiento en producción sin validación previa.
-- Concurrencia limitada a 1 petición simultánea, lo que restringe su uso en servicios con carga concurrente.
-- Límite de 4.096 tokens de salida por petición según el preset.
-- Riesgo de alucinación y sesgos: no hay información específica en la documentación proporcionada; aplican las limitaciones habituales de un modelo de ~2B parámetros en Q4_K_M.
-- Licencia: el paquete declara MIT, pero la licencia y condiciones de uso del modelo base Gemma 4 E2B no se detallan en la información proporcionada; conviene verificar los términos del upstream antes de uso comercial.
-- Idiomas soportados no disponibles: no se puede confirmar el rendimiento multilingüe.
-- Dependencia de hardware AMD: el runtime Loom está orientado a `amdgpu`; no hay confirmación de funcionamiento en otras plataformas.
+- Runtime en estado draft: los programas `.loom` provienen de un commit concreto de `loom-port` (`c78994a957`) y no pueden servirse con `hrx-loom` 0.3.0 publicado ni con Lemonade; es necesario compilar `loom-serve` desde ese commit.
+- Tests de correctitud no superados: `kernel_tests`, `golden`, `compare` y `kl` figuran como "sin evidencia" en la model card, por lo que no hay garantia publicada de equivalencia numerica con la implementacion de referencia.
+- Concurrencia limitada a 1 peticion simultanea, lo que descarta escenarios de servidor multiusuario.
+- Prefill entre un 37 % y un 49 % mas lento que llama.cpp, lo que penaliza el procesamiento de documentos largos frente a la decodificacion.
+- Sin soporte de imagen ni audio en Loom, pese a que el modelo upstream si los soporta.
+- Tool calling, modo razonamiento y estrategia de muestreo figuran como "no determinados".
+- Idiomas soportados no documentados.
+- Riesgo de alucinacion y sesgos: no hay informacion especifica en la documentacion proporcionada; aplican los riesgos generales de un modelo conversacional de ~2B.
+- Licencia MIT declarada, pero la licencia del modelo base Gemma 4 E2B no se detalla en la informacion disponible y podria imponer condiciones adicionales al uso comercial.
+- Plataforma muy restringida: solo validado en AMD Strix Halo con ROCm/hrx-system.
+- Repositorio con 0 likes y 71 descargas, mantenido por un autor de terceros (`loom-draft`); no es un artefacto oficial de Google ni de LM Studio.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/loom-draft/lmstudio-community-gemma-4-E2B-it-loom
-- Checkpoint base (GGUF): https://huggingface.co/lmstudio-community/gemma-4-E2B-it-GGUF
-- Repositorio `loom-port`: https://github.com/loom-fun/loom-port
-- Commit de `loom-port` usado: https://github.com/loom-fun/loom-port/tree/40c6eb6cf9625d77c28349cc395771493739cc54
-- ROCm/hrx-system: https://github.com/ROCm/hrx-system
+- Repositorio en Hugging Face: https://huggingface.co/loom-draft/lmstudio-community-gemma-4-E2B-it-loom
+- Modelo base en Hugging Face: https://huggingface.co/lmstudio-community/gemma-4-E2B-it-GGUF
+- Generador `loom-port`: https://github.com/loom-fun/loom-port
+- Commit de `loom-port` usado: https://github.com/loom-fun/loom-port/tree/c78994a9570a94d0da032681a66503a79bf138f7
+- Runtime ROCm/hrx-system: https://github.com/ROCm/hrx-system
 - Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
-- Lemonade: https://lemonade-server.ai/docs/guide/install/
-- Nota: los resultados de búsqueda web devueltos corresponden a servicios y marcas no relacionados (Loom de grabación de vídeo, Loom de moda); no se han incluido por no ser relevantes para este modelo.
+- Lemonade (servidor de modelos): https://lemonade-server.ai/docs/guide/install/
+- Run de DevLab Dispatch con las mediciones: https://github.com/loom-fun/loom-port/actions/runs/50154703891
+
+Nota: los resultados de busqueda web devueltos corresponden a Loom (la herramienta de grabacion de pantalla y la marca de ropa), sin relacion con el runtime Loom descrito en esta ficha, por lo que se han descartado.

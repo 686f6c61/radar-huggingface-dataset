@@ -18,7 +18,7 @@
     "qwen4",
     "gb10",
     "base_model:eugene-kamenev/Qwen4-35B-A3B-NVFP4-FastQ-RHT16-Infernix",
-    "base_model:finetune:eugene-kamenev/Qwen4-35B-A3B-NVFP4-FastQ-RHT16-Infernix",
+    "base_model:drafter:eugene-kamenev/Qwen4-35B-A3B-NVFP4-FastQ-RHT16-Infernix",
     "license:apache-2.0",
     "region:us"
   ],

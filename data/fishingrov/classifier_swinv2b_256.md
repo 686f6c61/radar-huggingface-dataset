@@ -2,86 +2,90 @@
 
 ## Resumen
 
-FishingROV/classifier_swinv2b_256 es un clasificador de imágenes basado en Swin Transformer V2-B, publicado por el proyecto independiente FishingROV. El modelo resuelve una tarea de clasificación de 5 clases sobre recortes cuadrados de vídeo submarino para identificar vieiras (Pecten maximus) y otras categorías asociadas: muerta, king, queen, encajada y "no es una vieira". Forma parte de un pipeline de detección -> recorte -> clasificación pensado para su ejecución en una GPU RTX 3090, donde un detector YOLO propone regiones de interés y este clasificador decide la categoría de cada recorte.
+`FishingROV/classifier_swinv2b_256` es un clasificador de imágenes basado en Swin Transformer V2-B, desarrollado por el proyecto independiente FishingROV para taxonomía de vieiras (5 clases: dead, king, queen, recessed y not a scallop) sobre recortes cuadrados de 224 px. Forma parte de un pipeline de detección y clasificación pensado para vídeo submarino de arrastre (drop-down video) recogido en campañas de muestreo de pesquerías.
 
-El modelo parte de pesos Swin Transformer V2 preentrenados en ImageNet y se afina sobre el conjunto DS-CLS224, derivado del dataset público de Harlow, Ovchinnikova y James (Zenodo, 2023) sobre identificación de vieiras en hábitats marinos naturales. Los recortes son cuadrados, centrados en cajas anotadas por humanos, con padding si es necesario y redimensionados a 224 píxeles; los negativos se muestrean lejos de las cajas ground truth y no se aplica aumento de datos. La partición entre entrenamiento y validación es disjunta por estación de muestreo.
+El modelo se entrenó con el dataset público de Zenodo de un estudio de la Universidad de St Andrews y UHI Shetland sobre identificación de *Pecten maximus* en hábitats marinos naturales, con particiones disjuntas por estación. Es un clasificador puro: no realiza detección, sino que clasifica recortes (ROIs) generados por un detector YOLO previo.
 
-Es relevante ahora por dos motivos: por un lado, ejemplifica el uso de vision transformers en biología marina aplicada y monitorización pesquera; por otro, el autor ha retirado explícitamente las métricas antes publicadas en la model card, reconociendo que se midieron sobre conjuntos con pocos fotogramas de fondo vacío o sobre recortes que no reflejan fotogramas completos de campaña. El estado actual es el de un resultado de investigación provisional, no una herramienta validada de evaluación de stock.
+El autor lo mantiene público como salida de investigación provisional y no como herramienta validada de evaluación de stocks. La model card retira las métricas anteriores por problemas de representatividad del conjunto de evaluación y remite a fishingrov.com, donde se indica una puntuación de detección (F1) de en torno al 50 % en imágenes de test con fondo marino vacío incluido.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Swin Transformer V2 (SwinV2-B), vision transformer jerárquico con atención por ventanas desplazadas |
-| Parámetros totales | no disponible (SwinV2-B tiene del orden de 88 M en su configuración estándar, dato no confirmado en la información proporcionada) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de imagen 224x224) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no aplica (clasificación de imágenes) |
-| Licencia | MIT para los pesos (cambiada desde CC BY 4.0 el 6 de diciembre de 2026); datos de entrenamiento CC BY 4.0 |
-| Formato de pesos | `.pt` (checkpoint PyTorch con pickle) y TorchScript; los lanzamientos más recientes del proyecto usan safetensors y ONNX |
+| Arquitectura | Swin Transformer V2-B (timm) |
+| Parametros totales | no disponible (SwinV2-B, del orden de 88 M según la arquitectura base de Liu et al. 2022) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión; entrada de imagen 224x224 px) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (clasificación de imágenes, sin componente de texto) |
+| Licencia | MIT para los pesos; datos de entrenamiento CC BY 4.0 |
+| Formato de pesos | `.pt` (PyTorch con pickle) y TorchScript; el autor indica que las versiones nuevas de FishingROV son safetensors y ONNX |
 
 ## Arquitectura y entrenamiento
 
-SwinV2-B es un transformer de visión jerárquico que construye representaciones a múltiples escalas mediante bloques de atención por ventanas desplazadas. El modelo se inicializa desde pesos Swin Transformer V2 preentrenados en ImageNet (Liu et al., 2022) y se afina para una cabeza de clasificación de 5 clases sobre recortes de 224x224 píxeles. El entrenamiento usa el conjunto DS-CLS224, generado a partir del dataset público de vieiras en Zenodo: el split de entrenamiento corresponde a las estaciones de los ficheros "Training" y el de validación a las estaciones de los ficheros "Test", de forma disjunta por estación para evitar fuga de información entre splits.
+Swin Transformer V2-B es un transformer jerárquico con atención por ventanas desplazadas que procesa la imagen como parches y construye mapas de características multiescala. El modelo parte de pesos preentrenados en ImageNet (Liu et al. 2022) y se afina para clasificación de 5 clases sobre recortes cuadrados centrados en cajas anotadas por humanos, con padding si es necesario y redimensionado a 224 px. Los negativos se muestrean lejos de las cajas ground truth. No se aplicó aumento de datos.
 
-Los recortes se construyen centrados en las cajas anotadas por humanos, con padding cuando es necesario, y los negativos se muestrean alejados de las cajas ground truth. No se aplica aumento de datos. Las clases se adaptaron a cinco categorías: dead, king, queen, recessed y not a scallop. No se documentan en la información disponible detalles sobre número de tokens de entrenamiento, composición exacta del dataset, uso de RLHF/DPO (no aplica en clasificación de imágenes) ni innovaciones técnicas adicionales más allá del propio fine-tuning del backbone.
+El conjunto de entrenamiento (`DS-CLS224`, `classifier_data`) deriva del dataset público de Zenodo doi:10.5281/zenodo.10156830: el split de entrenamiento usa las estaciones de los ficheros de entrenamiento de Zenodo y el de validación las estaciones de los ficheros de test, con separación por estación para evitar fuga de información. Las clases se adaptaron a dead, king, queen, recessed y not a scallop. No se documentan detalles de optimizador, épocas, tasa de aprendizaje ni técnicas de regularización en la información disponible.
 
 ## Capacidades
 
-- Clasificación de imágenes en 5 clases sobre recortes cuadrados de 224x224: dead, king, queen, recessed y not a scallop.
-- Identificación de vieiras (Pecten maximus) en imágenes de vídeo submarino de arrastre vertical (drop-down video).
-- Discriminación de negativos (fondo marino sin vieira) mediante la clase "not a scallop" y negativos muestreados.
-- Integración en pipelines de detección -> recorte -> clasificación: el modelo está pensado para consumir las regiones de interés generadas por un detector YOLO.
-- No realiza detección de objetos por sí mismo; es exclusivamente un clasificador de recortes.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto.
-- No tiene capacidades multilingües ni de audio; es un modelo puramente visual.
-- No dispone de modo thinking ni de decodificación especulativa.
+- Clasificación de imágenes en 5 clases de taxonomía de vieiras sobre recortes de 224x224 px.
+- Clasificación de recortes negativos (fondo marino sin vieira) mediante la clase "not a scallop".
+- Integración con `timm` y con el pipeline detector (YOLO) → recorte → clasificador descrito por el autor.
+- No realiza detección de objetos ni segmentación.
+- No tiene capacidades de texto, tool calling, agentes ni razonamiento multi-paso.
+- No se documentan capacidades multilingües ni de otro tipo (visión más allá de la clasificación de recortes).
 
 ## Casos de uso
 
-- Monitorización de poblaciones de vieira en campañas de vídeo submarino: el clasificador se aplicaría sobre los recortes generados por un detector para contar y categorizar individuos por fotograma, alimentando índices de abundancia relativos. Es adecuado porque la tarea de 5 clases cubre las categorías de interés para evaluación pesquera (king, queen, muerta, encajada).
-- Preetiquetado asistido en anotación de nuevos surveys: el modelo puede proponer una clase para cada recorte y un humano la revisa, reduciendo el coste de anotación manual en estudios de biología marina. El autor insiste en tratar cualquier salida como propuesta a verificar.
-- Investigación en visión por computador aplicada a hábitats marinos: sirve como baseline reproducible de SwinV2-B afinado sobre el dataset público de Harlow et al., útil para comparar arquitecturas o estrategias de muestreo de negativos.
-- Clasificación de recortes en pipelines embarcados o de laboratorio con GPU de consumo: al ser un SwinV2-B de tamaño moderado, puede ejecutarse en una RTX 3090 junto al detector, como en el pipeline original del autor.
-- Filtrado de falsos positivos del detector: la clase "not a scallop" permite descartar recortes que el detector propuso pero que no corresponden a vieiras, mejorando la precisión del conteo final.
-- Docencia y divulgación sobre aplicaciones de deep learning en pesca y conservación: el modelo y su dataset de origen son públicos y permiten reproducir un caso completo de clasificación fine-grained en un dominio científico.
+- Clasificación de recortes en pipelines de vídeo submarino: el modelo recibe las cajas generadas por un detector YOLO y asigna una de las 5 clases a cada ROI, permitiendo contar y categorizar vieiras en fotogramas de campañas de arrastre.
+- Análisis de campañas de muestreo de pesquerías: procesamiento por lotes de los recortes extraídos de vídeo drop-down para obtener recuentos preliminares por clase (king, queen, dead, recessed) que un analista revisa después.
+- Filtrado de falsos positivos del detector: la clase "not a scallop" permite descartar recortes que el detector propuso pero que no corresponden a vieiras, reduciendo el ruido antes de la revisión humana.
+- Investigación en biología marina: clasificación automática de especímenes en hábitats naturales para estudios de distribución y estado de poblaciones de *Pecten maximus*, siempre con validación humana.
+- Etiquetado asistido para construir nuevos datasets: el clasificador preetiqueta recortes de nuevas estaciones que luego se corrigen manualmente, acelerando la anotación.
+- Prototipado de sistemas ROV: integración como componente de clasificación en un pipeline de visión a bordo o en tierra para embarcaciones con ROV, con la salvedad de que los resultados son propuestas a verificar.
+- Monitorización medioambiental: seguimiento de la proporción de vieiras muertas o recesadas frente a individuos vivos en series de vídeo, como indicador preliminar que requiere confirmación por especialistas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card retira explícitamente las métricas anteriores porque se midieron sobre conjuntos con pocos fotogramas de fondo vacío o sobre recortes que no reflejan fotogramas completos de campaña. El autor remite a fishingrov.com para el resumen actual del proyecto, donde se indica una puntuación de detección (F1) de aproximadamente la mitad sobre imágenes de test reservadas, incluyendo fondo vacío. No se ofrecen cifras por clase ni comparaciones con otros modelos en la información proporcionada.
+No se han publicado resultados de benchmarks en la información disponible. La model card retira explícitamente las métricas anteriores por estar medidas sobre conjuntos con pocos fotogramas de fondo vacío o sobre recortes que no reflejan fotogramas completos de campaña. El único dato público que el autor cita es una puntuación de detección (F1) de aproximadamente el 50 % en imágenes de test retenidas, con fondo marino vacío incluido, publicada en fishingrov.com y referida al pipeline completo, no a este clasificador aislado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; para un SwinV2-B a 224x224 en fp32 se sitúa típicamente en el rango de 1-2 GB, y en fp16 aproximadamente la mitad, aunque estas cifras no están confirmadas en la información proporcionada.
-- GPU recomendadas: el pipeline original del autor se ejecuta en una RTX 3090; cualquier GPU con al menos 4-8 GB de VRAM debería ser suficiente para inferencia en fp16.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060/3070/3080/3090, RTX 4060/4070/4080/4090 y equivalentes, aunque no se documentan requisitos oficiales.
-- Opciones de despliegue: al ser un modelo timm, puede servirse con PyTorch directamente, con TorchScript, o exportarse a ONNX; los lanzamientos más recientes del proyecto usan safetensors y ONNX. No se documenta soporte específico para vLLM, llama.cpp, Ollama o TGI (herramientas orientadas a modelos de lenguaje).
+- VRAM estimada para inferencia: no disponible de forma explícita; para un SwinV2-B de ~88 M de parámetros en fp32 el peso ronda los 350 MB, y el repositorio ocupa 0,3 GB, por lo que la inferencia en fp32 o fp16 cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM es suficiente para inferencia por lotes pequeños; el autor menciona una RTX 3090 en el pipeline detector → recorte → clasificador.
+- Cabe en GPU de consumo: sí, en tarjetas tipo RTX 3060, RTX 4070, RTX 4090, entre otras, con margen amplio.
+- Opciones de despliegue: `timm`/PyTorch (formato `.pt` o TorchScript); el autor indica que las versiones nuevas de FishingROV usan safetensors y ONNX, pero este checkpoint concreto no los incluye. No se documentan recetas para vLLM, llama.cpp, Ollama ni TGI (no aplican a un clasificador de imágenes).
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otros clasificadores de vieiras ni con otros backbones afinados sobre el mismo dataset. Como referencia cualitativa, el propio proyecto cita el trabajo de Harlow et al. (2025, PLOS ONE) sobre identificación de vieiras con redes neuronales, que constituye el antecedente metodológico, pero no se aportan métricas comparativas en esta ficha.
+No se dispone de datos de benchmarks ni de comparativas publicadas en la información proporcionada. Como alternativas de la misma categoría (clasificación de imágenes con backbone transformer) podrían considerarse otros modelos de `timm` como SwinV2-T/S, ConvNeXt o ViT-B, pero no hay resultados comparativos medidos sobre este dataset en la información disponible.
+
+| Modelo | Parametros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| FishingROV/classifier_swinv2b_256 | no disponible (~88 M según SwinV2-B) | imagen 224x224 px | F1 de detección ~50 % (pipeline completo, según fishingrov.com) | MIT (pesos), CC BY 4.0 (datos) | Hugging Face |
+| SwinV2-B ImageNet (timm) | ~88 M | imagen 256x256 px (configuración base) | no disponible en este dominio | Apache-2.0 (código timm); términos de ImageNet para pesos | timm / Hugging Face |
+| Otros clasificadores de `timm` (p. ej. ConvNeXt, ViT) | variable | imagen variable | no disponible en este dominio | variable según checkpoint | timm / Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Modelo provisional de investigación: el autor lo describe como salida de investigación no validada para evaluación de stock ni para surveys.
-- Métricas retiradas: las puntuaciones anteriores se han retirado por problemas de representatividad del conjunto de evaluación; no deben citarse como rendimiento del modelo.
-- Generalización desconocida: entrenado solo sobre la distribución del survey de St Andrews; no se conoce su comportamiento en otras zonas, cámaras o condiciones de iluminación.
-- Clase king más débil: el propio autor advierte confusión en casos límite para la clase king.
-- Solo clasificación de recortes: no realiza detección end-to-end; depende de un detector previo para generar las regiones de interés.
-- Riesgo de falsos positivos y negativos en el conteo: al tratar cualquier salida como propuesta a revisar, no debe usarse de forma autónoma en decisiones de gestión pesquera.
-- Formato de pesos con pickle: los ficheros `.pt` y TorchScript usan pickle de Python y pueden ejecutar código al cargarse; deben cargarse solo desde el repositorio oficial. Los lanzamientos más recientes del proyecto usan safetensors y ONNX.
-- Licencia de los pesos MIT, pero los datos de entrenamiento son CC BY 4.0: cualquier reutilización debe mantener la atribución a Harlow, Ovchinnikova y James, y al proyecto de origen de las imágenes (NatureScot, Marine Scotland).
-- Incertidumbre sobre los pesos ImageNet: los términos de ImageNet son para uso de investigación y no está claro si se transfieren a los pesos afinados; conviene revisarlos para uso comercial.
-- Sin aumento de datos en el entrenamiento, lo que puede limitar la robustez ante variaciones de iluminación, turbidez o ángulo de cámara.
-- El modelo no es una colaboración ni está avalado por los autores del dataset, sus instituciones, NatureScot ni Marine Scotland.
+- Modelo provisional de investigación: el autor lo describe como salida temprana, no como pipeline actual ni herramienta validada de evaluación de stocks.
+- Solo clasifica recortes; no detecta objetos ni procesa fotogramas completos por sí solo.
+- Entrenado únicamente con la distribución de las campañas de St Andrews; la generalización a otras zonas, cámaras o condiciones de iluminación es desconocida.
+- La clase "king" es la más débil y se esperan confusiones en casos límite.
+- Riesgo de alucinación/clasificación errónea: el autor recomienda tratar cualquier salida como una propuesta a revisar por una persona.
+- Las métricas anteriores se retiraron por problemas de representatividad del conjunto de evaluación; no hay cifras fiables por clase publicadas en la card.
+- Los ficheros `.pt` y TorchScript usan pickle de Python y pueden ejecutar código al cargarse: cargarlos solo desde el repositorio oficial.
+- Licencia de pesos MIT, pero los datos de entrenamiento son CC BY 4.0 y exigen mantener la atribución de la sección de créditos en cualquier reutilización.
+- Los pesos parten de SwinV2 preentrenado en ImageNet, cuyos términos son de uso en investigación; no está claro si se trasladan a los pesos afinados, por lo que conviene revisarlos para uso comercial.
+- El proyecto no está afiliado ni respaldado por los autores del dataset, sus instituciones, NatureScot ni Marine Scotland.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/FishingROV/classifier_swinv2b_256
-- Sitio del proyecto FishingROV: https://fishingrov.com
+- Hugging Face: https://huggingface.co/FishingROV/classifier_swinv2b_256
+- Web del proyecto: https://fishingrov.com
 - Dataset de origen (Zenodo): https://doi.org/10.5281/zenodo.10156830
-- Artículo PLOS ONE (Harlow et al., 2025): https://doi.org/10.1371/journal.pone.0327824
-- Publicación sobre el proyecto de survey (Pasco et al., 2021): https://doi.org/10.7489/12365-1
+- Artículo PLOS ONE: https://doi.org/10.1371/journal.pone.0327824
+- Informe de campaña (Scottish Marine and Freshwater Science): https://doi.org/10.7489/12365-1
 - Repositorio timm: https://github.com/huggingface/pytorch-image-models

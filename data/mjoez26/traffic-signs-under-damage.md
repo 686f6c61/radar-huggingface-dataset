@@ -2,89 +2,93 @@
 
 ## Resumen
 
-Traffic signs under degradation es un conjunto de pesos de demostración para un sistema de clasificación y detección de señales de tráfico publicado por Mibienpan Joseph PARE bajo el identificador mjoez26. No se trata de un modelo de lenguaje ni de un transformer generativo, sino de una red neuronal convolucional (CNN) pequeña orientada a visión por computador, concretamente a la clasificación de recortes de señales de tráfico del dataset GTSRB y a la verificación de propuestas sobre fotografías de GTSDB. El repositorio tiene un tamaño de 0,0 GB y cero descargas en el momento de la consulta.
+`mjoez26/traffic-signs-under-damage` es un paquete de pesos de demostración para un sistema de detección y clasificación de señales de tráfico en condiciones de degradación de imagen (desenfoque, ruido, suciedad, etc.). Lo publica el autor Mibienpan Joseph PARE (usuario `mjoez26`) como artefacto complementario de una aplicación local (`app.py`) y de un informe técnico alojado en GitHub. No es un modelo de lenguaje, sino un conjunto de modelos de visión por computador orientados a clasificación de imágenes (`image-classification`) y detección de objetos.
 
-El problema que aborda es la pérdida de precisión de los clasificadores de señales cuando la imagen sufre degradaciones (desenfoque, ruido, polvo, etc.). El autor entrena dos variantes de la misma red: una limpia (`clean/`) y otra adaptada (`adapted/`) mediante aumento de datos con daño aleatorio sobre la mitad de los recortes. Según la model card, la variante adaptada alcanza un 94,5 % de precisión en imágenes limpias y un 76,7 % bajo daño, frente al 60,6 % de la variante limpia en esas mismas condiciones, promediando tres semillas y evaluando sobre ocho tipos de daño y cinco severidades.
+El paquete contiene tres componentes entrenados sobre datos GTSRB (clasificación) y GTSDB (detección): una CNN pequeña de unos 75 000 parámetros entrenada sobre recortes limpios a 64 px, una versión "adaptada" de la misma red entrenada con daño aleatorio en la mitad de los recortes, y un detector Faster R-CNN con backbone MobileNetV3-Large FPN de torchvision afinado sobre 480 fotografías de entrenamiento de GTSDB. Además incluye un detector clásico (propuestas por color y forma, verificación con HOG + SVM lineal) como línea base de comparación y ficheros JSON con umbrales de decisión y temperaturas de calibración.
 
-La relevancia es acotada: es un artefacto de demostración asociado a una aplicación local (`app.py`) y a un informe técnico en GitHub, no un modelo listo para producción a gran escala. Su interés reside en la receta de robustez frente a degradaciones y en la combinación de un clasificador CNN de 75 000 parámetros con un verificador HOG + SVM para la etapa de detección.
+Su interés radica en que aborda de forma explícita el problema de la degradación de imagen en señales de tráfico, un escenario habitual en conducción real (lluvia, polvo, sensores sucios) donde los clasificadores entrenados solo con datos limpios pierden rendimiento de forma acusada. El paquete es pequeño (0,1 GB de repositorio) y está pensado para ejecutarse localmente en una demo, no como servicio de producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN pequeña (clasificador) + verificador HOG + SVM lineal (detección) |
-| Parametros totales | 75 000 (red `clean/` y `adapted/`) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión) |
+| Arquitectura | CNN pequeña (clasificador, ~75 000 parámetros) + Faster R-CNN con backbone MobileNetV3-Large FPN (detector, torchvision) + detector clásico HOG + SVM lineal (línea base) |
+| Parametros totales | ~75 000 en el clasificador CNN; no disponible para el detector Faster R-CNN |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de visión, no de lenguaje) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (clasificación de imágenes) |
+| Idiomas soportados | no disponible (modelo de visión; las etiquetas son clases de señales de tráfico) |
 | Licencia | apache-2.0 |
-| Formato de pesos | no especificado; el verificador se distribuye como `verifier.pkl` (pickle) y el resto como JSON (`temperature.json`, `proposals.json`, `detector.json`) |
+| Formato de pesos | no disponible explícitamente; el repositorio usa `pytorch` como librería y contiene `verifier.pkl`, `temperature.json`, `proposals.json` y `detector.json` |
 
 ## Arquitectura y entrenamiento
 
-El clasificador es una CNN de 75 000 parámetros que opera sobre recortes de GTSRB redimensionados a 64 px. Existen dos variantes con la misma topología: `clean/`, entrenada solo con recortes limpios, y `adapted/`, entrenada con daño aleatorio aplicado a la mitad de los recortes. La variante limpia incluye además una temperatura de calibración de validación almacenada en `temperature.json`. La etapa de detección se compone de un proponedor basado en umbrales de color y forma (`proposals.json`), un verificador HOG + SVM lineal entrenado sobre fotos de entrenamiento de GTSDB (`verifier.pkl`) y un umbral de corte de la puntuación del verificador ajustado para el mejor F1 sobre fotos de validación de GTSDB (`detector.json`).
+El clasificador es una CNN pequeña de aproximadamente 75 000 parámetros entrenada sobre recortes de GTSRB a 64 px de resolución. Existen dos variantes: `clean/`, entrenada solo con recortes limpios, y `adapted/`, entrenada con daño aleatorio aplicado a la mitad de los recortes. La variante adaptada incluye un fichero `temperature.json` con la temperatura de validación para calibrar las probabilidades de salida.
 
-El dato más relevante del entrenamiento es la receta de robustez: aplicar daño aleatorio a la mitad de los recortes. Sobre tres semillas, esta receta obtiene 94,5 % en limpio y 76,7 % bajo daño, frente al 60,6 % de la variante limpia bajo daño, evaluando sobre los ocho tipos de daño y cinco severidades vistos en entrenamiento. El autor reporta además un experimento de generalización dejando una familia de daño fuera del entrenamiento: el desenfoque y el ruido conservan parte de la ganancia, mientras que la neblina de polvo no conserva ninguna. No se detalla en la información disponible el número de tokens ni la composición exacta del dataset más allá de GTSRB y GTSDB.
+El detector (`learned/`) es un Faster R-CNN de torchvision con backbone MobileNetV3-Large FPN, inicializado con pesos COCO y afinado sobre 480 fotografías de entrenamiento de GTSDB para la tarea binaria señal/fondo, con la mitad de ellas dañadas aleatoriamente. Los recortes detectados se pasan a la CNN pequeña para nombrar la clase. Como línea base se incluye un detector clásico de propuestas por color y forma con verificación HOG + SVM lineal (`verifier.pkl`, `proposals.json`). El repositorio también incluye `detector.json` con los umbrales de puntuación de ambos detectores elegidos por mejor F1 sobre las fotografías de validación de GTSDB.
+
+Según la model card, la receta `adapted/` obtiene, promediando 3 semillas, un 94,5 % en limpio y un 76,7 % bajo daño, frente al 60,6 % de `clean/`, evaluando sobre los ocho tipos de daño y cinco severidades usados en entrenamiento. Cuando se deja fuera del entrenamiento una familia de daño, el desenfoque y el ruido conservan parte de la mejora, mientras que la neblina de polvo no conserva ninguna. No se especifican en la información disponible el número de épocas, el optimizador, la tasa de aprendizaje ni la composición detallada del conjunto de daños.
 
 ## Capacidades
 
-- Clasificación de recortes de señales de tráfico de GTSRB a 64 px de resolución.
-- Clasificación robusta bajo ocho tipos de daño y cinco severidades sobre las que fue entrenada.
-- Detección de señales en fotografías completas de GTSDB mediante proponedor de color y forma más verificador HOG + SVM.
-- Verificación binaria señal frente a fondo.
-- Calibración de confianza mediante temperatura de validación en la variante limpia.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
-- No dispone de modo de razonamiento ni de procesamiento de audio o vídeo.
+- Clasificación de imágenes de señales de tráfico en 43 clases de GTSRB (implícito en el uso de GTSRB; el número de clases no se detalla en la model card).
+- Detección de señales de tráfico en fotografías de escena completa (detección binaria señal/fondo) mediante Faster R-CNN.
+- Clasificación robusta bajo degradación de imagen: ocho tipos de daño (incluidos desenfoque, ruido y neblina de polvo) y cinco severidades.
+- Calibración de probabilidades mediante temperatura de validación (`temperature.json`).
+- Detección clásica de línea base con propuestas por color y forma y verificación HOG + SVM.
+- Ajuste de umbrales de decisión por F1 sobre validación (`detector.json`).
+- No dispone de soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües, al no ser un modelo de lenguaje.
+- No se mencionan capacidades de visión general fuera del dominio de señales de tráfico.
 
 ## Casos de uso
 
-- Demostración local de clasificación robusta: ejecutar `app.py` con los pesos `clean/` y `adapted/` para comparar en vivo el comportamiento de ambas variantes sobre imágenes degradadas.
-- Investigación sobre aumento de datos: usar la receta de daño aleatorio sobre la mitad de los recortes como línea base reproducible para estudiar robustez en clasificación de señales.
-- Evaluación de generalización a daños no vistos: reproducir el experimento de dejar una familia de daño fuera del entrenamiento para medir qué tipos de degradación transfieren y cuáles no.
-- Prototipado de pipelines de detección en dos etapas: combinar el proponedor de color y forma con el verificador HOG + SVM para experimentar con umbrales de F1 sobre GTSDB.
-- Docencia y prácticas de visión por computador: el tamaño reducido (75 000 parámetros) y los artefactos JSON permiten inspeccionar cada decisión de diseño sin grandes recursos de cómputo.
-- Estudio de calibración: analizar el efecto de `temperature.json` sobre la fiabilidad de las probabilidades en la variante limpia frente a la adaptada.
+- Evaluación de robustez de clasificadores de señales: usar `clean/` y `adapted/` como pareja de referencia para medir cuánto cae un clasificador bajo degradación y cuánto recupera con aumento de datos por daño.
+- Demo local de conducción asistida: la aplicación `app.py` carga los pesos y ejecuta detección más clasificación sobre imágenes de GTSDB para ilustrar el pipeline completo en un portátil.
+- Investigación en aumento de datos: reproducir el experimento de dejar una familia de daño fuera del entrenamiento para estudiar la generalización a degradaciones no vistas (los resultados indican que desenfoque y ruido transfieren parcialmente y la neblina de polvo no).
+- Línea base para comparativas de detección: el detector clásico (`verifier.pkl`, AP 0,614) sirve como referencia frente al detector aprendido (AP 0,982) en el mismo conjunto de prueba.
+- Prototipado de sistemas de inventario de señalización: el detector Faster R-CNN afinado sobre GTSDB puede usarse para localizar señales en fotografías de carretera y etiquetarlas con la CNN pequeña.
+- Docencia y formación en visión por computador: el paquete es pequeño (0,1 GB) y contiene pesos, umbrales y calibración, lo que facilita reproducir un pipeline completo de detección y clasificación con métricas publicadas.
+- Selección de umbrales operativos: `detector.json` permite ajustar el punto de operación (precisión frente a exhaustividad) según el coste de falsos positivos y falsos negativos en una aplicación concreta.
 
 ## Benchmarks y rendimiento
 
-| Metrica | `adapted/` | `clean/` |
-|---|---|---|
-| Precision en limpio | 94,5 % | no disponible |
-| Precision bajo daño | 76,7 % | 60,6 % |
+Los datos disponibles provienen de la model card y del informe técnico enlazado; se presentan tal cual, sin cifras adicionales.
 
-Los valores corresponden al promedio de tres semillas sobre los ocho tipos de daño y cinco severidades del entrenamiento. En el experimento de generalización con una familia de daño excluida, desenfoque y ruido conservan parte de la ganancia y la neblina de polvo no conserva ninguna. No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks de lenguaje, por no ser aplicables a este modelo.
+| Metrica | clean/ | adapted/ | Detector clasico | Detector aprendido |
+|---|---|---|---|---|
+| Exactitud en limpio (GTSRB, media de 3 semillas) | no disponible | 94,5 % | no disponible | no disponible |
+| Exactitud bajo daño (8 tipos, 5 severidades) | 60,6 % | 76,7 % | no disponible | no disponible |
+| AP en GTSDB test (cualquier señal) | no disponible | no disponible | 0,614 | 0,982 |
+| Señales nombradas correctamente (GTSDB test) | no disponible | 95,3 % | 59,3 % | no disponible |
+| Señales nombradas correctamente bajo daño (8 tipos, severidades 1, 3 y 5) | no disponible | 73,8 % (una ejecución) | no disponible | no disponible |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, al no tratarse de un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; con 75 000 parámetros la red cabe holgadamente en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: cualquier GPU con soporte PyTorch; no se requiere A100, H100 ni RTX 4090.
-- Cabe en GPU consumer: sí, en cualquier modelo actual e incluso en hardware integrado.
-- Opciones de despliegue: ejecución local mediante `app.py` con PyTorch; el verificador requiere cargar `verifier.pkl` con pickle. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada: no disponible de forma explícita. Por el tamaño de los modelos (CNN de ~75 000 parámetros y Faster R-CNN con backbone MobileNetV3-Large), la inferencia cabe holgadamente en cualquier GPU consumer; el repositorio ocupa 0,1 GB.
+- GPU recomendadas: no se especifican. Cualquier GPU con soporte CUDA es suficiente; también es viable la ejecución en CPU para la demo local.
+- Cabe en GPU consumer: sí, con alta probabilidad, dado el tamaño reducido de los pesos y del backbone; no se detalla un modelo concreto.
+- Opciones de despliegue: la model card indica ejecución local mediante `app.py` en el repositorio de código; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de visión de este tipo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tarea | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Traffic signs under degradation (mjoez26) | 75 000 | Clasificación y detección de señales | no aplica | apache-2.0 | Hugging Face |
-| Clasificadores GTSRB genéricos | no disponible | Clasificación de señales | no aplica | variable | no disponible |
-| Detectores GTSDB en dos etapas | no disponible | Detección de señales | no aplica | variable | no disponible |
-
-No se dispone de datos de benchmarks de alternativas concretas en la información proporcionada, por lo que la comparación cuantitativa con modelos similares queda como no disponible.
+No se han proporcionado modelos comparables en la información disponible. La única comparación interna es entre las variantes del propio paquete (`clean/` frente a `adapted/`) y entre el detector clásico y el detector aprendido, con los resultados recogidos en la tabla de benchmarks.
 
 ## Limitaciones y advertencias
 
-- El alcance es exclusivamente la clasificación y detección de señales de tráfico de GTSRB y GTSDB; no es un modelo de propósito general.
-- La robustez está validada sobre los ocho tipos de daño y cinco severidades del entrenamiento; ante neblina de polvo no vista en entrenamiento no se conserva ninguna ganancia.
-- El verificador se distribuye como `verifier.pkl`; el propio autor advierte de que solo debe cargarse si se confía en el repositorio, por el riesgo inherente a los pickles.
-- No se documentan sesgos demográficos ni geográficos, pero el dataset GTSRB/GTSDB está sesgado hacia señales europeas y condiciones de captura concretas.
-- Riesgo de alucinación no aplica; el riesgo equivalente es la clasificación errónea con alta confianza, mitigable parcialmente con la temperatura de calibración de la variante limpia.
-- No hay información sobre cuantizaciones, latencias ni throughput en producción.
-- La licencia apache-2.0 permite uso comercial, pero el modelo se presenta como pesos de demostración y no se ofrece garantía de idoneidad para producción.
+- Los pesos son de demostración ("demo weights") según la propia model card; no están pensados como servicio de producción.
+- El rendimiento bajo daño cae de forma notable: 76,7 % de exactitud media en `adapted/` frente a 94,5 % en limpio, y 73,8 % de señales nombradas correctamente bajo daño en el pipeline completo (una sola ejecución).
+- La generalización a degradaciones no vistas es limitada: al dejar fuera una familia de daño, la neblina de polvo no conserva ninguna mejora y el desenfoque y el ruido solo conservan parte.
+- `verifier.pkl` es un fichero pickle: solo debe cargarse si se confía en el repositorio, por el riesgo de ejecución de código arbitrario.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de uso o validación por terceros.
+- No se detallan sesgos conocidos ni riesgos de alucinación (no aplica a un modelo de visión), pero tampoco se documenta la composición del conjunto de daños ni la distribución de clases.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribución y aviso de cambios; no se documentan restricciones adicionales.
+- No se especifican requisitos de hardware, latencias ni formatos de exportación (ONNX, TorchScript, etc.), lo que dificulta su integración directa en pipelines de producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mjoez26/traffic-signs-under-damage
-- Repositorio de código, entrenamiento y evaluación: https://github.com/mibienpanjoe/traffic-signs-under-degradation
-- Informe técnico: https://github.com/mibienpanjoe/traffic-signs-under-degradation/blob/main/report/report.pdf
+- Modelo en Hugging Face: https://huggingface.co/mjoez26/traffic-signs-under-damage
+- Repositorio de código y evaluación: https://github.com/mibienpanjoe/traffic-signs-under-degradation
+- Informe técnico (PDF): https://github.com/mibienpanjoe/traffic-signs-under-degradation/blob/main/report/report.pdf

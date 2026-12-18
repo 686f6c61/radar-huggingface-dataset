@@ -2,75 +2,97 @@
 
 ## Resumen
 
-El modelo `mamaylm-pruned-gptq-kd-w4a16`, publicado por el usuario `small-mamay` en Hugging Face, es un checkpoint de un modelo de lenguaje que, por su nomenclatura, ha sido sometido a un proceso de poda (pruning), cuantización GPTQ en precisión w4a16 y destilación de conocimiento (KD, knowledge distillation). Se trata de un artefacto de investigación o experimental: la model card apenas contiene la declaración de licencia MIT, sin documentación técnica, sin descripción de la arquitectura ni datos de entrenamiento.
+MamayLM 4B · Structured Pruning, Logit KD and GPTQ W4A16 es un checkpoint experimental derivado de Gemma 3 4B, desarrollado por Zero Cycles (small-mamay) para el curso de IA de la Ukrainian Catholic University. El modelo aplica una cadena de tres compresiones sucesivas sobre el modelo base MamayLM: poda estructurada de bloques del decodificador y cabezas de consulta de atencion, destilacion de conocimiento a nivel de logits desde el modelo MamayLM completo, y cuantizacion GPTQ en formato W4A16.
 
-La relevancia de este tipo de publicaciones radica en que ilustra las técnicas habituales de compresión de modelos (poda + cuantización de 4 bits con activaciones en 16 bits + destilación) para reducir el coste de inferencia y el consumo de memoria. Sin embargo, la ausencia total de especificaciones impide determinar el modelo base, el tamaño real, la longitud de contexto o el rendimiento esperado.
+El objetivo es reducir la huella de memoria del modelo manteniendo la calidad de generacion de texto en ucraniano, dentro de un proyecto comparativo de metodos de compresion para LLM en ese idioma. El checkpoint resultante ocupa 3,7 GB en el repositorio, con pesos cuantizados a 4 bits en las capas lineales seleccionadas y la cabeza de lenguaje sin cuantizar.
 
-A fecha de la información disponible, el repositorio registra 0 descargas y 0 likes, y fue creado y actualizado el 15 de diciembre de 2026. No hay evidencia de validación por parte de la comunidad ni de resultados de evaluación publicados.
+Es relevante ahora porque documenta de forma reproducible una pipeline completa de poda + destilacion + cuantizacion sobre un modelo moderno (Gemma 3), con evaluacion publica en tareas ucranianas (XL-Sum, MMLU-ukr, IFEval-ukr), lo que permite comparar tecnicas de compresion con metricas concretas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la nomenclatura sugiere transformer, sin confirmar) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GPTQ w4a16 (4 bits en pesos, 16 bits en activaciones), segun el nombre del repositorio |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible (previsiblemente safetensors o binarios GPTQ, sin confirmar) |
+| Arquitectura | Transformer decoder-only basado en Gemma 3, con poda estructurada de bloques y cabezas de consulta (atencion GQA con mapeo query-to-KV) |
+| Parametros totales | No disponible (modelo base de 4B con poda estructurada; el numero exacto tras poda no se reporta) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GPTQ W4A16 (4 bits de peso, 16 bits de activacion) en capas lineales seleccionadas; cabeza de lenguaje sin cuantizar |
+| Idiomas soportados | Ucraniano (uk) |
+| Licencia | Gemma Terms of Use |
+| Formato de pesos | Safetensors con compressed-tensors (repo de 3,7 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. El identificador del repositorio indica que el checkpoint ha pasado por tres etapas de compresion: poda de parametros, cuantizacion GPTQ en formato w4a16 (pesos de 4 bits, activaciones de 16 bits) y destilacion de conocimiento desde un modelo profesor. No se especifica el modelo base, el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de alineacion como RLHF o DPO.
+El modelo parte de Gemma 3 4B y aplica tres etapas de compresion. Primero, poda estructurada: se eliminan bloques del decodificador y cabezas de consulta de la atencion, lo que requiere una clase personalizada `PrunableGemma3` para restaurar las proyecciones de atencion mas estrechas y el mapeo query-to-KV (GQA). Segundo, destilacion de conocimiento a nivel de logits desde el MamayLM completo hacia el checkpoint podado. Tercero, cuantizacion GPTQ W4A16 sobre capas lineales seleccionadas, dejando la cabeza de lenguaje en precision completa.
 
-Tampoco se documenta ningun metodo innovador de atencion, decodificacion especulativa ni arquitectura alternativa (MoE, SSM o hibrida). Cualquier afirmacion sobre estas caracteristicas seria especulativa y no esta respaldada por la informacion proporcionada.
+La calibracion de GPTQ usa prompts de cuatro fuentes en ucraniano: XL-Sum, Wiki Instruction Dialogs, MMLU-ukr e IFEval-ukr, con 32 ejemplos de calibracion por fuente. La evaluacion compartida excluye los prompts de calibracion de IFEval registrados. El proyecto compara metodos de compresion para generacion de texto en ucraniano y publica el notebook de experimento y el protocolo de evaluacion.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperable en un modelo de lenguaje, pero no documentada ni verificada.
-- Razonamiento, codigo y matematicas: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles; el campo de idiomas del repositorio esta vacio.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Generacion de texto en ucraniano.
+- Resumen de articulos (evaluado en XL-Sum).
+- Respuesta a preguntas de opcion multiple (evaluado en MMLU-ukr, 5-shot).
+- Seguimiento de instrucciones (evaluado en IFEval-ukr).
+- Razonamiento basico y conocimiento general en ucraniano, limitado por el tamano y la compresion.
+- No se documenta soporte de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
+- No se documenta modo de razonamiento extendido ni etiquetas think.
 
 ## Casos de uso
 
-- Evaluacion experimental de tecnicas de compresion: el checkpoint puede emplearse en entornos de investigacion para medir la degradacion de calidad tras aplicar poda, cuantizacion GPTQ w4a16 y destilacion frente al modelo original, siempre que se disponga de ese modelo base.
-- Inferencia en GPU de gama consumer: si el modelo base es de tamano moderado, la cuantizacion de 4 bits reduce el uso de VRAM y permite ejecutarlo en tarjetas con 8-16 GB, aunque no hay datos que confirmen el tamano real.
-- Integracion en pipelines de generacion de texto de bajo coste: el formato w4a16 esta soportado por librerias como AutoGPTQ y vLLM, lo que facilita su despliegue si el checkpoint es compatible.
-- Pruebas de reproducibilidad de experimentos de destilacion: util como artefacto de referencia en estudios sobre knowledge distillation combinada con cuantizacion.
-- Benchmarking interno de latencia y throughput: permite comparar el rendimiento de un modelo cuantizado a 4 bits frente a versiones en fp16 en el mismo hardware.
-- Docencia y formacion: sirve como ejemplo practico de nomenclatura y flujo de compresion de modelos, aunque su falta de documentacion limita su valor didactico.
+- Resumen automatico de noticias y articulos en ucraniano: el modelo fue evaluado en XL-Sum con ROUGE-L de 0,2215, por lo que es adecuado para prototipos de resumen extractivo/abstractivo en ese idioma, aunque con calidad moderada.
+- Evaluacion comparativa de tecnicas de compresion: sirve como checkpoint de referencia para medir el impacto de poda + KD + GPTQ frente al modelo completo y frente a la variante solo podada + GPTQ.
+- Investigacion academica en cursos de IA: el proyecto esta disenado para el curso de la Ukrainian Catholic University, con notebook y protocolo reproducibles.
+- Clasificacion y respuesta a preguntas de opcion multiple en ucraniano: con 25,25% de exactitud en MMLU-ukr 5-shot, es util para experimentos de bajo presupuesto de computo mas que para produccion.
+- Generacion de texto en entornos con VRAM limitada: al ocupar 3,7 GB en disco y usar W4A16, puede ejecutarse en GPUs de consumo para pruebas de generacion en ucraniano.
+- Base para fine-tuning ligero en ucraniano: el checkpoint cuantizado y podado puede servir como punto de partida para adaptaciones de dominio con recursos reducidos, aunque la cuantizacion limita el fine-tuning directo.
+- Evaluacion de seguimiento de instrucciones: util para medir regresiones en IFEval-ukr al aplicar compresion agresiva.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Checkpoint | Huella (MB) | XL-Sum ROUGE-L | MMLU-ukr exact (5-shot) | IFEval-ukr prompt strict |
+|---|---:|---:|---:|---:|
+| Pruning + GPTQ | 3.649 | 0.0671 | 12.75% | 13.16% |
+| This checkpoint (Pruning + KD + GPTQ) | 3.649 | 0.2215 | 25.25% | 13.95% |
+
+La evaluacion compartida cubre 500 articulos de XL-Sum, 2.000 preguntas de MMLU y 509 prompts de IFEval. La destilacion mejora ROUGE-L y la exactitud en MMLU respecto a poda + GPTQ con la misma huella reportada. La exactitud exacta en MMLU y el IFEval estricto siguen por debajo del MamayLM completo (valores del modelo completo no disponibles en la informacion proporcionada). La huella se reporta en MB decimales.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del tamano del modelo base, que no se especifica. Con cuantizacion w4a16, un modelo de 7B ocuparia aproximadamente 4-5 GB de pesos, pero este dato es una estimacion generica y no una medicion del checkpoint.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU consumer: no confirmada; previsiblemente si el modelo base es de hasta 7B y la cuantizacion es correcta, cabria en RTX 3060 12 GB, RTX 4070 o RTX 4090.
-- Opciones de despliegue: GPTQ w4a16 es compatible con AutoGPTQ, vLLM y Text Generation Inference (TGI); no se confirma compatibilidad con llama.cpp u Ollama, que requieren formatos GGUF.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 4-6 GB en W4A16 con overhead de activaciones y cache KV; el repo ocupa 3,7 GB.
+- GPU recomendadas: cualquier GPU CUDA con al menos 6-8 GB de VRAM; A100, H100 o RTX 4090 son sobradas para este tamano.
+- Cabe en GPU de consumo: si, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 y superiores; en GPUs de 8 GB puede requerir cuidado con la longitud de contexto.
+- Opciones de despliegue: el modelo requiere la clase `PrunableGemma3` y `register_mapped_gqa()` del repositorio small-LLM, por lo que no es un checkpoint estandar de transformers; se ejecuta con PyTorch, Transformers y Accelerate en CUDA, mas `compressed-tensors`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
+- Nota: el ejemplo oficial desactiva la cache (`generation_config.cache_implementation = None`), lo que implica generacion mas lenta sin cache KV.
 
 ## Comparativa con modelos similares
 
-No disponible. La ausencia de datos sobre el modelo base, el tamano y el rendimiento impide establecer una comparativa rigurosa con alternativas de la misma categoria.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MamayLM 4B · Pruning + KD + GPTQ (este) | 4B con poda estructurada | No disponible | XL-Sum ROUGE-L 0.2215; MMLU-ukr 25.25%; IFEval-ukr 13.95% | Gemma Terms of Use | Hugging Face (small-mamay) |
+| MamayLM 4B · Pruning + GPTQ | 4B con poda estructurada | No disponible | XL-Sum ROUGE-L 0.0671; MMLU-ukr 12.75%; IFEval-ukr 13.16% | Gemma Terms of Use | Hugging Face (small-mamay) |
+| MamayLM completo (Gemma 3 4B) | 4B | No disponible | No disponible en la informacion proporcionada | Gemma Terms of Use | Hugging Face (small-mamay) |
+
+No se dispone de datos de otros modelos comparables de 4B en ucraniano en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al desconocerse el dataset de entrenamiento no puede evaluarse el sesgo.
-- Riesgo de alucinacion: no evaluado; la cuantizacion a 4 bits y la poda pueden degradar la fidelidad de las respuestas respecto al modelo original.
-- Limitaciones de contexto o idioma: no disponibles; el campo de idiomas esta vacio en el repositorio.
-- Restricciones de licencia: licencia MIT, que permite uso comercial, modificacion y redistribucion con atribucion; sin embargo, al desconocerse el modelo base, conviene verificar que su licencia original sea compatible con MIT.
-- Caveats para produccion: el repositorio tiene 0 descargas y 0 likes, no incluye model card tecnica ni resultados de evaluacion, y no hay garantia de que los pesos esten correctamente convertidos o sean funcionales. No se recomienda su uso en produccion sin validacion previa.
-- La fecha de creacion (diciembre de 2026) y la ausencia de actividad sugieren un artefacto experimental sin mantenimiento.
+- Checkpoint experimental: el autor lo declara como experimental para generacion de texto en ucraniano y comparacion de metodos de compresion, no para produccion.
+- Rendimiento bajo: MMLU-ukr exacto de 25,25% e IFEval-ukr estricto de 13,95%, por debajo del modelo completo; riesgo alto de respuestas incorrectas o alucinaciones.
+- Requiere codigo personalizado: no funciona con `AutoModelForCausalLM` estandar; necesita `PrunableGemma3` y `register_mapped_gqa()` del repositorio small-LLM.
+- Sin cache KV en el ejemplo oficial: la generacion es mas lenta y el throughput puede ser bajo.
+- Idioma limitado: solo ucraniano; no se documenta soporte multilingue.
+- Licencia Gemma Terms of Use: restricciones de uso comercial y obligaciones de la licencia de Google; revisar antes de cualquier despliegue comercial.
+- Cuantizacion W4A16: puede degradar tareas de razonamiento y seguimiento de instrucciones; no se recomienda fine-tuning directo sobre pesos cuantizados.
+- Sin datos de contexto, sesgos ni evaluaciones de seguridad en la informacion disponible.
+- Descargas muy bajas (35) y sin likes: ecosistema minimo, poca validacion comunitaria.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/small-mamay/mamaylm-pruned-gptq-kd-w4a16
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Hugging Face: https://huggingface.co/small-mamay/mamaylm-pruned-gptq-kd-w4a16
+- Modelo base (pruned + KD): https://huggingface.co/small-mamay/mamaylm-gemma3-4b-pruned-kd
+- Repositorio small-LLM: https://github.com/luftboud/small-LLM
+- Notebook de experimento: https://github.com/luftboud/small-LLM/blob/HEAD/notebooks/16-prunning-kd-quantization.ipynb
+- Resultados completos: https://github.com/luftboud/small-LLM/blob/HEAD/results/evaluation/metrics.csv
+- Protocolo de evaluacion: https://github.com/luftboud/small-LLM/blob/HEAD/docs/evaluation.md
+- Gemma Terms of Use: https://ai.google.dev/gemma/terms

@@ -5,7 +5,7 @@
   "author": "hletrd",
   "url": "https://huggingface.co/hletrd/Ling-3.0-tiny-Uncensored",
   "created_at": "2026-12-11T23:53:40.000Z",
-  "updated_at": "2026-12-11T23:55:28.000Z",
+  "updated_at": "2026-12-17T16:01:23.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 90,
+  "downloads_30d": 144,
   "trending_score": 0,
   "parameters": 7893392800,
   "parameters_human": "7.89B",

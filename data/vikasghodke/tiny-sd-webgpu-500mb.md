@@ -2,79 +2,99 @@
 
 ## Resumen
 
-Tiny SD WebGPU 500MB es un artefacto de despliegue publicado por el usuario vikasghodke en Hugging Face. Se trata de una exportación en formato ONNX de un modelo de difusión estable (Stable Diffusion) de tamaño reducido, orientada a su ejecución en el navegador mediante WebGPU. El repositorio ocupa aproximadamente 0,6 GB, lo que concuerda con la cifra de "500MB" que figura en el nombre del modelo y sugiere pesos cuantizados o podados respecto al Stable Diffusion original.
+Tiny-SD WebGPU 500MB es un pipeline de generacion texto-a-imagen en formato ONNX, empaquetado por Vikas Ghodke a partir de los pesos de `segmind/tiny-sd` y del autoencoder `madebyollin/taesd`, con el objetivo de ejecutarse integramente en el navegador del cliente mediante ONNX Runtime Web sobre WebGPU o WASM. El paquete completo ocupa aproximadamente 465 MB (por debajo de los 500 MB declarados), lo que permite cachearlo en el almacenamiento del navegador (OPFS) y distribuirlo sin servidor de inferencia.
 
-La model card publicada es prácticamente vacía: únicamente declara la licencia CreativeML OpenRAIL-M y no incluye información sobre arquitectura, datos de entrenamiento, parámetros ni capacidades. El único dato técnico fiable es el tag `onnx`, que confirma el formato de exportación, y la referencia explícita a WebGPU en el identificador, que indica el destino de ejecución previsto (navegadores con soporte de WebGPU, como Chrome o Edge recientes).
+La relevancia de este modelo es de despliegue, no de calidad: no es un modelo nuevo, sino una reempaquetado cuantizado de un modelo de difusion compacto (UNet de 323 M de parametros, espacio latente de 64x64, codificador CLIP ViT-B/32 con contexto de 77 tokens) con capas lineales cuantizadas a 4 bits mediante `MatMulNBits` y pesos convolucionales en FP16. La generacion se realiza en 4 a 8 pasos de denoising, con resolucion nativa de 384x384 o 512x512.
 
-Por su naturaleza, este modelo no es un modelo de lenguaje sino un modelo de generación de imágenes de difusión. Es relevante únicamente como pieza de infraestructura para demos de generación de imágenes en cliente, sin servidor, y no como modelo de propósito general. Cualquier evaluación de calidad, contexto o rendimiento debe tomarse con cautela: no hay datos publicados por el autor.
+Es relevante ahora porque demuestra un patron viable de IA generativa 100 % cliente, sin coste de servidor y con privacidad por diseno, a costa de una calidad de imagen claramente inferior a la de modelos de difusion de mayor tamano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente difusion estable, exportada a ONNX) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | no aplicable (modelo de generacion de imagenes) |
-| Tipos de cuantizacion | no disponible (el tamano de ~0,6 GB sugiere cuantizacion o poda) |
-| Idiomas soportados | no disponible |
-| Licencia | creativeml-openrail-m |
-| Formato de pesos | ONNX |
+| Arquitectura | Stable Diffusion compacta (UNet + CLIP ViT-B/32 + autoencoder TAESD) en grafos ONNX |
+| Parametros totales | No disponible de forma agregada; el UNet se declara con 323 M de parametros |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 77 tokens de texto (contexto del codificador CLIP) |
+| Tipos de cuantizacion | 4 bits (`MatMulNBits`) en capas lineales + FP16 en pesos convolucionales y decoder |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | CreativeML Open RAIL-M |
+| Formato de pesos | ONNX (grafos unicos, sin shards `.data` externos) |
+| Tamano del repositorio | 0,6 GB |
+| Resolucion nativa | 384x384 (rapida) o 512x512 (HD) |
+| Espacio latente | 64x64 |
+| Pasos de denoising recomendados | 4 a 8 (6 recomendado) |
+| Scheduler recomendado | DPM-Solver++ (2M) con sigmas Karras, o DDIM |
+| Guidance scale (CFG) | 7,0 - 1,5 (segun la model card) |
+| Runtime | ONNX Runtime Web (WebGPU / WASM) |
+| Modelo base | segmind/tiny-sd, madebyollin/taesd |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada sobre la arquitectura interna, el proceso de entrenamiento, el numero de tokens o imagenes utilizadas, ni sobre tecnicas de ajuste como RLHF o DPO. El tag `onnx` y el nombre del repositorio indican que se trata de una conversion de un modelo de difusion a ONNX para inferencia en WebGPU; el prefijo "tiny" y el tamano de 500 MB sugieren una variante reducida (posiblemente destilada, podada o cuantizada) del Stable Diffusion original, pero el autor no documenta el proceso.
+El bundle reproduce la arquitectura de Stable Diffusion en miniatura: un codificador de texto CLIP ViT-B/32 que convierte la prompt en embeddings, un UNet denoiser de 323 M de parametros que opera sobre latentes de 64x64 y un decoder TAESD (Tiny AutoEncoder) que reconstruye la imagen RGB en 512x512. Cada componente se distribuye como un grafo `.onnx` autocontenido y se carga de forma secuencial (text encoder, UNet, decoder), liberando la sesion entre etapas para no saturar la memoria unificada en equipos como los Mac con Apple Silicon.
 
-Tampoco se especifica la version base de Stable Diffusion utilizada, el scheduler, ni el pipeline de exportacion. Cualquier afirmacion sobre innovaciones tecnicas (atencion lineal, decodificacion especulativa, etc.) seria especulativa y no se incluye.
+La optimizacion aplicada por el autor es de cuantizacion y empaquetado, no de entrenamiento: las capas lineales usan cuantizacion por bloques de 4 bits (`MatMulNBits`) y las convoluciones se comprimen a FP16, lo que reduce el peso total a unos 465 MB. No se proporcionan datos sobre el dataset de entrenamiento original, el numero de tokens vistos, ni si `segmind/tiny-sd` empleo RLHF, DPO o destilacion; esa informacion corresponde a los modelos base y no aparece en la model card. Tampoco se documenta ninguna innovacion de atencion, decodificacion especulativa ni arquitectura hibrila: es un transformer de difusion convolucional clasico.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de texto (inferida del tipo de modelo y de la referencia a Stable Diffusion en el nombre), sin confirmacion documental del autor.
-- Ejecucion en navegador mediante WebGPU, segun el identificador del repositorio.
-- Exportacion ONNX, lo que permite su uso con runtimes compatibles (onnxruntime-web, etc.).
-- No consta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
-- No consta capacidad multilingue ni de procesamiento de lenguaje natural.
-- No consta soporte de vision, audio ni modo de razonamiento extendido.
+- Generacion de imagenes texto-a-imagen a partir de prompts en ingles, en resolucion 384x384 o 512x512.
+- Ejecucion 100 % en el cliente mediante WebGPU o, como alternativa, WASM.
+- Carga secuencial de etapas con liberacion de sesion, pensada para dispositivos de memoria unificada.
+- Cache en OPFS facilitada por grafos ONNX unicos sin shards externos.
+- Prompts negativos para filtrar artefactos (la model card sugiere `blurry, out of focus, low quality, distorted, muddy, soft edges, grainy, ugly`).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni modos de pensamiento.
+- No soporta vision, audio ni otras modalidades distintas de la generacion de imagen.
+- Capacidad multilingue limitada al ingles por el codificador CLIP ViT-B/32.
 
 ## Casos de uso
 
-- Demos de generacion de imagenes en el navegador: el modelo puede cargarse en una pagina web con WebGPU y generar imagenes sin enviar datos a un servidor, lo que resulta adecuado para prototipos de privacidad por diseno.
-- Aplicaciones offline o de escritorio Electron: al ser un artefacto ONNX de ~0,6 GB, puede empaquetarse en una aplicacion de escritorio que genere imagenes localmente sin conexion.
-- Prototipado rapido de interfaces creativas: util para validar flujos de UI de generacion de imagenes antes de invertir en infraestructura GPU en servidor.
-- Educacion y experimentacion: sirve para estudiar el despliegue de modelos de difusion en WebGPU y comparar latencias entre navegadores.
-- Generacion de miniaturas o placeholders de baja resolucion en aplicaciones web, donde la calidad no es critica y prima la ausencia de coste de servidor.
-- Pruebas de integracion de ONNX Runtime Web: como artefacto de referencia para verificar que un pipeline de inferencia en cliente funciona correctamente.
-
-En todos los casos, la idoneidad es limitada por la ausencia de documentacion y de garantias de calidad del autor.
+- Generacion de imagenes privada en el navegador: el modelo produce miniaturas o ilustraciones sin enviar la prompt a un servidor, lo que resulta adecuado para aplicaciones que manejan datos sensibles o para entornos con requisitos de privacidad estrictos.
+- Herramientas creativas offline en PWAs: al caber en menos de 500 MB y cachearse en OPFS, permite que una aplicacion web instalable genere imagenes sin conexion.
+- Prototipado rapido de interfaces de texto-a-imagen: util para validar UX, flujos de prompt y controles de pasos/CFG antes de migrar a un backend con modelos de mayor calidad.
+- Educacion y demostraciones de difusion: el tamano reducido y los 4-8 pasos permiten explicar el pipeline de denoising en tiempo real en una charla o taller sin infraestructura.
+- Generacion de placeholders y assets de baja fidelidad: para maquetas, fondos o iconos preliminares donde la calidad de 512x512 con un upscaler 2x resulta suficiente.
+- Filtrado y moderacion en origen: combinado con un clasificador cliente, puede generar variaciones de una imagen para pruebas de robustez sin coste de servidor.
+- Aplicaciones con restricciones de ancho de banda: al no requerir descarga de shards externos, el paquete se distribuye como tres grafos ONNX independientes y se puede cargar por etapas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas cuantitativas (FID, CLIP score, IS ni comparativas con otros modelos de difusion). Los unicos datos de rendimiento declarados son cualitativos: 4 a 8 pasos de denoising con DPM-Solver++ (2M) y Karras, y la recomendacion de aplicar un upscaler 2x ligero para obtener 768x768 o 1024x1024.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El tamano del repositorio (~0,6 GB) sugiere que los pesos caben en memoria de una GPU integrada o en la memoria compartida del navegador, pero no hay datos de consumo en inferencia.
-- GPU recomendadas: no disponible. El destino declarado es WebGPU, por lo que se requiere un navegador con soporte (Chrome o Edge recientes) y una GPU compatible con WebGPU; no se especifican modelos concretos.
-- Compatibilidad con GPU de consumo: probablemente si, dado el tamano reducido, pero no confirmado por el autor.
-- Opciones de despliegue: ONNX Runtime Web o cualquier runtime compatible con ONNX; no consta soporte documentado para vLLM, llama.cpp, Ollama o TGI (herramientas orientadas a modelos de lenguaje, no aplicables directamente).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el bundle completo pesa unos 465 MB; con carga secuencial de sesiones, el pico de memoria por etapa es inferior al tamano total, pero no se publican cifras exactas de VRAM.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Al ejecutarse sobre WebGPU, depende del navegador y del backend grafico del equipo, no de CUDA.
+- Compatibilidad con GPU de consumo: si, cualquier equipo con navegador compatible con WebGPU (Chrome/Edge recientes) o, en su defecto, WASM como fallback.
+- Opciones de despliegue: ONNX Runtime Web (`onnxruntime-web`) con execution providers `webgpu` y `wasm`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
+- Latencia y throughput: no disponibles. La model card solo indica que 6 pasos es la configuracion recomendada y que el modelo esta pensado para "fast, private, zero-server image generation".
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables con datos verificables de parametros, contexto o rendimiento. La comparacion con otras exportaciones ONNX de Stable Diffusion para WebGPU requeriria datos que el autor no publica.
+| Modelo | Parametros | Contexto de texto | Resolucion | Formato | Licencia | Ejecucion en navegador |
+|---|---|---|---|---|---|---|
+| Tiny-SD WebGPU 500MB (este) | UNet 323 M + CLIP ViT-B/32 + TAESD | 77 tokens | 384x384 / 512x512 | ONNX cuantizado 4 bits + FP16 | CreativeML Open RAIL-M | Si (WebGPU/WASM) |
+| segmind/tiny-sd | No disponible en la informacion | 77 tokens | No disponible en la informacion | Pesos originales (no ONNX) | CreativeML Open RAIL-M | No por si solo |
+| madebyollin/taesd | Autoencoder compacto (no disponible) | No aplica | Decodifica latentes | Pesos originales | No disponible en la informacion | No por si solo |
+| Stable Diffusion 1.5 | ~860 M UNet + CLIP + VAE | 77 tokens | 512x512 | Safetensors / ONNX | CreativeML Open RAIL-M | No en el navegador sin cuantizacion agresiva |
+
+La comparativa se limita a los modelos base citados en la model card, ya que no se proporcionan datos de otros modelos de difusion en el navegador.
 
 ## Limitaciones y advertencias
 
-- La model card esta practicamente vacia: no hay informacion sobre arquitectura, entrenamiento, calidad ni limitaciones declaradas por el autor.
-- Riesgo elevado de comportamiento impredecible en produccion al no existir documentacion tecnica ni evaluaciones publicadas.
-- El modelo es de generacion de imagenes, no de lenguaje: no debe evaluarse con criterios de MMLU, HumanEval o GSM8K.
-- La licencia CreativeML OpenRAIL-M impone restricciones de uso (clausulas de uso aceptable y obligaciones de atribucion); es necesario revisar el texto completo antes de un uso comercial.
-- Posibles sesgos y riesgos de contenido inapropiado heredados del modelo base de difusion, no documentados por el autor.
-- El rendimiento depende del soporte de WebGPU del navegador y de la GPU del cliente; puede variar enormemente entre dispositivos.
-- El repositorio tiene 0 descargas y 0 likes, lo que indica ausencia de validacion por parte de la comunidad.
-- No se garantiza que el artefacto ONNX sea funcional ni que corresponda a un pipeline completo (puede faltar el text encoder, el VAE o el scheduler).
+- Calidad de imagen inferior a la de modelos de difusion de mayor tamano: el UNet de 323 M y los 4-8 pasos de denoising limitan el detalle y la fidelidad de la prompt.
+- Solo ingles: el codificador CLIP ViT-B/32 y la model card declaran `en`; las prompts en castellano no estan soportadas de forma fiable.
+- Riesgo de artefactos y alucinacion visual: la propia model card recomienda un prompt negativo especifico para mitigar bordes borrosos, grano y distorsiones.
+- Restricciones de licencia: CreativeML Open RAIL-M impone condiciones de uso (prohibicion de usos daninos y obligacion de propagar la licencia en obras derivadas); conviene revisar el texto completo antes de uso comercial.
+- Dependencia del navegador: WebGPU no esta disponible en todos los navegadores ni en todas las GPU; el fallback a WASM reduce notablemente el rendimiento.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad ni de latencia, por lo que cualquier decision de produccion deberia basarse en pruebas propias.
+- Repositorio con 0 descargas y 1 like en el momento de la consulta: es un proyecto reciente y poco validado por la comunidad.
+- La model card contiene erratas en la tabla de contenidos (`ile` en lugar de `File`) y en el ejemplo de codigo (comillas y parentesis mal formados), lo que sugiere que el codigo de ejemplo debe revisarse antes de copiarlo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/vikasghodke/tiny-sd-webgpu-500mb
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/vikasghodke/tiny-sd-webgpu-500mb
+- Demo interactiva (Hugging Face Space): https://huggingface.co/spaces/vikasghodke/tiny-sd-webgpu-demo
+- Repositorio GitHub: https://github.com/wantedvikas/tiny-sd-webgpu
+- Modelo base segmind/tiny-sd: https://huggingface.co/segmind/tiny-sd
+- Autoencoder TAESD: https://huggingface.co/madebyollin/taesd
+- Perfil del creador en X: https://x.com/vikasfrontend

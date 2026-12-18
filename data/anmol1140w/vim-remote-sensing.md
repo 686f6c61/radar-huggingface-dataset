@@ -2,109 +2,104 @@
 
 ## Resumen
 
-Vim-remote-sensing es un modelo de clasificación de imágenes de teledetección desarrollado por Anmol Srivastava (usuario `ANMOL1140W`) que combina un autoencoder enmascarado (MAE) con una arquitectura Vision Mamba (Vim/SatMamba) basada en modelos de espacio de estados. Está preentrenado de forma autosupervisada sobre imágenes satelitales RGB del dataset EuroSAT y afinado para clasificación de cobertura terrestre en 10 clases. El modelo resuelve la tarea de etiquetado automático de parches satelitales de 64 × 64 píxeles en categorías como bosque, cultivo, zona residencial o masa de agua.
+Vim-remote-sensing es un modelo de clasificación de imágenes satelitales desarrollado por Anmol Srivastava (ANMOL1140W) que combina un autoencoder enmascarado (MAE) con una arquitectura Vision Mamba (SSM de espacio de estados) en lugar del transformer ViT habitual. Se ha preentrenado de forma auto-supervisada sobre el conjunto EuroSAT RGB y posteriormente ajustado para clasificar 10 clases de cobertura del suelo (cultivos, bosque, carretera, zona urbana, río, etc.) a partir de parches de 64×64 píxeles.
 
-La relevancia del modelo reside en su enfoque arquitectónico: sustituye la atención cuadrática del transformer por un modelo de espacio de estados con exploración cruzada en cuatro direcciones, lo que reduce el coste computacional manteniendo la capacidad de modelar dependencias espaciales. El autor reporta una precisión del 97,56 % en el conjunto de test retenido, superando en 3,18 puntos porcentuales a su contrapartida basada en ViT-MAE.
+La relevancia del modelo radica en que sustituye la atención cuadrática del ViT por un escaneo bidireccional de espacio de estados (4-way cross-scan), lo que reduce el coste computacional en imágenes y permite entrenar en una única GPU de consumo (RTX 3070). El autor reporta un 97,56 % de exactitud en el conjunto de test reservado, superando en 3,18 puntos porcentuales a su propio baseline ViT-MAE (95,04 %). El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no incluye pesos en formato estándar de la librería Transformers, sino checkpoints PyTorch propios.
 
-El modelo es pequeño (embedding de 192 dimensiones, 8 capas de encoder) y está pensado como prueba de concepto reproducible más que como modelo de producción a gran escala. Se distribuye con licencia Apache 2.0 e incluye código de entrenamiento, checkpoints y visualizaciones.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Mamba (SSM) con encoder de 8 capas y decodificador MAE de 4 capas; exploración cruzada en 4 direcciones |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (clasificación de imágenes; 256 tokens por parche de 64 × 64 con patch_size=4) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no aplica (modelo de visión) |
+| Arquitectura | Vision Mamba (SSM bidireccional, 4-way cross-scan) con encoder MAE y cabeza de clasificación lineal |
+| Parametros totales | no disponible (el repo indica 0.0 GB de tamaño; no se detalla el recuento) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; entrada fija de 64×64 RGB con patch_size=4 (256 tokens) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de visión, sin componente textual) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch `.pth` (checkpoints `model_best.pth` y `pretrain_best.pth`) |
+| Formato de pesos | checkpoints PyTorch `.pth` (`checkpoints/model_best.pth`, `checkpoints/pretrain_best.pth`) y `configs/config.yaml` |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el paradigma MAE aplicado a Vision Mamba. La entrada son parches RGB de 64 × 64 píxeles normalizados con las medias y desviaciones de EuroSAT RGB. Durante el preentrenamiento se aplica un enmascarado aleatorio del 75 % de los tokens preservando el orden espacial (estilo SatMamba), y el encoder procesa únicamente los tokens visibles. El encoder consta de 8 capas de Vision Mamba con `embed_dim=192`, `d_state=16`, `d_conv=4`, factor de expansión 2 y RMSNorm, con embeddings posicionales 2D sin-cos fijos y exploración cruzada en cuatro direcciones para capturar contexto espacial bidireccional. El decodificador, de 4 capas y 96 dimensiones, se usa solo durante el preentrenamiento.
+El modelo sigue un esquema MAE (Masked Autoencoder) adaptado a Vision Mamba. La entrada son parches RGB de 64×64 normalizados con las medias y desviaciones de EuroSAT (`mean=[0.344, 0.380, 0.408]`, `std=[0.203, 0.137, 0.116]`) y divididos en tokens de 4×4 (256 tokens). Durante el preentrenamiento se aplica un enmascarado aleatorio con `mask_ratio=0.75` que preserva el orden espacial de los tokens visibles y registra permutaciones de filas y columnas al estilo SatMamba. El encoder es un Vision Mamba de 8 capas con `embed_dim=192`, `d_state=16`, `d_conv=4`, `expand=2`, normalización RMSNorm y embeddings posicionales 2D sin-cos fijos; el decodificador es una versión ligera de 4 capas con `decoder_embed_dim=96`. La cabeza de clasificación (`VimClassifier`) hace mean pooling sobre los parches, aplica LayerNorm y una capa lineal de 192 a 10 clases.
 
-El preentrenamiento se ejecutó durante 100 épocas sobre los 21.600 parches de entrenamiento (split estratificado 80/10/10 de EuroSAT RGB), alcanzando una pérdida de validación de 0,4067 en la época 98. El afinamiento posterior duró 50 épocas y añadió una cabeza de clasificación `VimClassifier` (pooling medio de parches → LayerNorm → capa lineal de 192 a 10 clases). No se reporta uso de RLHF ni DPO, al tratarse de una tarea supervisada de clasificación. El entrenamiento se realizó en una NVIDIA GeForce RTX 3070 en RunPod.
+El entrenamiento se realizó en una NVIDIA GeForce RTX 3070 (RunPod) con particiones estratificadas 80/10/10 de EuroSAT RGB (21.600 / 2.700 / 2.700 imágenes del dataset de Kaggle `apollo2506/eurosat-dataset`). El preentrenamiento duró 100 épocas (val loss de 2,3006 a 0,4067) y el ajuste fino 50 épocas (val accuracy de 84,67 % a 98,22 %). No se menciona el uso de RLHF, DPO ni datos adicionales fuera de EuroSAT. La innovación técnica principal es el uso de SSM bidireccional con escaneo en cuatro direcciones en lugar de self-attention, lo que reduce el coste respecto a ViT-MAE manteniendo el rendimiento.
 
 ## Capacidades
 
-- Clasificación de imágenes satelitales RGB de 64 × 64 píxeles en 10 clases de cobertura terrestre: AnnualCrop, Forest, HerbaceousVegetation, Highway, Industrial, Pasture, PermanentCrop, Residential, River y SeaLake.
-- Aprendizaje autosupervisado mediante enmascarado y reconstrucción (MAE), lo que permite reutilizar el encoder preentrenado para otras tareas de teledetección.
-- Extracción de representaciones visuales con un encoder Vision Mamba de 192 dimensiones.
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento de agente.
-- No tiene capacidades multilingües ni de generación de texto.
-- No dispone de modo thinking, visión general, audio ni otras capacidades multimodales más allá de la clasificación de imágenes.
+- Clasificación de imágenes satelitales RGB de 64×64 en 10 clases de cobertura del suelo: AnnualCrop, Forest, HerbaceousVegetation, Highway, Industrial, Pasture, PermanentCrop, Residential, River y SeaLake.
+- Aprendizaje auto-supervisado mediante MAE, lo que permite reutilizar el encoder preentrenado para otras tareas de teledetección.
+- Representaciones visuales extraíbles (mean patch pooling) utilizables como features para tareas aguas abajo (se muestra una visualización t-SNE).
+- No soporta generación de texto, tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües.
+- No dispone de modo de razonamiento (etiquetas think) ni de entrada de audio o vídeo.
+- Inferencia sobre imágenes de resolución fija 64×64; no se documenta soporte para resoluciones mayores ni para otras bandas espectrales distintas de RGB.
 
 ## Casos de uso
 
-- Monitorización de cambios en la cobertura terrestre: clasificar parches satelitales de una región a lo largo del tiempo para detectar deforestación, expansión urbana o cambios en cultivos, gracias a la clasificación en 10 clases de EuroSAT.
-- Etiquetado automático de datasets de teledetección: usar el modelo para preanotar grandes volúmenes de imágenes satelitales y reducir el esfuerzo manual de anotación antes de un entrenamiento supervisado posterior.
-- Filtrado y enrutamiento de imágenes en pipelines de observación de la Tierra: clasificar recortes de 64 × 64 píxeles para separar masas de agua, zonas industriales o vegetación antes de análisis más costosos.
-- Investigación en arquitecturas SSM para visión: servir como referencia reproducible y comparable frente al baseline ViT-MAE del mismo autor para estudiar el impacto de Vision Mamba en teledetección.
-- Prototipado de clasificadores de bajo coste: el tamaño reducido del encoder (192 dimensiones, 8 capas) permite desplegarlo en hardware modesto para pruebas de concepto y demos interactivas (el autor incluye una demo en Streamlit).
-- Educación y reproducción de experimentos: el repositorio incluye código de entrenamiento, configuración y logs, lo que facilita reproducir el pipeline MAE + Mamba sobre EuroSAT en una sola GPU de consumo.
-- Análisis de uso del suelo en agricultura: distinguir entre cultivos anuales, cultivos permanentes y pastos para estudios de planificación agraria a partir de parches satelitales.
+- Clasificación automática de uso del suelo en imágenes Sentinel-2: el modelo asigna una de las 10 clases a cada parche de 64×64, adecuado para inventarios de cobertura terrestre a escala regional con la exactitud reportada del 97,56 %.
+- Monitorización de cultivos agrícolas: distingue AnnualCrop, PermanentCrop, Pasture y HerbaceousVegetation, útil para seguimiento de campañas y estimación de superficies cultivadas.
+- Detección de expansión urbana: las clases Residential, Industrial y Highway permiten cuantificar cambios en infraestructura a partir de series temporales de parches.
+- Análisis de recursos hídricos: las clases River y SeaLake facilitan el seguimiento de masas de agua y cambios en cauces.
+- Segmentación indirecta por mosaico: al clasificar parches independientes de 64×64 se puede construir un mapa de cobertura del suelo por teselado sobre imágenes de mayor tamaño.
+- Investigación en modelos SSM para visión: el encoder preentrenado (`pretrain_best.pth`) sirve como punto de partida para experimentos de transferencia en otros datasets de teledetección.
+- Evaluación comparativa de arquitecturas: el par de modelos Vim-MAE y ViT-MAE del mismo autor permite comparar SSM frente a transformer en condiciones de entrenamiento equivalentes.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor sobre EuroSAT RGB (split estratificado 80/10/10: 21.600 / 2.700 / 2.700 imágenes):
+Resultados reportados por el autor sobre EuroSAT RGB (partición estratificada 80/10/10):
 
-| Etapa | Métrica | Inicio | Mejor | Final |
+| Etapa | Metrica | Inicio | Mejor | Final |
 |---|---|---|---|---|
-| Preentrenamiento (100 épocas) | Pérdida de validación | 2,3006 (ép. 1) | 0,4067 (ép. 98) | 0,4072 |
-| Afinamiento (50 épocas) | Precisión de validación | 84,67 % (ép. 1) | 98,22 % (ép. 48) | 98,15 % |
-| Afinamiento (50 épocas) | Pérdida de validación | 0,4279 (ép. 1) | 0,0736 (ép. 37) | 0,0840 |
-| Afinamiento (50 épocas) | Macro F1 de validación | 0,8361 (ép. 1) | 0,9818 (ép. 48) | 0,9810 |
-| Test retenido (2.700) | Precisión / Macro F1 | — | 97,56 % / 0,9749 | — |
+| Preentrenamiento (100 epocas) | Val Loss | 2.3006 (ep 1) | 0.4067 (ep 98) | 0.4072 |
+| Ajuste fino (50 epocas) | Val Accuracy | 84.67 % (ep 1) | 98.22 % (ep 48) | 98.15 % |
+| Ajuste fino (50 epocas) | Val Loss | 0.4279 (ep 1) | 0.0736 (ep 37) | 0.0840 |
+| Ajuste fino (50 epocas) | Val Macro F1 | 0.8361 (ep 1) | 0.9818 (ep 48) | 0.9810 |
+| Test reservado (2.700) | Accuracy / Macro F1 | — | 97.56 % / 0.9749 | — |
 
-Comparación con el baseline del mismo autor:
-
-| Modelo | Mejor precisión de validación |
-|---|---|
-| ANMOL1140W/vim-remote-sensing (Vim-MAE) | 98,22 % |
-| ANMOL1140W/mae-remote-sensing (ViT-MAE) | 95,04 % |
-
-No se han publicado resultados en la información disponible frente a otros modelos externos de clasificación en EuroSAT.
+Comparativa directa con el baseline ViT-MAE del mismo autor (`ANMOL1140W/mae-remote-sensing`): mejora de +3,18 puntos porcentuales en la mejor val accuracy (98,22 % frente a 95,04 %). No se han publicado resultados frente a otros modelos externos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del encoder (8 capas, 192 dimensiones, parches de 64 × 64) se espera un consumo muy bajo, inferior a 1 GB en FP32, aunque el dato no está confirmado en la información proporcionada.
-- GPU recomendadas: el autor entrenó en una NVIDIA GeForce RTX 3070; cualquier GPU con al menos 8 GB de VRAM debería ser suficiente para inferencia e incluso para reentrenamiento ligero.
-- Cabe en GPU de consumo: sí, previsiblemente en modelos como RTX 3060, RTX 3070, RTX 4060 o superiores, dado el reducido tamaño del modelo.
-- Opciones de despliegue: PyTorch nativo (carga vía `torch.load` y `build_classifier_from_config`), demo en Streamlit incluida en el repositorio del autor. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo de visión.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; con `embed_dim=192`, 8 capas y parches de 64×64 el modelo es muy pequeño y cabe holgadamente en cualquier GPU de consumo (estimación orientativa inferior a 1 GB en fp32, no confirmada por el autor).
+- GPU recomendadas: el autor entrenó en una NVIDIA GeForce RTX 3070; para inferencia es suficiente cualquier GPU con al menos 4 GB de VRAM, o incluso CPU.
+- Cabe en GPU de consumo: sí, en RTX 3060, RTX 3070, RTX 4060, RTX 4090 y similares.
+- Opciones de despliegue: no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no es un modelo de lenguaje). El uso es mediante PyTorch con `huggingface_hub.hf_hub_download`, `configs/config.yaml` y `checkpoints/model_best.pth`, además de un Space de demostración interactivo y una demo Streamlit en el repositorio de GitHub.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parámetros | Contexto / entrada | Precisión EuroSAT | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| ANMOL1140W/vim-remote-sensing | Vision Mamba (SSM) + MAE | no disponible | 64 × 64 RGB | 97,56 % (test) | Apache 2.0 | Hugging Face |
-| ANMOL1140W/mae-remote-sensing | ViT + MAE | no disponible | 64 × 64 RGB | 95,04 % (mejor validación) | no disponible | Hugging Face |
-| SatMamba (Man Duc & Fukui, 2025) | SSM para teledetección | no disponible | no disponible | no disponible | no disponible | paper arXiv |
-| RSMamba (Chen et al., 2024) | SSM para clasificación de teledetección | no disponible | no disponible | no disponible | no disponible | paper arXiv |
+| Modelo | Arquitectura | Entrada | Accuracy (EuroSAT) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Vim-remote-sensing (este) | Vision Mamba + MAE | 64×64 RGB | 97,56 % test / 98,22 % val | Apache 2.0 | Hugging Face (0 descargas) |
+| mae-remote-sensing (ANMOL1140W) | ViT-MAE | 64×64 RGB | 95,04 % val | no disponible en la ficha | Hugging Face |
+| Vision Mamba (Zhu et al., 2024) | Vim | variable | no disponible | no disponible | paper arXiv:2401.09417 |
+| SatMamba (Man Duc & Fukui, 2025) | SSM para teledetección | variable | no disponible | no disponible | paper arXiv:2502.00435 |
+| RSMamba (Chen et al., 2024) | SSM para clasificación RS | variable | no disponible | no disponible | paper arXiv:2403.19654 |
 
-La comparación directa con SatMamba y RSMamba no es posible con los datos disponibles, ya que solo se referencian como trabajos relacionados sin resultados numéricos en la información proporcionada.
+No se dispone de cifras de benchmarks de los papers de referencia en la información proporcionada, por lo que la comparación cuantitativa se limita al baseline ViT-MAE del mismo autor.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado exclusivamente sobre EuroSAT RGB con parches de 64 × 64 píxeles; no generaliza a otras resoluciones, sensores (multiespectrales, SAR) ni datasets sin reentrenamiento.
-- El conjunto de evaluación es pequeño (2.700 imágenes de test) y procede del mismo dataset que el entrenamiento, por lo que la precisión reportada puede no trasladarse a imágenes satelitales reales con distintas condiciones atmosféricas, estacionales o de sensor.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de clasificaciones erróneas confiadas en clases visualmente similares (por ejemplo, Pasture frente a HerbaceousVegetation, o River frente a SeaLake).
-- No se han publicado análisis de sesgos por región geográfica; EuroSAT está centrado en imágenes europeas, lo que puede limitar su validez global.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo se distribuye sin garantías y con documentación limitada sobre parámetros totales, cuantizaciones y latencia.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no cuenta con validación externa de la comunidad.
-- El modelo no incluye tokenizador ni procesamiento de texto; cualquier integración debe implementar el preprocesado de imágenes (normalización EuroSAT) por separado.
-- Los checkpoints están en formato `.pth` de PyTorch y requieren cargar el código del repositorio (`models/factory.py`) para reconstruir la arquitectura, lo que añade complejidad frente a formatos estándar como safetensors.
+- Entrenado exclusivamente sobre EuroSAT RGB: no se ha validado en otros datasets de teledetección ni en imágenes multiespectrales o SAR, por lo que la generalización fuera de dominio es desconocida.
+- Resolución de entrada fija de 64×64 píxeles; imágenes de mayor tamaño deben teselarse, lo que puede perder contexto espacial.
+- Riesgo de sobreajuste al dominio EuroSAT y a su distribución de clases; no se reportan métricas por clase ni análisis de calibración.
+- Sesgos potenciales derivados de la composición geográfica del dataset EuroSAT (predominantemente europeo); no se documenta evaluación de sesgos.
+- Riesgo de alucinación no aplica en sentido estricto (es un clasificador), pero sí existe riesgo de clasificaciones erróneas en clases confundibles (por ejemplo, Highway frente a Industrial o Pasture frente a HerbaceousVegetation).
+- Licencia Apache 2.0 permite uso comercial, pero el modelo no incluye garantías ni documentación sobre datos de entrenamiento más allá de EuroSAT.
+- Repositorio sin descargas ni validación de la comunidad (0 descargas, 0 likes); los resultados son auto-reportados por el autor y no han sido replicados de forma independiente.
+- El repositorio indica un tamaño de 0.0 GB, lo que sugiere que los checkpoints pueden no estar subidos o que el cálculo de tamaño no los contabiliza; conviene verificar la disponibilidad de `checkpoints/model_best.pth` antes de integrarlo.
+- No se documentan cuantizaciones ni formatos alternativos (ONNX, GGUF), lo que limita el despliegue en entornos sin PyTorch.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ANMOL1140W/vim-remote-sensing
-- Repositorio de código, demo y logs: https://github.com/anmol1140w/vim-remote-sensing
-- Baseline ViT-MAE del mismo autor: https://huggingface.co/ANMOL1140W/mae-remote-sensing
+- Space de demostración: https://huggingface.co/spaces/ANMOL1140W/vim-remote-sensing
+- Repositorio de código y logs: https://github.com/anmol1140w/vim-remote-sensing
+- Baseline ViT-MAE: https://huggingface.co/ANMOL1140W/mae-remote-sensing
 - Perfil del autor: https://huggingface.co/ANMOL1140W
-- Vision Mamba (Zhu et al., 2024, ICML): https://arxiv.org/abs/2401.09417
+- Vision Mamba (Zhu et al., 2024): https://arxiv.org/abs/2401.09417
 - SatMamba (Man Duc & Fukui, 2025): https://arxiv.org/abs/2502.00435
 - RSMamba (Chen et al., 2024): https://arxiv.org/abs/2403.19654
 - Dataset EuroSAT en Kaggle: https://www.kaggle.com/datasets/apollo2506/eurosat-dataset
+- Matriz de confusión: https://huggingface.co/ANMOL1140W/vim-remote-sensing/resolve/main/visualizations/confusion_matrix.png
+- Visualización t-SNE: https://huggingface.co/ANMOL1140W/vim-remote-sensing/resolve/main/visualizations/tsne.png

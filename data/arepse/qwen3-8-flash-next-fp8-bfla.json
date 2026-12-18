@@ -41,6 +41,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "DeepSWE 1.1",
+      "metric": "Pass@1 (%)",
+      "value": 57.52
+    },
+    {
+      "task": null,
+      "dataset": "Terminal Bench 2.1",
+      "metric": "Pass@1 (%)",
+      "value": 87.64
+    }
+  ],
   "sources": []
 }

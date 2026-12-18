@@ -2,103 +2,108 @@
 
 ## Resumen
 
-After-Cosmic es el repositorio sucesor de Cosmic, un proyecto de investigación de arquitecturas personalizadas desarrollado por VoidOSS. No se trata de un modelo entrenado y listo para usar, sino de la propuesta de una nueva arquitectura denominada BTT (Better Than Transformer) que sustituye a Cosmic tras su archivado oficial. El autor reconoce que Cosmic fracasó al descartar la atención token a token real, lo que impedía la vinculación fiable de contexto, y presenta BTT como una arquitectura que conserva la atención completa pero ataca los cuellos de botella de VRAM, ancho de banda y cómputo en GPUs de 8 GB.
+After-Cosmic es un repositorio de VoidOSS (Talmeez Ahmad) que documenta el cierre oficial del proyecto Cosmic y la presentación de su arquitectura sucesora, Universe-LM v4 (nombre interno BTT). No es un checkpoint entrenado y listo para usar, sino un anuncio técnico que describe un stack de arquitectura personalizada orientado a entrenar e inferir modelos de lenguaje íntegramente residentes en una GPU de 8 GB (RTX 4060 Ti), sin offloading por PCIe ni sincronizaciones con CPU.
 
-BTT combina atención comprimida 2×, una ventana local de 16 tokens sin mezclar, fusión 2-a-1 de pares KV antiguos mediante un blender aprendido, un núcleo de transformer con bucles (capas únicas reutilizadas K veces) con caché KV compartida y refinada in-place, y un cabezal de borrador auto-especulativo. El modelo publicado en este repositorio es un experimento a pequeña escala (del orden de decenas de millones de parámetros) orientado a validar la arquitectura, no un modelo de propósito general.
+La propuesta técnica combina atención comprimida a la mitad de dimensión con RoPE completo, una ventana local de 16 tokens con mezcla 2-a-1 de KV de largo alcance, un núcleo de transformer con bucles (looped transformer) y caché KV anti-contaminación en dos bloques (Base KV y Deep KV), una cabeza de borrador auto-especulativa en el primer bucle, y un optimizador propio (BTT-Adam v2) con momento empaquetado en INT4.
 
-La relevancia del proyecto es metodológica: demuestra que con optimizaciones de arquitectura y un optimizador propio (BTT-Adam) se puede entrenar hasta ~1.15B parámetros únicos (~3.5B efectivos) en una RTX 4060 Ti de 8 GB, frente a los ~428M de un transformer estándar con AdamW. No obstante, no hay información publicada sobre el modelo final, sus pesos, su tokenizador ni sus capacidades de inferencia general.
+Su relevancia actual es de investigación: demuestra que es posible entrenar modelos con 2,23B parámetros únicos y 6,64B efectivos dentro de 7,9 GB de VRAM, frente a los 427,9M parámetros únicos que alcanza un transformer estándar con AdamW en el mismo presupuesto. No obstante, el repositorio no publica pesos, tokenizador ni pipeline de inferencia, por lo que no es desplegable tal cual.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con bucles (looped transformer), atención comprimida 2×, ventana local de 16 tokens, fusión KV 2-a-1, cabezal auto-especulativo |
-| Parametros totales | ~9.57M únicos / ~28.7M efectivos (variante v2 reportada en benchmarks); ~9.86M únicos / ~29.6M efectivos (variante v3 experimental) |
-| Parametros activos | No aplica (no es MoE); ~28.7M efectivos por bucle en v2 |
-| Longitud de contexto | No disponible de forma explícita; benchmarks con T=512 y caché KV medida a T=1024 |
-| Tipos de cuantizacion | No disponible (entrenamiento en BF16; BTT-Adam usa momento INT8 por bloque) |
+| Arquitectura | Looped transformer con atención comprimida (d_attn = d_model // 2), ventana local de 16 tokens y KV en dos bloques (Base KV + Deep KV) |
+| Parametros totales | No disponible como modelo único; los experimentos reportan 9,57M únicos / 28,21M efectivos (escala de benchmark) y hasta 2,23B únicos / 6,64B efectivos (techo de entrenamiento en 8 GB) |
+| Parametros activos | No disponible (no es MoE; el ahorro viene del bucle de capas y la compresión de atención) |
+| Longitud de contexto | No disponible de forma explícita; los benchmarks usan T = 512 en entrenamiento y T = 1024 para medir KV Cache |
+| Tipos de cuantizacion | Pesos INT8 por fila (Int8Linear, 1 B/parámetro) dequantizados al vuelo en Tensor Cores BF16; momento del optimizador en INT4 empaquetado; entrenamiento en BF16 |
 | Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | No disponible (el repositorio no publica pesos; el código es PyTorch) |
+| Formato de pesos | No disponible (el repositorio no publica checkpoints; el stack es PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-BTT se construye sobre un transformer con atención real token a token, pero con cuatro modificaciones principales. Primero, la dimensión de atención se reduce a la mitad (`d_attn = d_model // 2`) manteniendo RoPE a resolución completa en todas las posiciones, liberando VRAM que se reinvierte en MLPs SwiGLU más anchos. Segundo, los últimos 16 tokens se mantienen sin mezclar para sintaxis local y código, mientras que los pares KV más antiguos se fusionan 2-a-1 mediante un blender con compuerta aprendida, reduciendo a la mitad la longitud de la caché KV sin perder contexto. Tercero, el núcleo se compone de `L_unique` capas repetidas K veces (por ejemplo, 6 capas × 3 bucles = 18 capas efectivas) con embeddings por bucle y anclas de entrada, compartiendo una única caché KV refinada in-place entre bucles. Cuarto, un cabezal borrador tras el primer bucle (entrenado con pérdida auxiliar de 0.10 CE + 0.08 KL) permite decodificación especulativa sin un segundo modelo en VRAM.
+Universe-LM v4 se construye sobre un transformer con núcleo en bucle: L_unique capas se ejecutan K veces (3× o más de profundidad efectiva) sin aumentar la VRAM de pesos únicos. La atención usa dimensión comprimida a la mitad (d_attn = d_model // 2) con posiciones RoPE completas, lo que reduce a la mitad los pesos Q/K/V/O, el cómputo de atención, las activaciones y el ancho del KV, reinvirtiendo los parámetros ahorrados en MLPs SwiGLU más anchos. La ventana local mantiene los últimos 16 tokens sin mezclar para sintaxis y ortografía, mientras que los pares antiguos se fusionan 2-a-1 mediante un pair-blender con puerta aprendida.
 
-El entrenamiento emplea BTT-Adam, un fork de AdamW con segundo momento factorizado por filas/columnas, momento cuantizado a INT8 por bloque con escalas FP16, pesos BF16 nativos con redondeo estocástico insesgado y actualizaciones cautelosas (`m * g > 0`). El autor reporta un estado del optimizador ~7.8× menor y una VRAM total de pesos + optimizador 4.06× menor que AdamW FP32. También se usa sequence packing sin relleno. Los benchmarks publicados corresponden a 400 pasos con T=512, es decir, un régimen de validación arquitectónica, no de entrenamiento a escala.
+La caché KV se divide en dos bloques: Base KV se escribe una sola vez en el bucle 0 y queda estrictamente de solo lectura (paridad train-vs-decode verificada de 2,38e-07, sin contaminación), mientras que Deep KV se refina en los bucles 1..K-1 y se mezcla con Base KV mediante una puerta aprendida; el resultado es 1,97× menor que un KV estándar de la misma capa y 7,88× menor que uno de 16 capas a igual profundidad. Además, incorpora una cabeza de borrador auto-especulativa en el bucle 1 con pérdida auxiliar (96,5 tok/s en v2.1 fast-decode, +21,4% frente a un transformer estándar de 18 capas a 79,5 tok/s) sin un segundo modelo en VRAM, cross-entropy del LM-head en chunks de 128 tokens para evitar picos de logits, y el optimizador BTT-Adam v2 con segundo momento factorizado fila/columna, momento INT4 empaquetado (~0,52 B/parámetro), redondeo estocástico BF16/INT8 sin pesos maestros FP32 y actualizaciones cautelosas (m * g > 0), con un estado 15,3× menor que AdamW FP32 estándar.
+
+No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. El autor indica que el siguiente paso es entrenar checkpoints reales de Universe-LM v4+ con destilación de razonamiento al estilo DeepSeek-R1, código Python y tool calling directo.
 
 ## Capacidades
 
-- Generación de texto a pequeña escala: el modelo reportado es un experimento de decenas de millones de parámetros; no hay evidencia de capacidades generales de lenguaje.
-- Llamada a herramientas (tool calling): la variante v3 experimental reporta 20/20 sintaxis válidas de `edit_file` y 19/20 ediciones aplicadas a disco en un test sintético.
-- Edición de archivos y trayectorias de agente: el entrenamiento incluye trayectorias de tool calling y trazas de razonamiento empaquetadas.
-- Decodificación especulativa auto-generada: el cabezal borrador del bucle 1 permite verificación sin pérdida con una pasada completa paralela.
-- Capacidades multilingües: no disponible.
-- Modo de razonamiento o thinking: no disponible; la model card menciona trazas de razonamiento como datos de entrenamiento, no como capacidad del modelo.
-- Visión, audio: no disponible.
+- Generación de texto autoregresiva mediante transformer con bucle y decodificación especulativa integrada (cabeza de borrador en el bucle 1).
+- Razonamiento multi-paso implícito por la profundidad efectiva del bucle (K ejecuciones de L_unique capas).
+- Atención de largo alcance mediante el bloque Deep KV con mezcla 2-a-1 de pares antiguos.
+- Preservación de sintaxis y ortografía a corto plazo gracias a la ventana local de 16 tokens sin mezclar.
+- Entrenamiento e inferencia 100% residentes en GPU de 8 GB sin offloading PCIe.
+- Capacidades de tool calling, agentes, visión, audio o multilingüismo: no disponibles en el repositorio; el autor las anuncia como objetivo de futuros checkpoints v4+.
 
 ## Casos de uso
 
-- Investigación en arquitecturas eficientes: BTT sirve como banco de pruebas para estudiar atención comprimida, transformers con bucles y cachés KV compartidas en GPUs de consumo; el código y los benchmarks permiten reproducir las comparativas frente a un transformer estándar.
-- Entrenamiento en hardware limitado: el stack BTT + BTT-Adam permite entrenar modelos de hasta ~1.15B parámetros únicos (~3.5B efectivos) en una RTX 4060 Ti de 8 GB, útil para laboratorios sin acceso a A100/H100.
-- Prototipado de agentes de edición de código: la variante v3 con tool calling directo sobre archivos (`edit_file`) puede emplearse para validar pipelines de agentes que modifican repositorios, aunque los resultados actuales son preliminares (11/20 tests unitarios superados).
-- Estudio de decodificación especulativa sin modelo borrador: el cabezal auto-especulativo permite medir ganancias de throughput (96.5 tok/s frente a 79.5 tok/s de un transformer de 18 capas) sin coste adicional de VRAM.
-- Experimentación con optimizadores de bajo consumo de memoria: BTT-Adam puede evaluarse de forma aislada como reemplazo de AdamW en otros entrenamientos con restricciones de VRAM.
-- Educación y divulgación técnica: el repositorio documenta con detalle las decisiones de diseño y los compromisos de cada componente, lo que lo hace útil para explicar trade-offs de arquitectura.
+- Investigación en arquitecturas eficientes: el stack permite reproducir en una RTX 4060 Ti de 8 GB experimentos de escalado de profundidad efectiva (hasta 6,64B parámetros efectivos) sin clúster, útil para validar hipótesis sobre bucle de capas y compresión de atención antes de pasar a modelos mayores.
+- Desarrollo de optimizadores de bajo consumo de memoria: BTT-Adam v2 con momento INT4 y sin pesos maestros FP32 reduce el estado del optimizador 15,3× frente a AdamW FP32, aplicable a cualquier proyecto que entrene transformers en GPUs consumer.
+- Prototipado de decodificación especulativa sin segundo modelo: la cabeza de borrador en el bucle 1 ofrece +21,4% de velocidad frente a un transformer estándar de profundidad equivalente, útil en entornos con VRAM muy limitada donde no cabe un modelo draft separado.
+- Estudio de cachés KV comprimidas: el esquema de dos bloques (Base KV de solo lectura + Deep KV refinado) con paridad train-vs-decode de 2,38e-07 sirve como referencia para implementar atención de largo contexto con memoria reducida (1,97× menor que un KV estándar de la misma capa).
+- Formación académica y benchmarking de kernels: el repositorio detalla mediciones reproducibles (paso de entrenamiento, VRAM pico, pérdida de validación) que pueden servir de base para comparar implementaciones propias de atención comprimida o cuantización INT8 por fila.
+- Base para futuros checkpoints de código y razonamiento: el autor anuncia entrenamiento de Universe-LM v4+ con destilación de razonamiento y tool calling, por lo que este repositorio actúa como referencia arquitectónica para quienes quieran integrar esos checkpoints cuando se publiquen.
 
 ## Benchmarks y rendimiento
 
-Comparativa publicada por el autor (400 pasos, T=512, RTX 4060 Ti de 8 GB):
+Comparativa publicada por el autor frente a un transformer estándar con AdamW estándar (400 pasos, T = 512, RTX 4060 Ti de 8 GB):
 
-| Stack | Params únicos / efectivos | Capas efectivas | Val loss | Val PPL | VRAM pico entrenamiento | VRAM pesos + opt. | Caché KV (T=1024) |
-|---|---|---:|---:|---:|---:|---:|---:|
-| Transformer estándar + AdamW | 9.84M / 9.84M | 6 | 1.6514 | 5.21 | 702.1 MB | 112.5 MB | 4.608 KB |
-| BTT v2 + AdamW | 9.57M / ~28.7M | 18 | 1.6055 | 4.98 | 843.6 MB | 109.5 MB | 1.170 KB (3.94× menor) |
-| BTT v2 + BTT-Adam (BF16) | 9.57M / ~28.7M | 18 | 1.5555 | 4.74 | 640.5 MB | 27.7 MB (4.06× menor) | 1.170 KB (3.94× menor) |
+| Stack | Params únicos / efectivos | Val Loss | Val PPL | VRAM pico de entrenamiento | VRAM pesos + optimizador | KV Cache (T=1024) |
+|---|---|---:|---:|---:|---:|---:|
+| Stock Transformer + Stock AdamW | 9,84M / 9,84M | 1,6424 | 5,17 | 687,3 MB | 112,5 MB (37,5 + 75,0) | 4.608 KB |
+| Universe-LM v4 (BF16, 2-Chunk KV) + BTT-Adam v2 (INT4 m) | 9,57M / 28,21M | 1,5426 | 4,68 | 680,7 MB | 23,2 MB (18,3 + 4,9), 4,85× menor | 2.340 KB (1,97× menor) |
+| Universe-LM v4 (INT8 Weights, 2-Chunk KV) + BTT-Adam v2 (INT4 m) | 9,57M / 28,21M | 1,5508 | 4,72 | 670,7 MB | 14,3 MB (9,4 + 4,9), 7,87× menor | 2.340 KB (1,97× menor) |
 
-Techo de parámetros entrenables medido:
+Techo de entrenamiento 100% residente en 8 GB (sin offloading PCIe):
 
-| Stack | Params únicos / efectivos | VRAM pico |
-|---|---|---|
-| Transformer estándar + AdamW | 427.9M / 427.9M | 8.185 MB (límite de 8 GB) |
-| BTT + BTT-Adam (BF16) | 411.6M / ~1.23B | 2.693 MB |
-| BTT + BTT-Adam (BF16) | 902.2M / ~2.71B | 5.489 MB (techo estimado ~1.15B–1.2B únicos / ~3.5B efectivos) |
+| Stack | Params únicos / efectivos | VRAM pesos | VRAM optimizador | VRAM pico de entrenamiento |
+|---|---|---:|---:|---:|
+| Stock Transformer + Stock AdamW | 427,9M / 427,9M | 1.632 MB | 3.264 MB | 8.185 MB (límite) |
+| Universe-LM v4 (BF16 + INT4 m) | 1,17B / 3,46B | 2.225 MB | 578 MB | 5.840 MB |
+| Universe-LM v4 (INT8 + INT4 m) | 1,84B / 5,48B | 1.787 MB | 912 MB | 6.583 MB |
+| Universe-LM v4 (INT8 + INT4 m) | 2,23B / 6,64B | 2.155 MB | 1.103 MB | 7.905 MB |
 
-Experimento v3 (tool calling): 9.86M únicos / ~29.6M efectivos, entrenado en 68.5 s con 667 MB de pico, 20/20 sintaxis válidas de `edit_file`, 19/20 ediciones aplicadas, 11/20 tests unitarios no vistos superados (frente a 0/20 del baseline) y 93.1% de aceptación auto-especulativa. No hay benchmarks estándar (MMLU, HumanEval, GSM8K) publicados.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. Las cifras anteriores corresponden a métricas de entrenamiento (pérdida de validación, perplejidad, uso de VRAM) y a velocidad de decodificación (96,5 tok/s en v2.1 fast-decode frente a 79,5 tok/s de un transformer estándar de 18 capas).
 
 ## Requisitos de hardware
 
-- VRAM de inferencia: no disponible; el modelo publicado es un experimento de ~9.57M parámetros únicos, por lo que cabría en cualquier GPU de consumo, pero no se publican pesos ni instrucciones de inferencia.
-- VRAM de entrenamiento: 640.5 MB de pico para la variante de 9.57M únicos con BTT-Adam; 5.489 MB para 902.2M únicos.
-- GPU recomendadas: RTX 4060 Ti de 8 GB es el objetivo declarado; cualquier GPU con ≥8 GB debería reproducir los experimentos.
-- Cabe en GPU de consumo: sí, el diseño está optimizado explícitamente para 8 GB.
-- Opciones de despliegue: no disponible; no se documenta integración con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: 96.5 tok/s en decodificación auto-especulativa frente a 79.5 tok/s de un transformer de 18 capas equivalente, medido en RTX 4060 Ti.
+- VRAM de inferencia: no disponible como cifra de modelo final; los experimentos de entrenamiento reportan entre 670,7 MB y 7.905 MB de pico según escala y precisión.
+- GPU objetivo declarada: RTX 4060 Ti de 8 GB, con el stack diseñado para residir al 100% en VRAM sin offloading PCIe.
+- Cabe en GPU consumer: sí, el diseño está orientado a 8 GB; no se especifican requisitos para GPUs de datacenter (A100, H100) ni para RTX 4090.
+- Opciones de despliegue: no disponibles (no se publican pesos ni integraciones con vLLM, llama.cpp, Ollama o TGI; el stack es PyTorch con pesos INT8/BF16 y kernels propios).
+- Latencia y throughput: 96,5 tok/s en decodificación rápida v2.1 sobre RTX 4060 Ti de 8 GB, +21,4% frente a un transformer estándar de 18 capas (79,5 tok/s).
 
 ## Comparativa con modelos similares
 
-| Modelo | Params | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| After-Cosmic (BTT v2/v3) | ~9.57M únicos / ~28.7M efectivos | T=512 en benchmarks | Transformer con bucles y atención comprimida | MIT | Repositorio de investigación, sin pesos publicados |
-| Transformer estándar de referencia del autor | 9.84M | T=512 | Transformer + AdamW | No aplica | Baseline interno |
-| Cosmic (predecesor, archivado) | No disponible | No disponible | Sin atención token a token | MIT | Archivado |
-| Alternativas comerciales de tamaño similar | No disponible | No disponible | No disponible | No disponible | No disponible |
+No hay checkpoints publicados de After-Cosmic ni de Universe-LM, por lo que la comparativa se limita a las referencias internas del propio autor frente a un transformer estándar con AdamW estándar:
 
-No se dispone de comparación con modelos de la misma categoría publicados por terceros; el autor solo compara contra su propio baseline de transformer estándar.
+| Aspecto | Universe-LM v4 | Stock Transformer + AdamW |
+|---|---|---|
+| Parámetros únicos (techo 8 GB) | 2,23B | 427,9M |
+| Parámetros efectivos (techo 8 GB) | 6,64B | 427,9M |
+| VRAM de pesos + optimizador (escala 9,57M) | 14,3 MB (INT8 + INT4) | 112,5 MB |
+| KV Cache a T=1024 (escala 9,57M) | 2.340 KB | 4.608 KB |
+| Val Loss (400 pasos, T=512) | 1,5426 (BF16) / 1,5508 (INT8) | 1,6424 |
+| Velocidad de decodificación | 96,5 tok/s (v2.1 fast-decode) | 79,5 tok/s (18 capas) |
+| Licencia | MIT | No aplica (referencia) |
+
+No se dispone de comparación con modelos open source de la misma categoría (por ejemplo, transformers pequeños con atención estándar) porque el repositorio no publica pesos ni resultados de evaluación estándar.
 
 ## Limitaciones y advertencias
 
-- No es un modelo listo para producción: no se publican pesos, tokenizador, pipeline de inferencia ni instrucciones de uso.
-- Escala experimental: los benchmarks corresponden a 400 pasos y modelos de ~10M parámetros; no hay evidencia de que la arquitectura escale a decenas de miles de millones de parámetros.
-- El predecesor Cosmic fue archivado por un fallo arquitectónico reconocido (falta de atención real), lo que sugiere un historial de validación limitado.
-- Los resultados de tool calling (11/20 tests unitarios) son preliminares y no garantizan fiabilidad en agentes reales.
-- Sesgos conocidos: no disponible; no hay evaluación de sesgos ni de alucinación.
-- Idiomas soportados: no disponible; no hay evaluación multilingüe.
-- Licencia MIT permite uso comercial, pero al no haber pesos ni modelo entrenado, la aplicabilidad comercial es nula en el estado actual.
-- Las cifras de VRAM y throughput son mediciones del autor en un único hardware (RTX 4060 Ti) y no han sido replicadas de forma independiente.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por la comunidad.
+- El repositorio no contiene checkpoints entrenados, tokenizador ni pipeline de inferencia; es un anuncio arquitectónico y no un modelo desplegable.
+- El proyecto Cosmic, predecesor de esta arquitectura, está oficialmente cerrado y archivado; todos sus repos permanecen públicos pero sin desarrollo.
+- El autor reconoce que descartar la atención real token a token limita la vinculación de contexto y el recuerdo de detalles sin trucos de tablas de búsqueda, y que el movimiento de expertos MoE por PCIe degradaba el throughput en Cosmic.
+- Los benchmarks publicados son de entrenamiento a pequeña escala (400 pasos, T = 512) y no evalúan capacidades lingüísticas, de razonamiento o de código; no hay datos de MMLU, HumanEval ni GSM8K.
+- No se especifican idiomas soportados, sesgos conocidos ni tasas de alucinación.
+- La cuantización INT8 por fila y el momento INT4 del optimizador son técnicas propias del autor; su reproducibilidad fuera del stack descrito no está verificada de forma independiente.
+- La licencia MIT permite uso comercial, pero al no existir pesos publicados no hay modelo que desplegar bajo esa licencia.
+- Las cifras de VRAM y velocidad provienen de una única GPU (RTX 4060 Ti de 8 GB) y no se han validado en otras arquitecturas de GPU.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/VoidOSS/After-Cosmic
-- No se han encontrado en la información proporcionada enlaces adicionales a papers, blogs, repositorios de código o demos.
+- Hugging Face: https://huggingface.co/VoidOSS/After-Cosmic
+- Perfil del autor en Hugging Face: https://huggingface.co/VoidOSS

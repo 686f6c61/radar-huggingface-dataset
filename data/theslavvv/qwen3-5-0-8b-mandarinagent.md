@@ -2,101 +2,95 @@
 
 ## Resumen
 
-Qwen3.5-0.8B-MandarinAgent es un fine-tune mediante LoRA de un checkpoint abliterado de Qwen3.5-0.8B, desarrollado por el autor independiente TheSlavvv. El modelo está orientado especificamente al uso agentico de herramientas: generacion de esquemas JSON validos para function calling, planificacion multi-paso con verificacion y rollback, recuperacion ante errores de herramientas y automatizacion de Windows 10/11 (PowerShell, servicios, registro, firewall, winget, tareas programadas y diagnostico de disco y actualizaciones).
+Qwen3.5-0.8B-MandarinAgent es un ajuste fino mediante LoRA del modelo abliterado Huihui-Qwen3.5-0.8B-abliterated, publicado por el usuario TheSlavvv. El modelo parte de la arquitectura Qwen3.5 de 0,8B parámetros, un transformer decoder-only multimodal (pipeline image-text-to-text), y se ha especializado en uso agéntico de herramientas: generación de esquemas JSON para function calling, planificación multi-paso con verificación y rollback, recuperación de errores de herramientas y automatización de Windows 10/11 (PowerShell, servicios, registro, reglas de cortafuegos, winget, tareas programadas).
 
-El checkpoint parte de huihui-ai/Huihui-Qwen3.5-0.8B-abliterated, un derivado del Qwen3.5-0.8B original al que se le ha aplicado la tecnica de abliteration para eliminar los rechazos y disclaimers del modelo base. Sobre esa base se entreno un adaptador LoRA que se fusiono en los pesos finales. El modelo conserva la arquitectura transformer decoder-only multimodal del base, con 0,8 mil millones de parametros y una ventana de contexto definida por el modelo original.
+El proyecto se entrenó con 600 ejemplos sintéticos agénticos (150 de cada tipo: tool_call, plan, windows_tool_call y windows_plan), generados offline a partir de plantillas y filtrados por esquemas y compuertas de privacidad. Aunque el nombre incluye "MandarinAgent", el autor aclara explícitamente que se trata del nombre del proyecto y no de una capacidad en chino: el modelo es anglocéntrico y no se entrenó ni evaluó con datos en mandarín.
 
-Es relevante por su tamano reducido, que permite ejecutarlo en hardware de consumo, y por su enfoque muy concreto en automatizacion de Windows y agentes con tool calling. No obstante, el propio autor advierte que no es un modelo de proposito general: no mejora el rendimiento en Java, Rust o Luau y no fue entrenado ni evaluado en chino, a pesar del nombre "MandarinAgent", que es solo el nombre del proyecto.
+Su relevancia radica en que demuestra que un modelo de menos de mil millones de parámetros puede recibir un ajuste fino muy específico para tareas agénticas de sistema operativo, con resultados medibles (aunque modestos) en pruebas locales de HumanEval y tool calling, y con distribución en safetensors y GGUF bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base multimodal Qwen3.5) |
-| Parametros totales | 0,8B |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | definida por el modelo base (no especificada en la model card) |
-| Tipos de cuantizacion | GGUF Q4_K_M (incluido en el repo, solo texto); safetensors en precision original |
-| Idiomas soportados | en (ingles) |
+| Arquitectura | Transformer decoder-only Qwen3.5 (base multimodal) |
+| Parametros totales | 0,8B (según model card; recuento sin verificar) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Según el modelo base (no especificada) |
+| Tipos de cuantizacion | Q4_K_M (GGUF incluido en el repo); otras cuantizaciones GGUF derivables |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, GGUF |
+| Formato de pesos | safetensors y GGUF (model-Q4_K_M.gguf) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only basado en Qwen3.5, con capacidad multimodal en el base (pipeline image-text-to-text). El fine-tune se realizo con LoRA sobre todas las capas lineales, con rango r=16, alpha=32, dropout 0,05, entrenamiento solo sobre tokens del asistente, longitud maxima de 768 tokens, batch efectivo de 8, 2 epocas y tasa de aprendizaje 5e-5, en una unica GPU de consumo. El adaptador se fusiono posteriormente en el checkpoint abliterado.
+El modelo hereda la arquitectura Qwen3.5 decoder-only transformer de 0,8B parámetros, con base multimodal (pipeline image-text-to-text). El ajuste fino se realizó con LoRA sobre todas las capas lineales con r=16, alpha=32, dropout 0,05, entrenando solo sobre tokens del asistente, con longitud máxima de 768 tokens, batch efectivo de 8, 2 épocas y tasa de aprendizaje 5e-5, en una única GPU de consumo. El adaptador se fusionó posteriormente en el checkpoint abliterado huihui-ai/Huihui-Qwen3.5-0.8B-abliterated, de modo que los pesos base originales no se modificaron directamente.
 
-El dataset de entrenamiento consta de 600 ejemplos sinteticos de caracter agentico, distribuidos en cuatro ficheros de 150 ejemplos cada uno: tool_call, plan, windows_tool_call y windows_plan. Los datos se generaron offline a partir de plantillas, con validacion de esquema y filtros de privacidad para excluir datos personales, credenciales, rutas privadas y dominios privados. El dataset y el codigo de entrenamiento no se han publicado. Cabe destacar que la cabeza MTP (multi-token prediction) no esta incluida (mtp_num_hidden_layers=0), por lo que solo se soporta generacion estandar.
+Los datos de entrenamiento consisten en 600 ejemplos sintéticos agénticos (150 por archivo: tool_call, plan, windows_tool_call, windows_plan), generados offline desde plantillas y verificados contra esquemas y compuertas de privacidad, sin datos personales, credenciales, rutas privadas ni dominios privados. El autor indica que el dataset no se ha publicado. La cabeza MTP no está incluida (mtp_num_hidden_layers=0), por lo que solo hay generación estándar, sin decodificación especulativa multi-token. El GGUF incluido es solo de texto (sin tensores de visión); para entradas de imagen hay que usar el checkpoint safetensors.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles.
-- Tool calling y function calling con esquemas JSON validos.
-- Planificacion multi-paso con verificacion y rollback.
-- Recuperacion ante errores de herramientas (permiso denegado, ruta inexistente, salida con codigo distinto de cero).
-- Automatizacion de Windows 10/11: PowerShell, gestion de servicios, lectura del registro, reglas de firewall, winget, tareas programadas y diagnostico de disco y actualizaciones.
-- Generacion de codigo basica (HumanEval limitado; ver benchmarks).
-- Capacidad multimodal de vision heredada del base en el checkpoint safetensors (el GGUF es solo texto).
-- Estilo de respuesta sin rechazos ni disclaimers morales, heredado de la base abliterada.
-- No soporta chino ni otros idiomas distintos del ingles de forma fiable.
+- Generación de texto y razonamiento en inglés, con estilo de respuesta heredado del modelo abliterado (sin rechazos añadidos ni advertencias moralizantes).
+- Tool calling y function calling con esquemas JSON válidos.
+- Planificación multi-paso con verificación y rollback.
+- Recuperación de errores de herramientas: permiso denegado, ruta inexistente, código de salida distinto de cero.
+- Automatización de Windows 10/11: PowerShell, servicios, lecturas de registro, reglas de cortafuegos, winget, tareas programadas, solución de problemas de disco y actualizaciones.
+- Capacidad multimodal (image-text-to-text) heredada del modelo base, pero solo en el checkpoint safetensors; el GGUF Q4_K_M es exclusivamente de texto.
+- Capacidades multilingües limitadas al inglés; no entrenado ni evaluado en chino.
+- No está ajustado para programación en Java, Rust o Luau; existe una variante separada de 2B (`Qwen3.5-2B-MandarinAgent`) orientada a código.
 
 ## Casos de uso
 
-- Automatizacion de tareas administrativas en Windows: el modelo genera comandos de PowerShell y esquemas de herramientas para consultar servicios, leer claves del registro o crear reglas de firewall, lo que permite integrarlo en scripts de mantenimiento con validacion previa.
-- Agente de soporte tecnico para diagnostico de incidencias: dado un sintoma (disco lleno, actualizacion fallida), el modelo propone un plan multi-paso con comandos de diagnostico y verificacion, adecuado por su entrenamiento especifico en troubleshooting de Windows.
-- Orquestacion de herramientas en pipelines de automatizacion: su capacidad para emitir JSON valido y recuperarse de errores de ejecucion lo hace util como capa de decision en flujos con multiples herramientas encadenadas.
-- Asistente de operaciones con winget y tareas programadas: puede generar invocaciones para instalar paquetes o programar tareas, con planes de rollback si el comando falla.
-- Prototipado rapido de agentes en hardware de consumo: con 0,8B de parametros y cuantizacion Q4_K_M, permite desplegar un agente local en portatiles o equipos sin GPU dedicada para pruebas de concepto.
-- Generacion de esquemas de herramientas para desarrolladores: util para producir plantillas JSON Schema de funciones de sistema que luego se revisan manualmente antes de integrarlas.
-- Educacion y demostraciones de tool calling: su tamano reducido facilita ejecutarlo en entornos docentes para ilustrar como un modelo emite llamadas a funciones estructuradas.
+- Automatización de tareas administrativas en Windows: el modelo puede generar scripts de PowerShell y esquemas JSON para invocar cmdlets de servicios, registro o tareas programadas, con planes de verificación y rollback, lo que encaja con su entrenamiento específico en windows_tool_call y windows_plan.
+- Agentes de diagnóstico y solución de problemas: dada una incidencia (disco lleno, actualización fallida, regla de cortafuegos), el modelo produce un plan multi-paso y llamadas a herramientas con manejo de errores (permiso denegado, ruta inexistente), aprovechando su entrenamiento en recuperación de fallos.
+- Integración en pipelines de CI/CD para herramientas internas: al emitir esquemas JSON válidos, puede actuar como capa de selección de herramientas en un orquestador que valide el esquema antes de ejecutar la llamada.
+- Asistente de operaciones con presupuesto de hardware muy reducido: con 0,8B parámetros y cuantización Q4_K_M, puede desplegarse en CPU o en GPU de consumo para agentes ligeros de automatización, donde un modelo mayor no sería viable.
+- Prototipado rápido de agentes agénticos: útil como banco de pruebas para validar prompts, plantillas de chat y esquemas de herramientas antes de migrar a modelos mayores de la familia Qwen3.5.
+- Generación de documentación operativa a partir de planes: el modelo puede redactar procedimientos paso a paso (por ejemplo, secuencias de winget o tareas programadas) en inglés, con el formato estructurado que aprendió durante el ajuste.
+- Evaluación de técnicas de abliteración y ajuste LoRA: como derivado público de un modelo abliterado con LoRA fusionado, sirve para estudiar el efecto del ajuste agéntico sobre un modelo sin rechazos.
 
 ## Benchmarks y rendimiento
 
-Resultados locales del autor con el mismo runtime llama.cpp y cuantizacion Q4_K_M. Son comprobaciones de sanidad, no resultados de leaderboard.
+El autor publica comparativas locales ejecutadas con el mismo runtime llama.cpp y cuantización Q4_K_M. No son resultados de leaderboard, sino comprobaciones de cordura.
 
 | Benchmark | Qwen3.5-0.8B | Huihui abliterated | MandarinAgent |
 |---|---:|---:|---:|
 | HumanEval pass@1 (40 tareas) | 10/40 | 10/40 | 13/40 |
-| Tool-call valido / correcto (20) | 0/20 / 0/20 | 0/20 / 0/20 | 1/20 / 0/20 |
+| Tool-call válido / correcto (20) | 0/20 / 0/20 | 0/20 / 0/20 | 1/20 / 0/20 |
 | Java compile pass (20) | 2/20 | 1/20 | 0/20 |
 | Rust compile pass (20) | 2/20 | 0/20 | 1/20 |
 
-El autor indica que las tasas de compilacion en Java y Rust son inferiores a las del modelo base, ya que el checkpoint esta optimizado para formato agentico y no para generacion general en esos lenguajes. No se ejecuto ningun benchmark estandarizado ni de leaderboard.
+HumanEval es un subconjunto de 40 tareas con ejecución de tests unitarios. Tool-call exige esquema válido e invocación coincidente. Java y Rust solo cuentan compilación, no corrección funcional. El autor advierte que las tasas de compilación en Java y Rust están por debajo del modelo base, porque el checkpoint está optimizado para formato agéntico y no para generación general en esos lenguajes. No se ejecutaron benchmarks estandarizados ni de leaderboard más allá de estas comprobaciones locales.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial; con 0,8B de parametros, la inferencia en Q4_K_M requiere del orden de 1 GB o menos, y en precision completa (safetensors) en torno a 2 GB, aunque estas cifras no las confirma la model card.
-- GPU recomendadas: cualquier GPU de consumo moderna es suficiente; el autor entreno en una unica GPU de consumo. No se especifican modelos concretos como A100, H100 o RTX 4090.
-- Cabe en GPU de consumo: si, por el tamano reducido del modelo.
-- Opciones de despliegue: transformers (AutoModelForImageTextToText), llama.cpp con el GGUF Q4_K_M incluido. No se mencionan vLLM, Ollama ni TGI en la informacion disponible.
-- Nota de despliegue en Windows: es necesario usar use_kernels=False porque los kernels CUDA opcionales de fla requieren Triton; la ruta PyTorch de referencia es mas lenta pero usa los mismos pesos. El repo no contiene codigo Python personalizado, por lo que no se necesita trust_remote_code=True.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 0,8B parámetros y cuantización Q4_K_M el peso ronda el rango de menos de 1 GB, aunque el autor no publica cifras de VRAM.
+- GPU recomendadas: no especificadas; el entrenamiento se realizó en una única GPU de consumo. Para inferencia, cualquier GPU de consumo moderna es suficiente en términos de tamaño, pero no hay datos publicados de rendimiento por modelo.
+- Cabe en GPU de consumo: sí, por tamaño (0,8B parámetros); el autor no detalla modelos concretos.
+- Opciones de despliegue: transformers (`AutoModelForImageTextToText`, con `use_kernels=False` obligatorio en Windows porque los kernels CUDA opcionales `fla` requieren Triton) y llama.cpp (`llama-cli` / `llama-server`, con `-ngl 99` para descargar capas a GPU o sin esa opción para CPU). El repo incluye `model-Q4_K_M.gguf` con tokenizador y plantilla de chat embebidos.
+- Latencia y throughput estimados: no disponibles; el autor omite deliberadamente valores exactos de pasos, pérdida y tiempo de ejecución.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-0.8B-MandarinAgent | 0,8B | definido por el base | Agentico y automatizacion Windows | Apache 2.0 | Hugging Face |
-| Qwen3.5-0.8B (base) | 0,8B | definido por el base | Proposito general multimodal | Apache 2.0 | Hugging Face |
-| Huihui-Qwen3.5-0.8B-abliterated | 0,8B | definido por el base | Base abliterada sin rechazos | Apache 2.0 | Hugging Face |
-| Qwen3.5-2B-MandarinAgent | 2B | definido por el base | Agentico y coding (variante del mismo proyecto) | Apache 2.0 | Hugging Face |
+| Qwen3.5-0.8B-MandarinAgent | 0,8B | Según base | Agéntico + Windows | Apache 2.0 | Hugging Face (safetensors + GGUF) |
+| Qwen3.5-0.8B (base) | 0,8B | Según base | Generalista multimodal | Apache 2.0 | Hugging Face |
+| Huihui-Qwen3.5-0.8B-abliterated | 0,8B | Según base | Base sin rechazos | Apache 2.0 (derivada) | Hugging Face |
+| Qwen3.5-2B-MandarinAgent | 2B | Según base | Agéntico + código | Apache 2.0 | Hugging Face (variante del mismo autor) |
 
-Los datos de rendimiento comparativo se limitan a los benchmarks locales de la tabla anterior. No se dispone de comparaciones con modelos de otros fabricantes en la informacion proporcionada.
+La comparativa se limita a la propia familia Qwen3.5 y sus derivados, ya que no se dispone de datos de benchmarks frente a modelos de otras familias en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Con 0,8B de parametros, la profundidad de razonamiento y la fiabilidad factual son limitadas, especialmente en explicacion de codigo y planificacion de largo horizonte.
-- El checkpoint es exclusivamente agentico: la calidad en Java, Rust y Luau no se ha mejorado y se espera debil.
-- La base abliterada puede producir salidas inseguras o incorrectas; deben revisarse todos los comandos y muestras de codigo antes de ejecutarlos.
-- No se ejecuto ningun benchmark estandarizado; la perdida en validacion es en distribucion y no demuestra generalizacion.
-- La cabeza MTP esta excluida, por lo que solo hay generacion estandar.
-- El modelo es centrado en ingles y no fue entrenado ni evaluado en chino; el nombre "MandarinAgent" no implica capacidad en mandarin.
-- El dataset y el codigo de entrenamiento no son publicos, lo que dificulta la reproducibilidad.
-- El GGUF incluido es solo texto y no soporta entradas de vision.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre la seguridad de las salidas.
+- Sesgos conocidos: no se documentan sesgos específicos; el modelo hereda el comportamiento del checkpoint abliterado, que elimina rechazos y advertencias, lo que puede aumentar la probabilidad de respuestas inapropiadas o peligrosas en contextos no supervisados.
+- Riesgo de alucinación: presente, como en cualquier modelo de 0,8B; los benchmarks locales muestran un rendimiento bajo en tool calling (1/20 válido, 0/20 correcto), por lo que no debe confiarse en la corrección de las llamadas sin validación externa.
+- Limitaciones de contexto o idioma: solo inglés; el nombre "MandarinAgent" no implica capacidad en chino y el autor lo desmiente explícitamente. La longitud de contexto no está especificada y depende del modelo base.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero es un derivado modificado de Qwen y de un checkpoint abliterado; deben conservarse LICENSE y NOTICE.
+- Caveats para producción: el dataset y el código de entrenamiento no son públicos; el GGUF incluido es solo de texto (sin visión); en Windows es obligatorio `use_kernels=False` con transformers; el modelo no está ajustado para Java, Rust ni Luau, y su rendimiento en compilación de esos lenguajes es inferior al base; los artefactos locales de entrenamiento y evaluación no forman parte de la release y no deben redistribuirse.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/TheSlavvv/Qwen3.5-0.8B-MandarinAgent
-- Modelo base original: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Hugging Face: https://huggingface.co/TheSlavvv/Qwen3.5-0.8B-MandarinAgent
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
 - Checkpoint intermedio abliterado: https://huggingface.co/huihui-ai/Huihui-Qwen3.5-0.8B-abliterated
-- Perfil del autor: https://huggingface.co/TheSlavvv
+- Autor: https://huggingface.co/TheSlavvv

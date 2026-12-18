@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "imonetizeitbd/iMonetizeIt-AI",
+  "slug": "imonetizeitbd-imonetizeit-ai",
+  "author": "imonetizeitbd",
+  "url": "https://huggingface.co/imonetizeitbd/iMonetizeIt-AI",
+  "created_at": "2026-12-18T07:02:42.000Z",
+  "updated_at": "2026-12-18T07:03:07.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "en",
+    "bn"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "gemma3",
+    "lora",
+    "trl",
+    "imonetizeit",
+    "affiliate-marketing",
+    "fraud-detection",
+    "compliance",
+    "en",
+    "bn",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4300079472,
+  "parameters_human": "4.30B",
+  "storage_bytes": 8633662447,
+  "storage_human": "8.6 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

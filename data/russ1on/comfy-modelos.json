@@ -5,7 +5,7 @@
   "author": "Russ1on",
   "url": "https://huggingface.co/Russ1on/comfy-modelos",
   "created_at": "2026-11-08T20:28:05.000Z",
-  "updated_at": "2026-12-14T20:03:40.000Z",
+  "updated_at": "2026-12-18T01:43:29.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -21,7 +21,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 72056,
+  "downloads_30d": 72923,
   "trending_score": 0,
   "parameters": 584228408,
   "parameters_human": "584.2M",

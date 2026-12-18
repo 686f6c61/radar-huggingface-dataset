@@ -2,84 +2,86 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-HauhauCS-Balanced-NVFP4 es una recuantizacion experimental en formato GGUF NVFP4 de precision mixta del modelo HauhauCS/Qwen4-35B-A3B-Uncensored-HauhauCS-Balanced, un modelo de la familia Qwen4 con arquitectura MoE de 35B parametros totales y aproximadamente 3B parametros activos por token. El artefacto lo publica el usuario de la comunidad jan1k y se genera a partir del fichero de release Q8_K_P del modelo base, aplicando una recuantizacion directa en un solo paso a NVFP4 sobre las matrices de expertos enrutados.
+Qwen4-35B-A3B-Uncensored-HauhauCS-Balanced-NVFP4 es una recuantizacion comunitaria en formato GGUF NVFP4 mixto del modelo HauhauCS/Qwen4-35B-A3B-Uncensored-HauhauCS-Balanced, una variante sin censura ("uncensored") de la familia Qwen4 de 35B parametros totales con 3B activos y arquitectura MoE. El artefacto lo publica el usuario jan1k y esta pensado para ejecucion local en llama.cpp con soporte de tensores NVFP4 y companions de escala F32.
 
-El modelo base es multimodal (image-text-to-text), con soporte de vision mediante un proyector F16 separado, y esta orientado a casos de uso de codigo, agentes, roleplay y razonamiento, con la particularidad de ser una variante "uncensored" (sin los filtros de contenido habituales). Su relevancia actual radica en que permite ejecutar un modelo MoE de gran tamano en hardware con soporte NVFP4 con un peso de aproximadamente 44,5 GB, aunque el propio autor advierte de que el artefacto no ha sido validado en generacion ni en calidad.
+El modelo base combina un tronco hibrido con atencion y capas DeltaNet/SSM, indexer, hyper-connection, PLE/engram y expertos enrutados, ademas de un bloque MTP (multi-token prediction) y un proyector de vision F16 para tareas image-text-to-text. El paquete incluye el GGUF de texto en NVFP4 (44,52 GB, unos 6,32 BPW) y el proyector de vision en F16 (899 MB), con licencia Apache 2.0.
+
+Su relevancia radica en que permite desplegar un MoE multimodal de 35B en GPUs de consumo o estaciones de trabajo con VRAM limitada, a costa de ser un artefacto experimental no validado en calidad ni en perplexidad. El propio autor advierte que no debe usarse en produccion critica frente a la release firmada K_P de HauhauCS.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) con bloques DeltaNet/SSM, atencion, indexer, hyper-connection, PLE/engram y bloque MTP; multimodal image-text-to-text |
-| Parametros totales | 56.376.721.024 (metadatos del Hub); el nombre del modelo indica 35B-A3B |
-| Parametros activos | Aproximadamente 3B (segun el sufijo A3B del nombre) |
+| Arquitectura | Transformer MoE hibrido (atencion + DeltaNet/SSM, indexer, hyper-connection, PLE/engram, MTP) |
+| Parametros totales | 56.376.721.024 (metadatos Hub); 35B-A3B segun nombre del modelo |
+| Parametros activos | 3B (segun denominacion A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 de precision mixta (119 matrices de expertos enrutados en NVFP4, resto en tipos originales); Q8_0 en el bloque MTP; F32 en router y norm; BF16 en proyecciones del indexer; proyector de vision F16 |
+| Tipos de cuantizacion | NVFP4 mixto (routed experts), Q8_0 (MTP), F16 (proyector vision, blk.39.ffn_down_exps), F32 (router, norm, escalas), BF16 (indexer) |
 | Idiomas soportados | en, zh, multilingual |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (44,52 GB, ~6,32 BPW) mas proyector de vision F16 (899 MB) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (texto NVFP4 + proyector vision F16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura MoE con innovaciones propias de la familia Qwen4: bloques DeltaNet/SSM combinados con atencion, un indexer, hyper-connection, PLE/engram, un bloque MTP (multi-token prediction) y expertos compartidos ademas de los expertos enrutados. El artefacto NVFP4 conserva intactos los tipos originales de atencion, DeltaNet/SSM, indexer, hyper-connection, PLE/engram, embedding, output, router, norm y expertos compartidos; solo las 119 matrices de expertos enrutados de las capas 0-39 del tronco se recuantizan a NVFP4, con la excepcion de `blk.39.ffn_down_exps.weight`, que se mantiene en F16 como proteccion frente al colapso. El bloque MTP se mantiene en Q8_0.
+El modelo base es un MoE de 35B parametros totales con unos 3B activos por token, con un tronco hibrido que mezcla capas de atencion clasica con capas DeltaNet/SSM, un modulo indexer, conexiones hyper-connection y mecanismos PLE/engram. Incluye un bloque MTP (multi-token prediction) para decodificacion especulativa y un proyector de vision F16 que habilita el pipeline image-text-to-text. Los detalles de entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO) no estan disponibles en la informacion proporcionada.
 
-La recuantizacion es directa de Q8_K_P a NVFP4 en un solo paso, sin intermedio F16 y sin imatrix. Se anaden tensores companeros `.scale` en F32 por cada tensor NVFP4 (119 tensores de escala). La validacion estructural reporta 1031 tensores de salida (912 originales mas 119 escalas) y `errors=0`. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
+La recuantizacion de jan1k aplica una receta conservadora en un solo paso Q8_K_P -> NVFP4, sin intermedio F16 ni imatrix. Solo las 119 matrices de expertos enrutados de las capas 0-39 del tronco se convierten a NVFP4; blk.39.ffn_down_exps.weight se mantiene en F16 como excepcion anti-colapso. Atencion, DeltaNet/SSM, indexer, hyper-connection, PLE/engram, embedding, output, router, norm y expertos compartidos conservan sus tipos originales. El bloque MTP permanece en Q8_0. Se anaden tensores companion .scale en F32 para cada tensor NVFP4. La validacion estructural reporta 1031 tensores (912 fuente + 119 escalas) y errors=0, pero no se han realizado pruebas de generacion, perplexidad ni calidad.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento, con soporte de modo de pensamiento (etiquetas think segun la model card del ecosistema Qwen4).
-- Generacion de codigo y tareas de programacion (tag `coding`).
-- Capacidades multimodales de vision mediante el proyector F16 incluido (pipeline image-text-to-text).
-- Soporte de tool calling y function calling (tag `agentic`, `endpoints_compatible`).
-- Razonamiento multi-paso y uso en agentes.
-- Capacidades multilingues, con enfasis en ingles y chino.
-- Variante "uncensored": sin los filtros de contenido habituales del modelo original.
-- Roleplay y conversacion abierta (tag `roleplay`, `conversational`).
-- Prediccion multi-token (bloque MTP) para decodificacion especulativa.
+- Generacion de texto conversacional multi-turno en ingles, chino y multilingue.
+- Razonamiento y codigo, segun los tags agentic y coding del repositorio.
+- Capacidades multimodales image-text-to-text mediante el proyector de vision F16 incluido.
+- Roleplay y generacion sin censura (variante uncensored del modelo base).
+- Soporte de agentes y tool calling: no confirmado explicitamente en la informacion disponible, aunque el tag agentic sugiere orientacion a flujos agenticos.
+- Decodificacion especulativa mediante bloque MTP (multi-token prediction).
+- Modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue local de un MoE de gran tamano en hardware con soporte NVFP4: el formato NVFP4 reduce el peso a ~44,5 GB, permitiendo ejecutar el modelo en GPUs con aceleracion FP4 (por ejemplo, arquitecturas Blackwell) en lugar de requerir precisiones mayores.
-- Asistentes de programacion en produccion: el modelo soporta tool calling y puede integrarse en pipelines de CI/CD o IDEs para generacion, revision y refactorizacion de codigo.
-- Agentes autonomos multi-paso: gracias a las capacidades agentic y de function calling, puede orquestar llamadas a herramientas y resolver tareas encadenadas.
-- Aplicaciones de vision-lenguaje: con el proyector F16 incluido, puede describir imagenes, responder preguntas sobre contenido visual o extraer informacion de capturas y documentos.
-- Roleplay y generacion creativa sin filtros: la variante uncensored permite conversaciones de ficcion y personajes sin las restricciones de contenido del modelo original.
-- Atencion al cliente y chat multi-turno en ingles y chino: el soporte multilingue y conversacional lo hace apto para asistentes en esos idiomas.
-- Investigacion sobre cuantizacion NVFP4: como artefacto experimental, sirve para evaluar el impacto de la recuantizacion NVFP4 en modelos MoE de gran tamano.
+- Asistentes conversacionales locales sin censura: el modelo puede gestionar dialogos multi-turno en ingles y chino con un MoE de 3B activos, lo que reduce el coste computacional por token frente a un denso de 35B.
+- Analisis de imagenes y documentos: el proyector F16 permite pasar imagenes junto con texto para descripcion, extraccion de informacion o VQA en un pipeline image-text-to-text.
+- Generacion de codigo asistida en local: los tags coding y agentic apuntan a uso en IDE o scripts de automatizacion, siempre que se acepte el estado experimental del artefacto.
+- Roleplay y generacion creativa sin filtros: la variante uncensored esta orientada a este escenario, con menor rechazo de contenido sensible.
+- Prototipado de agentes con MTP: el bloque multi-token prediction puede acelerar la decodificacion en flujos agenticos de varios pasos, aunque no hay benchmarks que lo confirmen.
+- Experimentacion en investigacion sobre cuantizacion NVFP4: el artefacto sirve para estudiar el impacto de NVFP4 mixto en MoE con expertos enrutados, dado que incluye escalas F32 y metadatos compatibles con la fuente.
+- Despliegue en estaciones de trabajo con VRAM limitada: los 44,52 GB del GGUF de texto permiten ejecutar un 35B-A3B en GPUs de 48 GB o en configuraciones con offload, algo inviable con pesos F16/BF16.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que el artefacto no ha sido probado en generacion, perplejidad ni validacion de calidad.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento es una prueba de humo en una RTX 3090 que midio 101-109 tok/s de decodificacion con MTP mientras otro programa ocupaba unos 10,9 GiB de la GPU; el autor indica que debe tratarse como medicion de humo, no como benchmark.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 44,5 GB para los pesos NVFP4 mas 899 MB del proyector de vision F16, mas overhead de contexto y KV cache (no cuantificado en la informacion disponible).
-- GPU recomendadas: hardware con soporte NVFP4 (arquitecturas Blackwell, como B200 o RTX 50xx); el rendimiento en Ampere u otras arquitecturas no esta medido para este artefacto.
-- No cabe en GPUs consumer de generaciones anteriores con 24 GB; requiere al menos ~48 GB de VRAM para los pesos.
-- Opciones de despliegue: llama.cpp actual con soporte de Qwen4/qwen4exp y tensores companeros de escala NVFP4; el formato GGUF es compatible con el ecosistema llama.cpp (Ollama, etc., sujeto a soporte NVFP4).
-- Latencia y throughput: no disponibles (no medidos).
+- VRAM estimada: unos 44,52 GB para el GGUF de texto NVFP4 mas 899 MB del proyector de vision F16; con overhead de contexto y KV cache, se recomienda al menos 48 GB de VRAM para carga completa.
+- GPU recomendadas: A100 80GB, H100, L40S 48GB, RTX A6000 48GB o RTX 6000 Ada 48GB para carga completa; en GPUs de 24 GB sera necesario offload de capas a CPU/RAM.
+- Cabe en consumer GPU: si, en RTX 3090/4090 de 24 GB solo con offload parcial; en GPUs de 48 GB (por ejemplo RTX 6000 Ada o A6000) cabe completo.
+- Opciones de despliegue: llama.cpp actual con soporte Qwen4/qwen4exp y companions NVFP4; el directorio strata/ ofrece un runtime experimental Strata q4_lite CUDA (no es un artefacto llama.cpp estandar).
+- Latencia y throughput: 101-109 tok/s de decodificacion con MTP en RTX 3090 segun la prueba de humo del autor; el rendimiento en Ampere u otro hardware no esta medido para este artefacto exacto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| jan1k/Qwen4-35B-A3B-Uncensored-HauhauCS-Balanced-NVFP4 | ~56B totales / ~3B activos | no disponible | apache-2.0 | GGUF NVFP4 | Recuantizacion experimental no validada |
-| HauhauCS/Qwen4-35B-A3B-Uncensored-HauhauCS-Balanced | ~56B totales / ~3B activos | no disponible | apache-2.0 | GGUF (release Q8_K_P firmado) | Modelo base, release firmado y probado |
-| Otros modelos Qwen4 MoE de la familia | no disponible | no disponible | no disponible | no disponible | No se dispone de datos concretos en la informacion proporcionada |
+| jan1k/Qwen4-35B-A3B-Uncensored-HauhauCS-Balanced-NVFP4 | 35B-A3B (56,38B en metadatos Hub) | no disponible | Solo prueba de humo (101-109 tok/s en RTX 3090) | Apache 2.0 | GGUF NVFP4 comunitario, experimental |
+| HauhauCS/Qwen4-35B-A3B-Uncensored-HauhauCS-Balanced (base) | 35B-A3B | no disponible | Release firmada K_P, sin datos de benchmark en esta informacion | Apache 2.0 | GGUF, release firmada |
+| Qwen4-35B-A3B (familia original) | 35B-A3B | no disponible | no disponible | no disponible | no disponible |
+
+La comparativa se limita al modelo base y a la familia Qwen4 porque no se han proporcionado datos de rendimiento ni especificaciones de alternativas externas.
 
 ## Limitaciones y advertencias
 
-- Artefacto experimental no validado: el autor advierte de que no se ha probado en generacion, perplejidad ni calidad; para usos importantes recomienda los ficheros firmados del release K_P de HauhauCS.
-- No forma parte del manifiesto firmado de HauhauCS ni esta cubierto por su firma de release; es un artefacto de comunidad.
-- Requiere una build actual de llama.cpp con soporte especifico de Qwen4/qwen4exp y tensores companeros de escala NVFP4.
-- El rendimiento en Ampere u otras arquitecturas no esta medido.
-- Variante "uncensored": puede generar contenido que el modelo original filtraria; implica riesgos de seguridad y de cumplimiento en produccion.
-- Riesgo de alucinacion no cuantificado (sin benchmarks ni evaluaciones de calidad).
-- Longitud de contexto no disponible en la informacion proporcionada.
-- Idiomas principales limitados a ingles y chino; el soporte multilingue adicional no esta detallado.
-- La licencia apache-2.0 se hereda del modelo base; conviene verificar las condiciones del modelo base antes de uso comercial.
+- Artefacto experimental no validado: el autor indica que no se ha probado generacion, perplexidad ni calidad en llama.cpp; solo hay validacion estructural (errors=0).
+- No forma parte del manifiesto firmado de HauhauCS ni esta cubierto por su firma de release; para uso importante recomienda los archivos K_P firmados.
+- El directorio strata/ es un runtime manual avanzado, solo con prueba de humo; ademas, sus conversiones hacen Q8_0 blk.39.ffn_down_exps.weight y blk.36..39.ffn_down_shexp.weight, lo que introduce perdida adicional.
+- Riesgo de alucinacion no evaluado; al ser una variante uncensored, puede producir contenido sensible sin filtros, lo que exige moderacion en produccion.
+- Idiomas: solo en, zh y multilingue generico; no hay evaluacion de cobertura en espanol.
+- Compatibilidad limitada: requiere llama.cpp reciente con soporte Qwen4/qwen4exp y companions NVFP4; el rendimiento en Ampere u otro hardware no esta medido.
+- Licencia Apache 2.0 permite uso comercial, pero la naturaleza experimental y la falta de benchmarks desaconsejan su uso en produccion critica sin validacion propia.
+- El tamano del repo (230,2 GB) incluye el directorio strata/ y artefactos auxiliares, no solo el GGUF principal.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/jan1k/Qwen4-35B-A3B-Uncensored-HauhauCS-Balanced-NVFP4
 - Modelo base: https://huggingface.co/HauhauCS/Qwen4-35B-A3B-Uncensored-HauhauCS-Balanced
+- README de Strata: strata/README.md dentro del repositorio del modelo

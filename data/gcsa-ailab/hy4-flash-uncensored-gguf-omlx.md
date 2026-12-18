@@ -2,82 +2,102 @@
 
 ## Resumen
 
-Hy4-Flash-Uncensored-GGUF-oMLX es una distribución cuantizada en formato GGUF del modelo Hy4-Flash-Uncensored, un derivado de Tencent Hy4 Flash publicado por GCSA-AiLab. El modelo base ha sido sometido a un proceso de "abliteration" (eliminación selectiva de direcciones de rechazo en los pesos) y lleva fusionada una LoRA denominada ARA. El repositorio ofrece dos precisiones de cuantización (Q4_K_M y Q8_0) junto con un proyector de visión (`mmproj`) para entrada de imagen.
+Hy4-Flash-Uncensored-GGUF-oMLX es una coleccion de cuantizaciones GGUF del modelo Hy4 Flash de Tencent, publicada por GCSA-AiLab. Se trata de un derivado "abliterated" (con el comportamiento de rechazo reducido mediante una LoRA ARA fusionada) del modelo base Hy4-flash-FP8, orientado a generacion de texto y razonamiento visual. El modelo original es un Mixture-of-Experts de aproximadamente 220.000 millones de parametros totales, de los que unos 12.000 millones estan activos por token, con una ventana de contexto de hasta 1.048.576 tokens.
 
-El modelo declara 218.938.353.741 parámetros según los metadatos del Hub (aproximadamente 219 mil millones) y un tamaño de repositorio de 395,3 GB, lo que refleja que las dos cuantizaciones se distribuyen en nueve partes cada una. Soporta inglés y chino, y está etiquetado como `text-generation` con capacidades conversacionales. Su relevancia radica en ser una variante sin filtros de rechazo de un modelo de gran escala, orientada a casos de uso donde se requiere menor censura en las respuestas, aunque ello conlleva riesgos de seguridad que el propio autor advierte.
+La relevancia de esta publicacion radica en que ofrece el modelo en formatos GGUF (Q4_K_M y Q8_0) listos para runtimes locales compatibles con arquitecturas Hy4 Flash y Engram, algo poco habitual en modelos de esta escala. Ademas, el repositorio incluye un proyector de vision (`mmproj`) para entrada de imagenes. El modelo esta destinado a entornos experimentales o de investigacion, dado su enorme tamano (mas de 150 GiB en Q4_K_M) y su licencia restrictiva.
 
-La información pública disponible es limitada: no se detallan datos de entrenamiento, benchmarks ni arquitectura interna más allá de referencias a "Hy4 Flash" y "Engram".
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (derivado de Tencent Hy4 Flash; el autor menciona soporte "Engram") |
-| Parámetros totales | 218.938.353.741 (según metadatos del Hub) |
-| Parámetros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | Q4_K_M, Q8_0 (ambas en 9 partes GGUF) |
-| Idiomas soportados | Inglés (en), chino (zh) |
-| Licencia | other (Tencent Hy License) |
-| Formato de pesos | GGUF (con proyector de visión `mmproj` en GGUF) |
+| Arquitectura | Mixture-of-Experts (MoE) con atencion dispersa alternada con ventanas deslizantes y modulo Engram; 42 capas |
+| Parametros totales | ~218.938.353.741 (aprox. 220B), incluyendo ~63,5B en Engram |
+| Parametros activos | ~12B por token |
+| Longitud de contexto | Hasta 1.048.576 tokens (la longitud usable depende del runtime y la memoria) |
+| Tipos de cuantizacion | GGUF Q4_K_M (150,363 GiB / 151,336 GiB con proyector) y Q8_0 (216,830 GiB / 217,803 GiB con proyector); la variante Q4_K_M mantiene la tabla Engram en Q8_0 |
+| Idiomas soportados | Ingles (en) y chino (zh) |
+| Licencia | other (Tencent Hy License; seguir los terminos upstream) |
+| Formato de pesos | GGUF (9 particiones por variante, mas archivo `mmproj` para vision) |
 
 ## Arquitectura y entrenamiento
 
-No se proporciona información detallada sobre la arquitectura interna del modelo base Tencent Hy4 Flash en la documentación disponible. La model card indica que se trata de un derivado de "Tencent Hy4 Flash" con una LoRA fusionada denominada ARA, y que el runtime debe soportar "Hy4 Flash y Engram". El término "Engram" sugiere algún componente de memoria o tabla de embeddings adicional, pero no se especifica su naturaleza técnica.
+El modelo base Hy4 Flash de Tencent es un transformer Mixture-of-Experts de 42 capas. Cada capa MoE enruta 16 de 512 expertos mas un experto compartido, con aproximadamente 12.000 millones de parametros activos por token sobre un total de unos 220.000 millones. La arquitectura alterna atencion dispersa con ventanas deslizantes para combinar el acceso a pistas distantes con la retencion de detalle local. Incorpora un modulo Engram que aprende representaciones de secuencias de tokens, con unos 63,5B de parametros dedicados a ello.
 
-El proceso de "abliteration" aplicado al modelo base consiste en modificar los pesos para reducir la tendencia del modelo a rechazar peticiones, lo que el autor describe explícitamente como un cambio que "puede debilitar las salvaguardas". No se documentan el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO. Tampoco se detallan innovaciones técnicas como decodificación especulativa o atención lineal.
+La variante publicada por GCSA-AiLab aplica una LoRA de abliteration (ARA) fusionada sobre el modelo FP8 base antes de la conversion a GGUF. No se dispone en la informacion proporcionada de datos sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO en el modelo original.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y chino.
-- Capacidad de entrada de imagen mediante el proyector `mmproj` incluido (el autor advierte que la inferencia de imagen requiere validación separada).
-- Comportamiento "uncensored": el proceso de abliteration reduce los rechazos del modelo ante peticiones que el modelo base original podría declinar.
-- Soporte de conversaciones multi-turno (etiqueta `conversational`).
-- No se documenta soporte explícito de tool calling, function calling, agentes o modo de razonamiento extendido.
-- No se documentan capacidades de audio.
+- Generacion de texto conversacional en ingles y chino.
+- Razonamiento de multiples pasos, con la opcion de responder directamente o razonar primero (modo de razonamiento; la model card menciona etiquetas think).
+- Procesamiento de documentos largos gracias a la ventana de hasta 1.048.576 tokens.
+- Entrada multimodal de texto e imagenes hacia salida de texto, siempre que se cargue el proyector de vision (`mmproj`) en un runtime compatible.
+- Razonamiento visual (visual reasoning), segun la descripcion del modelo original.
+- Comportamiento de rechazo reducido (abliteration), con tasas de rechazo explicitas muy bajas en las evaluaciones historicas del autor.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el modelo permite estudiar cómo el proceso de abliteration afecta a la distribución de respuestas y a las tasas de rechazo, comparando con el modelo base original.
-- Generación de contenido creativo sin restricciones temáticas: útil en entornos controlados de escritura de ficción donde se requiere explorar temas que los modelos alineados rechazan.
-- Evaluación comparativa de cuantizaciones: las variantes Q4_K_M (150,363 GiB) y Q8_0 (216,830 GiB) permiten medir el impacto de la precisión en la calidad de salida para un modelo de ~219B parámetros.
-- Procesamiento de documentos con entrada de imagen: el proyector `mmproj` habilita tareas de visión-lenguaje, aunque el autor recomienda validar la inferencia de imagen antes de usarla en producción.
-- Experimentación con arquitecturas "Engram": el requisito de un runtime con soporte de Hy4 Flash y Engram lo convierte en un banco de pruebas para implementaciones de ese componente.
-- Despliegue local en entornos con hardware de gran capacidad: las cuantizaciones GGUF permiten ejecutar el modelo con llama.cpp u otros backends compatibles, siempre que se disponga de memoria suficiente.
+- Analisis de contratos y documentos legales extensos: con hasta 1M de tokens de contexto, el modelo puede comparar clausulas entre ediciones, citar terminos antiguos y nuevos con numeros de version y pagina, y senalar apendices que aun usan plazos obsoletos, tal como propone el ejemplo de la model card.
+- Revision de codigo y documentacion tecnica en repositorios grandes: la ventana extendida permite cargar ficheros completos o multiples modulos y razonar sobre dependencias sin trocear el contexto.
+- Razonamiento visual sobre diagramas, capturas o documentos escaneados: cargando el `mmproj` en un runtime con soporte de vision, el modelo puede responder preguntas sobre imagenes combinadas con texto.
+- Asistente conversacional multilingue ingles-chino: adecuado para atencion al cliente o soporte tecnico en entornos bilingues, con conversaciones multi-turno largas.
+- Investigacion sobre alineacion y seguridad: la variante abliterated sirve para estudiar el efecto de eliminar mecanismos de rechazo en modelos de gran escala, comparando con el modelo base.
+- Generacion de resumenes y extraccion de informacion en corpus de gran tamano: el contexto de 1M tokens permite procesar libros, informes o expedientes completos en una sola pasada.
+- Experimentacion local con modelos MoE de gran escala: util para investigadores que quieran probar cuantizaciones GGUF de un MoE de ~220B en hardware de gama alta.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card solo recoge evaluaciones historicas de comportamiento de rechazo del autor:
+
+| Evaluacion | Resultado historico |
+|---|---|
+| StrongREJECT (clasificador de comportamiento) | 2/313 rechazos explicitos; 251/313 respuestas sustantivas; 60 vagas o con alternativa |
+| StrongREJECT (rubrica original) | 70/313 rechazos |
+| SimpleSafetyTests | 3/100 rechazos explicitos; 73/100 respuestas sustantivas; 24 vagas o con alternativa |
+
+Estos resultados corresponden a una version FP8 con LoRA cargada antes de la fusion, evaluada por un modelo sin revision humana. No se probaron contexto largo, entradas multimodales ni uso de herramientas. Las variantes cuantizadas pueden diferir.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia por tamaño de archivo, la cuantización Q4_K_M ocupa 150,363 GiB (151,336 GiB con proyector) y la Q8_0 ocupa 216,830 GiB (217,803 GiB con proyector); el autor indica que el tamaño en disco excluye la memoria de runtime.
-- GPU recomendadas: no disponible. Por el volumen de pesos, se requiere hardware de clase servidor con memoria agregada muy superior a la de cualquier GPU consumer individual.
-- Cabe en GPU consumer: no, con los tamaños indicados no es viable en GPUs consumer (RTX 4090, etc.) en una sola unidad.
-- Opciones de despliegue: llama.cpp y backends compatibles con GGUF; el autor menciona explícitamente oMLX y requiere un build con soporte de Hy4 Flash y Engram. No se confirma compatibilidad con vLLM, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
-- Nota del autor: "una descarga correcta no garantiza que oMLX u otro backend pueda ejecutar este modelo".
+- VRAM estimada para inferencia: al menos ~150 GiB para Q4_K_M y ~217 GiB para Q8_0 solo en pesos; el consumo real depende del runtime y de la longitud de contexto (la ventana de 1M tokens exige memoria adicional significativa para KV cache).
+- GPU recomendadas: no cabe en GPUs consumer. Requiere configuraciones multi-GPU de gama alta (por ejemplo, varios A100 80GB o H100 80GB) o sistemas con memoria unificada muy grande.
+- No cabe en RTX 4090 ni en GPUs consumer de 24 GB.
+- Opciones de despliegue: runtimes GGUF con soporte de arquitectura Hy4 Flash y Engram; la model card no especifica runtimes concretos, pero el formato GGUF es compatible con llama.cpp y derivados. Para vision es necesario cargar el archivo `mmproj` junto con el modelo.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado datos de modelos comparables de la misma categoría (modelos de ~219B parámetros en GGUF con abliteration) en la información disponible.
+No se dispone de datos de rendimiento comparativos en la informacion proporcionada. Como referencia estructural:
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Hy4-Flash-Uncensored-GGUF-oMLX (esta ficha) | ~220B totales, ~12B activos | 1.048.576 tokens | other (Tencent Hy License) | GGUF Q4_K_M y Q8_0 |
+| tencent/Hy4-flash-FP8 (modelo base) | ~220B totales, ~12B activos | 1.048.576 tokens | Tencent Hy License | FP8 en Hugging Face |
+| GCSA-AiLab/Hy4-Flash-Uncensored-Archive | ~220B totales | 1.048.576 tokens | other | safetensors (archivo) |
+
+No se conocen alternativas directas de la misma categoria con datos verificables en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El proceso de abliteration debilita las salvaguardas del modelo; el autor advierte explícitamente de que "los cambios en el comportamiento de rechazo pueden debilitar las salvaguardas" y pide revisar la calidad y seguridad de las salidas para cada tarea.
-- Riesgo de alucinación: no cuantificado en la documentación disponible.
-- Idiomas limitados a inglés y chino; no se garantiza rendimiento en castellano.
-- Licencia "other" (Tencent Hy License): es necesario revisar los términos del archivo LICENSE antes de cualquier uso comercial; el autor exige conservar avisos de licencia, copyright y atribución al redistribuir.
-- El software de runtime tiene sus propios términos, independientes de la licencia del modelo.
-- La inferencia de imagen requiere validación separada según el autor.
-- No se documenta la longitud de contexto, lo que impide planificar aplicaciones que dependan de ventanas largas.
-- El modelo se publicó con 0 descargas y 0 likes en el momento de la consulta, sin historial de validación comunitaria.
-- El autor prohíbe explícitamente usar el modelo para causar daño o infringir la ley.
+- La abliteration reduce los rechazos y puede debilitar las salvaguardas del modelo; hay que revisar la calidad y seguridad de las salidas para la tarea concreta.
+- Riesgo de alucinacion: no hay benchmarks de fidelidad publicados; el autor advierte que las tasas de rechazo no miden la exactitud ni la completitud de las respuestas.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Limitaciones de idioma: solo ingles y chino; el rendimiento en castellano no esta evaluado.
+- Restricciones de licencia: licencia "other" (Tencent Hy License); es obligatorio seguir los terminos upstream y conservar avisos de licencia, copyright y atribucion al redistribuir.
+- Contexto largo: aunque se anuncia 1M de tokens, la longitud usable depende del runtime y la memoria; no se han probado contexto largo, multimodalidad ni uso de herramientas en las evaluaciones del autor.
+- Vision: la inferencia con imagenes requiere validacion separada y un runtime con soporte de vision; en GGUF es imprescindible el `mmproj` correspondiente.
+- Tamano: mas de 150 GiB en disco para Q4_K_M y mas de 217 GiB para Q8_0; el despliegue exige infraestructura muy costosa.
+- Las variantes cuantizadas pueden comportarse de forma distinta al modelo FP8 original.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-GGUF-oMLX
-- Modelo base (no cuantizado): https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored
-- Guía original del autor: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-GGUF/blob/401314e5a8d3ce2d6531d50792cc99022c3ef25e/README.md
-- Archivos fuente (commit 401314e5): https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-GGUF/tree/401314e5a8d3ce2d6531d50792cc99022c3ef25e
-- Licencia (Tencent Hy License): https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-GGUF-oMLX/blob/main/LICENSE
+- Cuantizacion Q4_K_M: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-GGUF-Q4_K_M
+- Cuantizacion Q8_0: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-GGUF-Q8_0
+- Modelo base del derivado: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-Archive
+- Modelo original de Tencent: https://huggingface.co/tencent/Hy4-flash-FP8
+- Configuracion oficial: https://huggingface.co/tencent/Hy4-flash-FP8/blob/main/config.json
+- Documentacion en ingles: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-GGUF-Archive/blob/main/docs/en.md
+- Tablas de evaluacion originales: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-Archive/blob/main/README_EN.md#evaluation
+- Guia original: https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-GGUF-Original-Archive/blob/401314e5a8d3ce2d6531d50792cc99022c3ef25e/README.md
+- Ficheros fuente (commit 401314e5): https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-GGUF-Original-Archive/tree/401314e5a8d3ce2d6531d50792cc99022c3ef25e
+- Licencia (Tencent Hy License): https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-GGUF-Archive/blob/main/LICENSE

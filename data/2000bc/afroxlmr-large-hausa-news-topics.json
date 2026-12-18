@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "2000BC/afroxlmr-large-hausa-news-topics",
+  "slug": "2000bc-afroxlmr-large-hausa-news-topics",
+  "author": "2000BC",
+  "url": "https://huggingface.co/2000BC/afroxlmr-large-hausa-news-topics",
+  "created_at": "2026-12-12T21:37:26.000Z",
+  "updated_at": "2026-12-18T11:11:46.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "ha"
+  ],
+  "tags": [
+    "joblib",
+    "safetensors",
+    "xlm-roberta",
+    "hausa",
+    "text-classification",
+    "news-topic-classification",
+    "ha",
+    "dataset:masakhane/masakhanews",
+    "base_model:Davlan/afro-xlmr-large",
+    "base_model:finetune:Davlan/afro-xlmr-large",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 43,
+  "trending_score": 0,
+  "parameters": 559897607,
+  "parameters_human": "559.9M",
+  "storage_bytes": 2285761213,
+  "storage_human": "2.3 GB",
+  "context_length": null,
+  "base_model": "Davlan/afro-xlmr-large",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

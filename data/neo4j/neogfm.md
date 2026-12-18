@@ -2,80 +2,87 @@
 
 ## Resumen
 
-NeoGFM es un modelo publicado en Hugging Face bajo el identificador `neo4j/NeoGFM` por la organizacion Neo4j, empresa conocida por su base de datos orientada a grafos (Neo4j). La model card asociada al repositorio contiene unicamente la declaracion de licencia Apache 2.0, sin ningun otro dato tecnico: no se documentan arquitectura, tamano, contexto, datos de entrenamiento ni capacidades.
+NeoGFM es un modelo fundacional de grafos (graph foundation model) desarrollado por Neo4j, orientado a tareas de aprendizaje automatico sobre grafos como clasificacion y regresion de nodos, prediccion de enlaces y generacion de embeddings. Con 33,5 millones de parametros, esta disenado para ser aplicado directamente sobre grafos de entrada sin necesidad de reentrenar el modelo base, lo que lo convierte en una alternativa practica frente a enfoques tradicionales de GNN entrenados por tarea.
 
-Por el nombre del repositorio (GFM, posiblemente "Graph Foundation Model") y el contexto del autor, es plausible que se trate de un modelo orientado a tareas sobre grafos de conocimiento o consultas sobre bases de datos de grafos, pero esta interpretacion no esta confirmada por ninguna fuente en la informacion disponible. No hay resultados de busqueda web que mencionen el modelo; todas las referencias encontradas apuntan a la base de datos Neo4j y su plataforma, no al modelo.
+El modelo se entrena integramente sobre grafos sinteticos, lo que permite cubrir una amplia variedad de estructuras y dominios sin depender de datasets etiquetados especificos. Se distribuye bajo licencia Apache 2.0 en formato safetensors y se integra con PyTorch y PyTorch Geometric a traves de la libreria `neogfm`, con soporte para inferencia en CPU y GPU.
 
-La relevancia actual es limitada desde el punto de vista de evaluacion tecnica: al no existir documentacion publica, benchmarks ni especificaciones, no es posible determinar su idoneidad para casos de uso concretos. Esta ficha recoge la informacion disponible y marca explicitamente como "no disponible" todo aquello que no ha podido verificarse.
+Su relevancia actual radica en la creciente demanda de modelos de proposito general para datos relacionales y grafos, especialmente en entornos empresariales donde Neo4j opera como base de datos de grafos. NeoGFM ofrece una via rapida para obtener predicciones sobre grafos sin construir pipelines de entrenamiento ad hoc.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Modelo fundacional de grafos (graph foundation model); detalles internos no disponibles |
+| Parametros totales | 33.456.341 (aproximadamente 33,5 M) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (modelo sobre grafos, no textual) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los resultados de busqueda disponibles. Se desconoce si se trata de un transformer denso, un modelo MoE, una arquitectura hibrida o un modelo especializado en grafos. Tampoco hay datos sobre el numero de parametros, la longitud de contexto, el volumen o composicion del dataset de entrenamiento, ni sobre si se aplicaron tecnicas de alineacion como RLHF o DPO.
+NeoGFM es un modelo fundacional para grafos entrenado exclusivamente con grafos generados de forma sintetica. La model card no detalla la arquitectura interna (tipo de capas, mecanismo de atencion o paso de mensajes), por lo que no es posible especificar si emplea un transformer sobre grafos, un GNN con mecanismos de atencion u otra variante. El modelo expone dos funciones principales en la libreria `neogfm`: `predict_nodes`, para clasificacion y regresion de nodos dado un conjunto de nodos etiquetados de contexto, y `predict_links`, para prediccion de enlaces dado un conjunto de pares observados.
 
-La unica informacion verificable es la licencia Apache 2.0 declarada en el frontmatter de la model card. Cualquier afirmacion sobre innovaciones tecnicas (decodificacion especulativa, atencion lineal, etc.) seria especulativa y no se incluye.
+El entrenamiento sobre grafos sinteticos busca generalizar a grafos reales de dominios diversos sin ajuste fino. No se dispone de informacion sobre el numero de tokens o grafos de entrenamiento, la composicion del dataset sintetico ni si se aplicaron tecnicas de ajuste como RLHF o DPO (poco habituales en modelos de grafos). Tampoco se documentan innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- No se han documentado capacidades en la informacion disponible.
-- No hay confirmacion de soporte de generacion de texto, razonamiento, codigo o matematicas.
-- No hay confirmacion de soporte de tool calling o function calling.
-- No hay confirmacion de soporte para agentes o razonamiento multi-paso.
-- No hay confirmacion de capacidades multilingues.
-- No hay confirmacion de capacidades especiales (modo thinking, vision, audio, etc.).
+- Clasificacion de nodos en grafos: asigna etiquetas a nodos no etiquetados a partir de un conjunto de nodos de contexto etiquetados.
+- Regresion de nodos: predice valores continuos sobre nodos del grafo.
+- Prediccion de enlaces: estima la probabilidad de existencia de aristas entre pares de nodos.
+- Generacion de embeddings: produce representaciones vectoriales de nodos para tareas posteriores.
+- Inferencia few-shot sobre grafos: el modelo recibe un conjunto de contexto etiquetado y consulta sobre nodos o pares no vistos.
+- Soporte para grafos con atributos de nodo (features) y grafos heterofilicos, segun el ejemplo con el dataset Tolokers.
+- Integracion con PyTorch Geometric y datasets estandar como Planetoid (Cora) y HeterophilousGraphDataset.
+- Ejecucion en CPU y GPU (CUDA).
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin informacion sobre las capacidades del modelo. A continuacion se indican escenarios que requeririan validacion previa contra documentacion tecnica que no esta disponible:
-
-- Consultas sobre grafos de conocimiento: solo seria viable si el modelo estuviera entrenado para generar consultas Cypher o similar, extremo no confirmado.
-- Extraccion de entidades y relaciones: requeriria confirmar capacidades de procesamiento de lenguaje natural, no documentadas.
-- Integracion con Neo4j: plausible por el autor, pero sin documentacion de API, formatos de entrada/salida ni ejemplos de uso.
-- Generacion de codigo para consultas a bases de datos de grafos: no confirmado.
-- Asistencia en pipelines de datos: no confirmado.
-- Cualquier otro caso de uso: no disponible.
+- Deteccion de fraude en redes transaccionales: usar `predict_nodes` con un subconjunto de nodos etiquetados como fraudulentos para clasificar el resto de la red, aprovechando la capacidad del modelo de trabajar con grafos heterofilicos como el ejemplo de Tolokers.
+- Prediccion de enlaces en grafos de conocimiento: aplicar `predict_links` sobre un grafo de entidades y relaciones para sugerir conexiones faltantes, util en tareas de completado de grafos de conocimiento.
+- Sistemas de recomendacion basados en grafo: generar embeddings de nodos (usuarios y elementos) y predecir enlaces usuario-elemento para construir recomendaciones sin entrenar un modelo especifico.
+- Analisis de redes sociales: clasificar nodos (usuarios) segun atributos y estructura del grafo, por ejemplo para deteccion de comunidades o cuentas anomalas.
+- Enriquecimiento de datos en Neo4j: integrar NeoGFM en pipelines sobre Neo4j para predecir propiedades o relaciones sobre grafos almacenados en la base de datos, reduciendo el trabajo de etiquetado manual.
+- Clasificacion de nodos en grafos cientificos o de citas: emplear el modelo sobre grafos tipo Cora o Citeseer para asignar categorias a publicaciones a partir de un conjunto etiquetado reducido.
+- Prototipado rapido en investigacion: evaluar tareas de graph ML con un modelo preentrenado en lugar de entrenar GNN desde cero, con tiempos de inferencia de segundos en CPU para grafos de miles de nodos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye ejemplos de codigo que reportan tiempos de ejecucion (aproximadamente 27 s en CPU para clasificacion de nodos en Tolokers con 11.758 nodos y 519.000 aristas, y aproximadamente 6 s en CPU para prediccion de enlaces en Cora con 2.708 nodos), pero no valores de metricas de referencia comparables con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el tamano del modelo).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, etc.): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: muy reducida; con 33,5 M de parametros en precision completa (fp32) el modelo ocupa aproximadamente 134 MB de pesos, y en fp16 alrededor de 67 MB. La memoria adicional depende del tamano del grafo de entrada.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre es suficiente; no se requieren aceleradores de datacenter.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer (GTX 1060, RTX 3060, RTX 4090, etc.), asi como en CPU.
+- Opciones de despliegue: la libreria oficial `neogfm` (instalable via `pip install git+https://github.com/neo4j/graph-foundation-models`) sobre PyTorch y PyTorch Geometric. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a un modelo de grafos.
+- Latencia y throughput estimados: en CPU, aproximadamente 27 s para clasificacion de nodos en un grafo de 11.758 nodos y 519.000 aristas, y aproximadamente 6 s para prediccion de enlaces en un grafo de 2.708 nodos y 5.278 aristas. No se proporcionan cifras en GPU.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion suficiente sobre NeoGFM (tamano, arquitectura, tarea) para identificar modelos comparables de la misma categoria.
+No se dispone de informacion sobre modelos fundacionales de grafos comparables en la documentacion proporcionada. La comparativa con alternativas como GNN especificos por tarea (GCN, GraphSAGE) o modelos fundacionales de grafos de otros autores no puede elaborarse con datos verificables a partir de las fuentes disponibles.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NeoGFM | 33,5 M | No disponible | No disponible | Apache 2.0 | Hugging Face (neo4j/NeoGFM) |
+| Alternativas | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: la model card solo contiene la licencia, lo que impide evaluar el modelo.
-- Cero descargas y un unico "like" en el momento de la consulta, lo que sugiere un repositorio sin adopcion ni validacion por parte de la comunidad.
-- Riesgo de alucinacion: no evaluable sin informacion sobre entrenamiento y evaluacion.
-- Sesgos conocidos: no disponible.
-- Limitaciones de contexto o idioma: no disponible.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion, pero no hay informacion sobre posibles terminos adicionales de uso aceptable.
-- Para produccion: no se recomienda su uso sin documentacion adicional, benchmarks publicados y evidencia de mantenimiento del repositorio.
+- Sesgos conocidos: no se documentan sesgos especificos; al entrenarse solo con grafos sinteticos, el rendimiento en dominios reales muy alejados de la distribucion sintetica puede degradarse.
+- Riesgo de alucinacion: no aplica en el sentido textual, pero las predicciones de nodos y enlaces pueden ser erroneas en grafos con distribuciones atipicas; no se reportan metricas de calibracion.
+- Limitaciones de contexto o idioma: el modelo opera sobre grafos, no sobre texto, por lo que la nocion de idioma no aplica. No se especifica un limite maximo de tamano de grafo; los ejemplos muestran grafos de hasta cientos de miles de aristas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion y aviso de cambios.
+- Caveats para produccion: el proyecto se distribuye como libreria Python instalable desde GitHub (no desde PyPI en la informacion disponible), lo que implica dependencia de un repositorio externo. La documentacion publica es limitada (solo model card y paper referenciado), sin guia de escalado, monitorizacion ni versionado de pesos.
+- El pipeline declarado es `graph-ml`, no de generacion de texto; no debe esperarse soporte de tool calling, agentes ni razonamiento multi-paso.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/neo4j/NeoGFM
+- Modelo en Hugging Face: https://huggingface.co/neo4j/NeoGFM
+- Codigo: https://github.com/neo4j/graph-foundation-models
+- Paper: https://arxiv.org/abs/2612.25112
 - Web de Neo4j: https://neo4j.com/
-- Repositorio de Neo4j en GitHub: https://github.com/neo4j/neo4j
-- Wikipedia (Neo4j): https://en.wikipedia.org/wiki/Neo4j
+- Base de datos Neo4j: https://neo4j.com/product/neo4j-graph-database/
+- Repositorio Neo4j en GitHub: https://github.com/neo4j/neo4j

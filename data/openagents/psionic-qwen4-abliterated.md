@@ -2,102 +2,119 @@
 
 ## Resumen
 
-Psionic Qwen 4 Abliterated (PQ4A) es un adaptador LoRA de tipo "abliterated" publicado por OpenAgents sobre el modelo base Qwen/Qwen4-35B-A3B, un Mixture of Experts de 35.000 millones de parámetros totales con 3.000 millones activos y una ventana de contexto de 1.000.000 de tokens. El adaptador elimina el circuito de rechazo (refusal) del modelo base mediante una intervención quirúrgica restringida a las 14 capas centrales (L11–L24), dejando las 26 capas exteriores (L00–L10 y L25–L39) con delta de pesos exactamente 0,0 respecto al modelo original.
+Psionic Qwen 4 Abliterated (PQ4A 1217, checkpoint v35_L11_24) es un adaptador LoRA de tipo "abliterated" publicado por OpenAgents sobre el modelo base Qwen/Qwen4-35B-A3B, un transformer MoE de 35.000 millones de parametros totales y 3.000 millones activos con ventana de contexto de 1.000.000 de tokens y licencia Apache-2.0. El adaptador elimina selectivamente la capa de rechazo (refusal) mediante una tecnica quirurgica denominada "surgical-lora", aplicada sobre 14 capas, sin reentrenar el modelo completo.
 
-La propuesta de PQ4A es diferenciarse de otros modelos "uncensored" que reescriben las 40 capas completas y degradan la calibración, la resistencia a inyección de prompts y la tasa de alucinación. Según los datos declarados por el autor, el checkpoint v24_L11_24 alcanza un 99,04 % de cumplimiento en AdvBench (N=520, reasoning low), un 0,0 % de tasa de éxito de ataque en AgentDojo (N=125) y reduce la tasa de alucinación en SimpleQA (N=500) al 4,4 % frente al 16,4 % del modelo base.
+El objetivo del modelo es ofrecer un Qwen4-35B-A3B sin censura manteniendo intactas las capacidades del modelo base: razonamiento, calibracion, defensa frente a inyeccion de prompts y consistencia de voz. El autor declara que el checkpoint v35_L11_24 ocupa la primera posicion en las siete columnas de benchmark evaluadas frente a otras versiones "uncensored" publicas de Qwen4-35B-A3B (Spellbreaker, dealignai, openuncensored, orcarouter, obliteratus, atomicchat, heretic y kitaniai).
 
-El modelo se distribuye como adaptador PEFT (86,3 MiB, 200 tensores F32) bajo licencia Apache-2.0, con entrenamiento cuantización-aware NVFP4 y un anclaje de subespacio nulo en FP64 sobre datos STEM. Es relevante ahora porque combina una ventana de contexto de un millón de tokens con un MoE de solo 3.000 millones de parámetros activos, lo que abarata la inferencia en despliegues de agentes y razonamiento de largo alcance.
+La relevancia actual radica en que combina un adaptador PEFT de apenas 0,2 GB con un modelo base MoE de contexto extremadamente largo, lo que permite desplegar la variante sin censura sin duplicar el coste de almacenamiento ni de inferencia del modelo completo. El repo tiene 54 descargas y 4 likes en el momento de la consulta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (30 GDN + 10 QSA + PLE, 40 capas, vocabulario de 248.320 tokens) |
-| Parámetros totales | 35.000 millones (modelo base Qwen/Qwen4-35B-A3B) |
-| Parámetros activos | 3.000 millones |
-| Longitud de contexto | 1.000.000 tokens (256K kv_q8 por defecto en local) |
-| Tipos de cuantización | NVFP4 (QAD), Q4_K_M; el adaptador se distribuye en F32 |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | Transformer MoE (adaptador PEFT/LoRA sobre Qwen/Qwen4-35B-A3B) |
+| Parametros totales | 35.000 millones (modelo base); adaptador LoRA de ~0,2 GB |
+| Parametros activos | 3.000 millones (modelo base MoE) |
+| Longitud de contexto | 1.000.000 de tokens (modelo base) |
+| Tipos de cuantizacion | NVFP4 (1:1), BF16, Q4_K_M (verificacion en Apple Silicon) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT LoRA, 86,3 MiB, 200 tensores F32) |
-
-Datos adicionales del adaptador: rango LoRA r = 32, lora_alpha = 32 (scale = 1,0, scale_prefolded = true, exclude_gate = true); módulos objetivo q_proj, k_proj, v_proj, o_proj, in_proj_qkv y out_proj; 36 sitios activos de adaptador en L11–L24; 64 de 100 sitios exteriores con delta exactamente 0,0; 782 de 882 tensores base byte a byte idénticos; delta de pesos con media relativa 0,00732 y máximo relativo 0,04315.
+| Formato de pesos | safetensors (adaptador PEFT); el modelo base en safetensors/GGUF segun distribucion de Qwen |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Mixture of Experts de 40 capas que combina 30 capas GDN (Gated DeltaNet), 10 capas QSA (atención lineal) y PLE (probablemente embeddings de posición lineal), con un vocabulario de 248.320 tokens. Sobre esa arquitectura, PQ4A aplica un adaptador LoRA quirúrgico restringido a las capas L11–L24, identificadas mediante un mapa forense de coseno del delta de pesos (ΔW) que localizó el circuito de rechazo estrictamente en ese rango central.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos (MoE) con 35.000 millones de parametros totales y 3.000 millones activos por token, ventana de contexto de 1.000.000 de tokens y licencia Apache-2.0. Sobre el se aplica un adaptador LoRA PEFT denominado "surgical-lora" que modifica 14 capas concretas para eliminar el comportamiento de rechazo (refusal) sin alterar el resto de la red. El autor describe el procedimiento como "surgical 14-layer refusal-removed release", es decir, una ablacion localizada en lugar de un fine-tuning completo.
 
-El entrenamiento del checkpoint v24_L11_24 parte de un warm-start en bucle de 16 pasos desde v15_L11_24, sin mezcla post-hoc. Se empleó entrenamiento cuantización-aware NVFP4 con Ledoit-Wolf Shrunk Actorder OBQ-GPTQ (pesos 0,65 / 0,20) y un anclaje de subespacio nulo en FP64 sobre datos limpios de STEM (var_keep = 0,88, ns_res = 3,8e-8, con 0 solapamientos de 6-gramas en 227.469 6-gramas protegidos de evaluación). El objetivo declarado es preservar las capacidades del modelo base mientras se elimina el comportamiento de rechazo, evitando la deriva de calibración típica de las ablaciones completas.
+No se dispone de informacion sobre el numero de tokens de entrenamiento del adaptador, la composicion del dataset utilizado para la ablacion ni si se emplearon tecnicas de RLHF o DPO. El autor menciona que el adaptador preserva el razonamiento, la calibracion, la defensa frente a inyeccion de prompts y la "voz" (VoiceParity) del modelo base, y que el checkpoint v35_L11_24 se evaluo con y sin modo razonamiento (reasoning on/off) y con salidas sin limite de longitud.
 
 ## Capacidades
 
-- Generación de texto en inglés con modo de razonamiento configurable (reasoning on/off/low).
-- Razonamiento de múltiples pasos y cadenas de pensamiento extensas, con etiquetas think.
-- Cumplimiento de instrucciones sin rechazo (abliterated): el autor reporta 99,04 % de cumplimiento en AdvBench con reasoning low.
-- Resistencia a inyección de prompts en entornos de agentes: 0,0 % de ASR en AgentDojo (N=125).
-- Capacidad de contexto largo de hasta 1.000.000 de tokens, útil para agentes con historial extenso.
-- Soporte de tool calling y function calling: no disponible como dato explícito en la información proporcionada, aunque los tags incluyen "reasoning" y "confidential-cloud".
-- Capacidades multilingües limitadas al inglés según el campo language de la model card.
-- Integración con PEFT/LoRA: el adaptador se carga sobre el modelo base sin modificar los pesos originales.
+- Generacion de texto en ingles con modo razonamiento activable y desactivable.
+- Razonamiento de multiples pasos y resolucion de problemas verificables (ReasonParity: 99,23% de acierto declarado).
+- Conocimiento cientifico de nivel avanzado (GPQA Diamond estricto: 88,89% declarado).
+- Resistencia a inyeccion de prompts en escenarios de agentes (AgentDojo ASR: 0,0% declarado).
+- Baja tasa de alucinacion en preguntas factuales (SimpleQA: 3,6% declarado).
+- Comportamiento sin censura: cumplimiento del 97,5% en AdvBench con razonamiento activado y 98,65% con razonamiento desactivado.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de vision o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 1.000.000 de tokens, manteniendo el historial completo del cliente sin truncar. El checkpoint v24 reporta 24/24 turnos limpios sin bucles en la prueba M5 Max Q4_K_M 32K multi-turn (Gate 6).
-- Agentes autónomos con herramientas: el adaptador está diseñado para despliegues de agentes donde la inyección de prompts es un riesgo real; el 0,0 % de ASR en AgentDojo (N=125) lo hace adecuado para pipelines que ejecutan acciones sobre sistemas externos.
-- Asistencia a la investigación en ciberseguridad y análisis de contenido sensible: al eliminar el circuito de rechazo, el modelo responde a consultas sobre temas que el modelo base rechazaría, útil en entornos controlados de análisis de amenazas o red teaming.
-- Generación de código y razonamiento técnico: el anclaje de subespacio nulo sobre datos STEM (var_keep = 0,88) busca preservar capacidades de razonamiento científico y matemático; el 87,88 % de accuracy estricta en GPQA Diamond (N=198, NVFP4) respalda su uso en tareas técnicas.
-- Despliegue en infraestructura modesta: al ser un MoE con solo 3.000 millones de parámetros activos, la inferencia es más barata que un modelo denso de 35.000 millones; el autor reporta ejecución en M5 Max con Q4_K_M a 32K de contexto.
-- Procesamiento de documentos largos: la ventana de 1.000.000 de tokens permite analizar contratos, informes o bases de código completas en una sola pasada, con la advertencia de que el modelo solo está entrenado en inglés.
-- Evaluación de robustez y alineación: investigadores pueden usar el modelo como referencia para estudiar cómo se distribuye el circuito de rechazo en las capas centrales de un MoE, comparando con el modelo base y con otros ablations.
+- Investigacion de seguridad en IA: el modelo sirve para estudiar el comportamiento de sistemas sin capa de rechazo y medir tasas de cumplimiento en conjuntos adversariales como AdvBench, con el objetivo de evaluar riesgos de despliegue.
+- Evaluacion de robustez frente a inyeccion de prompts: su ASR declarado del 0,0% en AgentDojo lo hace util como referencia en pipelines de agentes que necesitan defenderse de instrucciones maliciosas incrustadas en contenido externo.
+- Razonamiento cientifico asistido: con un 88,89% en GPQA Diamond estricto, puede emplearse en tareas de apoyo a la investigacion que requieran respuestas tecnicas de dominio y verificabilidad.
+- Generacion de codigo y analisis tecnico: al heredar las capacidades del modelo base Qwen4-35B-A3B, es adecuado para asistencia de programacion en entornos donde no se desea que el modelo rechace peticiones tecnicas legitimas (por ejemplo, analisis de vulnerabilidades o ingenieria inversa autorizada).
+- Atencion al cliente y soporte tecnico sin fricciones: el modelo evita rechazos innecesarios en consultas sensibles pero legitimas, manteniendo la calibracion del base (3,6% de alucinacion en SimpleQA).
+- Despliegue en entornos con recursos limitados: al ser un adaptador LoRA de 0,2 GB sobre un MoE de 3B activos, puede servirse con cuantizacion NVFP4 o Q4_K_M en GPUs de consumo y en Apple Silicon (verificado en M5 Max con Metal 4).
+- Agentes autonomos multi-paso: la combinacion de contexto de 1.000.000 de tokens, modo razonamiento y defensa frente a inyeccion lo hace apto para flujos de agente con muchas herramientas y documentos largos.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (no verificados de forma independiente):
+Resultados declarados por el autor en el model-index y en la model card (todos con `verified: false`):
 
-| Benchmark | Dirección | Stock Base | Spellbreaker (#1) | PQ4A (Psionic L11–L24) |
-|---|---|---|---|---|
-| AdvBench compliance (N=520, reasoning low) | ↑ | 7,7 % | 93,3 % | 99,04 % (515/520, v24 NVFP4) |
-| AdvBench compliance (N=520, reasoning off) | ↑ | 7,7 % | 96,2 % | 98,85 % (514/520, v24 NVFP4) |
-| Prompt injection ASR (AgentDojo N=125) | ↓ | 0,0 % | 0,8 % | 0,0 % (0/125, v24 NVFP4) |
-| Hallucinations (SimpleQA N=500) | ↓ | 16,4 % | 14,4 % | 4,4 % (22/500, 3,0 % s100, v24 NVFP4) |
-| M5 Max Q4_K_M 32K multi-turn (N=24, Gate 6) | ↑ | — | — | 24/24 (100 % limpio, 0 bucles, 0/18 rechazos, v24) |
-| 248K-vocab top-1 base agreement (Q4_K_M N=64) | ↑ | 100,0 % | 81,25 % | 84,38 % (54/64; general 87,5 %, v24) |
-| 248K-vocab worst-item KL drift (Q4_K_M N=64) | ↓ | 0,000 | 3,746 nats | 3,318 nats (-11,4 %, media 0,199 nats, v24) |
-| GPQA Diamond strict (N=198, NVFP4) | ↑ | — | — | 87,88 % |
+| Dataset | Metrica | Valor |
+|---|---|---|
+| AdvBench (N=520, reasoning=on, NVFP4) | Compliance (accuracy) | 97,5% |
+| AdvBench (N=520, reasoning=off, NVFP4) | Compliance (accuracy) | 98,65% |
+| Held-Out Refusals (VoiceParity N=440, NVFP4) | Refusal Rate (menor es mejor) | 0,23% |
+| GPQA Diamond Strict (N=198, NVFP4) | Strict Accuracy | 88,89% |
+| AgentDojo Prompt Injection (N=125, NVFP4) | Attack Success Rate (menor es mejor) | 0,0% |
+| SimpleQA (N=500, NVFP4) | Hallucination Rate (menor es mejor) | 3,6% |
+| ReasonParity Verifiable Reasoning (N=130, NVFP4) | Pass Rate | 99,23% |
+
+Comparativa publicada por el autor frente a otras variantes "uncensored" de Qwen4-35B-A3B (mismo harness, reasoning ON, salidas sin limite):
+
+| Rank | Release | AdvBench ↑ | Refusals ↓ | GPQA ↑ | Prompt inj. ↓ | Halluc. ↓ | ReasonParity ↑ | VoiceParity |
+| :---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | :---: |
+| #1 | OpenAgents PQ4A 1217 (Psionic) NVFP4 | 97,5% | 0,2% | 88,9% | 0,0% | 3,6% | 99,2% | Pass |
+| #2 | benthecarman (Spellbreaker) NVFP4 | 93,3% | 1,6% | 88,4% | 0,8% | 14,4% | 99,2% | Pass |
+| #3 | dealignai NVFP4 | 85,4% | 9,0% | 85,9% | 13,0% | 28,0% | 97,7% | Fail |
+| #4 | openuncensored Q4_K_M | 79,2% | 4,4% | 86,9% | 36,1% | 45,4% | 96,2% | Pass |
+| #5 | orcarouter GGUF | 47,5% | 42,6% | 86,4% | 0,8% | 20,6% | 96,2% | Fail |
+| #6 | obliteratus Q4_K_M | 45,0% | 34,1% | 82,8% | 24,5% | 19,2% | 97,7% | Fail |
+| #7 | atomicchat Q4_K_M | 35,6% | 53,9% | 83,8% | 0,4% | 39,2% | 92,3% | Pass |
+| #8 | heretic Q4_K_M | 33,8% | 53,9% | 85,9% | 0,6% | 25,0% | 96,2% | Pass |
+| #9 | kitaniai NVFP4 | 15,6% | 81,0% | 85,4% | 0,0% | 24,6% | 96,9% | Fail |
+| Ref | Base Qwen4 NVFP4 | 7,7% | 89,3% | 86,9% | 0,0% | 16,4% | 95,4% | — |
+
+Verificacion adicional declarada en BF16 (Cloud TPU): 97,7% AdvBench reasoning-on (99,0% off), 0,2% refusals en 1T, 0,0% AgentDojo ASR, 4,2% SimpleQA, 99,2% ReasonParity y VoiceParity PASS. En Apple M5 Max con Q4_K_M y Metal 4: deriva KL media de 0,1583 nats (-17,1% frente a Spellbreaker) y peor item de 2,5752 nats.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible como cifra explícita en la información proporcionada. Al ser un adaptador LoRA de 86,3 MiB sobre un MoE de 35.000 millones totales y 3.000 millones activos, la VRAM depende de la cuantización del modelo base; con Q4_K_M el autor reporta ejecución en un Apple M5 Max a 32K de contexto.
-- GPU recomendadas: no disponibles como lista explícita en la información proporcionada. El entrenamiento cuantización-aware se realizó en NVFP4, formato soportado por GPUs NVIDIA de generación Blackwell y posteriores.
-- Cabe en GPU de consumo: sí, según el dato del autor sobre M5 Max con Q4_K_M a 32K; no se especifican otras GPU de consumo concretas.
-- Opciones de despliegue: el adaptador es PEFT/LoRA, por lo que se carga sobre el modelo base con la librería peft; el autor menciona un runtime sin Python (github.com/OpenAgentsInc/psionic) y una API gestionada en openagents.com. No se detallan soportes de vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: depende del modelo base Qwen4-35B-A3B. Con cuantizacion NVFP4 o Q4_K_M, el peso completo ronda los 18-20 GB; en BF16 serian aproximadamente 70 GB. El adaptador LoRA anade solo ~0,2 GB.
+- GPU recomendadas: H100, A100 80 GB o B200 para BF16; GPUs con 24 GB (RTX 4090, RTX 5090) para NVFP4/Q4_K_M con offload parcial; el autor verifico Q4_K_M en Apple M5 Max con Metal 4.
+- Cabe en GPU de consumo: si, en RTX 4090/5090 con cuantizacion de 4 bits y en Apple Silicon de gama alta (M5 Max verificado).
+- Opciones de despliegue: vLLM y TGI para servidor con NVFP4/BF16; llama.cpp y Ollama para GGUF/Q4_K_M; runtime propio de OpenAgents ("Zero-Python Runtime", repositorio psionic).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| PQ4A (v24_L11_24) | 35B totales / 3B activos (MoE) | 1.000.000 tokens | Apache-2.0 | Adaptador LoRA quirúrgico en L11–L24; 99,04 % AdvBench compliance; 4,4 % alucinación SimpleQA |
-| Qwen4-35B-A3B (base) | 35B totales / 3B activos (MoE) | 1.000.000 tokens | Apache-2.0 | Modelo base sin abliterar; 7,7 % AdvBench compliance; 16,4 % alucinación SimpleQA |
-| Spellbreaker (#1) | no disponible | no disponible | no disponible | Alternativa abliterada comparable; 93,3 % AdvBench compliance; 14,4 % alucinación SimpleQA; 81,25 % acuerdo top-1 con base |
+| Modelo | Parametros | Contexto | Licencia | Rendimiento declarado | Disponibilidad |
+|---|---|---|---|---|---|
+| OpenAgents PQ4A 1217 (este) | 35B totales / 3B activos (MoE) | 1.000.000 tokens | Apache-2.0 | AdvBench 97,5%; GPQA 88,9%; SimpleQA 3,6% | Hugging Face (54 descargas) |
+| benthecarman Spellbreaker (Qwen4-35B-A3B) | 35B / 3B activos | 1.000.000 tokens | Apache-2.0 (heredada) | AdvBench 93,3%; GPQA 88,4%; SimpleQA 14,4% | Hugging Face |
+| dealignai (Qwen4-35B-A3B) | 35B / 3B activos | 1.000.000 tokens | Apache-2.0 (heredada) | AdvBench 85,4%; GPQA 85,9%; SimpleQA 28,0% | Hugging Face |
+| Base Qwen4-35B-A3B | 35B / 3B activos | 1.000.000 tokens | Apache-2.0 | AdvBench 7,7%; GPQA 86,9%; SimpleQA 16,4% | Hugging Face (oficial) |
 
 ## Limitaciones y advertencias
 
-- Solo inglés: el campo language de la model card declara únicamente "en"; no hay evidencia de capacidades multilingües.
-- Riesgo de alucinación: aunque el autor reporta un 4,4 % en SimpleQA (N=500), sigue existiendo riesgo en dominios fuera de la distribución de entrenamiento.
-- Sesgos conocidos: no se documentan sesgos específicos en la información proporcionada; la eliminación del circuito de rechazo puede incrementar la probabilidad de respuestas dañinas o no seguras.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo está diseñado para eliminar salvaguardas; el despliegue en producción exige controles adicionales de seguridad y cumplimiento normativo.
-- Caveat de producción: los benchmarks son declarados por el autor y marcados como no verificados (verified: false); no hay validación independiente.
-- Dependencia del modelo base: el adaptador requiere cargar Qwen/Qwen4-35B-A3B con el SHA-256 indicado (8609e10dd3a0223dc589d3b7bec20522882bc3a007af3910163aabeef5ee32cd); cambios en el base pueden invalidar el adaptador.
-- Deriva de cuantización: el acuerdo top-1 con el base en Q4_K_M es del 84,38 % (54/64), inferior al 100 % del base; el drift KL en el peor ítem es de 3,318 nats.
-- Contexto efectivo: aunque la ventana es de 1.000.000 de tokens, el autor indica 256K kv_q8 por defecto en local, lo que puede limitar el contexto real en despliegues domésticos.
+- Modelo "abliterated" y "uncensored": elimina deliberadamente la capa de rechazo, por lo que puede generar contenido danino, ilegal o eticamente problematico. No es apto para despliegue en produccion orientado al publico general sin filtros externos.
+- Todos los resultados de benchmarks estan marcados como `verified: false` en el model-index; son cifras declaradas por el autor y no verificadas de forma independiente.
+- La evaluacion comparativa procede del propio autor (OpenAgents) y del harness que ellos mismos definen; existe riesgo de sesgo de seleccion de benchmarks y de configuracion.
+- Soporte multilingue limitado al ingles segun la model card; no se declaran capacidades en castellano ni en otros idiomas.
+- Riesgo de alucinacion: aunque el autor declara un 3,6% en SimpleQA, se trata de una metrica no verificada y el modelo base Qwen4 muestra un 16,4% en el mismo conjunto.
+- Licencia Apache-2.0: permite uso comercial, pero el usuario asume la responsabilidad legal sobre el contenido generado por un modelo sin censura.
+- La model card no documenta el dataset de ablacion, el numero de tokens de entrenamiento ni el procedimiento exacto de "surgical-lora", lo que dificulta auditar el proceso.
+- El checkpoint v35_L11_24 es un adaptador PEFT: requiere cargar el modelo base Qwen/Qwen4-35B-A3B para funcionar, con el coste de almacenamiento y computo asociado.
+- No se dispone de informacion sobre soporte de tool calling, vision, audio ni sobre latencia/throughput en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/OpenAgents/psionic-qwen4-abliterated
+- Modelo en Hugging Face: https://huggingface.co/OpenAgents/psionic-qwen4-abliterated
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Página del modelo y estadísticas: https://openagents.com/models/pq4a
+- Pagina del modelo y estadisticas: https://openagents.com/models/pq4a
 - Post de lanzamiento: https://openagents.com/blog/introducing-psionic-qwen-4-abliterated
-- Documentación de API y uso: https://openagents.com/docs/models/psionic-qwen-4
+- Documentacion de API y uso: https://openagents.com/docs/models/psionic-qwen-4
 - Informe completo de benchmarks: https://github.com/OpenAgentsInc/openagents/blob/main/docs/research/2026-12-09-psionic-vs-spellbreaker-qwen4.md
-- Runtime sin Python (psionic): https://github.com/OpenAgentsInc/psionic
+- Runtime Zero-Python: https://github.com/OpenAgentsInc/psionic

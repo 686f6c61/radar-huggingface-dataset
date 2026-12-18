@@ -5,7 +5,7 @@
   "author": "Mr-J-369",
   "url": "https://huggingface.co/Mr-J-369/SDXL-MNN",
   "created_at": "2026-08-04T12:02:11.000Z",
-  "updated_at": "2026-10-21T08:11:43.000Z",
+  "updated_at": "2026-12-17T23:20:00.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-image",
@@ -19,7 +19,7 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 4,
+  "likes": 5,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,

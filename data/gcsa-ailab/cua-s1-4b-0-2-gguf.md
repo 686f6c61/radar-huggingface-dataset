@@ -2,102 +2,110 @@
 
 ## Resumen
 
-Cua-S1 4B 0.2 GGUF es una cuantización en formato GGUF del modelo multimodal Cua-S1 4B 0.2, desarrollado por GCSA-AiLab a partir de Qwen/Qwen3.5-4B y del adaptador LoRA multimodal de cua-ai/cua-s1-4b-0.2. El modelo está orientado a tareas de computer use y visión-lenguaje: procesa capturas de pantalla junto con texto para describir interfaces, interpretar elementos visuales y asistir en la automatización de interacciones con aplicaciones de escritorio y web.
+Cua-S1 4B 0.2 GGUF es una cuantización en formato GGUF del modelo multimodal Cua-S1 4B 0.2, un modelo de visión-lenguaje especializado en computer use (control de interfaces gráficas). Lo publica GCSA-AiLab a partir del modelo original de cua-ai, que a su vez se construye sobre Qwen/Qwen3.5-4B. El modelo recibe como entrada una tarea, una captura de pantalla y un conjunto de acciones candidatas, y devuelve la siguiente acción o control a ejecutar.
 
-La relevancia de esta publicación radica en que ofrece el modelo en múltiples niveles de cuantización (Q4_K_M, Q6_K, Q8_0 y BF16) junto con un proyector visual compartido en F16, lo que permite ejecutarlo en hardware de consumo mediante llama.cpp y backends compatibles con visión de Qwen3.5. El modelo base tiene 4.205.751.296 parámetros y se distribuye bajo licencia Apache-2.0.
+La relevancia práctica reside en su tamaño: con 4.205.751.296 parámetros (aproximadamente 4,2 mil millones) y pesos cuantizados desde 2,553 GiB (Q4_K_M sin proyector), puede ejecutarse en hardware de consumo mediante llama.cpp, lo que lo hace apto para agentes de automatización de escritorio y navegador desplegados localmente. La arquitectura combina un modelo de lenguaje Qwen3.5-4B de 32 capas con un codificador de visión de 24 capas, y el adaptador LoRA multimodal (rango 16) ya está fusionado en el modelo base, por lo que no requiere un adaptador separado.
 
-El repositorio ocupa 19,8 GB e incluye los archivos cuantizados y el proyector de visión. La model card advierte de que las comprobaciones realizadas se limitan a una prueba básica de reconocimiento de un rectángulo verde en CPU, y que no se midió la precisión real en tareas de computer use ni la diferencia de calidad entre precisiones.
+La licencia es Apache 2.0, lo que permite uso comercial. El repositorio es un archivo público que agrupa varias precisiones; conviene descargar únicamente el archivo deseado junto con el proyector de visión F16 compartido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Qwen3.5-4B con LoRA multimodal fusionado) |
+| Arquitectura | Qwen3.5-4B (transformer de lenguaje de 32 capas) con codificador de visión de 24 capas; LoRA multimodal de rango 16 fusionado |
 | Parametros totales | 4.205.751.296 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el ejemplo de la model card usa `-c 4096`) |
-| Tipos de cuantizacion | Q4_K_M, Q6_K, Q8_0, BF16 (más proyector visual F16) |
-| Idiomas soportados | no disponible (la model card está traducida a 8 idiomas, pero no lista idiomas del modelo) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Longitud de contexto | 262.144 tokens nativos en el modelo base; hasta 1.010.000 con YaRN. Cua no ha publicado un límite probado propio |
+| Tipos de cuantizacion | Q4_K_M, Q6_K, Q8_0, BF16 (GGUF); también existen builds MLX en el archivo del autor |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (con proyector de visión mmproj F16 separado) |
+
+Tamaños de archivo publicados (en GiB):
+
+| Precision | Modelo | Con proyector F16 |
+|---|---:|---:|
+| Q4_K_M | 2,553 | 3,179 |
+| Q6_K | 3,226 | 3,852 |
+| Q8_0 | 4,175 | 4,801 |
+| BF16 | 7,846 | 8,472 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B, un transformer multimodal de 4.205.751.296 parámetros, sobre el que se ha fusionado en BF16 el adaptador LoRA multimodal de cua-ai/cua-s1-4b-0.2. La fusión del adaptador está incluida en los pesos, por lo que no es necesario cargar el LoRA por separado. El pipeline declarado es `image-text-to-text`, lo que confirma que el modelo acepta imágenes (capturas de pantalla) y texto como entrada.
+El modelo parte de Qwen3.5-4B, un transformer de lenguaje de 32 capas, al que se añade un codificador de visión de 24 capas para procesar capturas de pantalla. Cua entrenó adaptadores LoRA separados para texto y para multimodal; GCSA-AiLab fusionó el adaptador multimodal (rango 16) en el modelo base en BF16, de modo que el resultado es un único modelo listo para usar sin adaptador externo. La entrada es una tarea, una captura de pantalla y acciones candidatas; la salida es el control o acción seleccionado.
 
-La model card no proporciona detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO. Tampoco describe innovaciones técnicas específicas como decodificación especulativa o atención lineal. La única información sobre el proceso de conversión indica que se usó el descargador de oMLX 0.8.6rc2 para obtener Q4_K_M y su proyector F16 del repositorio original, con comprobaciones de hash y emparejamiento superadas durante el descubrimiento de modelos.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. El modelo original se distribuye con un adaptador multimodal cuya configuración está publicada por cua-ai. La conversión a GGUF se realizó desde los archivos originales, con verificación SHA-256 de los shards y del adaptador.
 
 ## Capacidades
 
-- Generación de texto y descripción de imágenes (pipeline image-text-to-text).
-- Interpretación de capturas de pantalla: descripción de interfaces, identificación de elementos visuales.
-- Computer use: orientado a tareas de interacción con aplicaciones de escritorio y web a partir de capturas.
-- Soporte multimodal con proyector visual F16 compartido entre todas las precisiones.
-- Conversación multi-turno (tag `conversational` en los metadatos del Hub).
-- Compatibilidad con endpoints de inferencia (`endpoints_compatible`).
-- No se documenta soporte explícito de tool calling, function calling, agentes multi-paso, modo thinking ni audio en la información disponible.
+- Selección de acciones de computer use: dado un objetivo, una captura de pantalla y una lista de controles candidatos, devuelve el número o identificador del control a pulsar.
+- Comprensión de imágenes: lectura de capturas de pantalla e interfaces gráficas mediante el codificador de visión de 24 capas.
+- Razonamiento multimodal texto-imagen: pipeline image-text-to-text.
+- Conversación multi-turno: el modelo está etiquetado como conversational; la aplicación anfitriona numera los controles, ejecuta la acción y reenvía una captura nueva.
+- Contexto largo: ventana nativa de 262.144 tokens en el modelo base, ampliable a 1.010.000 con YaRN (límite no validado específicamente para Cua).
+- Capacidades multilingües: no disponible (los idiomas no están declarados en los metadatos).
+- Tool calling / function calling: no disponible como capacidad declarada; la selección de acciones se realiza mediante la lista de candidatos proporcionada por la aplicación.
+- Modo thinking, audio u otras capacidades especiales: no disponible.
 
 ## Casos de uso
 
-- Descripción y análisis de interfaces: el modelo puede recibir una captura de pantalla y generar una descripción textual de los elementos visibles, útil para documentación automática de aplicaciones o para asistentes de accesibilidad.
-- Automatización de pruebas de interfaz: integrado en un pipeline que captura pantallas tras cada acción, el modelo puede verificar si la interfaz muestra el estado esperado y generar informes en lenguaje natural.
-- Asistentes de soporte técnico visual: un usuario envía una captura de un error o de una pantalla de configuración y el modelo ayuda a interpretar qué está ocurriendo, gracias a su capacidad image-text-to-text.
-- Agentes de computer use en local: con la cuantización Q4_K_M (2,553 GiB) y el proyector F16 (3,179 GiB en total), el modelo cabe en GPUs de consumo y puede ejecutar tareas de interacción con escritorio sin depender de la nube.
-- Prototipado de flujos RPA: el modelo puede servir como componente de percepción en sistemas de automatización robótica de procesos que necesitan entender el estado visual de una aplicación antes de decidir la siguiente acción.
-- Evaluación de modelos multimodales en investigación: al ofrecer cuatro precisiones y un proyector compartido, permite estudiar el impacto de la cuantización en tareas de visión-lenguaje con un mismo punto de partida.
-- Despliegue en entornos con recursos limitados: la versión Q6_K (3,226 GiB) o Q8_0 (4,175 GiB) permite equilibrar calidad y memoria en estaciones de trabajo sin GPU dedicada de gama alta, usando llama.cpp en CPU.
+- Automatización de escritorio local: un agente recibe la captura de pantalla actual y la lista de controles de la ventana activa, y Cua-S1 devuelve el índice del control a pulsar. Al ejecutarse en GGUF con llama.cpp, todo el bucle de control puede correr en una máquina sin GPU dedicada.
+- Asistentes de accesibilidad: para usuarios con dificultades motoras, el modelo interpreta la interfaz y sugiere la acción siguiente en forma de número de control, que la aplicación traduce en un clic real.
+- Automatización de tareas repetitivas en aplicaciones de escritorio: cambio de vistas (por ejemplo, pasar un calendario de vista mensual a semanal), rellenado de formularios o navegación por menús, donde el modelo elige entre los controles candidatos en cada paso.
+- Pruebas de interfaz guiadas por lenguaje natural: un pipeline de QA describe la tarea en texto y el modelo selecciona los controles sobre capturas reales, complementando pruebas E2E basadas en selectores.
+- Agentes de navegador en entornos aislados: con la ventana de contexto de 262.144 tokens del modelo base, se pueden mantener historiales largos de capturas y acciones dentro de una misma sesión, aunque el límite probado para Cua no está publicado.
+- Prototipado e investigación en computer use: al ser un GGUF de 4B con licencia Apache 2.0, sirve como base para experimentos de agentes visuales en hardware de consumo, comparando precisiones Q4_K_M, Q6_K y Q8_0.
+- Despliegue en el borde: la variante Q4_K_M con proyector ocupa 3,179 GiB en disco, lo que permite empaquetar el modelo en equipos con 8 GB de RAM o VRAM.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo menciona una comprobación cualitativa: Q4_K_M, Q6_K y Q8_0 reconocieron un rectángulo verde en una prueba de imagen en CPU, sin que esa prueba mida la precisión en computer use ni la diferencia de calidad entre precisiones.
+No se han publicado resultados de benchmarks en la informacion disponible. La única verificación documentada es cualitativa: en CPU, las builds GGUF Q4_K_M, Q6_K y Q8_0 identificaron un rectángulo verde en una prueba de imagen. Esa prueba no mide la precisión en computer use ni la diferencia de calidad entre precisiones.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (según tamaños de disco de la model card, en GiB, incluyendo proyector F16):
-  - Q4_K_M: 3,179 GiB
-  - Q6_K: 3,852 GiB
-  - Q8_0: 4,801 GiB
-  - BF16: 8,472 GiB
-- La memoria en tiempo de ejecución depende además de la longitud de contexto; el ejemplo de la model card usa `-c 4096`.
-- GPU recomendadas: no disponible de forma explícita. Por tamaño, las cuantizaciones Q4_K_M a Q8_0 caben en GPUs de consumo con 6-8 GB de VRAM; BF16 requiere alrededor de 9 GB.
-- Cabe en GPU de consumo: sí, en el rango de 6-8 GB para Q4_K_M/Q6_K/Q8_0 (estimación basada en los tamaños de archivo; no confirmada por el autor).
-- Opciones de despliegue: llama.cpp (con `llama-mtmd-cli` y soporte de visión de Qwen3.5, según el ejemplo de la model card), oMLX (descargador 0.8.6rc2), y backends compatibles con GGUF multimodal. No se mencionan vLLM, Ollama ni TGI en la información disponible.
-- Latencia y throughput: no disponible. La model card indica que no se ejecutó inferencia GGUF en la máquina de prueba porque Splash no estaba disponible.
+- VRAM/RAM estimada para inferencia (el tamaño en disco es una cota inferior; la memoria en tiempo de ejecución depende de la longitud de contexto):
+  - Q4_K_M con proyector F16: 3,179 GiB en disco; aproximadamente 4-5 GB de memoria en ejecución con contexto moderado.
+  - Q6_K con proyector F16: 3,852 GiB en disco; aproximadamente 5-6 GB en ejecución.
+  - Q8_0 con proyector F16: 4,801 GiB en disco; aproximadamente 6-7 GB en ejecución.
+  - BF16 con proyector F16: 8,472 GiB en disco; aproximadamente 9-10 GB en ejecución.
+- GPU recomendadas: no hay datos específicos del autor. Por tamaño, el modelo cabe en GPU de consumo como RTX 3060 12 GB, RTX 4070, RTX 4080 o RTX 4090 en cualquiera de las precisiones publicadas; en GPUs de datacenter (A100, H100) sobra capacidad y permite contextos mucho mayores.
+- Cabe en GPU de consumo: sí, en todas las precisiones, incluidas Q8_0 y BF16, en tarjetas con 8 GB o más de VRAM (BF16 requiere margen adicional para el contexto).
+- Opciones de despliegue: llama.cpp mediante `llama-mtmd-cli` con soporte de visión Qwen3.5 y `--mmproj`; también existen builds MLX para Apple Silicon en el archivo del autor. No se documenta compatibilidad con vLLM, TGI u Ollama en la información disponible.
+- Latencia y throughput: no disponible. Las pruebas publicadas se limitaron a ejecución en CPU y a la recarga de las builds MLX en CPU; no se cubrió la inferencia en Apple Metal ni benchmarks de rendimiento.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo que permitan una comparativa cuantitativa. A continuación se comparan únicamente características estructurales con alternativas de la misma categoría (modelos multimodales pequeños para visión-lenguaje y computer use):
-
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Cua-S1 4B 0.2 GGUF | 4.205.751.296 | no disponible | Apache-2.0 | GGUF | Cuantizaciones Q4_K_M a BF16; proyector F16 |
-| Qwen3.5-4B (base) | 4B (aprox.) | no disponible | no disponible en esta ficha | safetensors | Modelo base del que deriva |
-| Alternativas de computer use de ~4B | no disponible | no disponible | no disponible | no disponible | No se han identificado en la información proporcionada |
+| Cua-S1 4B 0.2 GGUF (este) | 4,2B | 262.144 nativos (base); hasta 1.010.000 con YaRN | Computer use multimodal (selección de acción) | Apache 2.0 | GGUF y MLX en Hugging Face |
+| Qwen3.5-4B (modelo base) | ~4B | 262.144 nativos; hasta 1.010.000 con YaRN | LLM multimodal generalista | no disponible en la información | Hugging Face |
+| cua-ai/cua-s1-4b-0.2 (original) | 4,2B | igual que el base | Computer use multimodal con adaptador LoRA separado | no disponible en la información | Hugging Face, requiere cargar el adaptador |
 
-No se conocen modelos comparables adicionales en la información disponible.
+La comparativa con otros modelos de computer use de tamaño similar no está disponible en la información proporcionada. Frente al original de cua-ai, la diferencia principal de esta publicación es que el adaptador multimodal ya está fusionado y los pesos están cuantizados a GGUF, lo que simplifica el despliegue local.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos del modelo.
-- Riesgo de alucinación: no evaluado; no hay benchmarks que lo cuantifiquen.
-- Limitaciones de contexto o idioma: la longitud de contexto no está documentada y los idiomas soportados no se listan.
-- La prueba de conversión solo verificó el reconocimiento de un rectángulo verde en CPU; no mide precisión en computer use ni diferencias de calidad entre cuantizaciones.
-- No se ejecutó inferencia GGUF durante la verificación (Splash no estaba disponible en la máquina de prueba), por lo que el funcionamiento en producción no está validado por el autor de esta cuantización.
-- Se requiere un build de llama.cpp con soporte de visión de Qwen3.5 para usar el modelo con imágenes.
-- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las obligaciones de atribución y las condiciones del modelo base Qwen3.5-4B y del LoRA original.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que es una publicación reciente y poco validada por la comunidad.
+- Sesgos conocidos: no disponible; no se han publicado evaluaciones de sesgo.
+- Riesgo de alucinación: el modelo elige entre acciones candidatas, pero no hay datos publicados sobre la tasa de selección incorrecta ni sobre comportamiento ante capturas ambiguas o interfaces no vistas en entrenamiento.
+- Limitaciones de contexto e idioma: el límite de contexto probado específicamente para Cua no está publicado; los 262.144 tokens corresponden al modelo base. Los idiomas soportados no están declarados en los metadatos.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; conviene conservar el aviso de licencia y la procedencia (provenance.json) al redistribuir.
+- Caveats para producción: la única verificación documentada es la detección de un rectángulo verde en CPU con Q4_K_M, Q6_K y Q8_0; no se han medido la precisión en computer use ni la degradación por cuantización. Tampoco se cubrió la inferencia en Apple Metal.
+- El repositorio es un archivo con varias precisiones (19,8 GB en total): descargar un solo archivo de modelo junto con el proyector `mmproj-cua-s1-4b-0.2-multimodal-F16.gguf` y mantener ambos en el mismo directorio.
+- El modelo requiere un build de llama.cpp con soporte de visión Qwen3.5; versiones sin ese soporte no cargarán el proyector correctamente.
+- La aplicación anfitriona debe numerar los controles, ejecutar la acción y reenviar una captura nueva; los candidatos deben refrescarse cada vez que cambie la interfaz. El modelo no ejecuta acciones por sí mismo.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/GCSA-AiLab/cua-s1-4b-0.2-GGUF
-- Documentación en inglés: https://huggingface.co/GCSA-AiLab/cua-s1-4b-0.2-GGUF/blob/main/docs/en.md
-- Documentación en chino simplificado: https://huggingface.co/GCSA-AiLab/cua-s1-4b-0.2-GGUF/blob/main/docs/zh-CN.md
-- Documentación en chino tradicional: https://huggingface.co/GCSA-AiLab/cua-s1-4b-0.2-GGUF/blob/main/docs/zh-TW.md
-- Documentación en japonés: https://huggingface.co/GCSA-AiLab/cua-s1-4b-0.2-GGUF/blob/main/docs/ja.md
-- Documentación en coreano: https://huggingface.co/GCSA-AiLab/cua-s1-4b-0.2-GGUF/blob/main/docs/ko.md
-- Documentación en francés: https://huggingface.co/GCSA-AiLab/cua-s1-4b-0.2-GGUF/blob/main/docs/fr.md
-- Documentación en portugués: https://huggingface.co/GCSA-AiLab/cua-s1-4b-0.2-GGUF/blob/main/docs/pt.md
+- Variante Q4_K_M: https://huggingface.co/GCSA-AiLab/cua-s1-4b-0.2-GGUF-Q4_K_M
+- Variante Q6_K: https://huggingface.co/GCSA-AiLab/cua-s1-4b-0.2-GGUF-Q6_K
+- Variante Q8_0: https://huggingface.co/GCSA-AiLab/cua-s1-4b-0.2-GGUF-Q8_0
+- Variante BF16: https://huggingface.co/GCSA-AiLab/cua-s1-4b-0.2-GGUF-BF16
+- Archivo con documentación y builds MLX: https://huggingface.co/GCSA-AiLab/cua-s1-4b-0.2-GGUF-MLX-Archive
+- Documentación en inglés del archivo: https://huggingface.co/GCSA-AiLab/cua-s1-4b-0.2-GGUF-Archive/blob/main/docs/en.md
+- Modelo original: https://huggingface.co/cua-ai/cua-s1-4b-0.2
+- Configuración del adaptador original: https://huggingface.co/cua-ai/cua-s1-4b-0.2/blob/main/multimodal/adapter_config.json
 - Modelo base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
-- LoRA original Cua-S1 4B 0.2: https://huggingface.co/cua-ai/cua-s1-4b-0.2
-- Repositorio MLX de origen: https://huggingface.co/GCSA-AiLab/cua-s1-4b-0.2-GGUF-MLX
-- Licencia: https://huggingface.co/GCSA-AiLab/cua-s1-4b-0.2-GGUF/blob/main/LICENSE
+- Configuración de Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B/blob/main/config.json
+- Archivos GGUF originales: https://huggingface.co/GCSA-AiLab/cua-s1-4b-0.2-GGUF-MLX-Archive/tree/5fcc9764334ef077c2c6599a1a04ab4146cabf94/GGUF
+- Procedencia: https://huggingface.co/GCSA-AiLab/cua-s1-4b-0.2-GGUF-MLX-Archive/blob/5fcc9764334ef077c2c6599a1a04ab4146cabf94/provenance.json

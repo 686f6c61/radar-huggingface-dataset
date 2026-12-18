@@ -5,7 +5,7 @@
   "author": "MBap8",
   "url": "https://huggingface.co/MBap8/LFM2.5-350M-Melbourne-Trip-Parser",
   "created_at": "2026-12-17T10:00:59.000Z",
-  "updated_at": "2026-12-17T22:27:37.000Z",
+  "updated_at": "2026-12-17T22:28:08.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 91,
   "trending_score": 0,
   "parameters": 354483968,
   "parameters_human": "354.5M",

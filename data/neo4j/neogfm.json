@@ -48,24 +48,24 @@
       "snippet": "Connect data as it's stored with Neo4j. Perform powerful, complex queries at scale and speed with our graph data platform."
     },
     {
-      "title": "Neo4j — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Neo4j",
-      "snippet": "Modèle Neo4j est une base de données orientée graphe avec labels et propriétés (Labeled Property Graph), cela signifie que des …"
+      "title": "Native Graph Database | Neo4j Graph Database Platform",
+      "url": "https://neo4j.com/product/neo4j-graph-database/",
+      "snippet": "Experience the fastest path to graph with Neo4j. The most trusted, native graph database offers no compromise performance, …Read more"
     },
     {
-      "title": "Neo4j Desktop download | Free graph database download",
-      "url": "https://neo4j.com/download/",
-      "snippet": "Experience Neo4j 5 on your desktop. Get started with the free graph database download today and avoid the costs of self-hosted …"
+      "title": "Neo4j — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Neo4j",
+      "snippet": "Modèle Neo4j est une base de données orientée graphe avec labels et propriétés (Labeled Property Graph), cela signifie que des …Read more"
+    },
+    {
+      "title": "Neo4j Aura",
+      "url": "https://console.neo4j.io/login",
+      "snippet": "Neo4j Aura ... Neo4j Aura"
     },
     {
       "title": "Neo4j: Graphs for Everyone - GitHub",
       "url": "https://github.com/neo4j/neo4j",
-      "snippet": "Neo4j is the world’s leading Graph Database. It is a high performance graph store with all the features expected of a mature and …"
-    },
-    {
-      "title": "Neo4j - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Neo4j",
-      "snippet": "Neo4j is developed by Neo4j, Inc., headquartered in San Mateo, California, United States, with locations in Sweden, Germany, the …"
+      "snippet": "Apr 2, 2021 · Neo4j is the world’s leading Graph Database. It is a high performance graph store with all the features expected of a …Read more"
     }
   ]
 }

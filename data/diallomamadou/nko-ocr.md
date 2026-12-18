@@ -2,11 +2,11 @@
 
 ## Resumen
 
-El modelo `diallomamadou/nko-ocr` es un modelo publicado en Hugging Face por el usuario diallomamadou bajo licencia Apache 2.0. Por su identificador, el nombre sugiere una orientación hacia tareas de reconocimiento óptico de caracteres (OCR) aplicadas al alfabeto n'ko, un sistema de escritura utilizado para lenguas mandingas de África Occidental (bambara, malinké, dioula, entre otras). Sin embargo, esta interpretación es una inferencia a partir del nombre y no está confirmada por la model card, que se limita a declarar la licencia.
+`diallomamadou/nko-ocr` es un repositorio de Hugging Face publicado por el usuario diallomamadou cuyo nombre sugiere un sistema de reconocimiento óptico de caracteres (OCR) orientado al nko, un sistema de escritura africano utilizado en África Occidental. El repositorio se creó el 8 de diciembre de 2026 y su tamaño es de 0,0 GB, lo que indica que no contiene pesos ni ficheros de modelo descargables en el momento de la consulta.
 
-La model card publicada no contiene información técnica: no se especifican arquitectura, número de parámetros, longitud de contexto, datos de entrenamiento ni resultados de evaluación. El repositorio registra cero descargas y cero likes en el momento de la consulta, y no tiene pipeline declarado, lo que indica que se trata de una publicación reciente o de un artefacto en fase temprana de desarrollo.
+La model card asociada es mínima: únicamente declara la licencia `cc-by-nc-4.0` y no aporta información sobre arquitectura, datos de entrenamiento, idiomas soportados ni métricas. El repositorio no registra descargas ni "likes", y no tiene pipeline asignado, por lo que no es posible determinar qué tarea concreta implementa ni si el modelo ha sido entrenado.
 
-Dada la ausencia de documentación, esta ficha se limita a recoger los metadatos disponibles y a señalar explícitamente qué datos no se han publicado. Cualquier uso en producción requeriría inspeccionar directamente los archivos del repositorio para determinar el formato de pesos, la arquitectura real y el propósito del modelo.
+En consecuencia, esta ficha documenta el estado real del repositorio y marca como "no disponible" todos los datos técnicos que el autor no ha publicado. No se debe asumir que el modelo funcione ni que existan pesos utilizables: cualquier evaluación práctica requiere contactar con el autor o consultar futuras actualizaciones del repositorio.
 
 ## Especificaciones tecnicas
 
@@ -14,70 +14,77 @@ Dada la ausencia de documentación, esta ficha se limita a recoger los metadatos
 |---|---|
 | Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el nombre sugiere n'ko, sin confirmar) |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | cc-by-nc-4.0 |
+| Formato de pesos | no disponible (el repositorio ocupa 0,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo. La model card únicamente declara la licencia Apache 2.0 y no incluye detalles sobre el tipo de red (transformer, convolucional, híbrida u otra), el número de parámetros ni la estrategia de entrenamiento.
+No se ha publicado información sobre la arquitectura del modelo. El nombre del repositorio (`nko-ocr`) sugiere un sistema de OCR para la escritura nko, pero la model card no describe si se trata de un transformer, una CNN, un modelo híbrido o un pipeline de visión y lenguaje. Tampoco se indica el número de parámetros, la longitud de contexto, el conjunto de datos de entrenamiento ni si se aplicaron técnicas de ajuste como RLHF o DPO.
 
-Tampoco hay datos sobre el corpus de entrenamiento: no se indica el número de tokens, la composición del dataset, si se emplearon técnicas de ajuste supervisado o preferencias (RLHF/DPO), ni si se partió de un modelo base preexistente mediante fine-tuning. No se puede confirmar ninguna innovación técnica (atención lineal, decodificación especulativa, cuantización nativa) a partir de la información disponible.
+No hay información sobre innovaciones técnicas, métodos de decodificación, preprocesado de imágenes ni métricas de entrenamiento. El repositorio no contiene ficheros de pesos (tamaño de 0,0 GB), por lo que no es posible inspeccionar la arquitectura a partir de los artefactos publicados.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas en la model card.
-- Por el identificador `nko-ocr`, es plausible que el modelo esté orientado a reconocimiento de texto en escritura n'ko, pero esta capacidad no está confirmada.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+No se han documentado capacidades específicas en la información disponible. A partir del nombre del repositorio se podría inferir una intención de reconocimiento de texto en escritura nko, pero no hay evidencia publicada de que el modelo realice esa tarea ni de que esté entrenado.
+
+- Generación de texto: no disponible
+- Reconocimiento óptico de caracteres (OCR): no confirmado; solo sugerido por el nombre del repositorio
+- Soporte de tool calling / function calling: no disponible
+- Soporte de agentes y razonamiento multi-paso: no disponible
+- Capacidades multilingües: no disponible
+- Capacidades especiales (modo thinking, visión, audio): no disponible
 
 ## Casos de uso
 
-- Digitalización de documentos en n'ko: si el modelo confirma su orientación OCR, podría emplearse para convertir imágenes de textos manuscritos o impresos en escritura n'ko a texto digital, facilitando su indexación y búsqueda. Requiere validación previa del repositorio.
-- Preservación de patrimonio lingüístico: digitalización de manuscritos y publicaciones en lenguas mandingas para su archivo y estudio académico, siempre que el modelo demuestre precisión suficiente en pruebas propias.
-- Construcción de corpus paralelos: extracción automática de texto n'ko para alinearlo con traducciones en francés o inglés, útil en proyectos de lingüística computacional de bajos recursos.
-- Accesibilidad educativa: conversión de materiales didácticos impresos en n'ko a formato digital accesible para lectores con discapacidad visual mediante síntesis de voz posterior.
-- Investigación en OCR de baja recursos: uso como punto de partida o línea base en experimentos sobre reconocimiento de escrituras minoritarias, dado que el ecosistema de modelos para n'ko es muy reducido.
-- Evaluación comparativa de modelos OCR: servir como referencia en estudios que comparen aproximaciones OCR para escrituras no latinas, aunque la falta de benchmarks publicados limita su utilidad inmediata.
+Dado que el repositorio no contiene pesos ni documentación técnica, no es posible proponer casos de uso realistas y verificables. Los siguientes escenarios son hipotéticos y solo tendrían sentido si el autor publicase un modelo funcional de OCR para nko:
 
-En todos los casos, la idoneidad del modelo es hipotética hasta que se inspeccionen sus pesos y se realicen evaluaciones propias.
+- Digitalización de documentos en escritura nko: un OCR específico permitiría convertir manuscritos e impresos en nko a texto editable, algo relevante para archivos históricos y administrativos de países de África Occidental.
+- Preservación lingüística: la transcripción automática de textos en nko facilitaría la construcción de corpus para investigación lingüística y para el desarrollo de recursos educativos.
+- Accesibilidad: la conversión de texto impreso en nko a voz o a formatos accesibles requeriría primero un OCR fiable como el que sugiere el nombre del repositorio.
+- Integración en aplicaciones móviles de traducción: un OCR ligero podría alimentar pipelines de traducción entre nko y francés o inglés.
+- Indexación de archivos: la digitalización masiva de documentos en nko permitiría búsqueda full-text en archivos públicos.
+- Verificación de identidad y formularios: en contextos administrativos, un OCR especializado reduciría errores de transcripción manual.
+
+Ninguno de estos casos puede evaluarse con el estado actual del repositorio, que no incluye artefactos descargables.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el tamaño del modelo.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; dependerá del formato de pesos, que tampoco se especifica.
-- Latencia y throughput estimados: no disponible.
+No es posible estimar requisitos de hardware porque se desconocen el tamaño, la arquitectura y el formato de los pesos. El repositorio ocupa 0,0 GB, por lo que no hay artefactos que cargar.
+
+- VRAM estimada para inferencia: no disponible
+- GPU recomendadas: no disponible
+- Compatibilidad con GPU de consumo: no disponible
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible
+- Latencia y throughput estimados: no disponible
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa fiable. Existen modelos OCR genéricos ampliamente documentados (por ejemplo, la familia TrOCR o PaddleOCR), pero sin conocer parámetros, arquitectura ni rendimiento de `nko-ocr` no es posible una comparación rigurosa. Se indica, por tanto: no disponible.
+No es posible establecer una comparativa fiable sin datos técnicos del modelo. A modo de referencia, existen proyectos de OCR para escrituras africanas y de bajo recursos (por ejemplo, modelos basados en TrOCR o en pipelines de visión y lenguaje ajustados a alfabetos específicos), pero no se dispone de información suficiente para comparar parámetros, contexto, rendimiento ni licencia con `diallomamadou/nko-ocr`.
 
-| Modelo | Parametros | Contexto | Licencia | Benchmark OCR n'ko |
-|---|---|---|---|---|
-| diallomamadou/nko-ocr | no disponible | no disponible | apache-2.0 | no disponible |
-| Alternativas OCR genericas | no aplica | no aplica | variable | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| diallomamadou/nko-ocr | no disponible | no disponible | no disponible | cc-by-nc-4.0 | repositorio vacío (0,0 GB) |
+| Alternativas de OCR para escrituras de bajos recursos | no disponible | no disponible | no disponible | variable | no disponible |
 
 ## Limitaciones y advertencias
 
-- La model card está prácticamente vacía: no hay información sobre arquitectura, entrenamiento ni evaluación, lo que impide verificar cualquier afirmación sobre su funcionamiento.
-- El repositorio registra cero descargas y cero likes, lo que sugiere que el modelo no ha sido validado por la comunidad.
-- No se puede confirmar que el modelo realice OCR ni que soporte n'ko; el nombre es la única pista y no constituye evidencia.
-- Riesgo elevado de alucinación y errores de reconocimiento si se usa sin evaluación previa, especialmente en escrituras de bajos recursos donde los datos de entrenamiento suelen ser escasos.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el origen de los datos de entrenamiento ni sobre posibles sesgos.
-- No apto para producción sin una inspección directa de los archivos del repositorio y una batería de pruebas propia.
+- El repositorio no contiene pesos ni ficheros de modelo (tamaño de 0,0 GB), por lo que no es utilizable en producción ni en investigación sin una publicación posterior.
+- La model card no documenta arquitectura, datos de entrenamiento ni métricas; cualquier afirmación sobre su funcionamiento sería especulativa.
+- La licencia `cc-by-nc-4.0` prohíbe el uso comercial. Cualquier despliegue en producto o servicio con ánimo de lucro requeriría una licencia adicional del autor.
+- No se especifican los idiomas soportados; el nombre sugiere nko, pero no hay confirmación.
+- No hay información sobre sesgos, riesgo de alucinación ni limitaciones de contexto.
+- El repositorio no tiene descargas ni "likes" y no está asociado a un pipeline, lo que indica que no ha sido validado por la comunidad.
+- La fecha de creación (diciembre de 2026) y la ausencia de artefactos sugieren un proyecto en estado inicial o abandonado; conviene verificar actualizaciones antes de considerarlo.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/diallomamadou/nko-ocr
-- No se han encontrado papers, blogs, repositorios de código ni demos asociados en la información disponible.
+- No se han encontrado otros enlaces (papers, blogs, repositorios de código o demos) en la información disponible.

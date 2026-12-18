@@ -2,94 +2,96 @@
 
 ## Resumen
 
-hashner-de-pii-small es un modelo de reconocimiento de entidades nombradas (NER) especializado en la deteccion de informacion personal identificable (PII) en aleman. Lo desarrolla el autor independiente daescha y se distribuye en el formato de exportacion de hashner, una libreria propia escrita en Rust. El modelo parte del pipeline NER de spaCy `de_core_news_lg` y lo afina para las categorias PERSON, LOCATION y ORGANIZATION, con el objetivo de mejorar la deteccion de datos personales en textos en aleman frente al modelo base.
+`hashner-de-pii-small` es un modelo de reconocimiento de entidades nombradas (NER) en aleman orientado a la deteccion de datos personales (PII), desarrollado por el usuario `daescha`. Se trata de un fine-tuning del modelo `spacy/de_core_news_lg` sobre datos etiquetados con GLiNER a partir de texto de Gretel, junto con las anotaciones gold de OpenPII 1.5M y GermEval 2014. Detecta las clases PERSON, LOCATION y ORGANIZATION en textos en aleman.
 
-La relevancia practica del modelo reside en su caso de uso: el enmascarado y la anonimizacion de PII en flujos de datos, un requisito habitual en cumplimiento normativo (RGPD) y en la preparacion de corpus para entrenamiento. Frente a `de_core_news_lg`, el modelo mejora de forma notable el recall en las tres categorias, lo que reduce el numero de entidades personales que se escapan al filtro.
+El modelo se distribuye en el formato de exportacion de la libreria `hashner` (Rust), no en safetensors ni GGUF, y esta pensado para integrarse en pipelines de anonimizacion o enmascarado de PII en aplicaciones que procesan texto aleman. Su relevancia radica en la mejora sustancial de recall y precision frente al modelo base de spaCy en las clases evaluadas, especialmente en LOCATION y ORGANIZATION, donde el modelo base obtiene resultados notablemente inferiores.
 
-Se trata de un modelo pequeno (repo de 0.0 GB, sin vectores estaticos) orientado a inferencia ligera mediante la libreria hashner. La model card no detalla arquitectura interna, numero de parametros ni longitud de contexto; esa informacion no esta disponible.
+El repositorio tiene un tamano de 0.0 GB, no registra descargas ni likes en el momento de la consulta y fue creado en diciembre de 2026. La licencia es CC-BY-4.0 y el unico idioma declarado es el aleman.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (pipeline NER derivado de spaCy `de_core_news_lg`, sin vectores estaticos) |
+| Arquitectura | no disponible (fine-tuning de spaCy `de_core_news_lg` sin vectores estaticos) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | aleman (de) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | formato de exportacion hashner (libreria `hashner`, Rust); no se indica safetensors ni GGUF |
+| Formato de pesos | formato de exportacion de `hashner` (no safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un afinado del componente NER del pipeline `de_core_news_lg` de spaCy, que se exporta al formato propio de la libreria hashner. Segun la model card, el afinado se realiza sin vectores estaticos, es decir, se prescinde de las representaciones de palabra preentrenadas del modelo original para reducir el tamano del artefacto. La arquitectura subyacente concreta (tipo de red, dimensiones, numero de capas) no se detalla en la informacion disponible.
+El modelo parte de `spacy/de_core_news_lg`, un modelo de spaCy para aleman, y se ha fine-tuneado para la tarea de NER con tres clases: PERSON, LOCATION y ORGANIZATION. Segun la model card, el entrenamiento se realizo sobre texto de Gretel etiquetado con GLiNER, anotaciones gold de OpenPII 1.5M (Ai4Privacy / Ai Suisse SA) y spans gold de GermEval 2014. El modelo resultante se exporta sin vectores estaticos, lo que reduce el tamano del artefacto a costa de depender de la representacion interna del transformer de spaCy.
 
-El entrenamiento combina tres fuentes: spans etiquetados con GLiNER sobre texto de Gretel, el dataset OpenPII (`ai4privacy/pii-masking-openpii-1.5m`) y los spans gold de GermEval 2014. No se especifica el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO (poco probables en un modelo NER de este tipo). Tampoco se documentan innovaciones tecnicas adicionales mas alla del propio formato de exportacion hashner.
+No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se especifican innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. El codigo de entrenamiento y la preparacion de datos estan publicados en el repositorio `daescha/pii-distill`.
 
 ## Capacidades
 
-- Reconocimiento de entidades nombradas en aleman para las categorias PERSON, LOCATION y ORGANIZATION.
-- Deteccion de informacion personal identificable (PII) en textos, orientada a enmascarado y anonimizacion.
-- Exportacion e inferencia mediante la libreria hashner (Rust), con carga del modelo desde un directorio local.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
-- No se documenta capacidad multilingue: el modelo esta entrenado y evaluado solo en aleman.
-- No se documenta vision, audio ni modo de razonamiento extendido.
+- Reconocimiento de entidades nombradas en aleman para las clases PERSON, LOCATION y ORGANIZATION.
+- Deteccion de PII (datos personales) orientada a tareas de anonimizacion y enmascarado.
+- Integracion con la libreria `hashner` en Rust mediante `hashner::Model::load`.
+- Exportacion en formato `hashner`, cargable con `hf download` y la API de Rust.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, agentes ni modo thinking.
+- Soporte multilingue: solo aleman.
 
 ## Casos de uso
 
-- Anonimizacion de PII en corpus alemanes: el modelo etiqueta nombres de personas, lugares y organizaciones para sustituirlos por marcadores antes de compartir o publicar datos, con un recall alto en PERSON (0.826 en Gretel, 0.869 en OpenPII) que reduce fugas de datos personales.
-- Cumplimiento del RGPD en pipelines de datos: integrado como paso previo al almacenamiento o al envio de textos a terceros, permite detectar y redactar datos personales en documentos en aleman de forma automatizada.
-- Preparacion de datasets para entrenamiento: al filtrar PII de textos alemanes antes de usarlos como corpus, se evita que el modelo entrenado memorice datos personales.
-- Procesamiento de registros y formularios: extraccion de nombres de personas y organizaciones en textos administrativos o de atencion al cliente en aleman para su clasificacion o redaccion.
-- Enmascarado en logs y trazas de aplicaciones: deteccion de entidades en mensajes de registro en aleman antes de su envio a sistemas de observabilidad.
-- Analisis de documentos legales o periodisticos: identificacion de organizaciones y localizaciones citadas en textos alemanes para indexacion o extraccion de relaciones.
-- Filtrado previo en moderacion de contenido: localizacion de nombres propios en textos generados por usuarios para su tratamiento diferenciado.
+- Anonimizacion de documentos legales en aleman: el modelo puede identificar nombres de personas, ubicaciones y organizaciones en contratos o expedientes para sustituirlos por marcadores antes de compartir el texto con terceros.
+- Cumplimiento del RGPD en pipelines de datos: integrado en un proceso de ingesta, permite enmascarar PII en textos alemanes antes de almacenarlos o enviarlos a modelos externos, reduciendo el riesgo de exposicion de datos personales.
+- Procesamiento de correos y comunicaciones internas: el modelo puede etiquetar entidades en correos en aleman para clasificar o redactar automaticamente informacion sensible en sistemas de archivo.
+- Enriquecimiento de corpus para investigacion: los spans detectados pueden usarse para construir datasets anotados o para preetiquetar textos antes de una revision humana en proyectos de NLP en aleman.
+- Deteccion de entidades en formularios y registros administrativos: el modelo puede extraer nombres, lugares y organizaciones de formularios alemanes para alimentar bases de datos estructuradas.
+- Filtrado de contenido en plataformas: en foros o comentarios en aleman, el modelo puede señalar menciones a personas u organizaciones para moderacion o para aplicar politicas de privacidad.
+- Preprocesamiento para sistemas de retrieval: al enmascarar PII antes de indexar documentos alemanes, se evita que datos personales queden expuestos en indices de busqueda.
 
 ## Benchmarks y rendimiento
 
-Resultados de recall/precision publicados en la model card (formato recall/precision), comparando con el modelo base `de_core_news_lg`:
+Los resultados publicados en la model card comparan el modelo con `de_core_news_lg` en recall/precision para las clases PER, LOC y ORG sobre Gretel y OpenPII:
 
 | Modelo | Gretel PER | Gretel LOC | Gretel ORG | OpenPII PER | OpenPII LOC |
 |---|---|---|---|---|---|
-| de_core_news_lg | .709/.427 | .601/.312 | .535/.209 | .836/.837 | .672/.791 |
-| hashner-de-pii-small | .826/.457 | .888/.486 | .828/.294 | .869/.923 | .899/.898 |
+| `de_core_news_lg` | .709/.427 | .601/.312 | .535/.209 | .836/.837 | .672/.791 |
+| `hashner-de-pii-small` | .826/.457 | .888/.486 | .828/.294 | .869/.923 | .899/.898 |
 
-La evaluacion de OpenPII procede del split de validacion, por lo que no solapa con los textos de entrenamiento. No se publican resultados de benchmarks estandar como MMLU, HumanEval o GSM8K, que no aplican a un modelo NER.
+La evaluacion de OpenPII proviene del split de validacion, por lo que no solapa con los textos de entrenamiento. No se publican resultados para MMLU, HumanEval, GSM8K ni otros benchmarks generales, ya que el modelo es un NER especializado y no un modelo generativo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repo ocupa 0.0 GB y el modelo se describe como pequeno y sin vectores estaticos, lo que sugiere un consumo de memoria reducido.
-- GPU recomendadas: no disponible; por el tamano del artefacto, es probable que funcione en CPU, pero no se confirma en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no disponible de forma explicita; el tamano del repo apunta a que cabria en cualquier GPU de consumo, pero no se documenta.
-- Opciones de despliegue: libreria hashner (Rust) mediante `hashner::Model::load`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. Al estar basado en `spacy/de_core_news_lg` sin vectores estaticos y exportado en formato `hashner`, el requisito depende del runtime de Rust y del tamano del transformer subyacente, que no se detalla.
+- GPU recomendadas: no disponible. Por el tipo de modelo (NER sobre spaCy), es probable que pueda ejecutarse en CPU, pero no se confirma en la informacion proporcionada.
+- Cabe en GPU consumer: no disponible.
+- Opciones de despliegue: la unica via documentada es la libreria `hashner` en Rust (`hashner::Model::load`), con descarga mediante `hf download`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| hashner-de-pii-small | NER / PII | de | no disponible | no disponible | CC-BY-4.0 | Hugging Face |
-| spaCy `de_core_news_lg` | NER (pipeline) | de | no disponible | no disponible | MIT | spaCy / Hugging Face |
-| OpenPII (dataset) | dataset de PII | multilingue | no aplica | no aplica | CC-BY-4.0 | Hugging Face |
+| Modelo | Tipo | Idiomas | Clases | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `hashner-de-pii-small` | NER fine-tuned sobre spaCy | de | PER, LOC, ORG | CC-BY-4.0 | Hugging Face, formato `hashner` |
+| `spacy/de_core_news_lg` | NER spaCy | de | PER, LOC, ORG, MISC | MIT | spaCy / Hugging Face |
+| `ai4privacy/pii-masking-openpii-1.5m` | Dataset de PII | multi | PII | CC-BY-4.0 | Hugging Face (dataset) |
+| GermEval 2014 NER | Dataset NER | de | PER, LOC, ORG, OTH | CC-BY-4.0 | Sitio de GermEval |
 
-Frente a `de_core_news_lg`, el modelo mejora el recall en todas las categorias evaluadas (por ejemplo, LOC en Gretel pasa de .601 a .888 y ORG de .535 a .828), a costa de una precision solo ligeramente superior en la mayoria de casos. No se dispone de datos de otros modelos NER alemanes comparables en la informacion proporcionada.
+El modelo supera al base `de_core_news_lg` en todas las metricas reportadas, con mejoras especialmente marcadas en LOC y ORG. No se dispone de comparativas con otros modelos NER alemanes especializados en PII en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
 - Solo soporta aleman; no se ha evaluado en otros idiomas.
-- La precision es baja en varias categorias (por ejemplo, ORG en Gretel con .294 y PER en Gretel con .457), lo que implica un volumen relevante de falsos positivos en el enmascarado.
-- El modelo se evalua con la propia libreria hashner; los resultados pueden no ser directamente comparables con metricas obtenidas con otras herramientas.
-- Riesgo de alucinacion y de entidades no detectadas: al ser un modelo NER, los errores se manifiestan como entidades omitidas o mal clasificadas, no como texto generado.
-- La licencia CC-BY-4.0 permite uso comercial con atribucion; es necesario citar al autor y respetar las atribuciones de OpenPII, GermEval 2014 y spaCy indicadas en la model card.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que carece de validacion por parte de la comunidad.
-- No se documentan sesgos especificos; al entrenarse sobre datos de PII y GermEval, puede heredar los sesgos de esos corpus.
-- El formato de pesos es propietario de la libreria hashner, lo que limita su uso fuera de ese ecosistema.
+- Solo detecta tres clases (PERSON, LOCATION, ORGANIZATION); no cubre otras categorias de PII como emails, telefonos, direcciones o identificadores fiscales.
+- El formato de pesos es especifico de la libreria `hashner` (Rust), lo que limita su uso fuera de ese ecosistema y complica la integracion con frameworks habituales como PyTorch o transformers.
+- No se especifican sesgos conocidos ni tasas de alucinacion; al ser un modelo discriminativo de NER, el riesgo de alucinacion se traduce en falsos positivos y falsos negativos en la deteccion de entidades.
+- La licencia CC-BY-4.0 permite uso comercial con atribucion, pero obliga a citar a los autores y las fuentes de datos (OpenPII, GermEval 2014, spaCy).
+- El modelo se exporta sin vectores estaticos, lo que puede afectar al rendimiento en dominios con vocabulario poco frecuente.
+- El repositorio no registra descargas ni likes y fue creado recientemente; no hay evidencia de validacion por parte de la comunidad.
+- No se documentan requisitos de hardware ni latencias, lo que dificulta planificar despliegues en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/daescha/hashner-de-pii-small
-- Repositorio hashner: https://github.com/daescha/hashner
-- Dataset OpenPII: https://huggingface.co/datasets/ai4privacy/pii-masking-openpii-1.5m
+- Repositorio de la libreria hashner: https://github.com/daescha/hashner
+- Codigo de entrenamiento y preparacion de datos: https://github.com/daescha/pii-distill
+- Dataset OpenPII 1.5M: https://huggingface.co/datasets/ai4privacy/pii-masking-openpii-1.5m
 - GermEval 2014 NER: https://sites.google.com/site/germeval2014ner/
-- Modelo base spaCy `de_core_news_lg`: no disponible como enlace directo en la informacion proporcionada
+- Modelo base spaCy `de_core_news_lg`: https://huggingface.co/spacy/de_core_news_lg

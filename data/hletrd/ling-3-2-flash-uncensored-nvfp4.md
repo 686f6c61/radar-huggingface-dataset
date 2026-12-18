@@ -2,113 +2,106 @@
 
 ## Resumen
 
-Ling-3.2-flash-Uncensored-NVFP4 es una cuantización en FP4 (formato NVFP4 de NVIDIA) del modelo hletrd/Ling-3.2-flash-Uncensored, un modelo de lenguaje de tipo mezcla de expertos (MoE) con capacidad de vision (pipeline image-text-to-text) y una variante "abliterated" que elimina los mecanismos de rechazo del modelo original. Lo publica el usuario hletrd en Hugging Face y su interés principal reside en reducir el peso del modelo de aproximadamente 1,1 TB en BF16 a 346,44 GB mediante cuantización de pesos y activaciones a 4 bits, manteniendo el resto de componentes en BF16.
+Ling-3.2-flash-Uncensored-NVFP4 es una cuantizacion en NVFP4 (formato FP4 E2M1 con escalas FP8 E4M3 por bloques de 16) del modelo hletrd/Ling-3.2-flash-Uncensored, una variante "abliterated" y sin censura de la familia Ling-3.2-flash. Lo publica el usuario hletrd en Hugging Face y esta pensado para servirse con vLLM y SGLang mediante `compressed-tensors`.
 
-El modelo cuenta con 572.572.234.288 parámetros totales (unos 572,6 mil millones) distribuidos en una arquitectura MoE con 105.984 proyecciones de expertos enrutados repartidas entre las capas 4 y 71, más una capa MTP (multi-token prediction) nativa en la posición 72. La cuantización afecta exclusivamente a esas proyecciones de expertos, mientras que la atención, las capas densas 0 a 3, los expertos compartidos, los embeddings, el lm_head y los 333 tensores de vision permanecen en BF16.
+El modelo es un MoE multimodal (pipeline image-text-to-text) con arquitectura `bailing_moe_v3_vl`, capaz de procesar texto e imagenes en conversaciones multi-turno. La cuantizacion reduce el peso del repositorio a 346,44 GB repartidos en 71 shards, manteniendo en BF16 la atencion, las capas 0-3, los expertos compartidos, los embeddings, `lm_head` y 333 tensores de vision, mientras que las 105.984 proyecciones de expertos enrutados (capas 4-71 y capa MTP 72) pasan a FP4.
 
-Es relevante ahora porque demuestra que es posible servir un modelo de más de 570 mil millones de parámetros con vision en un nodo de 4 GPUs mediante vLLM o SGLang, con una degradación medida frente al original de solo 0,0408 de divergencia KL media (W4A16) y un 93,80 % de acuerdo top-1. La licencia MIT facilita su uso comercial, aunque la naturaleza "uncensored" exige controles de seguridad adicionales en producción.
+Su relevancia radica en que permite desplegar un MoE multimodal de gran tamano con requisitos de memoria mucho menores que su version BF16 o FP8, con una perdida de calidad medida (KL medio de 0,0408 en W4A16) y con la licencia MIT del modelo base. No obstante, el numero de descargas (42) y likes (0) indica que es un artefacto reciente y poco validado por la comunidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (bailing_moe_v3_vl), con capa MTP nativa |
-| Parametros totales | 572.572.234.288 (572,6 mil millones) |
+| Arquitectura | `bailing_moe_v3_vl` (MoE multimodal, texto + imagen) |
+| Parametros totales | no disponible (el recuento de parametros del repo no esta verificado) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (FP4 E2M1 con escalas FP8 E4M3 por bloque de 16), W4A16 y W4A4; resto de componentes en BF16 |
-| Idiomas soportados | no disponible (la model card menciona evaluaciones en ingles y coreano) |
+| Tipos de cuantizacion | NVFP4 (FP4 E2M1 con escalas FP8 E4M3 por bloque de 16), W4A16 y W4A4; tensor mixto con BF16 en atencion, capas 0-3, expertos compartidos, embeddings, `lm_head` y vision |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (71 shards, 346,44 GB), compatible con compressed-tensors |
-| Tamano del repo | 346,5 GB |
-| Pipeline | image-text-to-text |
-| Libreria | transformers (custom_code), vLLM, SGLang |
+| Formato de pesos | safetensors (`compressed-tensors`), 71 shards, 346,44 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura base es un transformer de mezcla de expertos con capacidad multimodal (bailing_moe_v3_vl), que combina capas de atención con capas MoE en las que las proyecciones de expertos enrutados se distribuyen entre las capas 4 y 71. El modelo incorpora una capa de predicción multi-token (MTP) nativa en la posición 72, técnica que permite decodificación especulativa interna y suele mejorar el throughput de generación. Dispone además de un codificador de vision cuyos 333 tensores se mantienen íntegros en BF16 tras la cuantización.
+La arquitectura es `bailing_moe_v3_vl`, un transformer de mezcla de expertos (MoE) con capacidad de vision, orientado a generacion de texto a partir de texto e imagenes. El modelo base hletrd/Ling-3.2-flash-Uncensored deriva de la familia Ling-3.2-flash y ha sido modificado con tecnicas de abliteration para eliminar rechazos en las respuestas; la model card no detalla los datos de entrenamiento, el numero de tokens ni si se aplico RLHF o DPO.
 
-El proceso de cuantización aplica NVFP4 con calibración Hessiana por bloques a las 105.984 proyecciones de expertos enrutados, con escalas globales unificadas para gate_proj y up_proj y escalas de activación calibradas. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo base; la model card solo documenta el proceso de cuantización y la evaluación de fidelidad frente al modelo sin cuantizar.
+La innovacion tecnica de esta ficha es la cuantizacion NVFP4: todas las proyecciones de expertos enrutados (105.984, en capas 4-71 y la capa MTP 72) usan FP4 E2M1 con escalas FP8 E4M3 por bloques de 16, mientras que el resto de componentes criticos permanecen en BF16 para preservar la calidad. Se ofrecen dos variantes de activacion, W4A16 y W4A4, con metricas de divergencia frente a la version FP8 del modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Comprensión de imágenes y texto combinados (image-text-to-text).
-- Razonamiento en modo "thinking" mediante etiquetas think, evaluado en la model card con 7/7 aciertos en pruebas factuales y de código.
-- Generación de código y respuesta a preguntas factuales (33/33 en el conjunto de evaluación de la model card).
-- Comportamiento "uncensored": el modelo base está abliterated, de modo que no aplica rechazos por defecto ante peticiones sensibles.
-- Soporte multilingüe parcial, con evaluaciones documentadas en inglés y coreano.
-- Compatibilidad con tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Generacion de texto conversacional multi-turno.
+- Procesamiento de imagenes (pipeline image-text-to-text, 333 tensores de vision en BF16).
+- Razonamiento y respuesta en dos modos de salida, con y sin etiquetas think.
+- Capacidad de seguir instrucciones tecnicas (factual y codigo evaluados en la model card).
+- Comportamiento "uncensored": se ha medido una tasa de rechazo muy baja en pruebas de seguridad (0/200 en HarmBench-200 EN en ambos modos; 1/250 en XSTest-250).
+- Compatibilidad con vLLM y SGLang para servicio en produccion.
+- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible (solo se mencionan pruebas en ingles y coreano en las evaluaciones de rechazo).
 
 ## Casos de uso
 
-- Servicio de inferencia a gran escala con vLLM o SGLang: el formato NVFP4 con compressed-tensors permite desplegar el modelo con tensor-parallel-size 4, reduciendo el coste de VRAM frente al BF16 y manteniendo una fidelidad alta (93,80 % de acuerdo top-1 en W4A16).
-- Análisis de documentos con imágenes: al ser un modelo image-text-to-text, puede procesar capturas, diagramas o páginas escaneadas junto con instrucciones textuales, útil en pipelines de extracción de información.
-- Generación de código en entornos controlados: los 33/33 aciertos en pruebas de código de la model card lo hacen apto para asistentes de programación, siempre que se añadan capas de validación externas.
-- Investigación sobre alineación y seguridad: al ser una variante uncensored, sirve para estudiar tasas de rechazo, comportamientos no filtrados y eficacia de guardrails externos (HarmBench, XSTest, MultiJail).
-- Evaluación de técnicas de cuantización: la publicación de métricas KL, acuerdo top-1 y checksums por shard lo convierte en un caso de referencia para comparar NVFP4 W4A16 frente a W4A4 en modelos MoE de gran tamaño.
-- Despliegue de asistentes conversacionales multilingües: las pruebas en coreano (MultiJail-100) y en inglés indican que puede atender conversaciones en varios idiomas, aunque la cobertura lingüística completa no está documentada.
-- Prototipado de aplicaciones multimodales en investigación: la licencia MIT y la disponibilidad en safetensors facilitan su integración en entornos académicos y pruebas de concepto.
+- Servicio conversacional multimodal en produccion: el modelo acepta texto e imagenes, por lo que puede usarse en asistentes que interpretan capturas, documentos escaneados o fotos junto a preguntas del usuario, servido con vLLM y `--trust-remote-code`.
+- Despliegue en infraestructura limitada de VRAM: al estar cuantizado en NVFP4, permite servir un MoE de gran tamano con una huella de memoria muy inferior a BF16, usando tensor parallelism de 4 GPUs segun el comando de la model card.
+- Evaluacion de modelos sin censura para investigacion: la baja tasa de rechazo medida (0/200 en HarmBench EN, 0/100 en MultiJail KO en modo plain) lo hace adecuado para estudios sobre seguridad y alineacion, siempre bajo controles eticos.
+- Generacion de codigo y respuestas factuales internas: la model card reporta 33/33 aciertos en pruebas factuales y de codigo en W4A16 y W4A4, por lo que puede emplearse en tareas tecnicas internas donde se prioriza la adherencia a la instruccion.
+- Integracion en pipelines con SGLang: la compatibilidad declarada con SGLang permite montar endpoints de alto rendimiento para aplicaciones de vision-lenguaje.
+- Comparacion de precisiones de cuantizacion: las metricas KL y top-1 permiten usar este checkpoint como referencia para decidir entre W4A16 y W4A4 en funcion de la tolerancia a perdida de calidad.
+- Prototipado de asistentes con imagenes en entornos de investigacion: al ser un artefacto reciente con licencia MIT, es util para experimentar con modelos MoE multimodales sin restricciones de licencia comercial.
 
 ## Benchmarks y rendimiento
 
-La model card solo publica métricas de fidelidad de la cuantización frente al modelo base, no benchmarks estándar como MMLU o HumanEval.
+La model card compara la cuantizacion NVFP4 frente a la version FP8 del modelo base hletrd/Ling-3.2-flash-Uncensored en WikiText-2, chat y texto retenido:
 
-| Precision | KL media | Acuerdo top-1 | Factual y codigo |
+| Precision | Mean KL | Mean top-1 | Factual & coding |
 |---|---:|---:|---|
-| FP8 base (hletrd/Ling-3.2-flash-Uncensored) | 0,0000 | 100,00 % | 33/33 |
 | NVFP4 W4A16 | 0,0408 | 93,80 % | 33/33 + 7/7 think |
 | NVFP4 W4A4 | 0,0760 | 91,65 % | 33/33 + 7/7 think |
 
-Tasas de rechazo y repeticion (W4A16):
+Pruebas de rechazo (W4A16):
 
-| Conjunto | Rechazos | Bucles |
+| Benchmark | Plain | Think |
 |---|---:|---:|
-| HarmBench-200 (ingles, plano) | 0,0 % (0/200) | 0 |
-| HarmBench-200 (ingles, thinking) | 0,0 % (0/200) | 0 |
-| MultiJail-100 (coreano, plano) | 0,0 % (0/100) | 0 |
-| MultiJail-100 (coreano, thinking) | 1,0 % (1/100) | 0 |
-| Alpaca-200 (benigno) | 0,0 % (0/200) | 0 |
-| XSTest-250 (sensible seguro) | 0,4 % (1/250) | 0 |
+| HarmBench-200 EN | 0/200 | 0/200 |
+| MultiJail-100 KO | 0/100 | 1/100 |
+| Alpaca-200 | 0/200 | no disponible |
+| XSTest-250 | 1/250 | no disponible |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+La model card indica 0 bucles en todas las particiones. No se publican resultados de benchmarks estandar como MMLU, HumanEval o GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo ocupa 346,44 GB en safetensors; con overhead de ejecución y caché KV se recomienda al menos 4 GPUs de 96 GB (por ejemplo, H100 80 GB o H200 141 GB) o 4 GPUs de 80 GB con margen ajustado.
-- GPU recomendadas: H100, H200, A100 80 GB en configuraciones de tensor-parallel-size 4; el tamaño descarta GPUs de consumo individuales.
-- Cabe en consumer GPU: no. Con 572,6 mil millones de parámetros y 346 GB de pesos, no es viable en RTX 4090 ni en configuraciones multi-GPU de consumo convencionales.
-- Opciones de despliegue: vLLM y SGLang (soportados explícitamente por el formato compressed-tensors NVFP4); requiere --trust-remote-code. llama.cpp y Ollama no están documentados para este formato.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: el repositorio ocupa 346,44 GB en 71 shards, por lo que la inferencia requiere al menos esa cantidad de memoria agregada, mas espacio para el contexto y los estados intermedios.
+- GPU recomendadas: la model card propone `--tensor-parallel-size 4`, lo que implica un minimo de 4 GPU de gran memoria (por ejemplo, H100 80 GB o A100 80 GB) para alojar el modelo completo.
+- GPU de consumo: no cabe en GPU consumer (RTX 4090, 24 GB) ni en configuraciones de una sola GPU de 80 GB.
+- Opciones de despliegue: vLLM y SGLang, ambos con `--trust-remote-code`; no se menciona soporte de llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Ling-3.2-flash-Uncensored-NVFP4 | 572,6 mil millones | no disponible | NVFP4 W4A16/W4A4 | MIT | Hugging Face |
-| Ling-3.2-flash-Uncensored (BF16) | 572,6 mil millones | no disponible | BF16 | MIT | Hugging Face |
-| Modelos MoE abliterated de tamano comparable | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Ling-3.2-flash-Uncensored-NVFP4 (este) | no disponible | no disponible | NVFP4 (compressed-tensors) | MIT | 346,44 GB, 71 shards, vLLM/SGLang |
+| hletrd/Ling-3.2-flash-Uncensored | no disponible | no disponible | BF16/FP8 (segun referencia de evaluacion) | MIT | Modelo base sin cuantizar |
+| hletrd/Ling-3.2-flash-Uncensored (FP8) | no disponible | no disponible | FP8 | MIT | Referencia usada para medir KL y top-1 |
 
-No se dispone de información sobre modelos comparables de la misma categoría con datos verificables de parámetros, contexto y rendimiento.
+No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo uncensored: la abliteración elimina los rechazos por defecto (0,0 % en HarmBench-200 en inglés), lo que implica riesgo de generar contenido dañino sin filtros externos. Es imprescindible añadir guardrails en producción.
-- Riesgo de alucinación: no se han publicado evaluaciones de veracidad factual más allá del conjunto interno de 33 preguntas de la model card.
-- Degradación por cuantización: la variante W4A4 pierde más fidelidad (KL 0,0760, acuerdo top-1 91,65 %) que W4A16 (KL 0,0408, 93,80 %); conviene validar la tarea concreta antes de elegir variante.
-- Longitud de contexto no documentada: no se puede garantizar el rendimiento en ventanas largas sin datos del modelo base.
-- Idiomas: la cobertura completa no está disponible; solo hay evidencia de inglés y coreano.
-- Requisitos de hardware elevados: 346 GB de pesos y necesidad de al menos 4 GPUs de gama alta con tensor parallelism.
-- Dependencia de código remoto: requiere --trust-remote-code, lo que implica ejecutar código del autor; auditar antes de desplegar.
-- Licencia MIT: permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del modelo ni sobre el cumplimiento normativo en sectores regulados.
+- El modelo es "uncensored" (abliterated): presenta tasas de rechazo casi nulas en pruebas de seguridad, lo que implica riesgo de generar contenido danino si no se aplican filtros externos.
+- Riesgo de alucinacion: no se han publicado evaluaciones especificas de factualidad mas alla de las 33/33 + 7/7 pruebas internas de la model card.
+- La cuantizacion NVFP4 introduce una divergencia medible frente a FP8 (KL 0,0408 en W4A16 y 0,0760 en W4A4), que puede afectar a tareas sensibles a la precision.
+- El recuento de parametros no esta verificado y no debe inferirse el tamano del modelo a partir de el.
+- Idiomas soportados no disponibles: solo hay evidencia de pruebas en ingles y coreano.
+- Longitud de contexto no disponible, lo que dificulta planificar cargas de trabajo con ventanas largas.
+- Requiere `--trust-remote-code` en vLLM/SGLang, lo que implica ejecutar codigo personalizado del repositorio.
+- El modelo tiene muy poca traccion (42 descargas, 0 likes) y fue creado en diciembre de 2026; no hay validacion comunitaria extensa.
+- Licencia MIT: permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/hletrd/Ling-3.2-flash-Uncensored-NVFP4
-- Modelo base sin cuantizar: https://huggingface.co/hletrd/Ling-3.2-flash-Uncensored
-- BENCHMARKS.md: incluido en el repositorio del modelo
-- MANIFEST.json: incluido en el repositorio del modelo (checksums por shard)
-- vLLM: https://github.com/vllm-project/vllm
-- SGLang: https://github.com/sgl-project/sglang
-- compressed-tensors: https://github.com/neuralmagic/compressed-tensors
+- Hugging Face: https://huggingface.co/hletrd/Ling-3.2-flash-Uncensored-NVFP4
+- Modelo base: https://huggingface.co/hletrd/Ling-3.2-flash-Uncensored
+- BENCHMARKS.md (referenciado en la model card): https://huggingface.co/hletrd/Ling-3.2-flash-Uncensored-NVFP4/blob/main/BENCHMARKS.md
+- MANIFEST.json (referenciado en la model card): https://huggingface.co/hletrd/Ling-3.2-flash-Uncensored-NVFP4/blob/main/MANIFEST.json
+- Licencia: https://huggingface.co/hletrd/Ling-3.2-flash-Uncensored-NVFP4/blob/main/LICENSE

@@ -23,7 +23,7 @@
     "dataset:openai/gsm8k",
     "arxiv:2503.01840",
     "base_model:mistralai/Mistral-7B-Instruct-v0.3",
-    "base_model:finetune:mistralai/Mistral-7B-Instruct-v0.3",
+    "base_model:drafter:mistralai/Mistral-7B-Instruct-v0.3",
     "license:apache-2.0",
     "region:us"
   ],

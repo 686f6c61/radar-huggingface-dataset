@@ -2,94 +2,93 @@
 
 ## Resumen
 
-Gryphe_Gemma-4-26B-A4B-StyleTune-V2-basalt es un paquete de pesos cuantizados en formato Basalt del modelo Gryphe/Gemma-4-26B-A4B-StyleTune-V2, un fine-tune de google/gemma-4-26B-A4B-it. El paquete lo publica el usuario geoffsym y sigue la misma receta de cuantizacion que jesdga/Gemma-4-Basalt: expertos enrutados en NVFP4, atencion, MLP y cabeza en FP8, torre de vision en BF16 y un drafter de decodificacion especulativa (google/gemma-4-26B-A4B-it-assistant).
+Gryphe_Gemma-4-26B-A4B-StyleTune-V2-basalt es un paquete de pesos cuantizados en formato Basalt del modelo Gryphe/Gemma-4-26B-A4B-StyleTune-V2, un fine-tune de google/gemma-4-26B-A4B-it. Lo publica el usuario geoffsym y sigue la misma receta de conversion que jesdga/Gemma-4-Basalt: expertos enrutados en NVFP4, atencion, MLP y cabeza en FP8, torre de vision en BF16 y un drafter google/gemma-4-26B-A4B-it-assistant para decodificacion especulativa.
 
-Se trata de un modelo de arquitectura MoE (Mixture of Experts) multimodal de tipo image-text-to-text, con 26B de parametros totales y 4B activos segun la nomenclatura A4B. El paquete ocupa 17,16 GiB (18.425.224.687 bytes) y esta pensado para servirse con el motor Basalt 0.6.0 o superior sobre GPU NVIDIA Blackwell (sm_120), con soporte de contexto de hasta 262.144 tokens.
+El modelo base es un transformer MoE multimodal (image-text-to-text) de 26.000 millones de parametros totales con 4.000 millones activos por token, orientado a generacion de texto e imagenes con contexto largo. Su relevancia practica esta en que el pack ocupa 17,16 GiB y, segun las mediciones del autor, permite servir una ventana de 262.144 tokens en una GPU consumer de 16 GB (RTX 5060 Ti) con 107,2 tokens/s de decodificacion.
 
-Su relevancia practica reside en que permite ejecutar un modelo MoE multimodal de 26B en una GPU de consumo de 16 GB mediante cuantizacion agresiva y decodificacion especulativa, con un rendimiento medido de 107,2 tokens/s en decodificacion y 1.703,9 tokens/s en prefill. La licencia es Apache 2.0.
+La ficha describe el pack cuantizado, no el modelo original: los pesos en BF16 del fine-tune no se distribuyen en este repositorio, y el uso requiere el motor Basalt 0.6.0 o superior sobre NVIDIA Blackwell (sm_120).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (image-text-to-text); cuantizacion NVFP4 en expertos enrutados, FP8 en atencion/MLP/cabeza, BF16 en torre de vision |
+| Arquitectura | Transformer MoE multimodal (image-text-to-text) |
 | Parametros totales | 26B (segun nomenclatura del modelo base) |
-| Parametros activos | 4B (segun nomenclatura A4B) |
-| Longitud de contexto | 262.144 tokens (configuracion de ejemplo y benchmark) |
-| Tipos de cuantizacion | NVFP4 (expertos enrutados), FP8 (atencion, MLP, cabeza), BF16 (torre de vision); KV cache en fp16 |
+| Parametros activos | 4B (segun nomenclatura del modelo base) |
+| Longitud de contexto | 262.144 tokens (configuracion maxima en el ejemplo de servicio) |
+| Tipos de cuantizacion | NVFP4 en expertos enrutados; FP8 en atencion, MLP y cabeza; BF16 en torre de vision; KV cache en fp16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Basalt (`.basalt`), fichero `Gryphe_Gemma-4-26B-A4B-StyleTune-V2-NVFP4-F8.basalt` |
+| Formato de pesos | Basalt (`.basalt`), pack de 18.425.224.687 bytes (17,16 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un fine-tune de estilo (StyleTune v2) sobre google/gemma-4-26B-A4B-it, un modelo MoE multimodal que procesa texto e imagenes. La arquitectura combina una torre de vision y un tronco MoE con 26B de parametros totales y 4B activos por token. El paquete Basalt no modifica la arquitectura: aplica cuantizacion por componentes (NVFP4 en los expertos enrutados, FP8 en atencion, MLP y cabeza, y BF16 en la torre de vision) y anade un drafter de decodificacion especulativa, google/gemma-4-26B-A4B-it-assistant, para acelerar la generacion.
+El modelo subyacente es google/gemma-4-26B-A4B-it, un transformer de mezcla de expertos con 26B de parametros totales y 4B activos, con capacidad multimodal de entrada (imagen y texto). Sobre esa base, Gryphe aplica un fine-tune de estilo (StyleTune V2), y geoffsym convierte el resultado a un pack Basalt que preserva la torre de vision en BF16 y cuantiza el resto: NVFP4 para los expertos enrutados y FP8 para atencion, MLP y cabeza de salida.
 
-No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el fine-tune de estilo empleo RLHF o DPO; esa informacion no aparece en la model card proporcionada. La innovacion tecnica destacable del paquete es la combinacion de cuantizacion NVFP4/FP8 con decodificacion especulativa, que permite servir un modelo de 26B en 16 GB de VRAM con una tasa de aceptacion del borrador del 57,0%.
+El pack incorpora el drafter google/gemma-4-26B-A4B-it-assistant para decodificacion especulativa, con una tasa de aceptacion del 57,0% medida por el autor. No se dispone de datos sobre volumen de tokens de entrenamiento, composicion del dataset ni si el fine-tune empleo RLHF o DPO; la model card no los detalla.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en el tronco MoE de Gemma 4.
-- Procesamiento multimodal image-text-to-text: entrada de imagenes junto con texto.
-- Ajuste de estilo (StyleTune v2) heredado del modelo base Gryphe/Gemma-4-26B-A4B-StyleTune-V2.
-- Contexto largo de hasta 262.144 tokens.
-- Decodificacion especulativa mediante el drafter google/gemma-4-26B-A4B-it-assistant.
-- Soporte de vision dinamica en el motor Basalt (`--vision dynamic`).
-- Soporte de tool calling, agentes y capacidades multilingues: no disponible (no se documenta en la informacion proporcionada).
+- Generacion de texto y razonamiento en un modelo MoE de 26B totales y 4B activos.
+- Entrada multimodal imagen-texto (pipeline `image-text-to-text`, torre de vision en BF16).
+- Contexto largo de hasta 262.144 tokens con KV cache en fp16.
+- Decodificacion especulativa mediante drafter assistant incluido en el pack.
+- Capacidades de codigo, matematicas y tool calling: no disponible en la informacion proporcionada (heredadas del modelo base Gemma 4, pero no verificadas en esta ficha).
+- Idiomas: no disponible.
 
 ## Casos de uso
 
-- Atencion al cliente con documentos largos: el modelo puede mantener conversaciones multi-turno con hasta 262.144 tokens de contexto, lo que permite incluir historiales extensos, manuales o bases de conocimiento completas en una sola ventana.
-- Analisis de imagenes en pipelines de soporte: al ser image-text-to-text, puede recibir capturas de pantalla o fotografias y generar descripciones o diagnosticos textuales combinados con contexto conversacional.
-- Generacion de texto con estilo controlado: el fine-tune StyleTune v2 esta orientado a ajustar el estilo de la respuesta, adecuado para asistentes de redaccion o generacion creativa con una voz definida.
-- Despliegue en estaciones de trabajo con GPU de consumo: con 17,16 GiB de pesos y 11,41 GiB de VRAM medidas en el benchmark, cabe en una RTX 5060 Ti de 16 GB, lo que permite prototipado local de un MoE multimodal de 26B.
-- Procesamiento por lotes de alto rendimiento: el prefill medido de 1.703,9 tokens/s y la decodificacion de 107,2 tokens/s lo hacen viable para tareas de resumen o clasificacion de documentos extensos en servidor con Blackwell.
-- Investigacion sobre cuantizacion NVFP4/FP8: el paquete sirve como referencia reproducible para evaluar el impacto de la cuantizacion por componentes en modelos MoE multimodales.
-- Evaluacion de decodificacion especulativa: el drafter incluido y la tasa de aceptacion del 57,0% permiten estudiar el equilibrio entre velocidad y fidelidad en generacion autoregresiva.
+- Atencion al cliente con historial largo: el modelo puede mantener conversaciones multi-turno sobre documentos extensos gracias a la ventana de 262.144 tokens, con KV en fp16 y solo 11,41 GiB de VRAM en una GPU de 16 GB.
+- Analisis de imagenes en produccion: al conservar la torre de vision en BF16, admite pipeline image-text-to-text para descripcion, extraccion de informacion de capturas o documentos escaneados.
+- Asistente de escritura con estilo afinado: el fine-tune StyleTune V2 esta orientado a control de estilo de prosa, util en generacion de contenido editorial con voz consistente.
+- Servicio local en GPU consumer: con decodificacion de 107,2 tokens/s en RTX 5060 Ti 16 GB, es viable como backend de un asistente personal o de un prototipo de producto sin infraestructura de datacenter.
+- Procesamiento de documentos largos: resumenes, preguntas y respuestas sobre contratos o informes de cientos de miles de tokens en una sola pasada de contexto.
+- Evaluacion e investigacion de cuantizacion NVFP4/FP8: el pack sirve como referencia reproducible (build documentado, SHA-256 y configuracion de servicio) para estudiar el impacto de la cuantizacion en modelos MoE multimodales.
 
 ## Benchmarks y rendimiento
 
-Medido en una RTX 5060 Ti de 16 GB (64 GB DDR4, headless) con Basalt `0.7.3.573.gaaec0942c`:
+Mediciones del autor en una RTX 5060 Ti 16 GB (64 GB DDR4, headless) con Basalt `0.7.3.573.gaaec0942c`:
 
-| Contexto | KV | Profundidad de prompt | Prefill (t/s) | Decode (t/s) | Aceptacion del borrador | VRAM (GiB) | RAM (GiB) | Flags |
+| Contexto | KV | Profundidad de prompt | Prefill (t/s) | Decode (t/s) | Aceptacion del drafter | VRAM (GiB) | RAM (GiB) | Flags |
 | ---: | :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
-| 262.144 | `fp16` | 2.048 | 1.703,9 | 107,2 | 57,0% | 11,41 | 11,06 | `--vision dynamic` |
+| 262.144 | `fp16` | 2.048 | 1703,9 | 107,2 | 57,0% | 11,41 | 11,06 | `--vision dynamic` |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 11,41 GiB medidos en el benchmark con contexto de 262.144 tokens, KV en fp16 y vision dinamica; el fichero de pesos ocupa 17,16 GiB en disco.
-- GPU recomendadas: NVIDIA Blackwell (sm_120), requisito del motor Basalt 0.6.0+; el benchmark se realizo en una RTX 5060 Ti de 16 GB.
-- Cabe en GPU de consumo: si, en RTX 5060 Ti de 16 GB (y previsiblemente en cualquier Blackwell con 16 GB o mas de VRAM).
-- Opciones de despliegue: motor Basalt (`basalt-inference serve`) con `--max-context 262144`, `--kv fp16`, `--vision dynamic` y `--vram-reserve-mib 1024`. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
-- Latencia y throughput: prefill de 1.703,9 tokens/s y decodificacion de 107,2 tokens/s en el hardware de referencia; RAM del sistema de 11,06 GiB en el mismo benchmark.
+- VRAM estimada: 11,41 GiB medidos con contexto de 262.144 tokens, KV fp16 y `--vram-reserve-mib 1024`.
+- RAM del sistema: 11,06 GiB medidos en el mismo escenario.
+- GPU recomendadas: NVIDIA Blackwell (sm_120) por requisito del motor Basalt 0.6.0+; el autor valida con RTX 5060 Ti 16 GB.
+- Cabe en GPU consumer: si, en tarjetas Blackwell de 16 GB o mas (RTX 5060 Ti 16 GB validada).
+- Opciones de despliegue: `basalt-inference serve` (Basalt 0.6.0+). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI en este formato.
+- Latencia y throughput: prefill de 1703,9 t/s y decode de 107,2 t/s a profundidad de prompt 2.048 y contexto 262.144.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| geoffsym/Gryphe_Gemma-4-26B-A4B-StyleTune-V2-basalt | 26B totales / 4B activos | 262.144 | Basalt (NVFP4/FP8/BF16) | Apache 2.0 | Paquete cuantizado con drafter incluido |
-| Gryphe/Gemma-4-26B-A4B-StyleTune-V2 | 26B totales / 4B activos | no disponible | no disponible | Apache 2.0 | Modelo base del paquete, sin cuantizar |
-| jesdga/Gemma-4-Basalt | 26B totales / 4B activos | no disponible | Basalt | no disponible | Misma receta de cuantizacion aplicada a google/gemma-4-26B-A4B-it |
-| google/gemma-4-26B-A4B-it | 26B totales / 4B activos | no disponible | no disponible | Apache 2.0 | Modelo instruct original de Google |
+| Gryphe_Gemma-4-26B-A4B-StyleTune-V2-basalt | 26B totales / 4B activos | 262.144 | Basalt (NVFP4/FP8/BF16) | Apache 2.0 | Pack cuantizado para Basalt en Blackwell |
+| Gryphe/Gemma-4-26B-A4B-StyleTune-V2 | 26B / 4B | no disponible | safetensors (modelo base) | Apache 2.0 | Fine-tune de estilo en precision original |
+| google/gemma-4-26B-A4B-it | 26B / 4B | no disponible | safetensors | Apache 2.0 | Modelo instruct multimodal original |
+| jesdga/Gemma-4-Basalt | 26B / 4B | no disponible | Basalt | no disponible | Misma receta de conversion, sin StyleTune |
 
 ## Limitaciones y advertencias
 
-- Requiere Basalt 0.6.0 o superior y GPU NVIDIA Blackwell (sm_120); no es portable a otros motores de inferencia sin conversion adicional.
-- El paquete esta cuantizado en NVFP4/FP8, por lo que puede presentar degradacion de calidad frente al modelo base en BF16; no se han publicado evaluaciones de calidad que lo cuantifiquen.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no hay datos especificos del fine-tune de estilo sobre este aspecto.
-- Idiomas soportados no documentados en la informacion disponible.
-- El modelo es un fine-tune de estilo de terceros (Gryphe) sobre Gemma 4; la licencia Apache 2.0 consta en la model card, pero conviene verificar las condiciones del modelo base de Google antes de uso comercial.
-- Las cifras de rendimiento provienen de un unico benchmark en una RTX 5060 Ti de 16 GB con Basalt 0.7.3; no hay datos en otras configuraciones.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion comunitaria conocida.
+- Dependencia de hardware: requiere NVIDIA Blackwell (sm_120) y Basalt 0.6.0+; no funciona en GPUs anteriores ni en motores de inferencia habituales.
+- Formato propietario: los pesos solo son utilizables con Basalt; no hay conversion documentada a GGUF ni safetensors.
+- Calidad no verificada: no hay benchmarks de exactitud publicados para este pack ni para el fine-tune; el rendimiento medido es solo de velocidad.
+- Riesgo de alucinacion y sesgos: no disponible en la informacion proporcionada; deben asumirse los del modelo base Gemma 4.
+- Idiomas: no disponible; no se confirma cobertura multilingue en esta ficha.
+- Trazabilidad: el pack se publica bajo el usuario geoffsym sin likes ni validacion de la comunidad (367 descargas); conviene verificar el SHA-256 antes de desplegar.
+- Licencia Apache 2.0 declarada, coincidente con el modelo base y el fine-tune; no se indican restricciones adicionales de uso comercial.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/geoffsym/Gryphe_Gemma-4-26B-A4B-StyleTune-V2-basalt
-- Modelo base: https://huggingface.co/Gryphe/Gemma-4-26B-A4B-StyleTune-V2
-- Modelo original: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Drafter: https://huggingface.co/google/gemma-4-26B-A4B-it-assistant
-- Paquete de referencia: https://huggingface.co/jesdga/Gemma-4-Basalt
-- Motor Basalt: https://github.com/jesdga95/basalt
-- Documentacion de Gemma 4 en Basalt: https://github.com/jesdga95/basalt/blob/main/docs/models/gemma4.md
+- https://huggingface.co/geoffsym/Gryphe_Gemma-4-26B-A4B-StyleTune-V2-basalt
+- https://huggingface.co/Gryphe/Gemma-4-26B-A4B-StyleTune-V2
+- https://huggingface.co/google/gemma-4-26B-A4B-it
+- https://huggingface.co/google/gemma-4-26B-A4B-it-assistant
+- https://huggingface.co/jesdga/Gemma-4-Basalt
+- https://github.com/jesdga95/basalt
+- https://github.com/jesdga95/basalt/blob/main/docs/models/gemma4.md

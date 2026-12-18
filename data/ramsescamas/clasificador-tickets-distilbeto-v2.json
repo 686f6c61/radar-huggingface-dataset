@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "RamsesCamas/clasificador-tickets-distilbeto-v2",
+  "slug": "ramsescamas-clasificador-tickets-distilbeto-v2",
+  "author": "RamsesCamas",
+  "url": "https://huggingface.co/RamsesCamas/clasificador-tickets-distilbeto-v2",
+  "created_at": "2026-12-18T09:44:44.000Z",
+  "updated_at": "2026-12-18T09:45:18.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "es"
+  ],
+  "tags": [
+    "onnx",
+    "safetensors",
+    "distilbert",
+    "text-classification",
+    "codigofacilito",
+    "es",
+    "base_model:dccuchile/distilbert-base-spanish-uncased",
+    "base_model:quantized:dccuchile/distilbert-base-spanish-uncased",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 67325957,
+  "parameters_human": "67.3M",
+  "storage_bytes": 539327200,
+  "storage_human": "539 MB",
+  "context_length": null,
+  "base_model": "dccuchile/distilbert-base-spanish-uncased",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

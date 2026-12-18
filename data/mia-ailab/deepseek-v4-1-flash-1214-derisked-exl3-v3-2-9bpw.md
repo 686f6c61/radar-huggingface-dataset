@@ -2,118 +2,122 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-DERISKED-EXL3-v3-2.9bpw es una cuantización EXL3 de 2,9 bits por peso del modelo multimodal DeepSeek-V4.1-Flash-1214-DERISKED-FP8, publicada por Mia-AiLab. Se trata de una arquitectura MoE (mixture of experts) de aproximadamente 106.400 millones de parámetros totales, con capacidad image-text-to-text y soporte para inglés y chino. La cuantización se ha construido con ExLlamaV3 (codebook `mul1`, calibración coherente `cal_v3.1` de 4K) y está dimensionada para ejecutarse en 2× NVIDIA DGX Spark con 256 GB de memoria unificada.
+DeepSeek-V4.1-Flash-1214-DERISKED-EXL3-v3-2.9bpw es una cuantización EXL3 de 2,9 bits por peso (bpw) del modelo multimodal DeepSeek-V4.1-Flash-1214-DERISKED-FP8, publicada por Mia-AiLab. Se trata de un modelo de arquitectura Mixture-of-Experts (MoE) con aproximadamente 106.379 millones de parámetros totales, capacidad de entrada imagen-texto y soporte para inglés y chino, distribuido bajo licencia MIT.
 
-El modelo base procede de Blackfrost-Research, que a su vez deriva de la familia DeepSeek-V4.1-Flash-1214. La cuantización reduce el peso de los pesos principales a unos 199 GiB en RAM (41 shards, 2,92 bpw de media), dejando las tablas Engram FP8 (~189 GiB) como ficheros externos que deben enlazarse desde el repositorio base. La evaluación publicada por el autor muestra una KL global de 0,01042 nats frente a los pesos originales y una concordancia Top-1 del 97,12% sobre 123 conversaciones held-out de 4K.
+La cuantización emplea ExLlamaV3 (v1.7.1, codebook `mul1`, calibración coherente de 4K `cal_v3.1`) y está dimensionada específicamente para 2× NVIDIA DGX Spark con 256 GB de memoria unificada, con las tablas Engram (embeddings FP8 sin cuantizar, ~189 GiB) mantenidas externamente en SSD. El resultado ocupa 199 GiB en RAM para los pesos principales (41 shards, 2,92 bpw de media) y reporta una fidelidad de 97,12 % de acuerdo Top-1 y una KL de 0,01042 nats frente a los pesos fuente.
 
-Su relevancia radica en que permite ejecutar un modelo MoE multimodal de más de 100.000 millones de parámetros en hardware de memoria unificada relativamente modesto, manteniendo una fidelidad alta respecto a los pesos originales, lo que lo hace útil para despliegues locales de agentes, código y razonamiento con contexto largo.
+Su relevancia radica en que permite ejecutar un modelo MoE de más de 100 mil millones de parámetros con capacidades multimodales y de tool calling en hardware de estación de trabajo con memoria unificada, manteniendo una degradación muy baja respecto al modelo original en dominios como generación de código, matemáticas y llamadas a herramientas.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE con atención MLA dispersa (sparse) y torre de visión; MTP drafter DSpark de 3 capas |
+| Arquitectura | Transformer MoE con atención MLA dispersa (sparse attention), DSpark MTP drafter y torre de visión |
 | Parámetros totales | 106.379.293.010 (~106,4 B) |
 | Parámetros activos | no disponible |
-| Longitud de contexto | no disponible (evaluado con `max_len=4096`) |
-| Tipos de cuantización | EXL3 `mul1` a 2,9 bpw (receta por componente: 2,5–6,0 bpw; torre de visión en BF16 sin cuantizar) |
+| Longitud de contexto | no disponible (evaluación realizada hasta 4.096 tokens) |
+| Tipos de cuantización | EXL3 `mul1` a 2,9 bpw (media 2,92 bpw); expertos MoE a 3,0/2,5 bpw, atención densa MLA y expertos compartidos a 5,0 bpw, indexadores sensibles y `lm_head` a 6,0 bpw, drafter MTP a 4,0 bpw, torre de visión en BF16 sin cuantizar |
 | Idiomas soportados | en, zh |
 | Licencia | MIT |
-| Formato de pesos | safetensors (EXL3 / exllamav3) |
-| Tamaño del repositorio | 212,9 GB (41 shards de pesos principales + shards externos Engram) |
-| Modelo base | Blackfrost-Research/DeepSeek-V4.1-Flash-1214-DERISKED-FP8 |
-| Librería | exllamav3 |
-| Pipeline | image-text-to-text |
+| Formato de pesos | safetensors (formato EXL3, librería exllamav3) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer MoE con atención MLA (multi-head latent attention) dispersa y un componente multimodal de visión compuesto por 32 bloques más un aligner. Incluye un drafter MTP (multi-token prediction) DSpark de 3 capas, pensado para decodificación especulativa. La cuantización EXL3 aplica bitrates diferenciados por componente: 3,0 bpw en los expertos MoE enrutados de las capas 0–17 y 26–39, 2,5 bpw en las capas centrales 18–25, 5,0 bpw en la atención MLA densa y en los expertos compartidos, 6,0 bpw en los indexadores dispersos sensibles (`indexer.wq_b`) y en `lm_head`, 4,0 bpw en el drafter MTP y 16,0 bpw (BF16 sin cuantizar) en la torre de visión.
+El modelo base es un transformer MoE con atención MLA (Multi-head Latent Attention) dispersa, que incluye indexadores sensibles (`indexer.wq_b`) y un drafter MTP (Multi-Token Prediction) de 3 capas denominado DSpark, utilizado para decodificación especulativa. La torre de visión consta de 32 bloques más un aligner, mantenida en BF16 sin cuantizar para preservar las capacidades multimodales. El modelo incorpora además tablas Engram en las capas 1 y siguientes, que son embeddings FP8 de gran tamaño (~189 GiB) y que en esta cuantización se mantienen externas en SSD mediante mmap.
 
-Las tablas Engram (capas 1 y 14) se mantienen externas en FP8 (~189 GiB) para no duplicarlas; los shards 47 y 48 del repositorio base deben enlazarse mediante `EXL3_ENGRAM_DIR` o symlinks y `mmap` sobre SSD. La calibración `cal_v3.1` usa 283 secuencias de 4096 tokens (452.299 tokens válidos), sin empaquetado entre conversaciones, con formato nativo de `1214` e incluyendo bloques de herramientas DSML, trazas de razonamiento (etiquetas think), trayectorias SWE, `repo_prompts`, `CommitPackFT` y 70 secuencias largas (>2048 tokens). No se dispone de datos sobre el número total de tokens de entrenamiento del modelo base ni sobre el uso de RLHF/DPO.
+La cuantización se realizó con ExLlamaV3 v1.7.1 usando el codebook `mul1` y una calibración coherente de 4K (`cal_v3.1`). La receta de bitrate es diferencial por componente: los expertos MoE enrutados de las capas 0–17 y 26–39 se cuantizan a 3,0 bpw, los de las capas intermedias 18–25 a 2,5 bpw, la atención MLA densa y los expertos compartidos a 5,0 bpw, los indexadores sensibles y el `lm_head` a 6,0 bpw, y el drafter MTP a 4,0 bpw. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo original.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y chino.
-- Razonamiento y matemáticas (evaluado en el dominio Mathematics con KL 0,00383).
-- Generación y edición de código (Code Generation, Code Editing, Agentic Coding).
-- Capacidad multimodal image-text-to-text mediante torre de visión BF16.
-- Tool calling: llamadas simples, paralelas, abstención de herramientas y flujos multi-paso.
-- Razonamiento agéntico multi-paso y trayectorias de tipo SWE.
-- Modo de razonamiento con etiquetas think (la calibración incluye spans de thinking con `effort=50` y `effort=100`).
-- Decodificación especulativa mediante drafter MTP DSpark.
+- Generación de texto conversacional multi-turno en inglés y chino.
+- Razonamiento y matemáticas (evaluado en el dominio Mathematics con KL de 0,00383).
+- Generación y edición de código, incluido agentic coding (KL de 0,00370 en Code Generation y 0,01724 en Code Editing).
+- Soporte de tool calling y function calling, tanto en llamadas únicas como paralelas (Top-1 de 99,01 % en Parallel Tool Calls).
+- Razonamiento multi-paso con herramientas (Multi-Step Tools, KL de 0,01683).
+- Capacidad de abstención en llamadas a herramientas (Tool Abstention, Top-1 de 96,04 %).
+- Entrada multimodal imagen-texto (pipeline `image-text-to-text`), con torre de visión de 32 bloques en BF16.
+- Decodificación especulativa mediante el drafter DSpark MTP de 3 capas.
+- Atención dispersa para contexto largo (evaluado hasta 4.096 tokens con KL de 0,00609 en posiciones 2.049–4.096).
 
 ## Casos de uso
 
-- Agentes de código en local: el modelo soporta Agentic Coding y Code Editing con alta fidelidad Top-1 (98,36% y 99,00% respectivamente), por lo que puede integrarse en pipelines de edición automática de repositorios sin depender de API externa.
-- Asistentes con tool calling en producción: los dominios Single Tool Calls y Parallel Tool Calls mantienen Top-1 de 98,70% y 99,01%, adecuados para orquestación de funciones y APIs.
-- Atención al cliente multi-turno: el dominio Multi-Turn Chat muestra Top-1 del 95,35% con contexto de hasta 4096 tokens, suficiente para conversaciones largas en inglés o chino.
-- Razonamiento matemático asistido: el dominio Mathematics alcanza Top-1 del 98,23%, útil para tutores o verificación de cálculos.
-- Análisis de documentos con imagen: al ser image-text-to-text, puede procesar capturas, diagramas o páginas escaneadas junto con texto.
-- Despliegue en hardware de memoria unificada: dimensionado para 2× DGX Spark (256 GB), permite servir el modelo en infraestructura local sin GPU de centro de datos.
-- Investigación sobre cuantización: la receta por componente y las métricas KL por dominio sirven como referencia para estudios de compresión de MoE.
+- Atención al cliente automatizada: el modelo gestiona conversaciones multi-turno con contexto de hasta 4K tokens evaluados y mantiene un Top-1 del 96,34 % en chat general y 95,35 % en chat multi-turno, adecuado para diálogos largos con historial.
+- Generación de código en producción: soporta tool calling y agentic coding con Top-1 del 98,36 %, integrable en pipelines de CI/CD para generación y edición de código con verificación mediante herramientas.
+- Asistentes de razonamiento matemático: el dominio Mathematics reporta KL de 0,00383 y PPL de 1,8761, útil para resolución de problemas paso a paso con baja degradación respecto al modelo original.
+- Agentes autónomos con múltiples herramientas: las llamadas paralelas (Top-1 99,01 %) y multi-paso (Top-1 95,08 %) permiten orquestar agentes que invocan varias funciones en paralelo, con capacidad de abstenerse cuando no procede llamar a una herramienta.
+- Análisis de documentos e imágenes: al ser un modelo imagen-texto con torre de visión en BF16, puede procesar capturas, diagramas o documentos escaneados junto con texto para extracción de información y resúmenes.
+- Despliegue en estación de trabajo con memoria unificada: dimensionado para 2× DGX Spark (256 GB), permite servir el modelo en local para entornos con requisitos de privacidad, manteniendo las tablas Engram en SSD externo.
+- Evaluación y experimentación en investigación: la fidelidad reportada (97,12 % Top-1, KL 0,01042) permite usar esta cuantización como aproximación fiel al modelo FP8 original en experimentos de bajo presupuesto de memoria.
 
 ## Benchmarks y rendimiento
 
-Evaluación de fidelidad de la cuantización frente a los pesos originales FP8 (123 conversaciones held-out, 268.575 tokens totales, 128.774 tokens puntuados, `max_len=4096`, `stride=4`):
+Evaluación teacher-forced de vocabulario completo (129.280) frente a los pesos fuente FP8, sobre 123 conversaciones multi-dominio retenidas (268.575 tokens totales, 128.774 tokens de asistente puntuados, `max_len=4096`, `stride=4`):
 
-| Métrica | EXL3 2,9 bpw (INT8) | EXL3 2,9 bpw (FP16) |
+| Métrica | EXL3 v3 2,9 bpw (INT8) | EXL3 v3 2,9 bpw (FP16) |
 |---|---:|---:|
 | KL global vs fuente (nats) | 0,01042 | 0,01007 |
-| Concordancia Top-1 global | 97,12% | 97,17% |
-| PPL cuantizado (fuente 2,3278) | 2,3160 (−0,51%) | 2,3172 (−0,46%) |
-| KL contexto largo (pos 2049–4096) | 0,00609 (97,23% Top-1) | 0,00582 (97,29% Top-1) |
+| Acuerdo Top-1 global | 97,12 % | 97,17 % |
+| PPL cuantizada (fuente 2,3278) | 2,3160 (−0,51 %) | 2,3172 (−0,46 %) |
+| KL contexto largo (pos 2049–4096) | 0,00609 (97,23 % Top-1) | 0,00582 (97,29 % Top-1) |
+| Tamaño de pesos en RAM | 199 GiB (41 shards, 2,92 bpw) | 199 GiB (41 shards, 2,92 bpw) |
 
-Por dominio (INT8 / FP16 KL, Top-1):
+Resultados por dominio (INT8 / FP16 KL y Top-1):
 
 | Dominio | Tokens | KL INT8 | KL FP16 | Top-1 INT8 | Top-1 FP16 |
 |---|---:|---:|---:|---:|---:|
-| Code Generation | 22.724 | 0,00370 | 0,00353 | 97,89% | 97,99% |
-| Mathematics | 25.883 | 0,00383 | 0,00371 | 98,23% | 98,30% |
-| Parallel Tool Calls | 6.797 | 0,00623 | 0,00712 | 99,01% | 99,00% |
-| Single Tool Calls | 5.610 | 0,00800 | 0,00714 | 98,70% | 98,59% |
-| Tool Abstention | 18.475 | 0,01369 | 0,01382 | 96,04% | 96,12% |
-| General Chat | 10.943 | 0,01373 | 0,01387 | 96,34% | 96,27% |
-| Short Chat | 6.690 | 0,01422 | 0,01457 | 96,17% | 96,17% |
-| Agentic Coding | 5.602 | 0,01526 | 0,01466 | 98,36% | 98,43% |
-| Multi-Step Tools | 14.387 | 0,01683 | 0,01619 | 95,08% | 95,09% |
-| Code Editing | 2.703 | 0,01724 | 0,01310 | 99,00% | 98,67% |
-| Multi-Turn Chat | 8.960 | 0,02219 | 0,01979 | 95,35% | 95,61% |
+| Code Generation | 22.724 | 0,00370 | 0,00353 | 97,89 % | 97,99 % |
+| Mathematics | 25.883 | 0,00383 | 0,00371 | 98,23 % | 98,30 % |
+| Parallel Tool Calls | 6.797 | 0,00623 | 0,00712 | 99,01 % | 99,00 % |
+| Single Tool Calls | 5.610 | 0,00800 | 0,00714 | 98,70 % | 98,59 % |
+| Tool Abstention | 18.475 | 0,01369 | 0,01382 | 96,04 % | 96,12 % |
+| General Chat | 10.943 | 0,01373 | 0,01387 | 96,34 % | 96,27 % |
+| Short Chat | 6.690 | 0,01422 | 0,01457 | 96,17 % | 96,17 % |
+| Agentic Coding | 5.602 | 0,01526 | 0,01466 | 98,36 % | 98,43 % |
+| Multi-Step Tools | 14.387 | 0,01683 | 0,01619 | 95,08 % | 95,09 % |
+| Code Editing | 2.703 | 0,01724 | 0,01310 | 99,00 % | 98,67 % |
+| Multi-Turn Chat | 8.960 | 0,02219 | 0,01979 | 95,35 % | 95,61 % |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible; las métricas anteriores miden fidelidad de cuantización, no rendimiento absoluto de la tarea.
+Fidelidad por rango de posición (atención dispersa y contexto largo):
+
+| Rango de posición | Tokens | KL INT8 | KL FP16 | Top-1 INT8 | Top-1 FP16 |
+|---|---:|---:|---:|---:|---:|
+| 1–512 | 17.389 | 0,01993 | 0,01814 | 96,30 % | 96,38 % |
+| 513–2.048 | 61.754 | 0,01122 | 0,01121 | 97,27 % | 97,29 % |
+| 2.049–4.096 | 49.631 | 0,00609 | 0,00582 | 97,23 % | 97,29 % |
 
 ## Requisitos de hardware
 
-- Memoria: ~199 GiB de pesos principales en RAM (41 shards) más ~189 GiB de tablas Engram FP8 externas en SSD con `mmap`.
-- Hardware de referencia: 2× NVIDIA DGX Spark con 256 GB de memoria unificada.
-- GPU de centro de datos: no disponible como objetivo declarado; el tamaño excede GPUs consumer convencionales.
-- Opciones de despliegue: runtime ExLlamaV3 (v1.7.1) con codebook `mul1`; kernels INT8 por defecto o FP16.
-- Variables de entorno relevantes: `EXL3_SKIP_ENGRAM_COPY=1`, `EXL3_ENGRAM_DIR` / `engram_table_dir`.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/RAM estimada: 199 GiB para los pesos principales (41 shards, 2,92 bpw) en memoria, más ~189 GiB de tablas Engram FP8 externas en SSD accedidas por mmap.
+- Hardware objetivo: 2× NVIDIA DGX Spark (256 GB de memoria unificada) con tablas Engram en SSD externo.
+- Alternativa de menor huella: la variante 2,5 bpw de la misma serie (172 GiB) está dimensionada para 2× RTX PRO 6000.
+- No cabe en GPU de consumo individual (RTX 4090, etc.) por el tamaño de los pesos y las tablas Engram.
+- Opciones de despliegue: ExLlamaV3 (librería nativa `exllamav3`); no se indica soporte de vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-DERISKED-EXL3 2,9 bpw | ~106,4 B (MoE) | no disponible (evaluado a 4K) | MIT | Hugging Face (Mia-AiLab) |
-| Blackfrost-Research/DeepSeek-V4.1-Flash-1214-DERISKED-FP8 | ~106,4 B (MoE) | no disponible | no disponible | Hugging Face (FP8, pesos fuente) |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 | no disponible | no disponible | no disponible | Hugging Face (modelo original) |
-
-Los tres comparten arquitectura base; la versión EXL3 reduce el tamaño de los pesos principales a 2,9 bpw frente al FP8 del base, a costa de requerir las tablas Engram externas. No se dispone de otros modelos comparables de la misma categoría en la información proporcionada.
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1214-DERISKED-EXL3-v3-2.9bpw (este) | 106,4 B (MoE) | no disponible (evaluado a 4K) | KL 0,01042 vs fuente, Top-1 97,12 % | MIT | Hugging Face (Mia-AiLab) |
+| DeepSeek-V4.1-Flash-1214-DERISKED-EXL3-v3-2.5bpw | 106,4 B (MoE) | no disponible | KL 0,01488, Top-1 96,37 % | MIT | Hugging Face (Mia-AiLab) |
+| Blackfrost-Research/DeepSeek-V4.1-Flash-1214-DERISKED-FP8 | 106,4 B (MoE) | no disponible | Referencia (pesos fuente FP8) | MIT (según modelo base) | Hugging Face (Blackfrost-Research) |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 | 106,4 B (MoE) | no disponible | Modelo original | MIT (según modelo base) | Hugging Face (deepseek-ai) |
 
 ## Limitaciones y advertencias
 
-- La cuantización EXL3 requiere el runtime ExLlamaV3; no es directamente compatible con llama.cpp, Ollama ni TGI.
-- Dependencia obligatoria de los shards 47 y 48 del repositorio base (tablas Engram FP8, ~189 GiB) en SSD; sin ellos el modelo no funciona correctamente.
-- Idiomas limitados a inglés y chino; no hay soporte declarado de otros idiomas.
-- La evaluación de fidelidad se realizó a 4096 tokens; el comportamiento en contextos más largos no está verificado.
-- Riesgo de alucinación inherente al modelo base; no se han publicado tasas de alucinación.
-- El dominio Multi-Turn Chat muestra la mayor divergencia respecto a la fuente (KL 0,02219 INT8), por lo que puede degradarse más que otros dominios.
-- No se dispone de información sobre sesgos, datos de entrenamiento ni restricciones adicionales más allá de la licencia MIT.
-- El modelo base es una variante "DERISKED" de terceros (Blackfrost-Research), no la publicación oficial de DeepSeek; conviene verificar la procedencia antes de uso en producción.
+- Requiere las tablas Engram externas (shards 47 y 48 del modelo FP8 original, ~189 GiB) en SSD accesible por mmap; sin ellas el modelo no funciona correctamente.
+- La cuantización introduce una degradación pequeña pero medible: KL de 0,01042 nats y Top-1 de 97,12 % frente a los pesos fuente, con mayor deriva en Multi-Turn Chat (KL 0,02219) y Multi-Step Tools (KL 0,01683).
+- Solo se declaran idiomas inglés y chino; el rendimiento en otros idiomas no está evaluado.
+- La evaluación se limita a 4.096 tokens de longitud; el comportamiento más allá de ese contexto no está verificado.
+- No se dispone de datos sobre sesgos, tasas de alucinación ni evaluaciones de seguridad del modelo original.
+- La licencia MIT permite uso comercial, pero conviene verificar las condiciones del modelo base y de los pesos fuente FP8.
+- El despliegue está orientado a ExLlamaV3; no hay confirmación de compatibilidad con otros runtimes de inferencia.
+- El tamaño de 199 GiB más las tablas Engram externas exige hardware de gama alta con memoria unificada o múltiples GPU, lo que restringe su uso en entornos de consumo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Mia-AiLab/DeepSeek-V4.1-Flash-1214-DERISKED-EXL3-v3-2.9bpw
-- Modelo base (FP8): https://huggingface.co/Blackfrost-Research/DeepSeek-V4.1-Flash-1214-DERISKED-FP8
+- Hugging Face (este modelo): https://huggingface.co/Mia-AiLab/DeepSeek-V4.1-Flash-1214-DERISKED-EXL3-v3-2.9bpw
+- Modelo base FP8: https://huggingface.co/Blackfrost-Research/DeepSeek-V4.1-Flash-1214-DERISKED-FP8
 - Modelo original: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- ExLlamaV3: https://github.com/turboderp-org/exllamav3
+- Variante 2,5 bpw: https://huggingface.co/Mia-AiLab/DeepSeek-V4.1-Flash-1214-DERISKED-EXL3-v3-2.5bpw
+- ExLlamaV3 (repositorio): https://github.com/turboderp-org/exllamav3

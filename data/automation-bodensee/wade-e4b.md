@@ -2,102 +2,125 @@
 
 ## Resumen
 
-Wade E4B es un ajuste fino supervisado del modelo multimodal google/gemma-4-E4B-it, desarrollado por Automation Bodensee. Está diseñado como asistente local para tareas de oficina y correo electrónico, y se integra de forma nativa en la aplicación de gestión de correo MailSort, donde realiza clasificación de mensajes, detección de phishing, resúmenes y borradores de respuesta. Fuera de MailSort funciona como asistente general de oficina: resumir, responder, traducir, corregir y extraer tareas pendientes.
+Wade-E4B es un modelo multimodal de tipo image-text-to-text desarrollado por Automation Bodensee, obtenido mediante un ajuste fino con LoRA (rango 32, alfa 64) sobre el modelo base google/gemma-4-E4B-it de Google, con los pesos fusionados en el modelo final. Está diseñado como asistente local de oficina y correo electrónico, pensado originalmente para la aplicación MailSort (clasificación de correos, detección de phishing, resúmenes y borradores de respuesta), aunque también funciona como asistente general para resumir, traducir, corregir o extraer tareas pendientes.
 
-El modelo conserva la arquitectura multimodal del Gemma 4 E4B original (procesamiento de imagen y texto) y añade un ajuste LoRA de rango 32 y alpha 64 fusionado en los pesos base. Cuenta con 7.941.100.832 parámetros totales y un repositorio de 15,9 GB en precisión bf16. El entrenamiento se realizó íntegramente en local sobre una NVIDIA DGX Spark, sin APIs externas, con aproximadamente 8.200 ejemplos completamente sintéticos (15 millones de tokens).
+La versión publicada es la v3 (diciembre de 2026) y el entrenamiento se realizó íntegramente en local sobre una NVIDIA DGX Spark, incluyendo la generación de datos con un modelo profesor local, sin uso de APIs externas ni servicios en la nube. El modelo está orientado a alemán e inglés, con respuestas de identidad en siete idiomas (alemán, inglés, francés, español, italiano, polaco y neerlandés), y se distribuye bajo licencia Apache 2.0.
 
-La relevancia de Wade E4B reside en su enfoque de despliegue privado para flujos de trabajo de correo: los pesos son Apache 2.0, el modelo corre en hardware de consumo en cuantización Q8_0 (~8 GB) y prioriza respuestas cortas (152 tokens de media frente a 557 del modelo base), lo que se traduce en una velocidad entre 2 y 3 veces mayor por correo procesado. La versión v2 (diciembre de 2026) mejora sustancialmente la precisión en clasificación de prioridad y el cumplimiento del formato de respuesta de MailSort.
+Su relevancia radica en que demuestra un caso de ajuste fino vertical y reproducible sobre un modelo base multimodal pequeño, con mejoras muy marcadas en tareas específicas de correo (clasificación de prioridad del 37,7 % al 95,6 %, detección de phishing de 12,3/14 a 14/14) a costa de una pérdida medible en seguimiento estricto de instrucciones (IFEval baja unos 13 puntos), lo que lo convierte en un ejemplo útil para evaluar compromisos entre especialización y capacidades generales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (hereda la de google/gemma-4-E4B-it); ajuste LoRA fusionado |
-| Parametros totales | 7.941.100.832 |
+| Arquitectura | Transformer multimodal (image-text-to-text) basado en Gemma 4 E4B; ajuste LoRA fusionado |
+| Parametros totales | no disponible (el recuento de parametros no esta verificado; no se infiere del tamano del repo) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 12.288 tokens (contexto de entrenamiento) |
-| Tipos de cuantizacion | bf16 (~15 GB), GGUF Q8_0 (~8 GB) con proyector de visión |
-| Idiomas soportados | de, en (entrenamiento principal); respuestas de identidad en de, en, fr, es, it, pl, nl |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (transformers), GGUF (llama.cpp, LM Studio, Ollama) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | bf16 (pesos completos, ~15 GB) y GGUF Q8_0 (~8 GB, en el repo Wade-E4B-GGUF) |
+| Idiomas soportados | Aleman e ingles (uso principal); respuestas de identidad en DE, EN, FR, ES, IT, PL, NL |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (transformers) y GGUF |
+
+Datos adicionales del repositorio: tamano del repo 25,9 GB, pipeline image-text-to-text, biblioteca transformers, 46 descargas y 1 like en el momento de la consulta.
 
 ## Arquitectura y entrenamiento
 
-Wade E4B parte del modelo base google/gemma-4-E4B-it, un transformer multimodal que procesa entradas de imagen y texto. Sobre él se aplicó un ajuste LoRA de rango 32 y alpha 64 sobre todas las capas del modelo de lenguaje, dejando congelados los torres de visión y audio. El ajuste se fusionó posteriormente en los pesos base, de modo que el modelo resultante no requiere adaptadores separados. El entrenamiento se realizó con LLaMA-Factory, tasa de aprendizaje 1e-4 con decaimiento coseno, batch efectivo de 16, 2 épocas, contexto de 12.288 tokens y precisión bf16, sobre una única NVIDIA DGX Spark (GB10, 128 GB de memoria unificada).
+El modelo parte de google/gemma-4-E4B-it, un modelo multimodal de Google con torre de visión congelada, y aplica un ajuste fino LoRA de rango 32 y alfa 64 cuyos adaptadores se fusionan en los pesos base. La torre de visión no se ajusta: la comprensión de imágenes y PDF proviene íntegramente del modelo base. El entrenamiento se llevó a cabo de forma completamente local en una NVIDIA DGX Spark, incluyendo la generación de datos sintéticos mediante un modelo profesor local, el entrenamiento y la evaluación, sin llamadas a APIs externas ni a la nube.
 
-Los datos de entrenamiento son aproximadamente 8.200 ejemplos totalmente sintéticos (15 millones de tokens), sin correos ni conversaciones reales de clientes. Se desglosan en 2.400 clasificaciones de correo (categoría, prioridad, indicador de phishing, confianza calibrada y resumen), 4.700 turnos de chat de MailSort (acciones con tarjetas de confirmación, resúmenes generales, memoria e identidad) y 1.200 tareas generales de oficina, mitad en alemán y mitad en inglés. Los correos, perfiles y respuestas fueron generados por un modelo maestro local (Gemma 4 31B) y filtrados con comprobaciones basadas en reglas: ausencia de nombres inventados, pares día de la semana/fecha correctos, marcadores correctos y coherencia de idioma. Todos los nombres, dominios, teléfonos e IBAN del dataset son ficticios.
+El conjunto de datos de ajuste está orientado a tareas de correo y oficina: clasificación de categoría y prioridad, generación de JSON válido, detección de phishing, resúmenes sin nombres inventados, borradores de respuesta, memoria de preferencias en conversación y respuestas de identidad multilingües. El modelo se entrenó con el prompt de sistema compacto que MailSort utiliza en producción para modelos ajustados, lo que explica que con ese prompt el modelo base produzca un 13 % de JSON inválido mientras Wade entrega JSON válido el 100 % de las veces. No se dispone de información sobre el número total de tokens de entrenamiento ni sobre el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento conversacional en alemán e inglés, con respuestas de identidad en siete idiomas.
-- Clasificación de correo: categoría, prioridad, indicador de phishing, confianza calibrada y resumen.
-- Resumen de mensajes y extracción de tareas pendientes.
-- Redacción de borradores de respuesta y corrección de textos.
-- Traducción entre los idiomas soportados.
-- Comprensión de imágenes y PDF a través de la torre de visión congelada del Gemma 4 original.
-- Modo de razonamiento previo a la respuesta mediante etiquetas think al inicio del mensaje de sistema (desactivado por defecto en MailSort para clasificación).
-- Soporte de conversaciones multi-turno con contexto de hasta 12.288 tokens.
-- Integración con el formato de respuesta específico de MailSort (tarjetas de confirmación, marcadores de memoria).
+- Generación de texto conversacional en alemán e inglés, con tono informal y uso de emojis propio de la persona Wade.
+- Clasificación de correo electrónico: categoría y prioridad, con salida en JSON válido (100 % en el conjunto de prueba de MailSort con prompt corto).
+- Detección de indicios de phishing: 14 de 14 correos de phishing detectados y 0 falsas alarmas en el conjunto de prueba.
+- Resumen de correos y documentos sin invención de nombres (0 nombres inventados en las pruebas reportadas).
+- Redacción de borradores de respuesta, traducción, corrección de texto y extracción de tareas pendientes.
+- Comprensión de imágenes y PDF (a través de la torre de visión congelada de Gemma 4), con 8/10 aciertos en el conjunto de 10 casos de imágenes y PDF.
+- Memoria de preferencias en conversación: 7/8 aciertos en los casos de memoria del conjunto de prueba.
+- Respuestas de identidad en siete idiomas (DE, EN, FR, ES, IT, PL, NL): 19/21 aciertos en v3.
+- Modo de razonamiento (thinking) disponible en el modelo base; las evaluaciones publicadas se realizaron con thinking desactivado, como en producción.
+- No se documenta soporte explícito de tool calling ni de flujos de agentes multi-paso.
 
 ## Casos de uso
 
-- Clasificación automática de correo entrante: el modelo asigna categoría y prioridad con una precisión del 99,1 % y 92,5 % respectivamente en el conjunto de prueba de MailSort, lo que permite enrutar mensajes en bandejas compartidas sin intervención manual.
-- Detección de phishing en la bandeja de entrada: analiza el contenido y las señales del mensaje para emitir indicios de fraude (13 de 14 casos detectados en la prueba), útil como capa de aviso complementaria a un filtro real.
-- Resumen de hilos largos: con 12.288 tokens de contexto puede condensar conversaciones de correo en dos o tres frases, con una media de 152 tokens de respuesta que reduce el coste de inferencia.
-- Redacción de respuestas: genera borradores en alemán e inglés a partir del contexto del hilo, adecuado para asistencia en atención al cliente o secretaría.
-- Asistente de oficina general: resumir documentos, corregir textos, extraer tareas pendientes y traducir entre los idiomas soportados, ejecutándose en local sin enviar datos a la nube.
-- Procesamiento de facturas y documentos escaneados: la torre de visión permite extraer información de imágenes y PDF (8 de 10 aciertos en la prueba interna del autor), útil para digitalizar gastos o albaranes.
-- Despliegue en puesto de trabajo sin conexión: al caber en ~8 GB en GGUF Q8_0, puede ejecutarse en un portátil o estación con GPU de consumo, lo que encaja en entornos con requisitos estrictos de privacidad.
+- Clasificación automática de bandeja de entrada: el modelo asigna categoría y prioridad a cada correo y devuelve JSON válido de forma consistente, lo que permite integrarlo directamente en un pipeline de MailSort o en cualquier cliente de correo que consuma JSON.
+- Filtrado y aviso de phishing: analiza el contenido del correo y señala indicios sospechosos con cero falsas alarmas en el conjunto de prueba; adecuado como capa de ayuda complementaria a un filtro antispam real.
+- Resumen diario de correos: genera resúmenes de varios mensajes sin inventar nombres ni datos, útil para un digest matutino de la bandeja de entrada.
+- Borradores de respuesta: redacta contestaciones en alemán o inglés a partir del hilo, reduciendo el tiempo de respuesta en atención al cliente o comunicaciones internas.
+- Asistente de oficina general: traducción, corrección de estilo y extracción de tareas pendientes de correos y documentos, ejecutándose en local sin enviar datos a la nube.
+- Procesamiento de facturas y tablas en imagen o PDF: extrae información de documentos escaneados gracias a la torre de visión; conviene revisar los importes calculados porque las sumas exactas de tablas pueden fallar.
+- Despliegue en entornos con requisitos de privacidad: al entrenarse y ejecutarse en local y publicarse bajo Apache 2.0, encaja en organizaciones que no pueden enviar correo corporativo a servicios externos.
 
 ## Benchmarks y rendimiento
 
-Resultados del conjunto de prueba propio de MailSort (correos sintéticos, fuera del entrenamiento), todos los modelos en GGUF Q8_0 y mismas condiciones; clasificación promediada sobre 3 ejecuciones:
+Resultados publicados por el autor en su conjunto de prueba de MailSort (correos sintéticos, GGUF Q8_0, thinking desactivado, clasificación promediada sobre 3 ejecuciones de 53 correos):
 
-| Metrica | Gemma 4 E4B (base) | Wade v1 | Wade v2 |
+| Metrica MailSort | Gemma 4 E4B (base) | Wade v2 | Wade v3 |
 |---|---|---|---|
-| Categoría correcta (prompt corto) | 96,6 % | 98,3 % | 99,1 % |
-| Prioridad correcta (prompt corto) | 45,9 % | 81,8 % | 92,5 % |
-| Prioridad correcta (prompt completo) | 56,6 % | 88,1 % | 94,3 % |
-| Phishing detectado (de 14, prompt corto) | 12,7 | 11,3 | 13,0 |
-| Nombres inventados en resúmenes (por ejecución) | 0 | 3,0 | 0 |
-| Formato de respuesta MailSort (41 casos) | 39 % | 56 % | 88 % |
-| Identidad "I am Wade" en 7 idiomas | 0/21 | 7/21 | 21/21 |
-| Longitud media de respuesta (tokens) | 557 | 222 | 152 |
+| Categoria correcta, prompt corto | 83,8 % | 100 % | 100 % |
+| Prioridad correcta, prompt corto | 37,7 % | 91,8 % | 95,6 % |
+| JSON valido, prompt corto | 86,8 % | 100 % | 100 % |
+| Categoria / prioridad, prompt completo | 97,4 % / 53,5 % | 100 % / 95,6 % | 100 % / 97,5 % |
+| Phishing detectado (de 14) | 12,3 | 12,0 | 14,0 |
+| Falsas alarmas de phishing | 0 | 0 | 0 |
+| Nombres inventados en resumenes | 0 | 0 | 0 |
+| Formato de respuesta, test set (41 casos) | 39 % | 88 % | 88 % |
+| ... de los cuales memoria (8) | 7/8 | 5/8 | 7/8 |
+| ... de los cuales identidad en 7 idiomas (21) | 0/21 | 21/21 | 19/21 |
+| Formato de respuesta, test set antiguo (33 casos) | 76 % | 97 % | 100 % |
+| Imagenes y PDF (10 casos) | 9/10 | 8/10 | 8/10 |
 
-Los benchmarks estándar (IFEval, GSM8K, MGSM-DE, Global-MMLU DE/EN, Belebele DE/EN, ARC-Challenge; base frente a v2, con lm-evaluation-harness) estaban en ejecución en el momento de publicar la model card y sus resultados se añadirán en una actualización posterior.
+Benchmarks estandar con lm-evaluation-harness (thinking desactivado; tareas generativas en GGUF Q8_0, tareas de conocimiento en bf16):
+
+| Benchmark | Gemma 4 E4B (base) | Wade v2 | Wade v3 |
+|---|---|---|---|
+| IFEval, strict prompt-level | 84,5 | 72,8 | 71,5 |
+| IFEval, strict instruction-level | 89,0 | 81,1 | 79,7 |
+| GSM8K, 5-shot (matematicas, EN) | 76,8 | 85,4 | 85,4 |
+| MGSM CoT nativo, aleman (matematicas, DE) | 23,2 | 58,0 | 60,4 |
+| Global-MMLU, aleman (conocimiento) | 65,1 | 62,9 | 62,7 |
+| Global-MMLU, ingles (conocimiento) | 70,2 | 68,7 | 68,4 |
+| Belebele, aleman (comprension lectora) | 86,3 | 86,2 | 85,9 |
+| Belebele, ingles (comprension lectora) | 92,2 | 90,9 | 90,2 |
+| ARC-Challenge (razonamiento, acc_norm) | 56,9 | 55,1 | 54,7 |
+
+Global-MMLU se evaluo con 120 preguntas por asignatura (57 asignaturas, ~6.800 preguntas por idioma). En generacion, las respuestas de Wade con thinking desactivado son entre un 10 % y un 25 % mas cortas que las del modelo base (clasificacion ~80 frente a ~95-100 tokens; chat ~130 frente a ~160 tokens).
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~15 GB en bf16; ~8 GB en GGUF Q8_0 con proyector de visión.
-- GPU recomendadas: NVIDIA DGX Spark (GB10, 128 GB de memoria unificada) para entrenamiento e inferencia completa; A100 o H100 para despliegue en servidor con bf16.
-- GPU de consumo: cabe en tarjetas con 12-16 GB de VRAM en Q8_0 (por ejemplo, RTX 4070 Ti, RTX 4080, RTX 4090); en bf16 requiere 16 GB o más.
-- Opciones de despliegue: transformers (AutoModelForImageTextToText), llama.cpp, LM Studio, Ollama y servidores compatibles con endpoints.
-- Latencia y throughput: el autor indica que las respuestas más cortas hacen a Wade entre 2 y 3 veces más rápido por correo que el modelo base en el mismo hardware; no se publican cifras absolutas de tokens por segundo.
+- VRAM estimada: aproximadamente 15 GB en bf16 y unos 8 GB en GGUF Q8_0, segun los datos del autor.
+- GPU recomendadas para bf16: NVIDIA A100 (40/80 GB), H100, L40S o cualquier GPU con 24 GB o mas (RTX 4090, RTX 5090) para ejecucion holgada.
+- En consumer GPU: con GGUF Q8_0 (~8 GB) cabe en tarjetas de 12 GB o superiores; con cuantizaciones menores no documentadas por el autor podria caber en 8 GB, aunque no hay datos publicados al respecto.
+- Opciones de despliegue: transformers (safetensors) y llama.cpp u Ollama mediante el repositorio GGUF; el entrenamiento de referencia se hizo en una NVIDIA DGX Spark. No se documentan recetas para vLLM ni TGI.
+- Latencia y throughput: no disponibles. Solo se reporta la longitud de salida (10-25 % mas corta que el modelo base con thinking desactivado).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| Wade E4B | 7,94 B | 12.288 | Apache 2.0 | Asistente de correo y oficina, multimodal |
-| google/gemma-4-E4B-it (base) | no disponible | no disponible | Apache 2.0 | Modelo general multimodal |
-| Gemma 4 31B (maestro local) | no disponible | no disponible | no disponible | Modelo mayor usado para generar datos sintéticos |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Wade-E4B (v3) | no disponible (base Gemma 4 E4B) | no disponible | Asistente de correo y oficina, multimodal, aleman/ingles | Apache 2.0 | Hugging Face (safetensors + GGUF) |
+| google/gemma-4-E4B-it | no disponible | no disponible | Modelo base multimodal generalista | Apache 2.0 | Hugging Face |
+| Wade-E4B-GGUF | no disponible | no disponible | Version cuantizada Q8_0 (~8 GB) del mismo modelo | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks estándar publicados para Wade E4B ni de comparaciones directas con otros ajustes de correo de la misma categoría en la información disponible.
+Frente al modelo base Gemma 4 E4B, Wade mejora de forma clara las tareas de correo (prioridad, JSON valido, phishing, matematicas en aleman: MGSM pasa de 23,2 a 60,4) pero empeora en IFEval (de 84,5 a 71,5 en prompt-level) y ligeramente en conocimiento y comprension lectora (Global-MMLU y Belebele caen entre 0,5 y 2,5 puntos). No se dispone de comparativas con otros asistentes de correo ajustados.
 
 ## Limitaciones y advertencias
 
-- Marcador de memoria: en algunas preferencias implícitas el modelo responde "noted" pero omite la línea `[MEMORY+]`, por lo que MailSort no almacena la preferencia; el autor indica que está corregido en la v3 en entrenamiento.
-- Emojis: la persona de MailSort incluye aproximadamente un emoji por respuesta, lo que también aparece en respuestas generales de oficina.
-- Resúmenes muy largos (más de 50 correos en un mismo prompt) pueden omitir mensajes.
-- Los avisos de phishing son una ayuda, no un producto de seguridad: se escaparon algunos señuelos de "documento compartido" y se produjo una falsa alarma en 159 clasificaciones; debe mantenerse un filtro de correo real.
-- La comprensión de imagen y PDF proviene de la torre de visión congelada (no ajustada): 8/10 frente a 9/10 del modelo base en la prueba interna de imágenes.
-- Puede cometer errores como cualquier LLM; no debe usarse para decisiones legales, médicas o financieras sin revisión humana.
-- El entrenamiento principal cubre alemán e inglés; el resto de idiomas solo está validado para respuestas de identidad.
-- El modelo base Gemma 4 E4B-it es Apache 2.0, por lo que el uso comercial está permitido, pero conviene revisar los términos del modelo base y del dataset sintético en producción.
+- Seguimiento de instrucciones: pierde unos 13 puntos en IFEval; la persona de Wade (estilo informal, emojis, formato propio) tiende a imponerse a instrucciones estrictas como "todo en minusculas", "sin comas" o "exactamente 3 vinetas".
+- Memoria en conversacion: mejor que en v2 pero no perfecta; en chats reales una preferencia nueva puede no guardarse si las notas ya contienen otros hechos, y un saludo con apodo puede registrarse como "hecho".
+- Invencion de valores: ante una fila de tabla inexistente, v3 invento un valor en lugar de indicarlo.
+- Idioma de identidad: en casos raros responde en aleman a una pregunta de identidad formulada en ingles.
+- Resumenes muy largos: con 50 o mas correos en un mismo prompt puede omitir algunos mensajes.
+- Phishing: las indicaciones son una ayuda, no un producto de seguridad; debe mantenerse un filtro de correo real.
+- Vision: la torre de vision de Gemma 4 esta congelada y no se ajusto; las sumas exactas de tablas en imagen pueden ser erroneas.
+- Riesgo general de alucinacion propio de cualquier LLM; no debe usarse para decisiones legales, medicas o financieras sin revision humana.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base y los terminos de Gemma 4 deben respetarse igualmente.
+- Cobertura idiomatica real limitada a aleman e ingles; el resto de idiomas solo se cubren en respuestas de identidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/automation-bodensee/Wade-E4B
-- Versión GGUF: https://huggingface.co/automation-bodensee/Wade-E4B-GGUF
+- Version GGUF: https://huggingface.co/automation-bodensee/Wade-E4B-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Perfil del autor de entrenamiento: https://huggingface.co/BrainDelay
+- Perfil del autor de entrenamiento y evaluacion: https://huggingface.co/BrainDelay

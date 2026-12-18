@@ -2,102 +2,96 @@
 
 ## Resumen
 
-Ear es un modelo de identificación de idioma hablado (spoken language identification) desarrollado por Desert Ant Labs. Su función es determinar en qué idioma se está hablando a partir de un clip de audio de entre 5 y 30 segundos, cubriendo 102 idiomas, antes de enviar el audio a un sistema de transcripción (ASR). De este modo se evita transcribir con el modelo equivocado y se enruta cada grabación al reconocedor correcto.
+Ear es un modelo de identificacion de idioma hablado (spoken language identification) desarrollado por Desert Ant Labs. Su funcion es determinar en que idioma se esta hablando a partir de un fragmento de audio de entre 5 y 30 segundos, cubriendo 102 idiomas, antes de pasar el audio a un sistema de transcripcion (ASR). De esta forma se puede enrutar la grabacion al reconocedor correcto en lugar de transcribir en el idioma equivocado.
 
-El modelo está diseñado para ejecutarse íntegramente en el dispositivo (on-device): el SDK descarga 14 MB de pesos y construye el detector con Core ML en plataformas Apple, con soporte adicional para Android, Linux, Windows, navegador y Node. La inferencia tarda 7,6 ms en un MacBook Pro, lo que lo hace apto para aplicaciones móviles y edge con requisitos de latencia muy bajos y funcionamiento offline.
+El modelo esta disenado para ejecucion en el dispositivo (on-device): el SDK descarga aproximadamente 14 MB de pesos y construye un detector Core ML en plataformas Apple, con soporte adicional para Android, Linux, Windows, navegador y Node. Segun el autor, la inferencia tarda 7,6 ms en un MacBook Pro, lo que lo hace adecuado para moviles y entornos sin conexion.
 
-Su relevancia actual radica en que resuelve un paso previo crítico en pipelines multilingües de voz (enrutamiento de ASR) con un modelo minúsculo y sin conexión, y además devuelve una puntuación de confianza y una marca de fiabilidad cuando los dos idiomas más probables están demasiado próximos.
+Su relevancia actual radica en que resuelve un paso previo critico en pipelines multilingues de voz (enrutamiento de reconocedores) con un coste computacional minimo y sin depender de la nube. Ademas, devuelve una puntuacion de confianza por idioma y marca como no fiable la respuesta cuando los dos candidatos principales estan demasiado cerca, permitiendo al sistema preguntar al usuario o recurrir a un modelo general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (clasificador de audio para deteccion de idioma hablado; runtime LiteRT / Core ML) |
-| Parametros totales | no disponible (pesos del SDK: 14 MB) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica; entrada de audio de 5 a 30 segundos |
+| Arquitectura | no disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; ventana de audio de 5 a 30 segundos |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | 102 idiomas (af, am, ar, as, ast, az, be, bg, bn, bs, ca, ceb, ckb, cs, cy, da, de, el, en, es, et, eu, fa, ff, fi, fil, fr, ga, gl, gu, ha, he, hi, hr, hu, hy, id, ig, is, it, ja, jv, ka, kam, kea, kk, km, kn, ko, ky, lb, lg, ln, lo, lt, luo, lv, mi, mk, ml, mn, mr, ms, mt, my, ne, nl, no, nso, ny, oc, om, or, pa, pl, ps, pt, ro, ru, sd, sk, sl, sn, so, sr, sv, sw, ta, te, tg, th, tr, uk, umb, ur, uz, vi, wo, xh, yo, zh, zu) |
-| Licencia | desert-ant-labs-source-available (source-available, no open source) |
-| Formato de pesos | no disponible (distribucion via SDK; runtime LiteRT y Core ML) |
+| Idiomas soportados | 102 |
+| Licencia | desert-ant-labs-source-available (source-available, "other") |
+| Formato de pesos | Core ML en Apple; paquete del SDK (14 MB); no se indica safetensors ni GGUF |
+| Libreria | litert |
+| Tamano del repositorio | 0,1 GB |
+| Plataformas | iOS, macOS, tvOS, visionOS, Android, Linux, Windows, navegador, Node |
+| Tarea (pipeline) | audio-classification |
+| Version de pesos | v0.2.1 |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo (tipo de red, capas, mecanismo de atención ni representación de audio). Lo que sí se indica es que se trata de un clasificador de audio que opera sobre clips de 5 a 30 segundos, que devuelve una distribución de probabilidad sobre 102 idiomas y que se ejecuta mediante LiteRT en el repositorio de Hugging Face y mediante Core ML en plataformas Apple (con mención explícita a Apple Neural Engine).
+La model card no detalla la arquitectura interna del modelo (tipo de red, capas, mecanismo de atencion) ni el proceso de entrenamiento: no se indica el numero de tokens, la composicion del dataset de entrenamiento ni si se empleo RLHF, DPO u otra tecnica de ajuste. Tampoco se especifica el esquema de cuantizacion ni el formato de pesos subyacente.
 
-Tampoco se especifican el volumen de datos de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de ajuste como RLHF o DPO. La model card únicamente documenta la evaluación en varios conjuntos de test públicos (ver sección de benchmarks). Como innovación funcional destacable, el modelo incorpora una señal de fiabilidad (`isReliable`) que se activa cuando las dos predicciones principales están demasiado próximas, permitiendo al sistema preguntar al usuario o recurrir a un modelo general en lugar de transcribir en el idioma equivocado.
+Lo que si se documenta es el modo de despliegue: el SDK descarga 14 MB de pesos y construye un detector Core ML en plataformas Apple, con ejecucion en WebAssembly (Ant Kernels) para el navegador y builds nativos para linux-x64, linux-arm64 y darwin-arm64 en Node. El modelo acepta muestras decodificadas a cualquier frecuencia de muestreo (por ejemplo, 44.100 Hz), lo que simplifica su integracion en pipelines de audio existentes. La inferencia se realiza fuera del hilo llamante y la instancia del SDK se crea sin descargar ni cargar nada hasta la primera llamada a `identify` o `download`.
 
 ## Capacidades
 
-- Identificación del idioma hablado entre 102 idiomas a partir de 5 a 30 segundos de audio.
-- Devuelve una puntuación de confianza por idioma y una lista de candidatos ordenados.
-- Marca de fiabilidad (`isReliable`) cuando los dos idiomas más probables son ambiguos.
-- Enrutamiento de reconocedores: la salida permite seleccionar el modelo de transcripción adecuado antes de transcribir.
-- Ejecución on-device y offline, sin conexión a red.
-- Soporte multiplataforma: iOS, macOS, tvOS, visionOS, Android, Linux, Windows, navegador (WebAssembly) y Node (linux-x64, linux-arm64, darwin-arm64).
-- Entrada flexible: acepta ficheros de audio o muestras decodificadas a cualquier frecuencia de muestreo (por ejemplo, 44,1 kHz o 16 kHz).
-- Baja latencia: 7,6 ms por inferencia en un MacBook Pro.
-- No dispone de generación de texto, razonamiento, código, visión, tool calling ni capacidades de agente: es exclusivamente un clasificador de audio.
+- Identificacion del idioma hablado en 102 idiomas a partir de 5 a 30 segundos de audio.
+- Devuelve una puntuacion de confianza por idioma y una lista de candidatos (`candidates`), no solo la etiqueta ganadora.
+- Indicador de fiabilidad (`isReliable`): cuando los dos idiomas principales estan demasiado cerca, marca la respuesta como no fiable.
+- Enrutamiento de reconocedores (recognizer routing): selecciona el modelo de transcripcion adecuado antes de transcribir.
+- Ejecucion totalmente en el dispositivo y sin conexion (offline), con latencia declarada de 7,6 ms en un MacBook Pro.
+- Soporte multiplataforma mediante SDK: Swift (iOS, macOS, tvOS, visionOS), Kotlin (Android), JavaScript/TypeScript (navegador y Node).
+- Acepta audio desde URL o muestras decodificadas a cualquier frecuencia de muestreo.
+- No es un modelo generativo: no hace transcripcion, traduccion ni generacion de texto; su salida es una clasificacion con probabilidades.
 
 ## Casos de uso
 
-- Enrutamiento de ASR en aplicaciones multilingües: antes de transcribir una grabación, Ear identifica el idioma y el sistema carga el modelo de reconocimiento correspondiente, evitando transcripciones erróneas cuando el usuario habla en un idioma distinto al configurado por defecto.
-- Asistentes de voz en móvil: integrado en el SDK de iOS o Android, detecta el idioma en 7,6 ms y sin conexión, lo que permite cambiar de modelo de reconocimiento en tiempo real en dispositivos con recursos limitados.
-- Atención al cliente multilingüe: en un centro de contacto, Ear clasifica las llamadas entrantes por idioma para dirigirlas al agente o al sistema de transcripción adecuado, con una ventana de audio de 5 a 30 segundos suficiente para decidir.
-- Aplicaciones de accesibilidad: transcripción de notas de voz o dictado en dispositivos donde el usuario alterna idiomas; la marca `isReliable` permite pedir confirmación al usuario cuando la detección es ambigua.
-- Procesamiento por lotes de archivos de audio: clasificación de un corpus de grabaciones por idioma antes de aplicar pipelines de transcripción o análisis, usando el build de Node o Linux para ejecutarlo en servidor.
-- Filtrado y moderación de contenido en plataformas de audio: detección del idioma de clips subidos por usuarios para aplicar políticas o modelos específicos por idioma.
-- Aplicaciones de investigación lingüística: etiquetado automático de grabaciones de campo en 102 idiomas, aprovechando el funcionamiento offline en dispositivos de campo.
-- Integración en navegador: el build WebAssembly permite detectar el idioma de una grabación directamente en el cliente sin enviar audio a un servidor, útil por privacidad y latencia.
+- Enrutamiento de ASR en aplicaciones multilingues: antes de transcribir, Ear identifica el idioma del clip y la aplicacion carga el reconocedor correspondiente, evitando transcripciones en el idioma equivocado en grabaciones de 5 a 30 segundos.
+- Asistentes de voz en movil sin conexion: al ejecutarse en el dispositivo con 14 MB de pesos y 7,6 ms de latencia, permite seleccionar el idioma del usuario en moviles Android e iOS sin enviar audio a la nube.
+- Atencion al cliente automatizada: en centralitas que reciben llamadas en varios idiomas, el modelo clasifica el audio entrante y dirige la llamada al agente o al modelo de transcripcion adecuado; si `isReliable` es falso, se pide confirmacion al usuario.
+- Procesamiento por lotes de archivos de audio: en un pipeline de Linux o Node (builds nativos para linux-x64, linux-arm64 y darwin-arm64) se etiqueta el idioma de cada grabacion de 5 a 30 segundos antes de decidir el modelo de transcripcion o el almacenamiento.
+- Aplicaciones web de transcripcion: la build de navegador sobre WebAssembly permite detectar el idioma en el cliente antes de subir el audio, reduciendo el trafico y evitando subidas innecesarias.
+- Control de calidad de datasets de voz: para corpus multilingues, el modelo puede verificar que las etiquetas de idioma de los clips son coherentes, usando la confianza y la lista de candidatos para detectar posibles errores de etiquetado.
+- Filtrado previo en sistemas de subtitulado: en plataformas de video, se detecta el idioma de cada segmento de 5 a 30 segundos para asignar el modelo de subtitulado correcto y marcar segmentos ambiguos para revision humana.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (no verificados):
+Datos declarados por el autor del modelo (no verificados, `verified: false` en el model-index). La metrica "recognizer routing accuracy" mide la precision al elegir el reconocedor correcto.
 
-| Dataset | Tarea | Metrica | Valor |
-|---|---|---|---|
-| Common Voice, 15 idiomas, 7.500 clips de 5 a 30 s | Identificacion de idioma hablado | Language identification accuracy | 0,980 |
-| Common Voice, 15 idiomas, 7.500 clips de 5 a 30 s | Identificacion de idioma hablado | Recognizer routing accuracy | 0,990 |
-| VoxPopuli, 16 idiomas, 3.221 clips de 5 a 30 s | Identificacion de idioma hablado | Language identification accuracy | 0,993 |
-| VoxPopuli, 16 idiomas, 3.221 clips de 5 a 30 s | Identificacion de idioma hablado | Recognizer routing accuracy | 0,998 |
-| Multilingual LibriSpeech, 7 idiomas, 2.660 clips de 5 a 30 s | Identificacion de idioma hablado | Language identification accuracy | 0,992 |
-| Multilingual LibriSpeech, 7 idiomas, 2.660 clips de 5 a 30 s | Identificacion de idioma hablado | Recognizer routing accuracy | 0,997 |
-| NST, noruego y sueco, 1.000 clips de 5 a 30 s | Identificacion de idioma hablado | Language identification accuracy | 0,996 |
-| NST, noruego y sueco, 1.000 clips de 5 a 30 s | Identificacion de idioma hablado | Recognizer routing accuracy | 1,000 |
-| Ingles en cuatro condiciones (LibriSpeech, AMI, CHiME-6, NOTSOFAR-1), 1.660 clips de 5 a 30 s | Identificacion de idioma hablado | Language identification accuracy | 0,977 |
-| Ingles en cuatro condiciones (LibriSpeech, AMI, CHiME-6, NOTSOFAR-1), 1.660 clips de 5 a 30 s | Identificacion de idioma hablado | Recognizer routing accuracy | 0,980 |
+| Dataset | Idiomas | Clips (5-30 s) | Precision de identificacion | Precision de enrutamiento |
+|---|---|---|---|---|
+| Common Voice (test) | 15 | 7.500 | 0,980 | 0,990 |
+| VoxPopuli (test) | 16 | 3.221 | 0,993 | 0,998 |
+| Multilingual LibriSpeech (test) | 7 | 2.660 | 0,992 | 0,997 |
+| NST, noruego y sueco (test) | 2 | 1.000 | 0,996 | 1,000 |
+| Ingles en cuatro condiciones: LibriSpeech, AMI, CHiME-6, NOTSOFAR-1 (test) | 1 | 1.660 | 0,977 | 0,980 |
 
-No se han publicado en la información disponible resultados de benchmarks comparativos con otros modelos de identificación de idioma hablado.
+No se han publicado en la informacion disponible resultados de benchmarks comparativos con otros modelos de identificacion de idioma hablado.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el sentido habitual; los pesos ocupan 14 MB, por lo que el modelo cabe en cualquier dispositivo con unos pocos megabytes de memoria libre.
-- GPU recomendadas: no requiere GPU dedicada; en Apple se ejecuta con Core ML y Apple Neural Engine; en el resto de plataformas usa LiteRT.
-- Cabe en cualquier dispositivo consumer: móviles iOS y Android, ordenadores de sobremesa, portátiles, navegadores (WebAssembly) y Node.
-- Opciones de despliegue: SDK oficial de Desert Ant Labs para Swift (iOS/macOS/tvOS/visionOS), Kotlin (Android), JavaScript (navegador y Node con subruta `/native` para linux-x64, linux-arm64 y darwin-arm64).
-- Latencia: 7,6 ms por inferencia en un MacBook Pro, completamente on-device.
-- Throughput: no disponible.
+- VRAM estimada para inferencia: no aplica en el sentido habitual; el SDK descarga 14 MB de pesos, por lo que el modelo cabe en memoria de moviles y equipos de escritorio sin GPU dedicada.
+- GPU recomendadas: no se especifican; en Apple se ejecuta sobre Core ML (con soporte de Apple Neural Engine segun las etiquetas del modelo) y en el navegador sobre WebAssembly (Ant Kernels).
+- Cabe en hardware de consumo: si, incluidos moviles iOS y Android, y equipos con Linux, Windows o macOS.
+- Opciones de despliegue: SDK propio de Desert Ant Labs para Swift (iOS, macOS, tvOS, visionOS), Kotlin (Android) y JavaScript/TypeScript (navegador y Node con builds nativos para linux-x64, linux-arm64 y darwin-arm64). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje generativo.
+- Latencia y throughput estimados: 7,6 ms por inferencia en un MacBook Pro segun el autor; no se proporcionan datos de throughput para el resto de plataformas.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos de modelos comparables de identificación de idioma hablado (por ejemplo, clasificadores de idioma de Whisper o de otros proveedores) que permitan una comparación cuantitativa fiable. Los datos disponibles se limitan a los benchmarks propios de Ear recogidos en la sección anterior.
+No se dispone en la informacion proporcionada de datos de modelos comparables (por ejemplo, clasificadores de idioma hablado como los de las familias Whisper o VoxLingua) que permitan una comparacion con cifras verificables. La siguiente tabla recoge unicamente los datos disponibles del propio modelo.
 
-| Modelo | Parametros | Idiomas | Contexto/entrada | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / ventana | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ear (Desert Ant Labs) | no disponible (14 MB de pesos) | 102 | 5-30 s de audio | source-available | SDK multiplataforma, Hugging Face |
-| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Ear (desert-ant-labs/ear) | no disponible (14 MB de pesos) | audio de 5 a 30 s | 102 | desert-ant-labs-source-available | Hugging Face y SDK multiplataforma |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia source-available (`desert-ant-labs-source-available`), no open source: es necesario revisar los términos en https://license.desertant.com/ antes de cualquier uso comercial o redistribución.
-- Los resultados de benchmarks están declarados por el autor y marcados como no verificados.
-- El modelo solo funciona con clips de 5 a 30 segundos; no está pensado para audio más corto ni más largo.
-- Es un clasificador de idioma, no un sistema de transcripción: no genera texto ni resuelve tareas de razonamiento.
-- En casos de ambigüedad entre los dos idiomas principales, la salida se marca como no fiable; el sistema debe gestionar ese caso (preguntar al usuario o usar un modelo general).
-- No se documentan sesgos por idioma, acento, ruido o calidad de grabación, ni el rendimiento en los 102 idiomas declarados más allá de los conjuntos de test publicados.
-- La arquitectura interna, los datos de entrenamiento y el proceso de ajuste no están documentados, lo que dificulta evaluar riesgos de generalización.
-- El rendimiento en condiciones acústicas adversas solo se documenta parcialmente (conjunto de inglés en cuatro condiciones: LibriSpeech, AMI, CHiME-6 y NOTSOFAR-1).
-- La integración requiere el SDK de Desert Ant Labs; no se indica disponibilidad de pesos en formatos estándar como safetensors o GGUF para ejecución con vLLM, llama.cpp u Ollama.
+- Sesgos conocidos: no se documentan sesgos especificos; los benchmarks declarados se centran en datasets de lectura y conversacion (Common Voice, VoxPopuli, MLS, NST) y en ingles en cuatro condiciones acusticas, por lo que el rendimiento en otros dominios o acentos no esta cuantificado.
+- Riesgo de alucinacion: no aplica en el sentido generativo, pero si existe riesgo de clasificacion erronea; el modelo lo mitiga con `isReliable` y la lista de candidatos, que el sistema debe comprobar antes de confiar en la deteccion.
+- Limitaciones de contexto o idioma: la ventana de audio es de 5 a 30 segundos; clips mas cortos o mas largos pueden quedar fuera de las condiciones evaluadas. Aunque se declaran 102 idiomas, los benchmarks solo cubren subconjuntos (entre 2 y 16 idiomas por dataset), por lo que la precision en el resto no esta verificada.
+- Restricciones de licencia: la licencia es "desert-ant-labs-source-available" (etiqueta `other`), no una licencia open source estandar; las condiciones de uso comercial deben consultarse en https://license.desertant.com/ antes de integrar el modelo en produccion.
+- Caveat de produccion: los resultados de benchmarks estan declarados por el autor y marcados como no verificados (`verified: false`); conviene validarlos con datos propios antes de desplegar. El modelo no transcribe ni traduce, solo clasifica el idioma.
+- Dependencia del SDK: el uso documentado pasa por el SDK de Desert Ant Labs (version 7.0.1 en los ejemplos), lo que introduce una dependencia de terceros en el pipeline.
 
 ## Enlaces
 
@@ -105,7 +99,8 @@ No se dispone en la información proporcionada de datos de modelos comparables d
 - Pesos v0.2.1: https://huggingface.co/desert-ant-labs/ear/tree/v0.2.1
 - Licencia: https://license.desertant.com/
 - Repositorio del SDK: https://github.com/Desert-Ant-Labs/desert-ant-core
-- Documentación del modelo en el repositorio: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/docs/models/ear.md
+- Documentacion del modelo en el repositorio: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/docs/models/ear.md
 - Requisitos Swift: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#swift
 - Requisitos Android: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#android
-- Requisitos JavaScript/TypeScript: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#javascript-and-typescript
+- Requisitos JavaScript y TypeScript: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#javascript-and-typescript
+- Paquete npm: https://www.npmjs.com/package/@desert-ant-labs/ear

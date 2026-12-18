@@ -2,97 +2,89 @@
 
 ## Resumen
 
-Urdu_ASR es un modelo de reconocimiento automatico del habla (ASR) para urdu, desarrollado por el usuario antoineheureux y publicado en Hugging Face bajo el framework ESPnet2. El modelo se ha entrenado con la receta `urdu_dataset` dentro del ecosistema ESPnet, utilizando una arquitectura Conformer con atencion hibrida (CTC + atencion) y tokenizacion BPE. Resuelve la tarea de transcripcion de audio en urdu, un idioma con relativamente pocos recursos ASR abiertos en comparacion con ingles o espanol.
+Urdu_ASR es un modelo de reconocimiento automático del habla (ASR) monolingüe para urdu, desarrollado por el usuario antoineheureux y publicado en Hugging Face bajo licencia CC-BY-4.0. Se trata de un modelo híbrido CTC/Attention de arquitectura compacta (46,02 millones de parámetros, checkpoint de aproximadamente 200 MB) entrenado con el toolkit ESPnet 2, que transcribe audio en escritura perso-árabe. Su diseño está orientado específicamente a la transcripción de emisiones de radio y televisión pakistaníes, con degradación de datos aplicada al vuelo para simular condiciones reales de recepción (MP3, calidad telefónica, AAC y Opus de bajo bitrate).
 
-El modelo es de tipo acustico-a-texto (no es un modelo de lenguaje generativo), por lo que su utilidad se limita a la transcripcion de voz. El repositorio ocupa 0,2 GB y las descargas registradas son muy bajas (9), lo que sugiere un modelo de investigacion o experimental mas que un recurso ampliamente validado por la comunidad.
+El modelo resuelve un problema concreto: hacer consultable el contenido de emisiones radiofónicas mediante una cadena de procesamiento VAD → ASR → PostgreSQL que permite búsqueda por palabras clave y marcas temporales. Su tamaño reducido permite inferencia exclusivamente en CPU, lo que facilita el despliegue en entornos sin GPU. La receta de entrenamiento es estándar de ESPnet y la configuración se incluye en el repositorio, lo que facilita la reproducibilidad.
 
-La relevancia actual radica en la escasez de modelos ASR abiertos para urdu con licencia permisiva (CC BY 4.0) y en la posibilidad de integrarlo en pipelines ESPnet existentes. No obstante, los resultados publicados en la model card muestran un WER del 16,4 % y un SER (Sentence Error Rate) del 65,6 %, lo que indica un rendimiento moderado y una tasa de frases completamente erroneas elevada.
+Con 25 descargas y 0 likes en el momento de la consulta, se trata de un modelo de nicho, orientado a investigación y a aplicaciones de transcripción de medios en urdu, no a un modelo de propósito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conformer hibrido (CTC + atencion) sobre ESPnet2 |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (segmentos de audio; `chunk_length: 500` en config de entrenamiento) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | urdu (ur) |
-| Licencia | CC BY 4.0 |
-| Formato de pesos | pesos ESPnet2 (checkpoint PyTorch; no se especifica safetensors ni GGUF) |
+| Arquitectura | Encoder-decoder híbrido CTC/Attention (ESPnet 2); encoder Conformer de 12 bloques y decoder Transformer de 6 bloques |
+| Parametros totales | 46.023.406 (46,02 M): encoder 33,46 M, decoder 11,53 M, cabeza CTC 1,03 M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo ASR; la ventana depende del chunking y del VAD externo) |
+| Tipos de cuantizacion | Cuantización dinámica soportada en CPU (según la model card); no se detallan esquemas concretos |
+| Idiomas soportados | Urdu (`ur`), escritura perso-árabe; monolingüe |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | Checkpoint ESPnet (`valid.acc.ave_5best.pth`, ~200 MB); no se indica GGUF ni safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la configuracion `conf/train_conformer_hybrid_rxt4000.yaml` de ESPnet2, que corresponde a un Conformer con decodificacion hibrida CTC/atencion. El tokenizador es BPE con un vocabulario de aproximadamente 2000 unidades (se observa `bpe2000` en el nombre del experimento y `bpe_split` en los ficheros de formas). El entrenamiento se realizo durante un maximo de 50 epocas con paciencia de 10, optimizador Adam con learning rate 0,001, scheduler warmup de 25000 pasos, `batch_bins` de 30.000.000 y `accum_grad` 1. Se uso AMP (`use_amp: true`) y `train_dtype: float32`.
+El modelo sigue la arquitectura híbrida CTC/Attention de ESPnet 2: un encoder Conformer de 12 bloques con dimensión oculta de 256, 4 cabezas de atención y dimensión feed-forward de 2048, acoplado a un decoder Transformer de 6 bloques. El frontend extrae 80 filtros Mel a 16 kHz y la segmentación en subpalabras usa BPE con 2.000 tokens. El decodificado es conjunto CTC/Attention con `ctc_weight=0.3` y beam size 10. El checkpoint publicado es la media de los 5 mejores checkpoints de validación (`valid.acc.ave_5best.pth`).
 
-El dataset de entrenamiento es `urdu_dataset` (referenciado en la model card y en los tags), con splits `train_sp`, `valid` y `test`. No se especifica en la informacion disponible el numero de horas de audio, la composicion exacta del corpus ni si hubo aumentacion de datos mas alla del `speed perturbation` implicito en el sufijo `_sp`. Tampoco se documenta el uso de RLHF, DPO ni tecnicas de alineacion, algo esperable en un modelo ASR. La innovacion tecnica destacable es el uso de Conformer hibrido con CTC, que permite decodificacion sin modelo de lenguaje externo y es el estandar en ESPnet2 para ASR de recursos medios.
+El inventario de datos de entrenamiento suma aproximadamente 202,89 horas de audio repartidas entre cuatro fuentes: AI4Bharat Rasa en configuración urdu (51,32 h), un corpus de habla en urdu (123,00 h, fuente exacta por precisar), Mozilla Common Voice urdu v27.0 (20,31 h) y un conjunto de benchmark de radio del dominio objetivo (8,26 h). La model card advierte que estas cifras corresponden a la duración acumulada de las cuatro fuentes y no exclusivamente al conjunto de entrenamiento. Destaca la degradación de datos aplicada al vuelo para reproducir condiciones reales de recepción radiofónica (MP3 para webradio, calidad telefónica, AAC y Opus de bajo bitrate), en lugar de entrenar solo con habla limpia.
 
 ## Capacidades
 
-- Transcripcion de audio en urdu a texto (ASR offline).
-- Decodificacion hibrida CTC/atencion, lo que permite obtener alineaciones y puntuaciones CTC ademas de la salida atencional.
-- Tokenizacion BPE con vocabulario especifico para urdu (unidades subword).
-- No soporta tool calling ni function calling (no es un modelo de lenguaje generativo).
-- No soporta agentes ni razonamiento multi-paso.
-- Capacidad multilingue limitada exclusivamente al urdu.
-- No dispone de modo thinking, vision ni audio generativo; solo entrada de audio y salida de texto.
-- Integracion nativa con el ecosistema ESPnet2 (recetas, `run.sh`, decodificacion con `asr_inference`).
+- Transcripción de voz a texto en urdu con salida en escritura perso-árabe.
+- Robusto frente a audio degradado: radio, webradio MP3, calidad telefónica, AAC y Opus de bajo bitrate.
+- Inferencia exclusivamente en CPU viable gracias a su tamaño compacto (~200 MB de checkpoint).
+- Cuantización dinámica disponible para reducir huella en CPU.
+- No soporta marcas temporales (se recomienda usar un VAD externo para audio de larga duración).
+- No genera puntuación ni gestión de mayúsculas.
+- No realiza identificación de idioma.
+- No está diseñado para code-switching urdu-inglés: los términos en inglés se transcriben con las capacidades disponibles, sin garantía de ortografía.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y entrevistas en urdu: el modelo puede procesar audio de entrada y generar transcripciones con un WER del 16,4 % en el conjunto de test, adecuado para actas internas donde se tolere revision humana posterior.
-- Subtitulado automatico de contenido audiovisual en urdu: integrable en pipelines de postproduccion mediante ESPnet2, aunque el SER del 65,6 % obliga a revision manual frase a frase.
-- Generacion de corpus textual a partir de archivos de audio en urdu: util para construir datasets de texto para otros fines (analisis, traduccion, busqueda) a partir de grabaciones existentes.
-- Investigacion en ASR de bajos recursos: sirve como baseline reproducible para comparar arquitecturas Conformer y tecnicas de aumentacion en urdu.
-- Integracion en sistemas de atencion al cliente en urdu: puede transcribir llamadas para su analisis posterior, aunque no es adecuado para tiempo real estricto sin evaluacion de latencia.
-- Accesibilidad: transcripcion de contenido hablado en urdu para personas con discapacidad auditiva, con revision humana por la tasa de error a nivel de frase.
-- Fines academicos y docencia: ejemplo funcional de receta ESPnet2 para ensenar pipelines ASR completos (preparacion de datos, entrenamiento, decodificacion y evaluacion).
+- Transcripción de emisiones de radio pakistaníes: el modelo está entrenado con degradación que simula recepción radiofónica real, por lo que es adecuado para volcar audio de emisiones a texto consultable.
+- Indexación y búsqueda de contenido radiofónico: integrado en una cadena VAD → ASR → PostgreSQL, permite búsqueda por palabras clave y marcas temporales en archivos de emisiones.
+- Archivado de televisión y medios en urdu: transcripción de material audiovisual para generar subtítulos o índices de búsqueda en un idioma con pocos recursos ASR.
+- Procesamiento en entornos sin GPU: su tamaño de 46 M de parámetros y ~200 MB permite desplegarlo en servidores CPU, Raspberry Pi o contenedores ligeros para tareas de transcripción por lotes.
+- Investigación en ASR de bajos recursos: base reproducible (receta ESPnet incluida) para experimentos de fine-tuning o comparación con otros modelos de urdu.
+- Transcripción de grabaciones telefónicas o de baja calidad: la degradación de entrenamiento con calidad telefónica lo hace apto para audio de call center o grabaciones de campo.
+- Pipeline de monitoreo de medios: transcripción continua de canales de radio para detección de palabras clave o alertas en tiempo casi real con VAD externo.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre el split `test` (13.505 frases, 197.116 palabras, 866.259 caracteres), decodificacion `decode_asr_asr_model_valid.acc.ave`:
+La model card menciona métricas WER y CER y un benchmark de radio con 136 extractos de aproximadamente 10 segundos cada uno, pero no se han publicado los valores numéricos de esos resultados en la información disponible.
 
-| Metrica | Corr | Sub | Del | Ins | Err | S.Err |
-|---|---|---|---|---|---|---|
-| WER | 86,3 | 11,1 | 2,6 | 2,7 | 16,4 | 65,6 |
-| CER | 93,2 | 4,0 | 2,8 | 2,5 | 9,2 | 65,6 |
-| TER | 84,7 | 11,1 | 4,2 | 2,1 | 17,4 | 65,6 |
-
-No se han publicado comparaciones con otros modelos en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 0,2 GB, por lo que el checkpoint cabe holgadamente en GPU consumer (por ejemplo, RTX 3060 de 12 GB o superior) incluso con margen para el grafo de computo.
-- GPU recomendadas: el entrenamiento se realizo en una unica GPU (config `ngpu: 1`, nombre del experimento `RTX4000`), lo que sugiere que una RTX 4000 o equivalente es suficiente para inferencia y probablemente para reentrenamiento.
-- Cabe en GPU consumer: si, cualquier GPU con al menos 4-6 GB de VRAM deberia poder ejecutar inferencia en fp32.
-- Opciones de despliegue: ESPnet2 (recomendado, con `run.sh --download_model`), exportacion a ONNX no documentada, integracion con `espnet_model_zoo`. No hay soporte nativo para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no requiere GPU; en CPU el checkpoint ocupa ~200 MB y el modelo 46 M de parámetros, por lo que cabe holgadamente en memoria RAM de cualquier equipo moderno.
+- GPU recomendadas: no aplica; cualquier GPU puede usarse, pero no es necesaria.
+- Cabe en consumer GPU: sí, en cualquier GPU consumer e incluso en CPU.
+- Opciones de despliegue: ESPnet 2 (`espnet2.bin.asr_inference.Speech2Text`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no son aplicables a un modelo ASR de ESPnet).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de comparaciones directas con otros modelos ASR para urdu en la informacion proporcionada. Como referencia cualitativa, podrian considerarse modelos ASR multilingues de gran escala (por ejemplo, Whisper de OpenAI o MMS de Meta), pero no se han proporcionado sus metricas en urdu en esta ficha, por lo que no se incluye tabla comparativa.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Urdu_ASR (antoineheureux) | 46,02 M | No disponible | WER/CER no publicados | CC-BY-4.0 | Hugging Face, ESPnet |
+| Alternativas ASR en urdu | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| antoineheureux/Urdu_ASR | no disponible | no disponible | CC BY 4.0 | Hugging Face (ESPnet) |
-| Alternativas ASR para urdu | no disponible | no disponible | no disponible | no disponible |
+No se dispone de información sobre modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- WER del 16,4 % y SER del 65,6 % en test: dos de cada tres frases contienen al menos un error, lo que limita su uso sin revision humana.
-- Sesgos conocidos: no documentados en la model card; al entrenarse sobre `urdu_dataset`, heredara los sesgos de dominio, genero y registro de dicho corpus.
-- Riesgo de alucinacion: en ASR se manifiesta como sustituciones e inserciones; la tasa de insercion del 2,7 % en WER indica que el modelo ocasionalmente anade palabras no pronunciadas.
-- Limitacion idiomatica: solo urdu; no soporta code-switching documentado ni otros idiomas.
-- Restricciones de licencia: CC BY 4.0 permite uso comercial con atribucion, pero conviene verificar la licencia del dataset `urdu_dataset` subyacente, no detallada en la informacion disponible.
-- Caveat de produccion: el modelo depende de una version concreta de ESPnet2 (`espnet2 202604`) y de un commit especifico (`152fc02171a020d621179a692784311d9b894015`); la reproducibilidad exige fijar esas versiones.
-- El repositorio tiene muy pocas descargas (9) y ningun like, lo que indica ausencia de validacion comunitaria amplia.
-- No se documenta el numero de horas de audio de entrenamiento ni la composicion del corpus, lo que dificulta evaluar su robustez fuera del dominio de test.
+- Modelo monolingüe en urdu; no soporta code-switching urdu-inglés de forma fiable.
+- No genera puntuación ni mayúsculas, lo que limita su uso directo en subtitulado o publicación.
+- No produce marcas temporales; requiere un VAD externo para segmentar audio largo.
+- No realiza identificación de idioma.
+- Riesgo de alucinación y errores de transcripción en audio muy degradado o con ruido no representado en el entrenamiento; no se publican métricas WER/CER para cuantificarlo.
+- La fuente exacta del corpus de 123 h y la composición del conjunto `benchmark` no están completamente documentadas en la model card.
+- Licencia CC-BY-4.0: permite uso comercial con atribución; verificar obligaciones de atribución en producción.
+- El modelo tiene muy poca tracción (25 descargas, 0 likes) y no se han publicado resultados de benchmarks, por lo que su calidad real no está validada públicamente.
+- La model card está redactada en francés y contiene secciones incompletas (por ejemplo, la descripción del benchmark radio se corta).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/antoineheureux/Urdu_ASR
-- Repositorio ESPnet: https://github.com/espnet/espnet/
-- Instrucciones de instalacion de ESPnet: https://espnet.github.io/espnet/installation.html
-- Paper de referencia citado en los tags (arXiv:1804.00015): https://arxiv.org/abs/1804.00015
-- Receta `egs2/urdu_dataset/asr1` (referenciada en la model card, dentro del repo ESPnet): https://github.com/espnet/espnet/tree/master/egs2/urdu_dataset/asr1
-- Commit fijado en la model card: https://github.com/espnet/espnet/commit/152fc02171a020d621179a692784311d9b894015
+- Hugging Face: https://huggingface.co/antoineheureux/Urdu_ASR
+- ESPnet (toolkit): https://github.com/espnet/espnet
+- AI4Bharat Rasa (dataset): https://huggingface.co/datasets/ai4bharat/Rasa

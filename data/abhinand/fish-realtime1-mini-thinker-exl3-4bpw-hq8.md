@@ -2,91 +2,100 @@
 
 ## Resumen
 
-Fish-Realtime1-Mini-Thinker-EXL3-4bpw-HQ8 es una cuantización mixta en formato EXL3 del modelo fishaudio/realtime1-mini-thinker, publicada por el usuario abhinand. El modelo base es un MoE de texto con arquitectura Qwen3.5 (qwen3_5_moe_text) orientado a conversación de voz en tiempo real, con un encoder de audio causal en streaming y una pipeline audio-text-to-text. Esta versión cuantizada reduce el peso a unos 19,6 GiB en disco y 19,5-20,0 GiB de VRAM en ejecución, pensada para stacks de voz full-duplex en una sola GPU de 32 GB (RTX 5090 o AMD Radeon AI PRO R9700).
+Fish-Realtime1-Mini-Thinker-EXL3-4bpw-HQ8 es una cuantizacion mixta en formato EXL3 (ExLlamaV3) del modelo fishaudio/realtime1-mini-thinker, publicado por el usuario abhinand. El modelo base es un modelo multimodal de audio y texto orientado a conversacion en tiempo real (pipeline audio-text-to-text), construido sobre una arquitectura Qwen3.5 MoE con capas de atencion, capas Gated DeltaNet y un codificador de audio causal en streaming. El checkpoint cuantizado ocupa 19,6 GiB en disco y esta disenado para ejecutarse junto a un detector de turnos (ATD) y un TTS S2-Pro en una unica GPU de 32 GB.
 
-La cuantización combina 4,0 bpw para los expertos MoE enrutados (40 capas × 256 expertos) con 8,0 bpw para atención, Gated DeltaNet, expertos compartidos y lm_head, dejando en BF16 las embeddings, los routers, ciertas proyecciones de DeltaNet y los 525 tensores del encoder de audio. Se omite la cabeza MTP en tiempo de ejecución para ajustarse al presupuesto de VRAM. El modelo se distribuye bajo la Fish Audio Community License 1.1 y su relevancia radica en hacer viable un modelo de voz en tiempo real de casi 9.600 millones de parámetros en hardware de consumo de gama alta.
+La relevancia de esta ficha es practica: demuestra que un modelo MoE de unos 9.640 millones de parametros totales puede servirse en tiempo real con un contexto de 64K y llamadas a herramientas sobre hardware de consumo de gama alta (RTX 5090) o GPUs de estacion de trabajo (Radeon AI PRO R9700), manteniendo un acuerdo top-1 superior al 91% frente al checkpoint BF16 original en dialogos con herramientas y en codigo tecnico.
 
-## Especificaciones técnicas
+La cuantizacion aplica 4,0 bpw a los expertos enrutados del MoE y mantiene en 8,0 bpw las capas de atencion, las capas Gated DeltaNet, los expertos compartidos y el `lm_head`, mientras que embeddings, router gates y el codificador de audio permanecen en BF16.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3.5 MoE de texto con encoder de audio causal en streaming (Gated DeltaNet + atención) |
-| Parámetros totales | 9.636.879.360 (según metadatos del Hub) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible (la model card menciona KV cache de 16K en las mediciones de VRAM) |
-| Tipos de cuantización | EXL3 mixta: 4,0 bpw en expertos MoE enrutados; 8,0 bpw en atención, Gated DeltaNet, expertos compartidos y lm_head; BF16 en embeddings, routers, proyecciones DeltaNet y encoder de audio |
-| Idiomas soportados | no disponible |
-| Licencia | fish-audio-community-license-1.1 (licencia comunitaria de Fish Audio, no estándar) |
-| Formato de pesos | safetensors (EXL3, requiere exllamav3) |
+| Arquitectura | Transformer MoE hibrido con capas Gated DeltaNet (familia Qwen3.5 MoE) y codificador de audio causal en streaming |
+| Parametros totales | 9.636.879.360 (segun metadatos del Hub) |
+| Parametros activos | No disponible |
+| Longitud de contexto | Hasta 64K con cache KV (el autor reporta pruebas con 16K y 64K) |
+| Tipos de cuantizacion | EXL3 mixta: 4,0 bpw en expertos enrutados, 8,0 bpw en atencion, Gated DeltaNet, expertos compartidos y `lm_head`; BF16 en embeddings, router gates y codificador de audio |
+| Idiomas soportados | No disponible |
+| Licencia | Fish Audio Community License 1.1 (etiqueta `other`) |
+| Formato de pesos | safetensors (EXL3 / exllamav3) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE de texto con arquitectura Qwen3.5 que incorpora capas de Gated DeltaNet junto con atención, y se acompaña de un encoder de audio causal en streaming de 525 tensores que permite procesar audio en tiempo real. La cuantización se construyó con exllamav3 v1.7.4 usando un codebook `mul1` para los expertos enrutados, con `--moe_affinity_eps 0.01` y `--out_scales auto`. La cabeza MTP (multi-token prediction) se omite en tiempo de ejecución para mantenerse por debajo de 20 GiB de VRAM.
+El modelo base pertenece a la familia Qwen3.5 MoE: un transformer con mezcla de expertos que combina capas de atencion clasica con capas Gated DeltaNet (una variante de atencion lineal con estado recurrente). Segun la model card, el MoE tiene 40 capas con 256 expertos por capa en la parte enrutada, ademas de expertos compartidos. El modelo incorpora un codificador de audio causal en streaming con 525 tensores (`audio_encoder.safetensors`), lo que habilita la entrada de audio en tiempo real junto con texto. Tambien existe una cabeza MTP (multi-token prediction) en el checkpoint original, que el cuantizador omite de los pesos de ejecucion para mantener la VRAM por debajo de 20 GiB.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base. La cuantización reporta métricas de fidelidad frente al BF16 original: KL de 0,16488 nats con 91,58 % de Top-1 en diálogo con herramientas, y KL de 0,03308 nats con 91,09 % de Top-1 en texto técnico y código; el lm_head alcanza 52,89 dB de SQNR.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. La innovacion tecnica destacable de este checkpoint concreto es la receta de cuantizacion mixta: los expertos enrutados se cuantizan a 4,0 bpw con codebook `mul1`, `--moe_affinity_eps 0.01` y `--out_scales auto`, mientras que las partes sensibles (atencion, DeltaNet, expertos compartidos y `lm_head`) se conservan a 8,0 bpw; el `lm_head` alcanza 52,89 dB de SQNR. La receta exacta de exllamav3 esta publicada como `duplex/thinker_exl3_4bpw_hq8.yaml` en el repositorio del autor.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en modo "think" (etiquetas think), según el nombre del modelo base.
-- Procesamiento de audio en streaming mediante encoder causal, orientado a conversación de voz en tiempo real.
-- Pipeline audio-text-to-text: entrada de audio y texto, salida de texto.
-- Soporte de diálogo con herramientas (tool dialogue), según las métricas de evaluación reportadas.
-- Capacidad de código y texto técnico (evaluada en la cuantización con KL de 0,03308 nats).
-- Arquitectura MoE con 40 capas y 256 expertos enrutados por capa.
-- Capacidades multilingües: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible de forma explícita.
+- Generacion de texto y razonamiento conversacional en tiempo real, con modo "thinker" orientado a decidir respuestas y acciones durante una llamada.
+- Entrada de audio en streaming mediante el codificador de audio causal incluido en BF16, con soporte nativo de `input_audio` en WAV en el servidor de ejemplo.
+- Llamadas a herramientas (tool calling) y dialogo con herramientas, segun las metricas de divergencia KL reportadas frente al BF16.
+- Conversacion full-duplex: el checkpoint esta pensado para convivir con un detector de turnos (ATD) y un TTS (S2-Pro) en la misma GPU.
+- Contexto largo de hasta 64K tokens, util para historiales de llamada y documentos de referencia.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Capacidades de vision o generacion de audio: no disponibles; el pipeline es audio-text-to-text (entrada de audio, salida de texto).
 
 ## Casos de uso
 
-- Asistentes de voz en tiempo real: el encoder de audio causal en streaming permite procesar audio conforme llega, adecuado para stacks full-duplex en una sola GPU de 32 GB.
-- Atención al cliente telefónica automatizada: el modelo combina entrada de audio con generación de texto y diálogo con herramientas, útil para gestionar conversaciones multi-turno con acceso a sistemas externos.
-- Transcripción y comprensión de audio con razonamiento posterior: el modo "think" permite analizar el contenido del audio antes de responder.
-- Asistencia técnica con acceso a herramientas: las métricas de tool dialogue (91,58 % Top-1 frente a BF16) indican que la cuantización conserva el comportamiento de llamada a herramientas.
-- Generación y revisión de código en pipelines técnicos: la baja degradación en texto técnico y código (KL de 0,03308 nats) lo hace viable para tareas de código en producción.
-- Despliegue en estaciones de trabajo con GPU de consumo de gama alta: al caber en 32 GB (RTX 5090 o Radeon AI PRO R9700), permite prototipar aplicaciones de voz localmente sin infraestructura de servidor.
-- Sistemas de voz con presupuesto de latencia ajustado: la omisión de la cabeza MTP y la cuantización 4 bpw reducen el footprint para priorizar velocidad de inferencia.
+- Agentes de voz en tiempo real: el modelo actua como "cerebro" de un asistente telefonico full-duplex, recibiendo audio del usuario y emitiendo texto que un TTS convierte en voz; su contexto de 64K permite mantener el historial completo de la llamada y consultar documentos de soporte.
+- Atencion al cliente automatizada con herramientas: gracias al soporte de tool calling, el modelo puede consultar APIs de pedidos, CRM o bases de conocimiento a mitad de conversacion y responder con datos actualizados.
+- Recepcionista virtual para reservas: integrado con un calendario via function calling, gestiona turnos, confirma disponibilidad y maneja cambios de ultima hora con latencia compatible con conversacion natural.
+- Asistente tecnico de manos libres: en entornos donde el usuario no puede usar teclado, el modelo escucha audio y responde con instrucciones paso a paso, manteniendo contexto tecnico (el autor mide divergencia KL de 0,0331 nats en codigo y contenido tecnico).
+- Triaje y clasificacion de llamadas: el modelo escucha la peticion inicial, decide la intencion y enruta la llamada a un agente humano o a un flujo automatico, todo dentro de una unica GPU de 32 GB.
+- Prototipado de agentes conversacionales en local: con el servidor `duplex/thinker_exl3_server.py` y los Dockerfiles del repositorio parley-voice-agent, un desarrollador puede levantar un stack completo de voz (STT/ATD + thinker + TTS) en una RTX 5090 o Radeon AI PRO R9700 sin depender de APIs externas.
+- Evaluacion de cuantizacion para produccion: el checkpoint sirve como referencia para medir el impacto de EXL3 4 bpw en tareas de dialogo con herramientas antes de desplegar el modelo BF16 completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta métricas de fidelidad de la cuantización frente al BF16:
+El autor publica metricas de fidelidad frente al checkpoint BF16 original y de throughput en una Radeon AI PRO R9700:
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| KL en Tool Dialogue (vs BF16) | 0,16488 nats (91,58 % Top-1) |
-| KL en Technical/Code (vs BF16) | 0,03308 nats (91,09 % Top-1) |
-| SQNR de lm_head | 52,89 dB |
-| Huella en disco | 19,6 GiB |
-| VRAM en ejecución | ~19,5-20,0 GiB (con KV cache de 16K y encoder de audio en BF16) |
+| Divergencia KL en dialogo con herramientas | 0,1649 nats (91,58% de acuerdo top-1) |
+| Divergencia KL en codigo y contenido tecnico | 0,0331 nats (91,09% de acuerdo top-1) |
+| SQNR del `lm_head` a 8,0 bpw | 52,89 dB |
+| Throughput en reposo (R9700, ROCm, cache KV 64K) | ~132 tokens/s |
+| Throughput durante llamada full-duplex activa (ATD y S2-Pro en la misma GPU) | ~110 tokens/s |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~19,5-20,0 GiB en ejecución con KV cache de 16K y encoder de audio en BF16.
-- GPU recomendadas: RTX 5090 o AMD Radeon AI PRO R9700 (32 GB), según la model card.
-- Cabe en GPU de consumo de gama alta con 32 GB; no cabe en GPUs de 24 GB o menos en la configuración medida.
-- Motor de despliegue: exllamav3 v1.7.4 (formato EXL3); no se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: 19,5 a 20,0 GiB con cache KV de 16K; aproximadamente 20,5 GiB con cache KV de 64K y el codificador de audio BF16 residente. El checkpoint en disco ocupa 19,6 GiB (tamano del repo en el Hub: 20,7 GB).
+- GPU recomendadas: NVIDIA RTX 5090 (probado con CUDA) y AMD Radeon AI PRO R9700 (probado con ROCm), ambas de 32 GB. El autor indica que el modelo cabe junto al detector de turnos cuantizado y el TTS S2-Pro en una unica GPU de 32 GB.
+- Cabe en GPU de consumo: si, en RTX 5090 (32 GB). No cabe en GPUs de 24 GB o menos con cache KV de 64K y el codificador de audio residente.
+- Opciones de despliegue: exllamav3 (requerido, receta probada con `exllamav3 v1.7.4`), servidor `duplex/thinker_exl3_server.py` del repositorio parley-voice-agent, Dockerfiles incluidos en dicho repositorio. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ~132 tokens/s en reposo y ~110 tokens/s durante una llamada full-duplex activa en Radeon AI PRO R9700 con ROCm y cache KV de 64K; no se publican latencias por token ni datos para RTX 5090.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Fish-Realtime1-Mini-Thinker-EXL3-4bpw-HQ8 | 9,64 B (MoE) | no disponible | Fish Audio Community License 1.1 | Cuantización EXL3 4/8 bpw, ~20 GiB VRAM |
-| fishaudio/realtime1-mini-thinker (BF16) | 9,64 B (MoE) | no disponible | Fish Audio Community License 1.1 | Modelo base sin cuantizar; mayor footprint |
-| Alternativas de voz en tiempo real | no disponible | no disponible | no disponible | No se dispone de datos comparables en la información proporcionada |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Fish-Realtime1-Mini-Thinker-EXL3-4bpw-HQ8 (este) | 9,64B totales | Hasta 64K | EXL3 mixta 4/8 bpw, 19,6 GiB en disco | Fish Audio Community License 1.1 | Hugging Face (44 descargas) |
+| fishaudio/realtime1-mini-thinker (BF16) | 9,64B totales (segun metadatos del derivado) | No disponible | BF16 | Fish Audio Community License 1.1 | Hugging Face |
+| Otros modelos de la coleccion "Fish Audio Realtime1-Mini 32GB Full-Duplex" | No disponible | No disponible | Variantes cuantizadas | Fish Audio Community License 1.1 | Hugging Face (coleccion del autor) |
+
+No se dispone de datos suficientes para comparar con alternativas de otros fabricantes (por ejemplo, modelos de voz full-duplex de terceros) en parametros, contexto y rendimiento.
 
 ## Limitaciones y advertencias
 
-- La licencia Fish Audio Community License 1.1 es una licencia comunitaria no estándar; es necesario revisar sus términos antes de cualquier uso comercial.
-- La cabeza MTP se ha omitido en tiempo de ejecución, por lo que no se dispone de decodificación multi-token especulativa.
-- La cuantización introduce degradación medible frente al BF16 (KL de 0,16488 nats en tool dialogue), mayor que en texto técnico y código.
-- No hay información sobre sesgos, idiomas soportados ni riesgos de alucinación del modelo base.
-- Requiere exllamav3 v1.7.4; no se garantiza compatibilidad con otros motores de inferencia.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria.
-- El contexto máximo no está documentado; las mediciones usan KV cache de 16K, lo que no implica que sea el límite del modelo.
+- Licencia Fish Audio Community License 1.1: es una licencia comunitaria con condiciones especificas; hay que revisar el archivo LICENSE y el NOTICE antes de cualquier uso comercial.
+- La cuantizacion introduce perdida de fidelidad: 91,58% de acuerdo top-1 en dialogo con herramientas y 91,09% en codigo tecnico frente al BF16; no es equivalente al modelo original en tareas sensibles.
+- La cabeza MTP se ha eliminado de los pesos de ejecucion, por lo que no se dispone de decodificacion especulativa con esa cabeza en este checkpoint.
+- Requiere exllamav3 y un servidor especifico del repositorio del autor; no hay soporte documentado para otros motores de inferencia, lo que limita la portabilidad.
+- El modelo esta orientado a audio y texto; no se documentan capacidades de vision ni de generacion de audio.
+- No se dispone de informacion sobre idiomas soportados, sesgos conocidos ni tasas de alucinacion del modelo base.
+- El codificador de audio debe permanecer en BF16 y residente en GPU para el soporte nativo de `input_audio`; esto consume VRAM adicional y condiciona el despliegue.
+- El numero de descargas (44) y la ausencia de likes indican un checkpoint reciente y poco validado por la comunidad; conviene realizar evaluaciones propias antes de usarlo en produccion.
+- El rendimiento medido corresponde a Radeon AI PRO R9700 con ROCm; el comportamiento en otras GPUs puede variar y no se publican cifras para RTX 5090.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/abhinand/Fish-Realtime1-Mini-Thinker-EXL3-4bpw-HQ8
+- Hugging Face: https://huggingface.co/abhinand/Fish-Realtime1-Mini-Thinker-EXL3-4bpw-HQ8
 - Modelo base: https://huggingface.co/fishaudio/realtime1-mini-thinker
-- Licencia: https://huggingface.co/abhinand/Fish-Realtime1-Mini-Thinker-EXL3-4bpw-HQ8/blob/main/LICENSE
-- Atribuciones: https://huggingface.co/abhinand/Fish-Realtime1-Mini-Thinker-EXL3-4bpw-HQ8/blob/main/NOTICE
+- Repositorio del autor (servidor, Dockerfiles, UI de voz): https://github.com/abhinand5/parley-voice-agent
+- Coleccion "Fish Audio Realtime1-Mini 32GB Full-Duplex": https://huggingface.co/collections/abhinand/fish-audio-realtime1-mini-32gb-full-duplex-6b21175e6ed2a6141d6a768a
+- Licencia: archivo LICENSE en el repositorio del modelo
+- Atribuciones: archivo NOTICE en el repositorio del modelo

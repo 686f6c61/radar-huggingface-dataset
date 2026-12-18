@@ -5,7 +5,7 @@
   "author": "catplusplus",
   "url": "https://huggingface.co/catplusplus/DeepSeek-V4.1-Flash-1214-AxiomQuant-256GB-GGUF",
   "created_at": "2026-12-16T16:24:03.000Z",
-  "updated_at": "2026-12-17T03:56:41.000Z",
+  "updated_at": "2026-12-17T07:24:49.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -40,7 +40,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 671,
   "trending_score": 0,
   "parameters": 2768896,
   "parameters_human": "2.8M",

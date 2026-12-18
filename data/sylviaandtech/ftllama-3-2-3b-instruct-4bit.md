@@ -2,88 +2,89 @@
 
 ## Resumen
 
-FTLlama-3.2-3B-Instruct-4bit es un modelo derivado de Llama 3.2 3B Instruct, la variante compacta de la familia Llama 3.2 de Meta, publicada por el usuario SylviaAndTech en Hugging Face bajo licencia MIT. Por el nombre del repositorio se deduce que se trata de un ajuste fino (fine-tuning, indicado por el prefijo "FT") del modelo instructivo de 3.000 millones de parametros, cuantizado a 4 bits. La model card publicada no incluye ninguna descripcion tecnica adicional: solo contiene la declaracion de licencia MIT.
+FTLlama-3.2-3B-Instruct-4bit es un ajuste fino (fine-tuning) del modelo Llama-3.2-3B-Instruct en version cuantizada a 4 bits para el framework MLX de Apple, publicado por el usuario SylviaAndTech en Hugging Face. El modelo base es `mlx-community/Llama-3.2-3B-Instruct-4bit`, una conversion a MLX del Llama-3.2-3B-Instruct de Meta, y el resultado es un checkpoint de apenas 0,1 GB de tamano en el repositorio.
 
-El modelo base, Llama 3.2 3B Instruct, es un transformer decoder-only denso de aproximadamente 3.200 millones de parametros, con una ventana de contexto de 128.000 tokens y capacidad multilingue declarada para ocho idiomas. Esa base lo hace atractivo para despliegues en hardware modesto, pero conviene subrayar que la informacion disponible sobre este repositorio concreto es practicamente nula: no hay datos sobre el dataset de ajuste, el proceso de cuantizacion, los formatos de pesos publicados ni los resultados obtenidos.
+La relevancia de esta ficha es limitada: el repositorio no incluye model card descriptiva (solo el frontmatter con licencia y modelo base), no registra descargas ni likes, y no se han publicado detalles sobre el dataset de ajuste, el procedimiento de entrenamiento ni evaluaciones. Se trata, por tanto, de un experimento personal o derivado sin documentacion tecnica asociada.
 
-La relevancia de esta ficha es, por tanto, limitada y fundamentalmente descriptiva. Cualquier evaluacion practica exige descargar los pesos y validarlos contra el modelo base, ya que el autor no documenta que el ajuste fino ni la cuantizacion preserven las capacidades originales. El repositorio registra cero descargas y cero likes en el momento de la consulta.
+A efectos practicos, las caracteristicas funcionales del modelo heredan las del Llama-3.2-3B-Instruct original (arquitectura transformer decoder-only de 3.210 millones de parametros y contexto de 128.000 tokens), pero el ajuste fino concreto no esta documentado y su impacto en el rendimiento es desconocido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (heredada de Llama 3.2 3B Instruct; no confirmado en la model card) |
-| Parametros totales | Aproximadamente 3.200 millones (modelo base; no confirmado para este repositorio) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 128.000 tokens en el modelo base; no confirmado tras el ajuste |
-| Tipos de cuantizacion | 4 bits (segun el nombre del repositorio); esquema exacto no disponible |
-| Idiomas soportados | No disponible en la model card; el modelo base declara 8 idiomas |
+| Arquitectura | Transformer decoder-only (heredada de Llama-3.2-3B-Instruct) |
+| Parametros totales | 3.210 millones (modelo base Llama-3.2-3B); no disponible para el ajuste |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 128.000 tokens (heredada del modelo base) |
+| Tipos de cuantizacion | 4 bits (formato MLX) |
+| Idiomas soportados | no disponible (el modelo base soporta oficialmente ingles, aleman, frances, italiano, portugues, hindi, espanol y tailandes) |
 | Licencia | MIT |
-| Formato de pesos | No disponible (no se especifica safetensors, GGUF ni ningun otro) |
+| Formato de pesos | MLX (pesos cuantizados a 4 bits para Apple Silicon) |
 
 ## Arquitectura y entrenamiento
 
-La model card no aporta informacion sobre la arquitectura, los datos de entrenamiento ni el procedimiento seguido. Por el identificador del repositorio cabe inferir que se parte de Llama 3.2 3B Instruct, un transformer decoder-only denso con atencion por grupos (GQA) y tokenizador BPE de 128.256 entradas, y que sobre el se aplico un ajuste fino supervisado seguido de una cuantizacion a 4 bits. Ni el volumen de tokens de ajuste, ni la composicion del dataset, ni si hubo RLHF o DPO estan documentados.
+La arquitectura subyacente corresponde a Llama-3.2-3B-Instruct, un transformer decoder-only con atencion por grupos (GQA), normalizacion RMSNorm y activacion SwiGLU, entrenado por Meta con datos multilingues y ajustado con tecnicas de alineacion (RLHF/DPO) para seguir instrucciones. La version utilizada como base, `mlx-community/Llama-3.2-3B-Instruct-4bit`, es una conversion comunitaria a MLX con cuantizacion de 4 bits, disenada para ejecutarse en chips Apple Silicon (serie M).
 
-Tampoco se especifica la tecnica de cuantizacion (GPTQ, AWQ, bitsandbytes NF4 u otra), lo que impide anticipar la degradacion esperada en tareas de razonamiento y codigo. En modelos de 3B, la cuantizacion a 4 bits suele introducir perdidas medibles en matematicas y generacion de codigo, por lo que la ausencia de esta informacion es un riesgo relevante para produccion.
+Sobre ese checkpoint, SylviaAndTech ha aplicado un ajuste fino adicional del que no se documenta nada: ni el dataset, ni el numero de tokens, ni la tecnica (LoRA, QLoRA, ajuste completo), ni hiperparametros, ni evaluacion posterior. Tampoco se indica si el ajuste se realizo en MLX o en otro framework y se convirtio despues. Sin esa informacion, no es posible evaluar si el ajuste mejora, degrada o mantiene las capacidades del modelo base.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno, heredadas del modelo instructivo base.
-- Razonamiento basico y respuesta a instrucciones; el modelo base no incorpora modo de razonamiento explicito con etiquetas think.
-- Generacion de codigo y matematicas a nivel de modelo pequeno; sin datos especificos de este ajuste.
-- Soporte de tool calling: el modelo base Llama 3.2 Instruct lo declara; no confirmado tras el ajuste fino.
-- Capacidades multilingues: el modelo base cubre aleman, frances, hindi, italiano, portugues, espanol, tailandes e ingles; no confirmado para este repositorio.
-- Sin vision ni audio: el repositorio corresponde a la variante de texto, no a la multimodal de 11B.
-- Capacidad de agente multi-paso: no documentada.
+- Generacion de texto en ingles y varios idiomas (heredadas del modelo base Llama-3.2-3B-Instruct).
+- Razonamiento basico y respuesta a instrucciones conversacionales.
+- Generacion de codigo y resolucion de tareas sencillas de programacion.
+- Soporte de tool calling y function calling segun el formato de Llama 3.2 Instruct.
+- Capacidad de seguir system prompts y mantener conversaciones multi-turno.
+- Ejecucion local en Apple Silicon mediante MLX.
+- No se documentan capacidades adicionales especificas del ajuste fino (ni vision, ni audio, ni modo de razonamiento extendido).
 
 ## Casos de uso
 
-- Prototipado rapido en local: al ocupar aproximadamente 2 GB en 4 bits, permite probar flujos conversacionales en un portatil con GPU de 6-8 GB antes de migrar a un modelo mayor.
-- Clasificacion y extraccion de informacion: tareas de etiquetado de texto, extraccion de entidades o resumen de documentos cortos donde el coste por inferencia es critico.
-- Asistentes de documentacion tecnica: generacion de borradores de respuestas y explicaciones sobre APIs a partir de fragmentos recuperados por un sistema RAG.
-- Generacion de codigo asistida en entornos con recursos limitados: autocompletado y explicacion de fragmentos en editores, asumiendo menor calidad que modelos de 7B o superiores.
-- Filtrado y moderacion de contenido: clasificacion de mensajes en pipelines de atencion al cliente donde se requiere baja latencia y despliegue en CPU o GPU de gama baja.
-- Experimentacion academica: punto de partida para estudiar el efecto del ajuste fino y la cuantizacion a 4 bits sobre un modelo de 3B, comparando contra el checkpoint original de Meta.
-- Despliegue en el borde: inferencia en dispositivos con memoria unificada o GPU integrada mediante llama.cpp u Ollama, una vez convertidos los pesos a GGUF.
+- Prototipado local en macOS: el modelo puede cargarse con MLX en un Mac con chip de la serie M para probar flujos de generacion de texto sin depender de la nube, gracias a su cuantizacion de 4 bits y su tamano reducido.
+- Asistentes conversacionales ligeros: su contexto de 128.000 tokens permite mantener conversaciones largas con historial extenso en aplicaciones de escritorio o notebooks.
+- Generacion de codigo en entornos de desarrollo locales: puede integrarse en editores o scripts para autocompletar y explicar fragmentos de codigo en maquinas Apple Silicon.
+- Experimentacion academica con ajuste fino: sirve como punto de partida para investigadores que quieran reproducir o comparar tecnicas de fine-tuning sobre un checkpoint ya cuantizado.
+- Clasificacion y extraccion de informacion: tareas de resumen, etiquetado o extraccion de entidades sobre documentos de hasta 128.000 tokens en pipelines offline.
+- Evaluacion de despliegues MLX: util para medir latencia y consumo de memoria de un modelo de 3B en 4 bits dentro de una aplicacion macOS o iOS.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion, ni comparaciones con el modelo base antes y despues del ajuste fino y la cuantizacion.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor no incluye evaluaciones del ajuste fino ni comparaciones con el modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada en 4 bits: aproximadamente 2 GB para los pesos, mas 1-2 GB adicionales para el contexto KV; en la practica, 4-6 GB cubren uso conversacional con contextos moderados.
-- GPU recomendadas: cualquier GPU con 8 GB o mas (RTX 3060 Ti, RTX 4060, RTX 4090) para inferencia comoda; A100 o H100 no son necesarias y estarian infrautilizadas.
-- Cabe en GPU de consumo: si, en la mayoria de tarjetas con 6 GB o mas; tambien es viable en CPU con llama.cpp.
-- Opciones de despliegue: vLLM y TGI si los pesos estan en safetensors con configuracion compatible; llama.cpp y Ollama si se publican en GGUF; transformers con bitsandbytes para carga directa en 4 bits. El formato real publicado no esta disponible.
-- Latencia y throughput: no disponibles. En una RTX 4090 se puede esperar un throughput holgado para un modelo de este tamano, pero no hay mediciones publicadas para este repositorio.
+- VRAM estimada: aproximadamente 1,8-2 GB para los pesos en 4 bits (0,1 GB de repositorio no refleja el total real de pesos; el checkpoint MLX de 4 bits de Llama-3.2-3B ocupa en torno a 1,8 GB).
+- Memoria unificada recomendada: 8 GB o mas en Apple Silicon para cargar el modelo con margen para el contexto.
+- GPU compatibles: chips Apple M1, M2, M3 y M4 (requisito de MLX); no esta pensado para GPU NVIDIA en su formato actual.
+- Cabe en equipos de consumo: si, en cualquier Mac con Apple Silicon y 8 GB de RAM unificada o superior.
+- Opciones de despliegue: MLX (mlx-lm), mlx-lm.server para servir una API compatible con OpenAI, y conversion a GGUF mediante herramientas comunitarias si se quiere usar con llama.cpp u Ollama.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| FTLlama-3.2-3B-Instruct-4bit | ~3.200 M | 128.000 (base) | MIT | Hugging Face, sin documentacion |
-| Llama 3.2 3B Instruct (Meta) | ~3.200 M | 128.000 | Licencia comunitaria Llama 3.2 | Hugging Face, ampliamente documentado |
-| Qwen2.5 3B Instruct | ~3.000 M | 32.768 | Apache 2.0 | Hugging Face, con benchmarks publicados |
-| Phi-3.5 Mini Instruct | ~3.800 M | 128.000 | MIT | Hugging Face, con benchmarks publicados |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| FTLlama-3.2-3B-Instruct-4bit | 3,2 B | 128.000 | MLX 4 bits | MIT | Hugging Face (0 descargas) |
+| mlx-community/Llama-3.2-3B-Instruct-4bit | 3,2 B | 128.000 | MLX 4 bits | Llama 3.2 Community License | Hugging Face (modelo base) |
+| Llama-3.2-3B-Instruct (Meta) | 3,2 B | 128.000 | safetensors | Llama 3.2 Community License | Hugging Face oficial |
+| Qwen2.5-3B-Instruct | 3,1 B | 32.768 | safetensors, GGUF | Apache 2.0 | Hugging Face |
 
-El atractivo principal de este repositorio frente al modelo original de Meta es la licencia MIT, mas permisiva que la licencia comunitaria de Llama, y el menor footprint en 4 bits. Frente a Qwen2.5 3B y Phi-3.5 Mini, la ausencia total de documentacion y de evaluaciones publicadas juega en contra: ambos alternativos ofrecen model cards detalladas y resultados reproducibles.
+La diferencia principal frente al modelo base es la licencia: el ajuste se publica bajo MIT, mientras que el modelo original de Meta usa la Llama 3.2 Community License, con restricciones de uso comercial y de atribucion. No hay datos de rendimiento que permitan comparar la calidad del ajuste con el modelo base ni con alternativas.
 
 ## Limitaciones y advertencias
 
-- Documentacion practicamente inexistente: la model card solo declara la licencia, sin informacion sobre datos, metodo de ajuste ni cuantizacion.
-- Riesgo de degradacion por cuantizacion: no se documenta la tecnica empleada ni se compara el rendimiento contra el modelo base en 16 bits.
-- Riesgo de alucinacion: inherente a los modelos de 3B, especialmente en tareas de conocimiento factual y matematicas.
-- Sesgos: no evaluados; el modelo base hereda sesgos de los datos web de entrenamiento de Llama 3.2.
-- Contexto: aunque el modelo base soporta 128.000 tokens, no hay confirmacion de que el ajuste fino preserve esa ventana.
-- Idiomas: sin confirmacion de cobertura multilingue tras el ajuste; el modelo base declara ocho idiomas pero su calidad fuera del ingles es desigual.
-- Licencia: MIT declarada por el autor, pero conviene verificar que el ajuste respeta los terminos de la licencia comunitaria de Llama 3.2 de la que deriva el modelo base.
-- Sin senales de uso: cero descargas y cero likes, sin comunidad que haya validado el checkpoint.
-- No apto para produccion sin evaluacion previa contra el modelo base en las tareas objetivo.
+- Ausencia total de documentacion: no se describe el dataset, el procedimiento de entrenamiento ni las evaluaciones, por lo que no hay garantia de que el ajuste mejore el modelo base.
+- Riesgo de alucinacion: inherente a los modelos de 3B parametros, especialmente en tareas de conocimiento factual y razonamiento complejo.
+- Sesgos: no evaluados; el modelo hereda los sesgos del Llama-3.2-3B-Instruct de Meta.
+- Limitacion de idioma: el modelo base esta oficialmente orientado a ocho idiomas; el ajuste no especifica si preserva ese soporte.
+- Restriccion de licencia: aunque el repositorio declara MIT, el modelo deriva de Llama 3.2, cuya licencia original impone condiciones adicionales (uso comercial restringido para empresas con mas de 700 millones de usuarios mensuales, requisitos de atribucion y politicas de uso aceptable). Conviene revisar la compatibilidad antes de un uso comercial.
+- Dependencia de plataforma: el formato MLX solo se ejecuta de forma nativa en Apple Silicon; usarlo en otros entornos requiere conversion.
+- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, sin issues ni discusion que permitan validar su calidad.
+- No apto para produccion sin evaluacion previa: al no existir benchmarks ni pruebas de regresion, su uso en sistemas criticos no esta justificado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/SylviaAndTech/FTLlama-3.2-3B-Instruct-4bit
-- Modelo base (referencia): https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- Hugging Face: https://huggingface.co/SylviaAndTech/FTLlama-3.2-3B-Instruct-4bit
+- Modelo base en Hugging Face: https://huggingface.co/mlx-community/Llama-3.2-3B-Instruct-4bit
+- Llama 3.2-3B-Instruct oficial: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct
+- Repositorio MLX: https://github.com/ml-explore/mlx
+- Repositorio mlx-lm: https://github.com/ml-explore/mlx-lm

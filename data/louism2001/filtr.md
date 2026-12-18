@@ -2,108 +2,94 @@
 
 ## Resumen
 
-FILTR (Feature Inference from Latent Topological Representations) es un conjunto de checkpoints entrenados para extraer características topologicas de nubes de puntos 3D utilizando modelos preentrenados. Lo desarrollan Louis Martinez y Maks Ovsjanikov, y se presento como articulo oral en CVPR 2026. El modelo resuelve el problema de calcular descriptores topologicos persistentes (diagramas de persistencia, distancias de Wasserstein y bottleneck) directamente a partir de representaciones latentes de encoders 3D congelados, evitando el coste computacional de la homologia persistente clasica sobre mallas o nubes de puntos densas.
+FILTR (Extracting Topological Features from Pretrained 3D Models) es un conjunto de checkpoints publicados por Louis Martinez y Maks Ovsjanikov (CVPR 2026 Oral) que extrae caracteristicas topologicas —diagramas de persistencia— directamente de las representaciones internas de encoders 3D preentrenados. El modelo resuelve el problema de calcular invariantes topologicos (homologia persistente) de nubes de puntos sin recurrir a metodos geometricos clasicos costosos, usando en su lugar un decoder DETR de 6 capas con 250 queries entrenado sobre el dataset DONUT.
 
-Tecnicamente, FILTR no es un modelo de lenguaje: es un cabezal de prediccion tipo DETR de 6 capas con 250 queries que se acopla a backbones de nubes de puntos preentrenados (Point-BERT, Point-MAE, PointGPT, PCP-MAE y point2vec). Se entrena desde cero sobre el split oficial de filtraciones alpha del dataset DONUT (23.579 formas de entrenamiento, 250 epocas, batch 64, AdamW con lr=1e-4) y se evalua sobre 5.938 formas de test.
-
-Su relevancia actual radica en que demuestra que los modelos 3D preentrenados ya codifican informacion topologica explotable: FILTR alcanza errores de Wasserstein-1 en L2 del orden de 1,5 x 10^-1 sobre diagramas de persistencia, con latencias de unos 22 ms por batch de 64 en una NVIDIA L40S. El repositorio ocupa 0,3 GB e incluye pesos limpios de aproximadamente 27 MB por checkpoint.
+La relevancia radica en que combina backbones 3D congelados (Point-BERT, Point-MAE, PCP-MAE, PointGPT, point2vec) con un cabezal ligero (~27 MB por checkpoint) que predice diagramas de persistencia en dimensiones 0, 1 y 2, con latencias de ~22 ms por lote de 64 muestras en una NVIDIA L40S. El repositorio incluye ademas el dataset DONUT preprocesado y las caracteristicas float16 de los 12 bloques transformer de cada backbone.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder tipo DETR (6 capas, 250 queries) sobre encoder 3D congelado |
-| Parametros totales | no disponible (pesos por checkpoint ~27 MB, predominantemente el decoder) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de nubes de puntos, no de texto) |
-| Tipos de cuantizacion | no disponible (pesos en FP32 PyTorch) |
-| Idiomas soportados | no aplica (modelo multimodal 3D, sin capacidades linguisticas) |
+| Arquitectura | Decoder DETR de 6 capas con 250 queries sobre caracteristicas de encoder 3D congelado (Point-BERT, Point-MAE, PCP-MAE, PointGPT, point2vec) |
+| Parametros totales | No disponible (el checkpoint `model.pth` pesa ~27 MB; el backbone se carga por separado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de vision 3D sobre nubes de puntos, `n_points=1024`) |
+| Tipos de cuantizacion | No disponible (pesos en `float16` para caracteristicas; `model.pth` en precision de entrenamiento) |
+| Idiomas soportados | No aplica (modelo de vision 3D, no linguistico) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch `.pth` (state_dict con clave `model`, `epoch` y `config`) |
-| Backbones soportados | Point-BERT, Point-MAE, PointGPT, PCP-MAE, point2vec |
-| Numero de checkpoints | 10 (variantes `_L` y `_C` por backbone) |
-| Tamano del repositorio | 0,3 GB |
+| Formato de pesos | PyTorch (`model.pth`), configuracion Hydra (`config.yaml`), metricas (`eval_val.json`) |
 
 ## Arquitectura y entrenamiento
 
-FILTR emplea un encoder 3D preentrenado y congelado (Point-BERT, Point-MAE, PointGPT, PCP-MAE o point2vec) del que extrae caracteristicas latentes. Sobre esas caracteristicas opera un decoder transformer de 6 capas con 250 queries, inspirado en DETR, que predice directamente los puntos de un diagrama de persistencia (pares nacimiento-muerte) junto con una cabeza de existencia. El modelo se entrena desde cero sobre el split de filtraciones alpha de DONUT, con 23.579 formas de entrenamiento, 250 epocas, batch size 64, optimizador AdamW y learning rate 1e-4, usando el codebase `filtr` v2 en PyTorch puro.
+FILTR toma las caracteristicas intermedias de un encoder 3D preentrenado en ShapeNet y congelado, y las procesa con un decoder tipo DETR de 6 capas y 250 queries para predecir diagramas de persistencia de filtracion alpha en dimensiones 0, 1 y 2. Existen dos variantes por backbone: sufijo `_L`, que usa solo las caracteristicas del ultimo bloque transformer, y sufijo `_C`, que combina (suma) las caracteristicas de los 12 bloques. El cabezal se entrena desde cero sobre el split oficial de DONUT alpha-filtration (`23,579` formas de entrenamiento, 250 epocas, batch size 64, AdamW con `lr=1e-4`) y se evalua sobre `5,938` formas de test.
 
-Existen dos variantes por backbone: la variante `_L` utiliza solo las caracteristicas del ultimo bloque transformer del encoder, mientras que la variante `_C` combina (suma) las caracteristicas de los 12 bloques. La evaluacion se realiza sobre 5.938 formas del split de test con umbral de existencia 0,5. La innovacion principal es la extraccion de descriptores topologicos (diagramas de persistencia y sus distancias W1, W2 y bottleneck) directamente desde el espacio latente del encoder, sin necesidad de computar homologia persistente sobre la geometria original, lo que reduce drasticamente el coste.
+El repositorio incluye mirrors sin modificar de los 6 backbones preentrenados en ShapeNet (`dvae.pth`, `Point-BERT.pth`, `pointmae_pretrain.pth`, `PCP-MAE-300.pth`, `pointgpt_pretrained.pth`, `point2vec_pretrained.pth`) y el dataset DONUT completo con nubes de puntos (`n_points=1024`, `seed=0`), diagramas alpha y caracteristicas float16 de los 12 bloques por backbone (~19 GB por backbone). No se menciona uso de RLHF/DPO ni tecnicas de decodificacion especulativa.
 
 ## Capacidades
 
-- Prediccion de diagramas de persistencia a partir de nubes de puntos 3D.
-- Extraccion de caracteristicas topologicas (componentes conexas, ciclos, cavidades) via homologia persistente implicita.
-- Calculo de distancias de Wasserstein-1 en L2 (W1,L2), Wasserstein-2 (W2) y bottleneck (dB) frente a diagramas de referencia.
-- Clasificacion de existencia de caracteristicas topologicas mediante umbral configurable (PIE, persistence existence indicator).
-- Compatibilidad con cinco backbones 3D preentrenados distintos, permitiendo elegir el compromiso precision/latencia.
-- Inferencia por lotes con latencia de ~22 ms por batch de 64 en NVIDIA L40S.
-- No soporta tool calling, agentes, generacion de texto, vision 2D ni capacidades multilingues.
+- Prediccion de diagramas de persistencia (homologia persistente) en dimensiones 0, 1 y 2 a partir de nubes de puntos 3D.
+- Extraccion de caracteristicas topologicas usando representaciones internas de encoders 3D preentrenados congelados.
+- Evaluacion de existencia de caracteristicas topologicas con umbral configurable (`exist_threshold=0.5`).
+- Soporte de dos estrategias de agregacion de caracteristicas: ultimo bloque (`_L`) y combinacion de los 12 bloques (`_C`).
+- Inferencia por lotes con latencias reportadas de ~21,7 a 23,5 ms para batch size 64 en NVIDIA L40S.
+- No soporta generacion de texto, tool calling, agentes ni capacidades multilingues (es un modelo de vision 3D puro).
+- No dispone de modo thinking ni capacidades de audio.
 
 ## Casos de uso
 
-- Analisis topologico de mallas y escaneos 3D en pipelines de vision por computador: FILTR sustituye el calculo de homologia persistente sobre la geometria por una inferencia de ~22 ms por batch de 64, adecuado para procesar grandes colecciones de formas.
-- Preprocesamiento para tareas de aprendizaje 3D: los diagramas predichos pueden usarse como descriptores adicionales en clasificacion o segmentacion de formas, aprovechando que el encoder ya esta preentrenado.
-- Deteccion de defectos estructurales en fabricacion aditiva: comparando el diagrama de persistencia predicho de una pieza escaneada con el de la referencia CAD se identifican cavidades o ciclos anomalos.
-- Analisis de datos cientificos en biologia estructural o materiales: extraccion rapida de firmas topologicas de nubes de puntos de proteinas o microestructuras para busqueda y agrupamiento.
-- Benchmarking de encoders 3D: la matriz de 10 checkpoints permite evaluar que backbone (Point-BERT, PointGPT, PCP-MAE, etc.) preserva mejor la informacion topologica, util en investigacion de representaciones.
-- Sistemas de recuperacion de formas 3D: los diagramas de persistencia predichos sirven como firma topologica compacta para indexar y comparar modelos en bases de datos.
-- Docencia e investigacion en topologia computacional: el modelo ofrece un ejemplo reproducible (codigo `uv`, pesos MIT) de estimacion diferencial de caracteristicas topologicas.
+- Analisis topologico de nubes de puntos en investigacion: usar `filtr_pbert_L` o `filtr_pcpmae_L` para obtener diagramas de persistencia de formas 3D sin ejecutar algoritmos clasicos de homologia persistente, acelerando pipelines de analisis geometrico.
+- Clasificacion y recuperacion de formas 3D: emplear los diagramas predichos como descriptor topologico invariante para tareas de shape retrieval o clasificacion en datasets como ShapeNet o ModelNet.
+- Deteccion de agujeros y componentes conexos en escaneos 3D: los diagramas en dimension 0 y 1 permiten identificar componentes y ciclos en mallas o nubes de puntos de forma diferenciable y por lotes.
+- Benchmarking de encoders 3D: usar FILTR como sonda para evaluar que backbone (Point-BERT, PointGPT, point2vec, etc.) conserva mejor la informacion topologica en sus representaciones internas.
+- Investigacion en topologia computacional aplicada: reproducir los experimentos del paper CVPR 2026 con los manifests, diagramas alpha y caracteristicas float16 incluidos en el repositorio.
+- Integracion en pipelines de vision 3D en produccion: con latencias de ~22 ms por lote de 64 en L40S, el cabezal puede ejecutarse junto a un encoder 3D congelado para anadir senales topologicas a tareas downstream.
+- Generacion de datasets etiquetados topologicamente: predecir diagramas de persistencia sobre grandes colecciones de nubes de puntos para entrenar o validar otros modelos geometricos.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre el split de test completo de DONUT (5.938 formas, umbral de existencia 0,5, NVIDIA L40S). Distancias escaladas: W1,L2 y W2 en x10^-2, dB en x10^-3.
+Resultados reportados en la model card sobre el split de test de DONUT (`5,938` formas, umbral de existencia `0.5`, NVIDIA L40S):
 
-| Checkpoint | Backbone | Features | W1,L2 | W2 | dB | PIE | Latencia (bs=64) |
+| Checkpoint | Backbone | Features | W1,L2 (x1e-2) | W2 (x1e-2) | dB (x1e-3) | PIE | Latencia (bs=64) |
 |---|---|---|---:|---:|---:|---:|---:|
-| filtr_pbert_L | Point-BERT | Last | 15,27 | 2,396 | 11,626 | 0,1940 | 23,5 ms |
-| filtr_pcpmae_L | PCP-MAE | Last | 15,71 | 2,370 | 11,356 | 0,3113 | 22,3 ms |
-| filtr_p2vec_C | point2vec | Combined | 15,87 | 2,438 | 11,531 | 0,2679 | 22,3 ms |
-| filtr_p2vec_L | point2vec | Last | 16,13 | 2,422 | 11,448 | 0,2793 | 22,2 ms |
-| filtr_pgpt_C | PointGPT | Combined | 16,21 | 2,473 | 11,837 | 0,2986 | 21,7 ms |
-| filtr_pmae_L | Point-MAE | Last | 16,96 | 2,491 | 11,870 | 0,2498 | 22,5 ms |
-| filtr_pgpt_L | PointGPT | Last | 17,51 | 2,550 | 11,827 | 0,3229 | 22,0 ms |
-| filtr_pbert_C | Point-BERT | Combined | 17,76 | 2,547 | 11,717 | 0,3975 | 21,7 ms |
-| filtr_pmae_C | Point-MAE | Combined | 18,69 | 2,589 | 11,669 | 0,4207 | 22,5 ms |
-| filtr_pcpmae_C | PCP-MAE | Combined | 19,77 | 2,725 | 11,801 | 0,6023 | 21,7 ms |
+| `filtr_pbert_L` | Point-BERT | Last | 15.27 | 2.396 | 11.626 | 0.1940 | 23.5 ms |
+| `filtr_pcpmae_L` | PCP-MAE | Last | 15.71 | 2.370 | 11.356 | 0.3113 | 22.3 ms |
+| `filtr_p2vec_C` | point2vec | Combined | 15.87 | 2.438 | 11.531 | 0.2679 | 22.3 ms |
+| `filtr_p2vec_L` | point2vec | Last | 16.13 | 2.422 | 11.448 | 0.2793 | 22.2 ms |
+| `filtr_pgpt_C` | PointGPT | Combined | 16.21 | 2.473 | 11.837 | 0.2986 | 21.7 ms |
+| `filtr_pmae_L` | Point-MAE | Last | 16.96 | 2.491 | 11.870 | 0.2498 | 22.5 ms |
+| `filtr_pgpt_L` | PointGPT | Last | 17.51 | 2.550 | 11.827 | 0.3229 | 22.0 ms |
+| `filtr_pbert_C` | Point-BERT | Combined | 17.76 | 2.547 | 11.717 | 0.3975 | 21.7 ms |
+| `filtr_pmae_C` | Point-MAE | Combined | 18.69 | 2.589 | 11.669 | 0.4207 | 22.5 ms |
+| `filtr_pcpmae_C` | PCP-MAE | Combined | 19.77 | 2.725 | 11.801 | 0.6023 | 21.7 ms |
 
-El mejor resultado global en W1,L2 lo obtiene `filtr_pbert_L` (15,27), mientras que `filtr_pcpmae_L` logra el mejor W2 (2,370) y dB (11,356). En PIE destaca `filtr_pbert_L` (0,1940). Las latencias son muy homogeneas, entre 21,7 y 23,5 ms por batch de 64. Los checkpoints baseline end-to-end (DGCNN, PointNet, PointNet++, RepSurf) estaban en entrenamiento en el momento de publicacion y no se incluyen en la tabla.
+Los checkpoints baseline end-to-end (`DGCNN`, `PointNet`, `PointNet++`, `RepSurf`) estaban en entrenamiento en el momento de la publicacion y no se reportan resultados.
 
 ## Requisitos de hardware
 
-- VRAM: no disponible de forma explicita; los pesos por checkpoint rondan 27 MB, por lo que la inferencia cabe holgadamente en cualquier GPU moderna (estimacion orientativa inferior a 2 GB incluyendo backbone y activaciones para batch 64).
-- GPU recomendadas: NVIDIA L40S es la referencia usada en la evaluacion oficial; cualquier GPU con al menos 8 GB (RTX 3060, RTX 4060, RTX 4090, A100, H100) es suficiente para inferencia.
-- Cabe en GPU de consumo: si, el modelo es muy ligero (repo de 0,3 GB, pesos de 27 MB por checkpoint).
-- Despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplica a este tipo de modelo). El despliegue oficial es via el repositorio `filtr` v2 con `uv sync --frozen` y `eval.py`, o cargando el `state_dict` directamente con PyTorch y OmegaConf/Hydra.
-- Latencia y throughput: ~22 ms por batch de 64 en NVIDIA L40S, lo que equivale a aproximadamente 2.900 formas por segundo en ese hardware.
+- VRAM estimada: no disponible de forma explicita. El checkpoint del cabezal pesa ~27 MB; el backbone 3D congelado y las caracteristicas float16 (~19 GB por backbone en disco) dominan el consumo.
+- GPU recomendadas: NVIDIA L40S (usada en la evaluacion oficial). Por tamano del cabezal, es previsible que quepa en GPUs consumer como RTX 4090 o RTX 3090, aunque no se confirma en la informacion disponible.
+- Cabe en GPU consumer: probablemente si, dado el tamano reducido del cabezal, pero no confirmado por el autor.
+- Opciones de despliegue: el codigo oficial usa PyTorch + Hydra (`uv sync --frozen`, `eval.py`). No se mencionan vLLM, llama.cpp, Ollama ni TGI (son herramientas para LLM, no aplicables aqui).
+- Latencia y throughput: ~21,7 a 23,5 ms por lote de 64 muestras en NVIDIA L40S segun la tabla de checkpoints.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparativas publicadas con otros metodos de extraccion topologica diferencial en la informacion proporcionada. La model card unicamente menciona como baselines end-to-end pendientes a DGCNN, PointNet, PointNet++ y RepSurf, sin resultados numericos.
-
-| Modelo | Tipo | Parametros | Contexto | W1,L2 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| FILTR (filtr_pbert_L) | Decoder DETR sobre encoder 3D | ~27 MB pesos | no aplica | 15,27 x10^-2 | MIT | Hugging Face + GitHub |
-| DGCNN (baseline e2e) | Red de nubes de puntos | no disponible | no aplica | no disponible | no disponible | pendiente de publicacion |
-| PointNet / PointNet++ (baseline e2e) | Red de nubes de puntos | no disponible | no aplica | no disponible | no disponible | pendiente de publicacion |
-| RepSurf (baseline e2e) | Red de nubes de puntos | no disponible | no aplica | no disponible | no disponible | pendiente de publicacion |
+No se han publicado comparativas con modelos de la misma categoria en la informacion disponible. Los baselines end-to-end (`DGCNN`, `PointNet`, `PointNet++`, `RepSurf`) se mencionan como pendientes de entrenamiento y sin resultados.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado exclusivamente en nubes de puntos 3D y topologia; no es un modelo de lenguaje ni procesa texto o imagenes 2D.
-- Los resultados estan medidos sobre el dataset DONUT con su split oficial de filtraciones alpha; el rendimiento en otros dominios (escaneos reales, mallas con ruido, densidades distintas) no esta documentado.
-- El umbral de existencia 0,5 usado en la evaluacion condiciona la metrica PIE; otros umbrales pueden alterar el comportamiento en produccion.
-- La variante `_C` combina 12 bloques y en general empeora las metricas frente a `_L`, por lo que la eleccion de checkpoint debe validarse en el caso de uso concreto.
-- Riesgo de alucinacion topologica: el decoder puede predecir caracteristicas de persistencia inexistentes o con tiempos de nacimiento/muerte imprecisos, especialmente en formas fuera de distribucion.
-- Sesgos: el dataset DONUT puede no representar equilibradamente todas las categorias de formas; no se documentan analisis de sesgo.
-- Licencia MIT permite uso comercial, pero se recomienda citar el paper (Martinez & Ovsjanikov, CVPR 2026) y verificar la licencia de los backbones preentrenados subyacentes (Point-BERT, Point-MAE, PointGPT, PCP-MAE, point2vec), que pueden tener terminos propios.
-- Los checkpoints baseline end-to-end no estaban disponibles al publicarse la model card, lo que limita la comparacion directa.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema de terceros limitado y poca validacion externa.
+- Es un modelo de vision 3D especializado en homologia persistente; no es un LLM y no sirve para tareas de lenguaje, codigo o agentes.
+- Entrenado exclusivamente sobre el dataset DONUT (`23,579` formas de entrenamiento); el rendimiento fuera de esa distribucion (otras resoluciones, densidades o dominios) no esta documentado.
+- Las nubes de puntos se submuestrean a `n_points=1024` con `seed=0`; el comportamiento con otras densidades no se reporta.
+- Los backbones preentrenados en ShapeNet pueden tener terminos de uso de investigacion (se referencia `THIRD_PARTY_LICENSES.md` y los terminos research-use de ShapeNet), aunque el repositorio declara licencia MIT.
+- El checkpoint `model.pth` se carga con `weights_only=False` en el ejemplo oficial, lo que implica confiar en el origen del fichero.
+- No se reportan sesgos ni tasas de alucinacion (no aplica a un modelo de prediccion geometrica), pero la precision depende del backbone elegido y de la estrategia `_L` frente a `_C`.
+- Los checkpoints baseline end-to-end no estaban disponibles en el momento de la publicacion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/LouisM2001/filtr
 - Dataset DONUT: https://huggingface.co/datasets/LouisM2001/donut
 - Codigo: https://github.com/lmartinez2001/filtr
-- Paper (arXiv): https://arxiv.org/abs/2604.22334
+- Paper: https://arxiv.org/abs/2604.22334
 - Project page: https://filtr-topology.github.io/

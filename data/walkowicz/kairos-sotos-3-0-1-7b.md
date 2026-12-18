@@ -1,93 +1,83 @@
 # Walkowicz/kairos-sotos-3.0-1.7b
 
 ## Resumen
+Kairos Sotos 3.0 1.7B es un ajuste fino (fine-tune) de LiquidAI/LFM3-1.7B orientado a auditoría defensiva de ciberseguridad y privacidad, publicado por el usuario Walkowicz. El modelo se distribuye exclusivamente en formato GGUF para su uso con Ollama y otros runners compatibles, con un tamaño de 1,26 GB en cuantización Q5_K_M y una ventana de contexto y arquitectura heredadas de LFM3-1.7B. Su propuesta es ofrecer capacidades de auditoría de seguridad (referencias a OWASP, CWE, cumplimiento GDPR y LGPD) en un modelo de 1,7 mil millones de parámetros ejecutable en GPU de consumo.
 
-Kairos Sotos 3.0 · 1.7B es un modelo de lenguaje afinado para auditoría defensiva de ciberseguridad y privacidad, desarrollado por Walkowicz sobre el modelo base LiquidAI/LFM3-1.7B. Está diseñado para responder en inglés y portugués de Brasil (50/50) a preguntas relacionadas con AppSec, cumplimiento normativo (GDPR, LGPD), OWASP y CWE, en un formato conversacional. Su propuesta principal es ofrecer un modelo compacto (1,7B parámetros) que, según el autor, supera a su versión anterior de 4B en una suite de evaluación de seguridad de 25 casos y en una evaluación ciega de 200 preguntas, con un tamaño de 1,26 GB en cuantización Q5_K_M y una velocidad de 160,22 tok/s en una RTX 3060.
-
-El modelo se distribuye exclusivamente en formato GGUF, orientado a su uso con Ollama y otros runners compatibles con GGUF. Está pensado para despliegues locales y privados, un aspecto relevante en el dominio de la ciberseguridad y el cumplimiento normativo, donde el procesamiento de datos sensibles en la nube puede ser problemático. La licencia es lfm1.0 (licencia del modelo base LiquidAI), lo que impone restricciones que deben revisarse antes de un uso comercial.
+El ajuste se realizó con Unsloth sobre el modelo base, con un corpus bilingüe equilibrado 50/50 entre inglés y portugués de Brasil. Según la model card, supera a la versión anterior Kairos Sotos 2.0 de 4B en su suite propia de 25 pruebas de seguridad y en una evaluación ciega de 200 casos (187/200 frente a 169/200), con 160,22 tok/s en una RTX 3060. Es relevante ahora porque demuestra que un modelo pequeño y cuantizado puede cubrir tareas de cumplimiento normativo y revisión de seguridad en entornos con recursos limitados, sin depender de API externas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivada de LiquidAI/LFM3-1.7B; no se detalla en la informacion proporcionada) |
-| Parametros totales | 1.728.801.600 (1,7B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (se menciona Q5_K_M; no se enumeran todas las variantes disponibles) |
-| Idiomas soportados | en, pt (portugues de Brasil, reparto 50/50 segun la model card) |
-| Licencia | lfm1.0 (license_name: lfm1.0) |
-| Formato de pesos | GGUF |
+| Arquitectura | No disponible (derivada de LiquidAI/LFM3-1.7B; la model card no detalla la arquitectura interna) |
+| Parametros totales | 1.728.801.600 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF (Q5_K_M documentado; otros niveles no especificados en la informacion disponible) |
+| Idiomas soportados | Ingles y portugues (PT-BR), reparto 50/50 en el corpus de ajuste |
+| Licencia | lfm1.0 (license: other, license_name: lfm1.0) |
+| Formato de pesos | GGUF (tambien existe edicion MLX en repo separado) |
 
 ## Arquitectura y entrenamiento
+El modelo es un fine-tune de LiquidAI/LFM3-1.7B, un modelo de 1.728.801.600 parámetros. La model card no detalla la arquitectura interna del modelo base (transformer, SSM o híbrida), por lo que este dato queda como no disponible en la información proporcionada. El ajuste se realizó con Unsloth, según las etiquetas del repositorio.
 
-No se proporciona informacion detallada sobre la arquitectura interna del modelo en la informacion disponible. El modelo es un fine-tune de LiquidAI/LFM3-1.7B, y la model card menciona el uso de Unsloth en el proceso de entrenamiento (tag `unsloth`), pero no se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
-
-La innovacion destacable que se menciona es el resultado del ajuste: el autor afirma que el modelo de 1,7B supera a la version anterior de 4B (Kairos Sotos 2.0) en la suite de seguridad de 25 casos y en una evaluacion ciega de 200 preguntas, manteniendo un tamano reducido de 1,26 GB en Q5_K_M. Tambien se menciona una edicion MLX para Apple Silicon, publicada en un repositorio separado.
+El entrenamiento se orientó a tareas de ciberseguridad defensiva, AppSec, privacidad y cumplimiento (GDPR, LGPD), con referencias explícitas a OWASP y CWE en las etiquetas. El corpus de ajuste es bilingüe con reparto 50/50 entre inglés y portugués de Brasil. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO. La model card menciona una evaluación propia (25-Test Security Suite), una evaluación ciega de 200 casos y una suite KDS v1 con Promptfoo, pero no describe innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
-
-- Generacion de texto conversacional en ingles y portugues de Brasil.
-- Auditoria defensiva de ciberseguridad y privacidad, con enfasis en AppSec.
-- Cobertura de marcos y catalogos de seguridad: OWASP, CWE, GDPR y LGPD.
-- Evaluacion de cumplimiento normativo y privacidad de datos.
-- Razonamiento sobre casos de seguridad en formato de preguntas y respuestas.
-- No se menciona soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido en la informacion disponible.
+- Generación de texto conversacional en inglés y portugués (PT-BR).
+- Auditoría de seguridad defensiva y AppSec, con referencias a OWASP y CWE.
+- Razonamiento sobre privacidad y cumplimiento normativo (GDPR, LGPD).
+- Evaluación de riesgos y recomendaciones de mitigación en contextos de seguridad.
+- Soporte de conversaciones multi-turno (etiqueta "conversational").
+- Compatibilidad con endpoints y despliegue vía Ollama/GGUF.
+- No se documentan en la información disponible capacidades de visión, audio, tool calling ni modo de razonamiento extendido (thinking mode).
 
 ## Casos de uso
-
-- Revision de codigo orientada a AppSec: el modelo puede analizar fragmentos de codigo y senalar posibles vulnerabilidades mapeadas a CWE y OWASP, aprovechando su ajuste especifico en estos catalogos.
-- Auditoria de cumplimiento GDPR/LGPD: puede responder preguntas sobre requisitos de privacidad y evaluar si una practica descrita cumple con las obligaciones de estos marcos, en ingles o portugues de Brasil.
-- Asistencia en triage de hallazgos de seguridad: dado su enfoque defensivo, puede ayudar a clasificar y priorizar alertas o hallazgos en un flujo de trabajo de seguridad.
-- Formacion y concienciacion: puede generar explicaciones sobre riesgos de seguridad y buenas practicas para equipos no tecnicos, en un formato conversacional.
-- Despliegue local en entornos con requisitos de privacidad: al ejecutarse en GGUF con Ollama, permite procesar datos sensibles sin enviarlos a servicios en la nube, algo relevante en auditorias de privacidad.
-- Soporte bilingue para equipos en Brasil: su reparto 50/50 entre ingles y portugues de Brasil lo hace adecuado para organizaciones que operan en ambos idiomas y necesitan respuestas consistentes en materia de seguridad y cumplimiento.
-- Evaluacion rapida de politicas y configuraciones: puede revisar descripciones de configuraciones o politicas y senalar posibles incumplimientos de controles de seguridad.
+- Revisión de código en busca de vulnerabilidades: el modelo puede analizar fragmentos de código y señalar patrones asociados a CWE concretos, integrándose en revisiones de pull requests o pipelines de CI/CD gracias a su formato GGUF y su bajo requisito de VRAM.
+- Auditoría de cumplimiento GDPR/LGPD: puede revisar descripciones de flujos de datos y políticas para identificar posibles incumplimientos, en inglés o portugués de Brasil, lo que lo hace adecuado para equipos en Latinoamérica y Europa.
+- Asistente de seguridad para desarrolladores: responde consultas sobre OWASP Top 10 y buenas prácticas de AppSec en conversaciones multi-turno, con latencia baja (160,22 tok/s en RTX 3060 según la model card).
+- Triaje de alertas de seguridad: clasifica y prioriza hallazgos de escáneres en un entorno local sin enviar datos sensibles a APIs externas, gracias a su ejecución on-premise en 1,26 GB.
+- Formación y concienciación: genera explicaciones didácticas sobre riesgos de privacidad y cumplimiento normativo en portugués de Brasil para equipos no técnicos.
+- Despliegue en entornos con recursos limitados: su tamaño reducido permite ejecutarlo en portátiles o estaciones con GPU de consumo, siendo adecuado para auditorías locales en pymes sin infraestructura dedicada.
 
 ## Benchmarks y rendimiento
 
-Los datos de rendimiento publicados por el autor en la model card son los siguientes:
-
-| Evaluacion | Resultado | Referencia comparativa |
+| Benchmark | Kairos Sotos 3.0 1.7B | Kairos Sotos 2.0 4B |
 |---|---|---|
-| Suite de seguridad de 25 casos | 249,0 / 250 (9,96/10), PT-BR 50/50 | no disponible |
-| Evaluacion ciega (200 preguntas) | 187 / 200 (93,5%) | 169 / 200 de Sotos 2.0 4B |
-| Velocidad en RTX 3060 | 160,22 tok/s | 35,91 tok/s de la version 4B (4,46x) |
-| KDS v1 · Promptfoo | 26/28 · 5/5 (92,9% KDS) en Q5_K_M | no disponible |
+| 25-Test Security Suite | 249,0 / 250 (9,96/10) | No disponible |
+| Evaluación ciega (200 casos) | 187 / 200 (93,5%) | 169 / 200 |
+| KDS v1 (Promptfoo, Q5_K_M) | 26/28 · 5/5 (92,9% KDS) | No disponible |
+| Velocidad en RTX 3060 | 160,22 tok/s | 35,91 tok/s (4,46x menor) |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+Los datos provienen de la model card del autor y corresponden a evaluaciones propias, no a benchmarks estándar como MMLU, HumanEval o GSM8K, que no se han publicado en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: aproximadamente 1,26 GB en cuantizacion Q5_K_M, segun el tamano del artefacto indicado por el autor.
-- GPU recomendadas: el autor reporta 160,22 tok/s en una RTX 3060; no se detallan otras GPU.
-- Cabe en GPU de consumo: si, con margen amplio en tarjetas como la RTX 3060 y superiores; el tamano de 1,26 GB en Q5_K_M permite ejecutarlo en GPU de gama media y baja.
-- Opciones de despliegue: GGUF con Ollama (tag `ollama`), y runners compatibles con GGUF como llama.cpp; existe una edicion MLX para Apple Silicon en un repositorio separado.
-- Latencia y throughput estimados: 160,22 tok/s en RTX 3060 con Q5_K_M, segun el autor.
+- VRAM estimada: aproximadamente 1,3-1,5 GB para inferencia en Q5_K_M (archivo de 1,26 GB), más el overhead del contexto.
+- GPU recomendadas: RTX 3060 (velocidad medida de 160,22 tok/s según la model card); cualquier GPU con al menos 2-3 GB de VRAM libre es suficiente.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna (GTX 1060 6 GB, RTX 2060, RTX 3060, RTX 4090, etc.) y en Apple Silicon mediante la edición MLX.
+- Opciones de despliegue: Ollama, llama.cpp y cualquier runtime compatible con GGUF; existe una edición MLX para Apple Silicon en un repositorio separado.
+- Latencia y throughput: 160,22 tok/s en RTX 3060 con Q5_K_M (dato del autor); no se dispone de más mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Formato |
 |---|---|---|---|---|---|
-| Kairos Sotos 3.0 · 1.7B | 1,7B | no disponible | 187/200 en evaluacion ciega; 160,22 tok/s en RTX 3060 | lfm1.0 | GGUF en Hugging Face; edicion MLX |
-| Kairos Sotos 2.0 4B | 4B | no disponible | 169/200 en evaluacion ciega; 35,91 tok/s en RTX 3060 | no disponible | no disponible |
-| LiquidAI/LFM3-1.7B (modelo base) | 1,7B | no disponible | no disponible | no disponible | Hugging Face |
+| Kairos Sotos 3.0 1.7B | 1,7B | No disponible | 93,5% en evaluación ciega propia; 160,22 tok/s en RTX 3060 | lfm1.0 | GGUF, MLX |
+| Kairos Sotos 2.0 4B | 4B | No disponible | 169/200 (84,5%) en la misma evaluación ciega | No disponible | No disponible |
+| LiquidAI/LFM3-1.7B | 1,7B | No disponible | No disponible | lfm1.0 | No disponible |
 
-No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
+La comparativa se limita al modelo base y a la versión anterior de la misma familia, ya que no se dispone de datos de benchmarks de otros modelos de ciberseguridad comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible.
-- Riesgo de alucinacion: como todo modelo de lenguaje de 1,7B, puede generar respuestas incorrectas o inventadas, especialmente fuera de su dominio de ajuste; en ciberseguridad y cumplimiento, las respuestas deben verificarse contra fuentes oficiales.
-- Limitaciones de contexto e idioma: solo se declaran ingles y portugues de Brasil; no se especifica la longitud de contexto, lo que limita la planificacion de tareas con documentos extensos.
-- Restricciones de licencia: la licencia lfm1.0 puede imponer condiciones al uso comercial; es necesario revisar el archivo LICENSE antes de desplegarlo en produccion.
-- Caveat para produccion: los benchmarks publicados son internos del autor (suite de 25 casos, evaluacion ciega de 200 y KDS v1) y no corresponden a benchmarks estandar reconocidos; deben interpretarse con cautela.
-- El modelo esta orientado a seguridad defensiva; no se documenta su comportamiento ante solicitudes ofensivas ni sus salvaguardas en ese aspecto.
-- No se menciona soporte de tool calling ni de agentes, por lo que no es adecuado para pipelines que requieran esas capacidades sin verificacion previa.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al ser un fine-tune bilingüe EN/PT-BR, el rendimiento en otros idiomas puede degradarse.
+- Riesgo de alucinación: como modelo de 1,7B, puede generar referencias inexactas a CWE, OWASP o cláusulas normativas; conviene validar sus salidas en contextos de cumplimiento.
+- Limitaciones de contexto e idioma: la longitud de contexto no está documentada; el soporte se limita a inglés y portugués de Brasil.
+- Restricciones de licencia: la licencia lfm1.0 ("other") puede imponer condiciones para uso comercial; es necesario revisar el archivo LICENSE del repositorio antes de desplegarlo en producción.
+- Caveats para producción: los benchmarks son evaluaciones propias del autor (25-Test Security Suite, evaluación ciega de 200 casos, KDS v1), no benchmarks independientes; el modelo se distribuye solo en GGUF, sin pesos en safetensors en este repositorio.
+- El modelo está orientado a seguridad defensiva; no debe emplearse para generación de exploits ni actividades ofensivas.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/Walkowicz/kairos-sotos-3.0-1.7b
-- Edicion MLX para Apple Silicon: https://huggingface.co/Walkowicz/kairos-sotos-3.0-1.7b-mlx
+- Repositorio Hugging Face: https://huggingface.co/Walkowicz/kairos-sotos-3.0-1.7b
+- Edición MLX para Apple Silicon: https://huggingface.co/Walkowicz/kairos-sotos-3.0-1.7b-mlx
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Artefacto GGUF Q5_K_M: https://huggingface.co/Walkowicz/kairos-sotos-3.0-1.7b/resolve/main/kairos-sotos-3.0-1.7B.Q5_K_M.gguf
+- Archivo GGUF Q5_K_M: https://huggingface.co/Walkowicz/kairos-sotos-3.0-1.7b/resolve/main/kairos-sotos-3.0-1.7B.Q5_K_M.gguf

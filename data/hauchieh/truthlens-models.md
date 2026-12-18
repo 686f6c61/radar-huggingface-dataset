@@ -2,111 +2,85 @@
 
 ## Resumen
 
-TruthLens es un conjunto de dos modelos ONNX diseñados para la detección de contenido generado por inteligencia artificial, desarrollados por hauchieh para el proyecto TruthLens. Su característica principal es que toda la inferencia se ejecuta en el navegador mediante onnxruntime-web (WASM/WebGPU), de modo que el texto del usuario nunca abandona el dispositivo. Esto lo hace especialmente relevante para aplicaciones web que requieren privacidad y procesamiento local.
+TruthLens models (archive mirror) es un repositorio de Hugging Face mantenido por el usuario hauchieh que actúa como espejo de archivo de modelos de detección de texto generado por IA (ai-detection) en formato ONNX INT8. El repositorio no contiene modelos entrenados por el autor, sino exportaciones sin modificar de dos modelos upstream con licencia Apache-2.0, seleccionados específicamente porque permiten redistribución comercial.
 
-El primer modelo, `mbert_detector_int8.onnx` (129 MiB), es un clasificador binario basado en `distilbert-base-multilingual-cased` (104 idiomas, tokenización WordPiece) fine-tuneado con el dataset HC3 en inglés y chino, y cuantizado a INT8. El segundo, `qwen05b_ppl_int8.onnx` (488 MiB), es un modelo de perplejidad derivado de Qwen2.5-0.5B convertido a ONNX INT8, que sustituye a DistilGPT2 para mejorar la discriminación en chino. Ambos modelos se distribuyen bajo licencia Apache-2.0 y están orientados a la verificación de autenticidad de textos en tiempo real dentro del navegador.
+El repositorio incluye dos artefactos: un detector de contenido generado por IA en chino (`aigc_detector_zhv3_int8.onnx`), derivado de `yuchuantian/AIGC_detector_zhv3`, y un modelo de cálculo de perplejidad basado en Qwen2.5-0.5B (`qwen05b_ppl_int8.onnx`), exportado vía onnx-community y sin fine-tuning. Ambos se distribuyen en cuantización INT8 con sus tokenizadores correspondientes en JSON.
 
-## Especificaciones técnicas
+Es relevante ahora porque el 5 de diciembre de 2026 el autor retiró los detectores entrenados con HC3 (`mbert_detector_*`, `adversarial_*`, `truthlens_zh_detector_*`) al detectar que sus datos de entrenamiento (HC3, NLPCC-2025) no permitían redistribución comercial y que la etiqueta Apache-2.0 previa era incorrecta. Este repositorio queda como el subconjunto legalmente redistribuible, orientado a la aplicación TruthLens, que descarga sus modelos desde el repositorio de GitHub `hauchiehlin-ops/TruthLens-models`.
 
-| Parametro | Detector (mbert_detector_int8.onnx) | Perplejidad (qwen05b_ppl_int8.onnx) |
-|---|---|---|
-| Arquitectura | DistilBERT-base-multilingual-cased | Qwen2.5-0.5B (transformers) |
-| Parametros totales | no disponible | no disponible |
-| Parametros activos | no aplica (no es MoE) | no aplica (no es MoE) |
-| Longitud de contexto | no disponible | no disponible |
-| Tipos de cuantizacion | INT8 | INT8 |
-| Idiomas soportados | en, zh (base multilingüe de 104 idiomas) | en, zh (multilingüe) |
-| Licencia | Apache-2.0 | Apache-2.0 |
-| Formato de pesos | ONNX | ONNX |
-| Tamaño del archivo | 129 MiB | 488 MiB |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
+|---|---|
+| Arquitectura | No disponible (clasificador de texto tipo transformer para detección AIGC; modelo causal Qwen2.5-0.5B para perplejidad) |
+| Parametros totales | No disponible (el repo ocupa 0.6 GB en total; Qwen2.5-0.5B tiene ~0.5B parámetros) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | INT8 (ONNX) |
+| Idiomas soportados | en, zh |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX (+ tokenizer.json) |
 
 ## Arquitectura y entrenamiento
 
-El detector `mbert_detector_int8.onnx` parte de `distilbert-base-multilingual-cased`, un modelo transformer encoder de 6 capas con embeddings WordPiece que soporta 104 idiomas. Se fine-tuneó con el dataset HC3 (Hello-SimpleAI), compuesto por respuestas humanas y generadas por ChatGPT en inglés y chino, para la tarea de clasificación binaria (humano vs. IA). Posteriormente se cuantizó a INT8, lo que reduce el tamaño y acelera la inferencia en navegador. El modelo de perplejidad `qwen05b_ppl_int8.onnx` es una conversión directa del checkpoint ONNX de Qwen2.5-0.5B (también cuantizado a INT8) sin fine-tune adicional; se utiliza para calcular la perplejidad de un texto, una métrica estadística que tiende a ser menor en textos generados por modelos de lenguaje que en texto humano.
+El repositorio agrupa dos modelos distintos. El primero, `aigc_detector_zhv3_int8.onnx`, es una exportación INT8 ONNX del modelo `yuchuantian/AIGC_detector_zhv3`, un clasificador de texto en chino orientado a distinguir contenido generado por IA de contenido humano. El segundo, `qwen05b_ppl_int8.onnx`, es una exportación INT8 ONNX de `Qwen/Qwen2.5-0.5B` realizada por onnx-community, sin fine-tuning, que se utiliza para calcular perplejidad como señal auxiliar de detección.
+
+No se proporcionan datos sobre el número de tokens de entrenamiento, composición del dataset, ni si hubo RLHF o DPO en ninguno de los dos modelos upstream. La model card indica explícitamente que las exportaciones son "unmodified INT8 ONNX exports" de los modelos Apache-2.0 originales, por lo que las innovaciones técnicas corresponden a los modelos upstream y no al repositorio en sí.
 
 ## Capacidades
 
-- Clasificación binaria de texto como humano o generado por IA (detección de contenido sintético).
-- Cálculo de perplejidad para evaluar la probabilidad de que un texto sea producido por un modelo de lenguaje.
-- Ejecución completamente local en el navegador mediante onnxruntime-web (WASM/WebGPU), sin envío de datos a servidores.
-- Soporte multilingüe para inglés y chino en la detección, con base multilingüe de 104 idiomas en el detector.
-- Integración sencilla con transformers.js para gestión de tokens y KV cache en el modelo de perplejidad.
-- Salida de probabilidades para la clase IA (índice 1) en el detector, permitiendo ajustar umbrales según la aplicación.
+- Clasificación de texto para detección de contenido generado por IA (etiqueta `text-classification`, tag `ai-detection`).
+- Detección especializada en chino mediante `aigc_detector_zhv3_int8.onnx`.
+- Cálculo de perplejidad sobre texto mediante el modelo Qwen2.5-0.5B exportado, útil como señal complementaria en pipelines de detección.
+- Inferencia en formato ONNX, lo que permite despliegue con ONNX Runtime sin dependencias de framework de deep learning completo.
+- Soporte de idiomas inglés y chino según los tags del repositorio.
+- No se documentan capacidades de generación de texto, tool calling, agentes, visión, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Verificación de autenticidad en plataformas de publicación de artículos: el detector puede analizar el texto antes de su publicación para señalar si fue generado por IA, ayudando a mantener la transparencia editorial.
-- Moderación de comentarios en foros y redes sociales: integrado como script en el navegador, permite marcar respuestas automáticas generadas por chatbots sin enviar el contenido a un servidor externo.
-- Detección de respuestas automatizadas en sistemas de atención al cliente: las empresas pueden evaluar si un mensaje recibido fue escrito por un humano o por un bot, mejorando la gestión de incidencias.
-- Análisis de ensayos académicos: los profesores pueden usar una extensión de navegador para comprobar si un trabajo presenta señales de generación por IA, con la ventaja de que el texto del estudiante no se sube a ninguna plataforma.
-- Herramientas de transparencia para periodistas: verificar si un comunicado o declaración pública contiene lenguaje generado por IA, especialmente útil en contextos de desinformación.
-- Evaluación de calidad de datos en proyectos de NLP: el modelo de perplejidad puede usarse para filtrar textos sintéticos en datasets de entrenamiento, mejorando la calidad de los datos.
+- Detección de ensayos o trabajos académicos generados por IA en chino: el modelo `aigc_detector_zhv3_int8.onnx` puede clasificar textos enviados por estudiantes o autores y devolver una puntuación de probabilidad de generación por IA, integrándose en flujos de revisión editorial o académica.
+- Moderación de contenido en plataformas de publicación: el clasificador puede ejecutarse en servidor con ONNX Runtime para marcar artículos o comentarios sospechosos de ser generados automáticamente antes de su publicación.
+- Pipeline de detección combinada: el modelo de perplejidad basado en Qwen2.5-0.5B permite calcular la perplejidad de un texto y combinarla con la salida del clasificador para reducir falsos positivos en la detección.
+- Aplicación de escritorio o móvil TruthLens: el repositorio sirve como fuente de modelos redistribuibles para la app TruthLens, que descarga los pesos desde `hauchiehlin-ops/TruthLens-models` y los ejecuta localmente con ONNX.
+- Auditoría de contenido en entornos con restricciones de licencia: al ser exportaciones de modelos Apache-2.0, pueden integrarse en productos comerciales sin necesidad de revisar licencias de datasets como HC3 o NLPCC-2025.
+- Investigación en detección AIGC: como baseline reproducible en formato ONNX INT8 para comparar técnicas de detección en inglés y chino sin depender de pesos con licencias restrictivas.
 
 ## Benchmarks y rendimiento
 
-El detector reporta los siguientes resultados en el conjunto de validación (HC3 en inglés y chino):
-
-| Metrica | Valor |
-|---|---|
-| Accuracy | 0.984 |
-| Precision | 0.969 |
-| Recall | 0.999 |
-| F1 | 0.983 |
-
-Rendimiento por idioma en la detección (distribución interna):
-
-| Idioma | AUC | Precision (hit rate) | Falsos positivos |
-|---|---|---|---|
-| Chino | 1.000 | 100.0% | 7.5% |
-| Inglés | 1.000 | 100.0% | 3.3% |
-
-El modelo de perplejidad compara su AUC con DistilGPT2:
-
-| Modelo | AUC chino | AUC inglés |
-|---|---|---|
-| DistilGPT2 | 0.50 | 0.996 |
-| Qwen2.5-0.5B (INT8) | 0.965 | 0.988 |
-
-Umbrales calibrados con presupuesto de falsos positivos del 5%:
-
-| Idioma | Mediana humana | Mediana IA | aiCut | humanCut | Hit rate | Falsos positivos |
-|---|---|---|---|---|---|---|
-| Chino | 56.3 | 9.2 | 11.19 | 18.67 | 75.0% | 5.0% |
-| Inglés | 30.6 | 4.9 | 11.45 | 11.45 | 100% | 2.5% |
-
-Nota: los valores de AUC 1.000 son optimistas dentro de la distribución de entrenamiento y no reflejan el rendimiento esperado en producción.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No se requiere GPU dedicada; ambos modelos están optimizados para ejecución en CPU mediante WebAssembly (WASM) o WebGPU en el navegador.
-- Tamaño de memoria: el detector ocupa 129 MiB y el modelo de perplejidad 488 MiB, por lo que se necesitan al menos ~500 MiB de memoria disponible para cargar el modelo de perplejidad.
-- Compatible con cualquier dispositivo moderno con navegador (Chrome, Firefox, Safari, Edge) que soporte WebAssembly o WebGPU.
-- Despliegue: se integra con onnxruntime-web y transformers.js; no requiere servidor ni infraestructura de inferencia.
-- Latencia: no se proporcionan datos específicos, pero al ser modelos INT8 de tamaño moderado, se espera una inferencia en el orden de decenas de milisegundos en CPU moderna, dependiendo de la longitud del texto.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio completo ocupa 0.6 GB, por lo que ambos modelos INT8 caben holgadamente en menos de 1 GB de memoria.
+- GPU recomendadas: no disponible; al ser modelos ONNX INT8 de pequeño tamaño, pueden ejecutarse en CPU o en GPUs consumer.
+- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con al menos 1-2 GB de VRAM, aunque no se documentan requisitos oficiales.
+- Opciones de despliegue: ONNX Runtime (formato nativo del repositorio); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-El modelo de perplejidad se compara directamente con DistilGPT2 en la información proporcionada:
-
-| Modelo | Parametros | Contexto | AUC chino | AUC inglés | Licencia |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DistilGPT2 | ~82M | 1024 | 0.50 | 0.996 | Apache-2.0 |
-| Qwen2.5-0.5B (INT8) | ~0.5B (inferido) | no disponible | 0.965 | 0.988 | Apache-2.0 |
+| TruthLens models (este repo) | No disponible (~0.5B para el modelo de perplejidad) | No disponible | No disponible | Apache-2.0 | Hugging Face (espejo) |
+| yuchuantian/AIGC_detector_zhv3 | No disponible | No disponible | No disponible | Apache-2.0 | Hugging Face (upstream) |
+| Qwen/Qwen2.5-0.5B | ~0.5B | No disponible | No disponible | Apache-2.0 | Hugging Face (upstream) |
 
-Para el detector de contenido IA, no se dispone de comparativas con otros modelos en la información proporcionada. La ventaja principal de TruthLens frente a alternativas es su ejecución local en navegador, que garantiza privacidad y elimina la latencia de red.
+Los modelos comparables directos son los propios upstream de los que derivan las exportaciones; no se dispone de datos de rendimiento para establecer una comparativa cuantitativa con alternativas de detección AIGC.
 
 ## Limitaciones y advertencias
 
-- Los valores de AUC 1.000 en el detector son optimistas y se obtuvieron con datos de la misma distribución que el entrenamiento; en producción el rendimiento será inferior.
-- El detector fue entrenado con el dataset HC3, que contiene respuestas de ChatGPT de 2022; no se ha verificado su eficacia con modelos generativos posteriores a 2026.
-- En pruebas fuera de distribución, el detector falla en textos de género diferente al entrenamiento (por ejemplo, ensayos en inglés, ya que HC3 inglés es formato pregunta-respuesta).
-- El modelo de perplejidad presenta una tasa de falsos positivos del 5% en chino con una precisión del 75%, lo que puede generar errores en aplicaciones críticas.
-- La cuantización INT8 desplaza la escala de perplejidad, por lo que los umbrales calibrados para este modelo no son válidos para versiones fp32.
-- Aunque la licencia es Apache-2.0, los datos de fine-tuning (HC3) se destinan a fines de investigación; el uso comercial puede requerir verificación adicional.
-- La detección de contenido generado por IA no es infalible y debe considerarse como una señal, no como una prueba definitiva.
+- El repositorio es un espejo de archivo, no un modelo entrenado por el autor; las capacidades y limitaciones dependen íntegramente de los modelos upstream.
+- Los detectores entrenados con HC3 y NLPCC-2025 fueron retirados por restricciones de licencia; no deben usarse versiones anteriores con etiqueta Apache-2.0 incorrecta en producción comercial.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible.
+- Limitaciones de idioma: solo inglés y chino según los tags; no se garantiza funcionamiento en castellano.
+- La detección de contenido generado por IA es intrínsecamente propensa a falsos positivos y falsos negativos; no se documentan métricas de precisión o recall.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero debe verificarse que los modelos upstream mantengan esa licencia en el momento de la redistribución.
+- El modelo de perplejidad es Qwen2.5-0.5B sin fine-tuning; su uso como detector es una señal auxiliar, no un clasificador entrenado para esa tarea.
+- La aplicación TruthLens descarga modelos desde GitHub, no desde este repositorio de Hugging Face; verificar la fuente antes de integrar.
 
 ## Enlaces
 
-- Repositorio del proyecto TruthLens: https://github.com/hauchiehlin-ops/TruthLens
-- Modelo en Hugging Face: https://huggingface.co/hauchieh/truthlens-models
-- Modelo original Qwen2.5-0.5B (ONNX): https://huggingface.co/onnx-community/Qwen2.5-0.5B
+- Hugging Face: https://huggingface.co/hauchieh/truthlens-models
+- Upstream detector chino: https://huggingface.co/yuchuantian/AIGC_detector_zhv3
+- Upstream Qwen2.5-0.5B: https://huggingface.co/Qwen/Qwen2.5-0.5B
+- Repositorio de la app TruthLens: https://github.com/hauchiehlin-ops/TruthLens-models

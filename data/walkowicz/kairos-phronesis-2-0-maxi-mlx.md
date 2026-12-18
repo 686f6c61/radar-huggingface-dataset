@@ -2,97 +2,91 @@
 
 ## Resumen
 
-Kairos Phronesis 2.0 Maxi es un ajuste fino (fine-tune) del modelo base IFM/K2-Horizon-7B, publicado por el usuario Walkowicz bajo licencia Apache 2.0. A pesar de que el nombre comercial indica "7B", la model card especifica 9.000 millones de parametros y una ventana de contexto de 512K tokens. El modelo esta orientado a la toma de decisiones, la calibracion de respuestas y el uso bilingue ingles-portugues, con soporte multimodal segun las etiquetas de la model card.
+Kairos Phronesis 2.0 Maxi es un ajuste fino (fine-tuning) del modelo base IFM/K2-Horizon-7B, orientado a toma de decisiones ("decision model") y publicado por el usuario Walkowicz en formato MLX para Apple Silicon. El modelo tiene 9.000 millones de parámetros y una ventana de contexto de 512K tokens, y se distribuye en tres variantes de cuantización (5 bits, 8 bits y bf16). Su propuesta principal es un ajuste con SFT de tipo CoT-to-Logit, RLVR con GRPO y calibración por buckets, orientado a mejorar el rendimiento en tareas de decisión y calibración de confianza.
 
-Esta publicacion concreta es la variante MLX, es decir, pesos convertidos y cuantizados para ejecucion sobre Apple Silicon mediante la libreria MLX. Se distribuyen tres precisiones (5 bits, 8 bits y bf16), cada una con verificacion de coseno de dequantizacion, lo que permite validar la perdida de fidelidad introducida por la cuantizacion. El repositorio ocupa 6,4 GB e incluye los proyectores multimodales, el tokenizador y la plantilla de chat.
-
-La relevancia de esta ficha radica en que el modelo combina un contexto muy largo (512K) con un enfoque declarado en calibracion y decision-making, y se ofrece en formatos listos para Mac con chip de Apple. No obstante, no hay descargas ni likes registrados y no se han publicado resultados de benchmarks estandar en la informacion disponible.
+El modelo es bilingüe inglés y portugués de Brasil (50 % EN / 50 % PT-BR según la model card), con etiquetas que mencionan capacidades multimodales. La licencia es Apache 2.0. El repositorio ocupa 52,1 GB, lo que refleja que incluye varias cuantizaciones del mismo modelo. Es relevante para desarrolladores en Apple Silicon que necesiten un modelo de razonamiento y decisión de contexto muy largo ejecutable localmente con MLX.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | transformer (familia k2_horizon, configuracion personalizada; detalles no disponibles) |
-| Parametros totales | 9.00B (segun model card) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (fine-tuning de IFM/K2-Horizon-7B; no se detalla la arquitectura interna) |
+| Parametros totales | 9,00B |
+| Parametros activos | no disponible |
 | Longitud de contexto | 512K tokens |
-| Tipos de cuantizacion | 5-bit affine (group_size=64), 8-bit affine (group_size=64), bfloat16 |
-| Idiomas soportados | en, pt (portugues, con etiqueta pt-br) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX); GGUF y Modelfile de Ollama en el repo hermano |
+| Tipos de cuantizacion | 5 bits, 8 bits y bf16 (formato MLX) |
+| Idiomas soportados | Inglés (en) y portugués de Brasil (pt-BR) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | MLX safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune de IFM/K2-Horizon-7B, un transformer con configuracion propia denominada k2_horizon. La model card no detalla el numero de tokens de entrenamiento ni la composicion del dataset, pero si menciona un proceso de calibracion por buckets sobre datos held-out (held-out per-bucket calibration) y una verificacion de coseno tras la dequantizacion. Esto sugiere que el ajuste se centro en mejorar la calibracion de las respuestas y en preservar la fidelidad numerica tras la cuantizacion.
+La model card no detalla la arquitectura interna del modelo base IFM/K2-Horizon-7B (transformer denso, MoE, etc.). Lo que sí se documenta es el proceso de ajuste: el modelo se entrenó con SFT de tipo "CoT-to-Logit" (supervisión de cadena de razonamiento hacia logits), RLVR con GRPO (refuerzo con recompensa verificable) y calibración por buckets sobre datos held-out. La model card menciona además una verificación de coseno tras la dequantización: 0,9985 para la variante de 5 bits y 0,9996 para la de 8 bits.
 
-La publicacion MLX incluye tres variantes con sus metricas de fidelidad: 5 bits con coseno minimo 0.998471 y medio 0.998668; 8 bits con coseno minimo 0.999609 y medio 0.999745; y bf16 con coseno 1.000000. Ademas, cada variante incorpora proyectores multimodales (mm_projectors.safetensors, 143 MB), lo que confirma la naturaleza multimodal del modelo. No se especifica si hubo RLHF o DPO, ni la innovacion de atencion concreta que permite el contexto de 512K.
+El dataset de ajuste se describe como equilibrado 50 % inglés / 50 % portugués de Brasil con "zero-leakage" (sin filtración entre particiones), aunque no se indica el número de tokens ni la composición detallada. El modelo base figura como IFM/K2-Horizon-7B con relación de fine-tuning, mientras que el nombre del checkpoint indica 9,00B de parámetros totales.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento orientado a la toma de decisiones (decision-making).
-- Calibracion de respuestas, con metricas declaradas de holdout (83,17%) y gauntlet (90,00%).
-- Capacidades multimodales, a traves de los proyectores incluidos en cada variante.
-- Bilinguismo ingles-portugues, con enfasis en portugues de Brasil (pt-br).
-- Soporte de plantilla de chat (chat_template.jinja) para conversaciones multi-turno.
-- Contexto largo de hasta 512K tokens, adecuado para documentos extensos.
-- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
-- Modo thinking: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento orientado a decisiones, con entrenamiento específico en calibración de confianza (ECE 0,0663 en la tarea macro de 43 tareas).
+- Razonamiento multi-paso mediante cadena de pensamiento (la model card menciona etiquetas think en el proceso de SFT).
+- Capacidades multimodales declaradas en las etiquetas del repositorio, aunque la model card no detalla qué modalidades (imagen, audio) ni su implementación.
+- Bilingüe inglés y portugués de Brasil, con proporción equilibrada en el entrenamiento.
+- Cumplimiento de esquemas estructurados (97,50 % en la prueba de esquema de Gauntlet 2.0).
+- No se documenta explícitamente soporte de tool calling ni de function calling.
+- No se documenta explícitamente soporte de agentes autónomos.
 
 ## Casos de uso
 
-- Evaluacion de reclamaciones de incumplimiento de SLA: la model card incluye un ejemplo explicito de prompt para evaluar una reclamacion de breach de SLA de forma concisa, aprovechando el enfoque en decision-making y calibracion.
-- Analisis de contratos y documentacion legal en portugues e ingles: el contexto de 512K permite procesar expedientes completos sin fragmentacion, manteniendo coherencia entre secciones.
-- Triaje y clasificacion de incidencias en atencion al cliente: el modelo puede emitir decisiones calibradas con niveles de confianza, utiles para enrutar casos a humanos o a automatizaciones.
-- Procesamiento de documentacion tecnica bilingue: empresas con operaciones en Brasil y mercados angloparlantes pueden usar un unico modelo para resumir y comparar documentacion en ambos idiomas.
-- Prototipado local en Mac con Apple Silicon: las variantes de 5 y 8 bits permiten ejecutar el modelo en un portatil o Mac Studio sin GPU dedicada, ideal para pruebas de concepto y desarrollo offline.
-- Sistemas de soporte a la decision con requisito de trazabilidad: la verificacion de coseno de dequantizacion y las metricas de holdout facilitan auditar la fidelidad del modelo cuantizado antes de desplegarlo.
-- Asistentes multimodales en dispositivos Apple: los proyectores incluidos permiten combinar texto e imagen en flujos locales de analisis de documentos escaneados.
+- Sistemas de decisión con calibración de confianza: el modelo está entrenado para producir decisiones con puntuaciones calibradas (ECE 0,0663), lo que permite usarlo en pipelines donde la confianza de la respuesta condiciona la acción posterior (por ejemplo, escalado a revisión humana).
+- Análisis de documentos largos en inglés o portugués: la ventana de 512K tokens permite procesar contratos, informes o expedientes completos sin trocear el contexto.
+- Asistencia en atención al cliente bilingüe (EN/PT-BR): el equilibrio 50/50 en el entrenamiento reduce el cambio de idioma no deseado entre turnos.
+- Generación estructurada de salidas: el 97,50 % de cumplimiento de esquema en Gauntlet 2.0 lo hace adecuado para extracción de datos con formato JSON o similares en producción.
+- Despliegue local en Apple Silicon: las variantes MLX de 5 y 8 bits permiten ejecutar el modelo en Mac con memoria unificada, útil para prototipado y entornos sin GPU dedicada.
+- Evaluación de razonamiento con cadenas de pensamiento: el entrenamiento CoT-to-Logit permite usar el modelo en tareas donde se requiere trazar el razonamiento intermedio, por ejemplo en auditoría de decisiones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card unicamente reporta metricas internas de calibracion y fidelidad de cuantizacion:
+| Benchmark | Resultado | Referencia / nota |
+|---|---|---|
+| 14-Task DI Public Probe | 73,27 | Base: 44,46 |
+| 5-Task DI Public Probe | 68,47 | — |
+| Unseen DI Probe | 68,00 | — |
+| Hanno DecisionBench (23.900) | 77,06 % | — |
+| 43-Task Macro | 71,86 % | ECE 0,0663 |
+| Gauntlet 2.0 (80 casos) | 88,75 % (71/80) | — |
+| Gauntlet 2.0 Schema | 97,50 % | — |
+| Gauntlet 2.0 Twins | 6/7 | — |
+| Holdout | 82,83 % | — |
 
-| Metrica | 5-bit | 8-bit | bf16 |
-|---|---:|---:|---:|
-| Coseno de dequantizacion minimo | 0.998471 | 0.999609 | 1.000000 |
-| Coseno de dequantizacion medio | 0.998668 | 0.999745 | 1.000000 |
-| Tamano total de pesos | 6.19 GB | 9.56 GB | 18.00 GB |
-| Numero de shards | 3 | 5 | 9 |
-| Holdout | 83.17% (global, sin desglose por variante) | | |
-| Gauntlet | 90.00% (global, sin desglose por variante) | | |
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/unified memory estimada: aproximadamente 6,2 GB para 5 bits, 9,6 GB para 8 bits y 18 GB para bf16, mas el overhead de ejecucion y los proyectores (143 MB).
-- Plataforma objetivo: Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) mediante MLX. No se indica soporte oficial para GPU NVIDIA en esta publicacion.
-- Cabe en GPU de consumo: si, en Mac con memoria unificada de 16 GB o superior para 5 bits; 24 GB o mas recomendable para 8 bits; 32 GB o mas para bf16.
-- Opciones de despliegue: mlx_lm (libreria oficial de MLX), y GGUF/Ollama a traves del repositorio hermano Walkowicz/kairos-phronesis-2.0-maxi.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/memoria estimada: el repositorio ocupa 52,1 GB en total por incluir tres cuantizaciones. Para la variante de 5 bits de un modelo de 9B se estima en torno a 6-7 GB de pesos; la de 8 bits en torno a 9-10 GB; bf16 en torno a 18 GB. Son estimaciones a partir del tamaño de parámetros, no datos publicados.
+- GPU recomendadas: el formato MLX está pensado para Apple Silicon (chips M-series con memoria unificada). No se documenta soporte para GPU NVIDIA (A100, H100, RTX 4090) en la información disponible.
+- En consumer GPU: no aplica directamente, ya que el formato es MLX; sería necesario convertir los pesos para usarlos en CUDA.
+- Opciones de despliegue: MLX (librería nativa de Apple). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Kairos Phronesis 2.0 Maxi (MLX) | 9.00B | 512K | Apache 2.0 | Hugging Face (MLX) | Fine-tune de K2-Horizon-7B, bilingue en/pt, multimodal |
-| IFM/K2-Horizon-7B (base) | no disponible | no disponible | no disponible | Hugging Face | Modelo base del que deriva este fine-tune |
-| Alternativas de 7-9B con contexto largo | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la informacion proporcionada |
-
-No se dispone de informacion suficiente para comparar con alternativas concretas de la misma categoria (por ejemplo, Llama 3.1 8B o Qwen2.5 7B) sin inventar datos, por lo que se omite dicha comparacion.
+No se dispone de datos de modelos comparables en la información proporcionada. El modelo base IFM/K2-Horizon-7B sería la referencia natural, pero no se han facilitado sus especificaciones ni resultados de benchmarks. Tampoco se documentan alternativas de la misma categoría (modelos de decisión calibrados o modelos MLX de 9B con contexto de 512K).
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la informacion proporcionada; al ser un fine-tune bilingue en/pt, puede presentar sesgos culturales o linguisticos no documentados.
-- Riesgo de alucinacion: no cuantificado; las metricas de calibracion (holdout 83,17%) no equivalen a una evaluacion de veracidad.
-- Limitaciones de contexto o idioma: solo se declaran ingles y portugues; el rendimiento en castellano no esta garantizado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base IFM/K2-Horizon-7B, no indicada en la informacion disponible.
-- Caveat de produccion: el modelo tiene 0 descargas y 0 likes, y no se han publicado benchmarks estandar; su uso en produccion requiere validacion propia.
-- La variante MLX esta limitada a Apple Silicon; para otros entornos hay que acudir al repositorio GGUF/Ollama.
-- El nombre comercial "7B" no coincide con los 9.00B declarados en la model card; conviene verificar el conteo real de parametros antes de dimensionar el hardware.
+- Sesgos conocidos: no documentados en la model card.
+- Riesgo de alucinación: no se han publicado evaluaciones específicas de fidelidad factual.
+- Idiomas: solo inglés y portugués de Brasil; no hay soporte documentado para castellano ni otros idiomas.
+- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar las obligaciones de atribución.
+- El modelo es un fine-tuning de terceros (IFM/K2-Horizon-7B) y no se detalla la arquitectura interna ni la procedencia de los datos de entrenamiento.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de uso en producción ni validación independiente.
+- Las capacidades multimodales aparecen en las etiquetas pero no se describen en la model card; su alcance real es incierto.
+- El formato MLX limita el despliegue fuera de Apple Silicon sin conversión previa.
+- No se documenta soporte de tool calling ni de agentes, lo que limita su uso en pipelines que dependan de estas funciones.
 
 ## Enlaces
 
-- Hugging Face (esta publicacion MLX): https://huggingface.co/Walkowicz/kairos-phronesis-2.0-maxi-mlx
-- Repositorio hermano con GGUF y Modelfile de Ollama: https://huggingface.co/Walkowicz/kairos-phronesis-2.0-maxi
+- Hugging Face: https://huggingface.co/Walkowicz/kairos-phronesis-2.0-maxi-mlx
 - Modelo base: https://huggingface.co/IFM/K2-Horizon-7B
-- BENCHMARK.md (evaluacion empirica): referenciado en la model card, sin URL directa disponible
-- DATASET_CARD.md (linaje del dataset): referenciado en la model card, sin URL directa disponible
+
+Los resultados de búsqueda web no contienen enlaces relevantes al modelo (solo referencias a personas homónimas sin relación con el proyecto).

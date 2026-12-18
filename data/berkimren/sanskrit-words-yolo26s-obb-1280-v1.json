@@ -1,0 +1,61 @@
+{
+  "schema": 2,
+  "id": "berkimren/sanskrit-words-yolo26s-obb-1280-v1",
+  "slug": "berkimren-sanskrit-words-yolo26s-obb-1280-v1",
+  "author": "berkimren",
+  "url": "https://huggingface.co/berkimren/sanskrit-words-yolo26s-obb-1280-v1",
+  "created_at": "2026-12-18T07:04:09.000Z",
+  "updated_at": "2026-12-18T07:04:38.000Z",
+  "license": "agpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "object-detection",
+  "library": "ultralytics",
+  "languages": [],
+  "tags": [
+    "ultralytics",
+    "yolo",
+    "yolo26",
+    "object-detection",
+    "document-analysis",
+    "ocr",
+    "manuscripts",
+    "cultural-heritage",
+    "oriented-bounding-box",
+    "license:agpl-3.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 20149434,
+  "storage_human": "20 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "An Annotated Sanskrit Manuscript Word-Region Corpus in Devanagari and Sharada (v1.0.0)",
+      "metric": "box mAP@50",
+      "value": 0.91165
+    },
+    {
+      "task": null,
+      "dataset": "An Annotated Sanskrit Manuscript Word-Region Corpus in Devanagari and Sharada (v1.0.0)",
+      "metric": "box mAP@50-95",
+      "value": 0.70388
+    }
+  ],
+  "sources": []
+}

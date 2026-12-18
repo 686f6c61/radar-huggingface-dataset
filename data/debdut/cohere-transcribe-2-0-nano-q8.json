@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "debdut/cohere-transcribe-2.0-nano-q8",
+  "slug": "debdut-cohere-transcribe-2-0-nano-q8",
+  "author": "debdut",
+  "url": "https://huggingface.co/debdut/cohere-transcribe-2.0-nano-q8",
+  "created_at": "2026-12-18T08:51:00.000Z",
+  "updated_at": "2026-12-18T08:51:16.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "cohere_asr_v2",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 137040896,
+  "parameters_human": "137.0M",
+  "storage_bytes": 486855546,
+  "storage_human": "487 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,82 +2,82 @@
 
 ## Resumen
 
-MOSS-Image-Kroma es una conversión del modelo de imagen OpenMOSS-Team/MOSS-Image-SFT realizada por el desarrollador independiente Pixfanthav para su aplicación Kroma. Kroma es una app que ejecuta modelos de imagen en la NPU de teléfonos con chip Snapdragon, y este repositorio contiene los pesos reorganizados y recuantizados en el formato propietario del motor de Kroma, no en un formato estándar de Hugging Face. Por tanto, no se trata de un modelo nuevo entrenado desde cero, sino de una redistribución adaptada de un modelo existente para inferencia en hardware móvil.
+MOSS-Image-Kroma es una conversión del modelo de generación de imágenes OpenMOSS-Team/MOSS-Image-SFT, realizada por el usuario Pixfanthav para su uso exclusivo en Metheus (anteriormente Kroma), una aplicación que ejecuta modelos de imagen en la NPU de teléfonos con procesador Snapdragon. No se trata de un modelo nuevo entrenado desde cero, sino de un reempaquetado de los pesos del modelo base en el formato y la disposición de memoria que requiere el motor de inferencia de Metheus.
 
-El repositorio ocupa 27,3 GB y ofrece los pesos en tres variantes: fp16 (la original del modelo base), q8 y q4, esta última con los ficheros de bloques del transformer en 4 bits mientras el resto de componentes (text encoder, VAE) se comparten con la versión fp16. La licencia es Apache 2.0, heredada del modelo base. El modelo está pensado exclusivamente para ser descargado y consumido por la app Kroma; el propio autor advierte que los ficheros no están diseñados para cargarse con otro software.
+La relevancia de este repositorio es acotada: sirve como distribución de pesos optimizada para inferencia en dispositivo (on-device) en hardware móvil con NPU, ofreciendo variantes cuantizadas en 8 y 4 bits del transformer para reducir el consumo de memoria. El repositorio ocupa 32,4 GB e incluye el transformer en fp16, sus versiones cuantizadas, el text encoder (también en fp16 y q8), el VAE y archivos auxiliares.
 
-La relevancia de esta ficha es limitada para el ecosistema general de desarrollo: no hay información publicada sobre arquitectura interna, número de parámetros, contexto ni benchmarks, y el pipeline no está declarado. Es un artefacto de despliegue para un runtime concreto, útil para quien quiera ejecutar generación de imágenes en un Snapdragon a través de Kroma, pero no para integraciones estándar vía transformers, diffusers o APIs convencionales.
+La model card advierte explícitamente de que los archivos están reorganizados en el layout del motor Metheus y no están pensados para cargarse con otro software. La licencia declarada es Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de imagen; presumiblemente difusión, sin confirmar) |
+| Arquitectura | no disponible (modelo de difusion para generacion de imagenes, inferido del pipeline de text encoder + transformer + VAE) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp16, q8 (8 bits), q4 (4 bits en ficheros de bloques del transformer) |
+| Tipos de cuantizacion | fp16, q8 (8 bits), q4 (4 bits) para el transformer; fp16 y q8 para el text encoder |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | formato propietario del motor Kroma (no safetensors ni GGUF estándar); reorganizado y con otro formato numérico |
+| Formato de pesos | formato propietario del motor Metheus (no safetensors ni GGUF estandar) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base MOSS-Image-SFT ni sobre el proceso de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO u otras técnicas). La model card de esta conversión no incluye detalles técnicos del modelo original; solo describe la estructura de carpetas del repositorio: `transformer` (el modelo de imagen en fp16 tal como se generó), `transformer_q8` y `transformer_q4` (ficheros de bloques del transformer en 8 y 4 bits, compartiendo el resto de componentes con fp16), `text_encoder` y `text_encoder_q8`, `vae` y `extra`.
+No se dispone de información sobre la arquitectura interna del modelo base OpenMOSS-Team/MOSS-Image-SFT en la documentación proporcionada. La estructura de carpetas del repositorio (transformer, text_encoder, vae, extra) es coherente con un pipeline de difusión latente texto-a-imagen: un codificador de texto que produce embeddings de condicionamiento, un transformer que actúa como denoising network y un VAE que decodifica el latente en imagen.
 
-La única innovación técnica documentada es el propio proceso de conversión: los pesos se han transformado a otro formato numérico y se han reorganizado en el layout del motor Kroma para ejecutarse en la NPU de chips Snapdragon. No hay información sobre si el modelo base emplea difusión latente, transformers multimodales u otra familia arquitectónica.
+El proceso de conversión aplicado por Metheus consistió en cambiar el formato numérico de los pesos y reorganizarlos en el layout del motor. Las variantes q8 y q4 del transformer comparten el resto de componentes con la versión fp16. No se han publicado detalles sobre datos de entrenamiento, número de tokens, composición del dataset ni técnicas de alineación (RLHF, DPO) en la información disponible.
 
 ## Capacidades
 
-- Generación de imágenes a partir de texto (implícito por tratarse de un modelo de imagen y por la presencia de text encoder y VAE en el repositorio).
-- Ejecución en NPU de teléfonos Snapdragon mediante la app Kroma.
-- Tres niveles de cuantización para adaptar el uso de memoria y el rendimiento al hardware móvil.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-step, visión de entrada, audio ni modo thinking.
-- Capacidades multilingües: no disponible.
+- Generación de imágenes a partir de texto (inferido del pipeline text encoder + transformer + VAE).
+- Ejecución en la NPU de teléfonos con Snapdragon mediante la aplicación Metheus.
+- Selección de precisión en la descarga: fp16, q8 o q4 para el transformer, y fp16 o q8 para el text encoder.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo.
+- No se documentan modos especiales como thinking mode, visión o audio.
 
 ## Casos de uso
 
-- Generación de imágenes en dispositivos móviles: el modelo se descarga desde la app Kroma y se ejecuta en la NPU del Snapdragon, permitiendo crear imágenes sin conexión a servicios en la nube. Es adecuado por su empaquetado específico para ese runtime.
-- Prototipado de apps de imagen on-device: desarrolladores que quieran evaluar la viabilidad de generación de imágenes local en Android pueden usar Kroma y este repositorio como referencia de despliegue en hardware de gama alta con Snapdragon.
-- Pruebas de cuantización en producción móvil: la disponibilidad de variantes fp16, q8 y q4 permite comparar calidad frente a consumo de memoria y latencia en el mismo dispositivo, útil para calibrar el equilibrio en una app real.
-- Demos educativas de IA generativa en el móvil: sirve para mostrar en talleres o clases cómo se ejecuta un modelo de difusión en una NPU sin infraestructura de servidor.
-- Investigación sobre runtimes alternativos: quien estudie motores de inferencia para NPU puede inspeccionar el layout de ficheros y el esquema de cuantización por bloques que emplea Kroma.
-- Evaluación de la cadena MOSS-Image en hardware móvil: permite comprobar si la calidad del modelo base se mantiene tras la conversión y cuantización a 4 y 8 bits en un Snapdragon concreto.
+- Generación de imágenes en dispositivo móvil: la aplicación Metheus descarga los pesos y los ejecuta en la NPU del Snapdragon, permitiendo crear imágenes sin conexión a la nube y sin enviar prompts a servidores externos.
+- Prototipado de aplicaciones de imagen on-device: desarrolladores que integren el motor Metheus pueden usar este repositorio como fuente de pesos cuantizados para probar el rendimiento en distintos dispositivos.
+- Evaluación de cuantización en hardware móvil: las variantes q8 y q4 permiten comparar calidad de imagen frente a consumo de memoria y latencia en la NPU.
+- Distribución de pesos para un motor específico: el repositorio actúa como espejo de descarga para la app, que gestiona automáticamente la selección de formato según la configuración del usuario.
+- Investigación sobre inferencia de modelos de difusión en NPU: sirve como referencia de cómo se reorganizan pesos de un modelo de imagen para un acelerador móvil concreto.
+- Uso educativo sobre formatos de pesos no estándar: ilustra la diferencia entre pesos estándar (safetensors) y layouts propietarios de motores de inferencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. El repositorio completo ocupa 27,3 GB, pero la variante q4 reduce el peso del transformer a 4 bits, por lo que el consumo real en el dispositivo será muy inferior al tamaño total del repo; no se proporcionan cifras exactas.
-- GPU recomendadas: no aplica en el sentido habitual; el modelo está diseñado para la NPU de chips Snapdragon en teléfonos, no para GPU de escritorio.
-- Compatibilidad con GPU de consumo: no documentada; el autor indica que los ficheros no están pensados para cargarse con otro software distinto de Kroma.
-- Opciones de despliegue: exclusivamente la app Kroma (https://github.com/Pixfanthav/Kroma); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que además no son adecuados para un modelo de imagen en formato propietario.
+- VRAM/RAM estimada: el repositorio completo ocupa 32,4 GB, pero la app descarga solo el formato elegido. La variante fp16 del transformer requiere más memoria que q8 y q4; no se dispone de cifras exactas de consumo en inferencia.
+- GPU/NPU recomendadas: NPU de procesadores Snapdragon (requisito explícito del motor Metheus).
+- Compatibilidad con GPU de consumo: no disponible; el formato de pesos es específico de Metheus y no está pensado para cargarse en otras herramientas.
+- Opciones de despliegue: exclusivamente la aplicación Metheus (https://github.com/Pixfanthav/Metheus). No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| MOSS-Image-Kroma | no disponible | no disponible | propietario Kroma (fp16/q8/q4) | Apache 2.0 | Hugging Face, descarga vía app Kroma |
-| OpenMOSS-Team/MOSS-Image-SFT (base) | no disponible | no disponible | no disponible | no disponible en esta ficha | Hugging Face |
-| Otros modelos de imagen on-device (p. ej. Stable Diffusion en móvil) | no disponible | no disponible | varios (ONNX, Core ML, etc.) | variable | variable |
+| Pixfanthav/MOSS-Image-Kroma | no disponible | no disponible | Apache 2.0 | Hugging Face (formato Metheus) | Conversion para NPU Snapdragon |
+| OpenMOSS-Team/MOSS-Image-SFT | no disponible | no disponible | no disponible en la informacion | Hugging Face | Modelo base original |
+| Otros modelos de imagen on-device | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables |
 
-No hay datos suficientes para una comparación cuantitativa de rendimiento con alternativas; la comparación se limita al formato de distribución y la licencia.
+No se dispone de información suficiente para establecer una comparativa cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Los ficheros usan un formato y layout propietarios del motor Kroma; no son cargables con transformers, diffusers, ComfyUI ni otras herramientas estándar.
-- El autor declara explícitamente que Kroma es un proyecto independiente no afiliado ni respaldado por los creadores del modelo original.
-- No hay información sobre sesgos, riesgo de alucinación visual, limitaciones de idioma ni calidad tras la cuantización a 4 bits.
-- El uso comercial está permitido por la licencia Apache 2.0, pero conviene revisar los ficheros LICENSE y NOTICE del repositorio por posibles avisos adicionales.
-- Al ser una conversión no oficial, no hay garantía de mantenimiento, soporte ni actualizaciones por parte del equipo de OpenMOSS.
-- El repositorio tiene un número muy bajo de descargas (26) y ningún like, lo que sugiere poca validación por parte de la comunidad.
-- No se especifican los dispositivos Snapdragon compatibles ni los requisitos mínimos de memoria del teléfono.
+- Los pesos están en un formato propietario del motor Metheus y no pueden cargarse con software estándar (diffusers, ComfyUI, etc.).
+- El repositorio es una conversión de terceros, no oficial: Metheus es un proyecto independiente no avalado por los creadores del modelo base.
+- No se documentan sesgos, tasas de alucinación ni limitaciones de idioma del modelo base en la información disponible.
+- La licencia Apache 2.0 permite uso comercial, pero debe verificarse el cumplimiento de LICENSE y NOTICE incluidos en el repositorio.
+- El tamaño del repositorio (32,4 GB) implica requisitos de almacenamiento considerables en el dispositivo.
+- No hay información sobre calidad de imagen tras la cuantización q4/q8 ni sobre posibles degradaciones respecto al fp16.
+- El pipeline no está declarado en Hugging Face ("no disponible"), lo que dificulta la integración automática con herramientas estándar.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Pixfanthav/MOSS-Image-Kroma
 - Modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT
-- Repositorio de la app Kroma: https://github.com/Pixfanthav/Kroma
+- Aplicación Metheus (Kroma): https://github.com/Pixfanthav/Metheus

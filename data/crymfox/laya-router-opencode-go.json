@@ -5,7 +5,7 @@
   "author": "crymfox",
   "url": "https://huggingface.co/crymfox/laya-router-opencode-go",
   "created_at": "2026-12-01T10:57:04.000Z",
-  "updated_at": "2026-12-05T05:40:47.000Z",
+  "updated_at": "2026-12-14T14:50:42.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 39,
+  "downloads_30d": 55,
   "trending_score": 0,
   "parameters": 321908998,
   "parameters_human": "321.9M",

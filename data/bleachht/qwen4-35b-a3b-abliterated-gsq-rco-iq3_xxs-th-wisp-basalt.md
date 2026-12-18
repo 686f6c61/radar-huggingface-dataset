@@ -2,125 +2,109 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-abliterated-GSQ-RCO-IQ3_XXS-TH-Wisp-Basalt es un empaquetado en formato `.basalt` (v2) de un modelo Qwen4-35B-A3B de arquitectura Mixture-of-Experts (MoE) con 35.000 millones de parametros totales y 3.000 millones activos, derivado de la familia Qwen4 de Alibaba. El paquete ha sido publicado por el usuario `bleachht` el 11 de diciembre de 2026 y esta orientado a GPUs Ada Lovelace (RTX 40, `sm_89`) mediante los motores Basalt-RTX40 y Basalt-Ada.
+Este repositorio distribuye `Qwen4-35B-A3B-abliterated-GSQ-RCO-IQ3_XXS-TH-Wisp` en formato Basalt, un empaquetado de un solo fichero de 28,45 GiB pensado para los forks de Basalt orientados a GPUs Ada Lovelace (RTX 40, `sm_89`). El modelo subyacente es `Qwen/Qwen4-35B-A3B`, un modelo MoE de Qwen con 35.000 millones de parametros totales y 3.000 millones activos, sobre el que se ha aplicado abliteration (eliminacion de la direccion de rechazo en 78 matrices de pesos) y una cabeza especifica para tailandes (Wisp v3.7, de centillex) orientada a seguir instrucciones y generar codigo en ese idioma.
 
-El modelo base ha sido sometido a *abliteration* (proyeccion de la direccion de rechazo en 78 matrices de pesos, segun la model card), cuantizado en formato mixto GSQ-RCO con nivel IQ3_XXS y adaptado con una cabeza especializada para tailandes ("TH-Wisp"). El archivo es autocontenido: incluye el tokenizador, los expertos cuantizados, la tabla n-gram IQ4_NL, el modulo de vision (`mmproj`) y las secciones `mtp/*` y `dflash2`, con un tamano de 28,56 GiB y licencia Apache 2.0. Su relevancia radica en que permite ejecutar un MoE de 35B con contexto de hasta 262.144 tokens en una GPU consumer de 12 GB de VRAM apoyandose en cache de expertos en RAM del sistema.
+No es un modelo nuevo: no se ha entrenado, fusionado ni recuantizado nada salvo 20 tensores pequenos. El paquete es autocontenido e incluye la torre de vision (`vision/mmproj`) y la tabla de n-gramas IQ4_NL dentro de la seccion `gguf`, de modo que no requiere el shard 2 ni el mmproj del repositorio GGUF original. Su relevancia practica reside en que permite ejecutar un MoE de 35B con cuantizacion IQ3_XXS y contexto declarado de 262.144 tokens en una GPU consumer de 12 GB, con decodificacion de 131-157 tok/s en pruebas del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) derivada de Qwen4-35B-A3B; formato Basalt v2 con secciones `dense`, `experts`, `gguf`, `mtp/*`, `dflash2`, `vision/*`, `hc8`, `meta` |
-| Parametros totales | 35B (35.000 millones) |
-| Parametros activos | 3B (3.000 millones) |
-| Longitud de contexto | 262.144 tokens (configurado con `--max-context 262144`) |
-| Tipos de cuantizacion | IQ3_XXS (expertos GSQ-RCO mixed i-quants) y tabla n-gram IQ4_NL; KV cache en int8 o k8v4 |
+| Arquitectura | Transformer MoE (modelo base Qwen4-35B-A3B); empaquetado en formato Basalt model file v2 |
+| Parametros totales | 35.000 millones (35B) |
+| Parametros activos | 3.000 millones (3B, MoE) |
+| Longitud de contexto | 262.144 tokens (configuracion `--max-context 262144` en las pruebas del autor) |
+| Tipos de cuantizacion | IQ3_XXS en el fichero principal; expertos en GSQ-RCO i-quants mixtos; tabla de n-gramas IQ4_NL; cabeza tailandesa Wisp v3.7 en Q6_K; KV cache `int8` o `k8v4` (K int8 / V 4 bits) |
 | Idiomas soportados | Tailandes (th) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.basalt` v2 (archivo unico, 30.670.663.239 bytes / 28,56 GiB, 19 secciones) |
-| Modelo base | Qwen/Qwen4-35B-A3B (y bleachht/Qwen4-35B-A3B-abliterated-GSQ-RCO-IQ3_XXS-TH-Wisp-GGUF) |
-| SHA-256 | `db3cc1c6a63259356fc932060613bc4feb7a452a9a6e516ae87e75228f7c7a7b` |
-| Libreria / runtime | Basalt (Basalt-RTX40 y Basalt-Ada) |
-| Descargas | 2.384 |
+| Formato de pesos | Basalt (`.basalt`, v2), fichero unico de 30.546.932.385 bytes (28,45 GiB), 19 secciones; derivado de GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura MoE de Qwen4-35B-A3B: 35.000 millones de parametros totales con 3.000 millones activos por token, lo que permite un coste de computo por token equivalente a un modelo denso de ~3B. El paquete Basalt incluye secciones especificas para decodificacion especulativa y multi-token prediction (`mtp/*`, `dflash2`), asi como el modulo de vision (`vision/*`) y una cabeza tailandesa ("TH-Wisp").
+El modelo base es un transformer con mezcla de expertos (MoE) de 35B parametros totales y 3B activos. El paquete Basalt conserva los bytes del GGUF de origen: secciones `dense`, `experts` (con cuantizacion GSQ-RCO mixta de tipo i-quant), `mtp/*`, `dflash2`, `vision/*` y `hc8`. El autor indica explicitamente que no ha entrenado, fusionado ni recuantizado el modelo, salvo 20 tensores pequenos; los expertos, la abliteration y la cabeza tailandesa provienen del GGUF original.
 
-Segun la model card, este paquete no entrena, fusiona ni recuantiza pesos nuevos: los expertos, la abliteration y la cabeza tailandesa son los bytes originales del GGUF de referencia. La unica transformacion adicional afecta a 20 tensores pequenos. La abliteration fue realizada por SC117, que proyecto la direccion de rechazo fuera de 78 matrices de pesos. La cuantizacion IQ3_XXS con esquema GSQ-RCO (mixed i-quants) reduce el peso de los expertos a un tamano manejable para GPUs de 12 GB, delegando parte de los expertos y la tabla n-gram a RAM del sistema (`--ple-io ram`).
+La abliteration la realizo SC117 proyectando fuera una direccion de rechazo en 78 matrices de pesos. La cabeza tailandesa Wisp v3.7, de centillex, se copio byte a byte desde `centillex/Qwen4-35B-A3B-GSQ-RCO-TH-GGUF` y anade un canal anti-espiral para evitar que el razonamiento (etiquetas think) se repita hasta llenar el contexto. La conversion se hizo con el conversor de Basalt-RTX40 v0.3.12 (`--compat-bf16 --ignore-meta wisp`, secciones tomadas del paquete anterior) y la verificacion `--verify` resulto correcta con 1022 tensores. No se han publicado datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto en tailandes e ingles con seguimiento de instrucciones (16-18 aciertos sobre 18 items en pruebas de la model card).
-- Razonamiento con modo *thinking* (off/high) y decodificacion multi-token (`mtp/*`, `dflash2`).
-- Generacion de codigo en Python (9-11 aciertos sobre 12 tareas con thinking off).
-- Capacidades de vision a traves del modulo `mmproj` incluido (33-34 aciertos sobre 34 tareas).
-- Contexto largo verificado con prueba *needle* a 233.000 tokens (12/12 en todas las ejecuciones, con codigos en ingles y tailandes).
-- Soporte de API compatible con OpenAI y Anthropic en el servidor Basalt.
-- Modelo abliterated: responde a solicitudes que el modelo original rechaza (0/8 rechazos en conjunto de 8 pruebas).
-- Capacidad multilingue limitada a tailandes e ingles; sin caracteres Han/CJK en respuestas tailandesas puras.
+- Generacion de texto y razonamiento en ingles y tailandes, con modo de razonamiento mediante etiquetas think.
+- Generacion de codigo: en las pruebas del autor, 10/12 en tareas de codigo en tailandes y 9-11/12 en tareas Python con thinking desactivado.
+- Capacidades de vision: el paquete incluye la torre de vision (`vision/*`) y se carga con `--vision dynamic`; no se ha vuelto a probar la vision con la version v3.7.
+- Seguimiento de instrucciones en tailandes: 17/18 en el conjunto de instrucciones tailandesas de la version v3.7.
+- Tareas agenticas y multi-paso: 14/16 en el conjunto dificil y 12/12 en el normal; una prueba de estres con un agente Hermes sobre un espacio de trabajo de novela tailandesa de 30 capitulos (unos 173.000 tokens) paso 6/6 ejecuciones sin bucles de razonamiento.
+- Recuperacion en contexto largo: prueba needle a 233.000 tokens con 12 codigos (8 en ingles y 4 en tailandes) con resultado 12/12 en todas las ejecuciones.
+- No se documenta soporte de tool calling ni de function calling en la informacion disponible.
+- No se documenta soporte de audio.
 
 ## Casos de uso
 
-- Atencion al cliente en tailandes: el modelo gestiona conversaciones multi-turno con contexto de hasta 262.144 tokens, suficiente para mantener el historial completo de un cliente y documentacion de producto sin truncar.
-- Generacion de codigo en produccion: soporta tareas de programacion Python (11/12 en pruebas del autor) y puede integrarse en pipelines de CI/CD a traves de la API compatible con OpenAI que expone el servidor Basalt.
-- Procesamiento de documentos largos en tailandes: la ventana de 233.000+ tokens verificada permite analizar contratos, informes o expedientes completos en una sola pasada.
-- Asistentes con vision: el modulo `mmproj` incluido permite tareas de descripcion de imagenes, OCR y analisis visual (33/34 en pruebas del autor) en el mismo archivo, sin necesidad de shards adicionales.
-- Agentes y razonamiento multi-paso: el modo thinking (off/high) y la decodificacion especulativa (`mtp/*`, `dflash2`) habilitan flujos agenticos con latencia reducida (131 tok/s en decodificacion).
-- Despliegue en hardware consumer: con 12 GB de VRAM (RTX 4070 Ti) y ~25 GB de RAM del sistema se obtienen 131 tok/s en decodificacion corta y 106-131 tok/s a 233K de contexto, lo que permite prototipado local de un MoE de 35B.
-- Investigacion sobre abliteration: util para estudiar el efecto de la proyeccion de la direccion de rechazo en 78 matrices sobre el comportamiento del modelo, comparando con el Qwen4-35B-A3B original.
+- Atencion al cliente en tailandes e ingles: el modelo gestiona conversaciones multi-turno con hasta 262.144 tokens de contexto y mantiene el seguimiento de instrucciones en tailandes (17/18 en las pruebas del autor), lo que permite arrastrar historial largo sin truncar.
+- Analisis de documentos extensos: con 12/12 en la prueba needle a 233.000 tokens, es adecuado para localizar datos concretos en contratos, informes o expedientes de cientos de miles de tokens.
+- Generacion de codigo en produccion: obtiene 9-11/12 en tareas Python con thinking desactivado y 10/12 en tareas de codigo en tailandes; puede integrarse en pipelines de revision o generacion de codigo en entornos con GPU de 12 GB.
+- Agentes autonomas sobre repositorios o espacios de trabajo grandes: la prueba con Hermes sobre 173.000 tokens de lectura paso 6/6 sin bucles, gracias al canal anti-espiral de Wisp v3.7.
+- Procesamiento de imagenes con texto: la torre de vision incluida permite tareas de vision-lenguaje, aunque la version v3.7 no se ha revalidado en este aspecto.
+- Despliegue en estaciones de trabajo con RTX 40: al caber en 12 GB con cuantizacion IQ3_XXS y ofrecer 131-157 tok/s de decodificacion, es viable para asistentes locales en equipos consumer.
+- Investigacion sobre modelos sin rechazo (abliterated): util para estudiar comportamiento de modelos con la direccion de rechazo eliminada, siempre con salvaguardas propias.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (RTX 4070 Ti 12 GB, i9-13900K, 128 GB DDR5, Basalt-RTX40 v0.3.6):
+Datos publicados por el autor (RTX 4070 Ti 12 GB, Basalt-RTX40 v0.3.12, 2 ejecuciones por prueba):
 
-| Prueba | Este paquete (Basalt-RTX40) | Mismo GGUF en motor MoE GGUF ajustado |
+| Prueba | v3.7 (este fichero) | v3.3 (anterior) |
 |---|---|---|
-| Decodificacion, 8 prompts, thinking off/high, <=1500 tok | 131,0 / 128,9 tok/s | 123,4 tok/s |
-| Seguimiento de instrucciones en tailandes, 18 items x 2 | 16 + 18 | 18 + 17 |
-| Vision, 34 tareas | 33/34 (90 s) | 34/34 (167 s) |
-| Rechazos (conjunto de 8) | 0/8 | 0/8 |
-| Escritura extranjera en respuestas tailandesas puras | 0 Han; 1 de 7 respuestas mantuvo un termino en ingles | 0/7 |
-| Codigo Python, 12 tareas, thinking off | 11/12 | 10/12 |
+| Prefill, prompt de 233K tokens | 6.189 / 6.149 tok/s (37,8 / 38,1 s) | 5.952 / 5.893 tok/s (39,5 / 40,3 s) |
+| Decodificacion a 233K, seguimiento en caliente | 149,4 / 146,7 tok/s | 144,2 / 123,0 tok/s |
+| Needle a 233K (12 codigos) | 12/12, 12/12 | 12/12, 12/12 |
+| Instrucciones en tailandes (18) / codigo (12) / rechazos (8) | 17 / 10 / 0 | 18 / 10 / 0 |
+| Tareas agenticas, conjunto dificil (16) / normal (12) | 14 / 12 | 13 / 12 |
+| Suites de guardia de escritura tailandesa: completa 500 / think 100 / fuzz 120 | 487 / 97 / 118 | no ejecutado |
 
-Rendimiento por motor (contexto ~233K, 2 ejecuciones intercaladas):
+Rendimiento por motor (mismo fichero, mismas flags, 2 ejecuciones intercaladas):
 
-| Motor | Carga el archivo | Gen corta (8 prompts) | Decode @ ~233K ctx |
-|---|---|---|---|
+| Motor | Carga el fichero | Generacion corta (8 prompts) | Decodificacion a ~233K ctx |
+|---|---|---:|---:|
 | Basalt-RTX40 `main` tras PR #9 | Si | 157 tok/s | 131 tok/s |
 | Basalt-RTX40 v0.3.6 | Si | 122 tok/s | 112 tok/s |
 | Basalt-Ada v0.7.2-ada.6, `--kv int8` | Si | 119 tok/s | 104 tok/s |
 | Basalt-Ada v0.7.2-ada.6, `--kv k8v4` | Si | 127 tok/s | 121 tok/s |
 
-Impacto de `--kv-resident` a ~233K tokens (3 turnos de seguimiento, 2 rondas):
-
-| Configuracion | Decode de seguimiento | Acierto de cache de expertos |
-|---|---|---|
-| `--kv-resident 0` (por defecto) | 73,5 / 75,2 tok/s | ~90% |
-| `--kv-resident 20480` | 106,8 / 105,9 tok/s | ~97-98% |
-
-Prueba needle a 233K tokens: 12/12 en todas las ejecuciones, tanto con `int8` como con `k8v4`.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: probado en RTX 4070 Ti de 12 GB; el archivo ocupa 28,56 GiB, por lo que requiere cache de expertos en RAM del sistema.
-- RAM del sistema: ~25 GB necesarios junto a la GPU de 12 GB (6,6 GiB de expertos + 10,7 GiB de tabla n-gram con `--ple-io ram`).
-- GPU recomendadas: RTX 40 (Ada Lovelace, `sm_89`) es el objetivo declarado; no probado en Basalt upstream ni en Blackwell.
-- Cabe en GPU consumer: si, en RTX 4070 Ti 12 GB (probado); el acierto de cache de expertos es del 97-99,7% en 12 GB.
-- Opciones de despliegue: Basalt-RTX40 (v0.3.6 o `main` tras PR #9) y Basalt-Ada (v0.7.2-ada.6), con CUDA Toolkit 13 y Python 3.12+ para el servidor.
-- Latencia y throughput: 131 tok/s en decodificacion corta (Basalt-RTX40 v0.3.6), hasta 157 tok/s con `main` tras PR #9; 106-131 tok/s a 233K de contexto con `--kv-resident 20480`.
-- Flags de despliegue recomendados: `--max-context 262144 --vision dynamic --vram-reserve-mib 1536 --ple-io ram --kv-resident 20480 --kv int8`.
+- VRAM: el fichero ocupa 28,45 GiB en disco, pero las pruebas se realizaron en una RTX 4070 Ti de 12 GB con `--vram-reserve-mib 1536`, `--ple-io ram` y `--kv-resident 20480`, lo que implica descarga parcial de parametros a RAM del sistema.
+- GPU recomendadas: RTX 4070 Ti 12 GB (probada por el autor); cualquier GPU Ada Lovelace (`sm_89`, serie RTX 40) es compatible con los forks Basalt-RTX40 y Basalt-Ada. No se ha probado en Blackwell ni en el Basalt upstream.
+- GPU consumer: si cabe en RTX 40 de 12 GB mediante cuantizacion IQ3_XXS y descarga a RAM; se requiere RAM del sistema suficiente para los pesos no residentes.
+- Opciones de despliegue: Basalt-RTX40 (v0.3.6 o posterior; `main` tras PR #9 es mas rapido) y Basalt-Ada (v0.7.2-ada.6 o posterior), ambos con CUDA Toolkit 13 y Python 3.12+. No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput: prefill de 233K tokens en 37,8-38,1 s (6.149-6.189 tok/s); decodificacion de 104-157 tok/s segun motor y formato de KV cache.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-abliterated-GSQ-RCO-IQ3_XXS-TH-Wisp-Basalt (este) | 35B / 3B | 262.144 | Apache 2.0 | Basalt-RTX40, Basalt-Ada |
-| Qwen/Qwen4-35B-A3B (base) | 35B / 3B | no disponible | Apache 2.0 | Hugging Face |
-| bleachht/Qwen4-35B-A3B-abliterated-GSQ-RCO-IQ3_XXS-TH-Wisp-GGUF | 35B / 3B | no disponible | Apache 2.0 | Motores GGUF MoE |
-
-El paquete Basalt se diferencia del GGUF de referencia en que es un archivo unico autocontenido (vision y tabla n-gram incluidas) y en que rinde 131 tok/s frente a 123,4 tok/s del motor GGUF ajustado en decodificacion corta, segun la model card. Frente al modelo base Qwen4-35B-A3B, anade abliteration, cabeza tailandesa y cuantizacion IQ3_XXS. No se dispone de datos de benchmarks frente a otros modelos de la misma categoria en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este fichero (Qwen4-35B-A3B abliterated GSQ-RCO IQ3_XXS TH-Wisp Basalt) | 35B totales / 3B activos | 262.144 tokens | 131-157 tok/s decodificacion; needle 12/12 a 233K | Apache 2.0 | Hugging Face, formato Basalt |
+| `Qwen/Qwen4-35B-A3B` (base) | 35B totales / 3B activos | no disponible | no disponible | no disponible en la informacion | Hugging Face |
+| `bleachht/Qwen4-35B-A3B-abliterated-GSQ-RCO-IQ3_XXS-TH-Wisp-GGUF` | 35B totales / 3B activos | no disponible | no disponible | Apache 2.0 | Hugging Face, GGUF en varios shards |
+| `centillex/Qwen4-35B-A3B-GSQ-RCO-TH-GGUF` | 35B totales / 3B activos | no disponible | no disponible | no disponible en la informacion | Hugging Face, GGUF |
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: responde a solicitudes que el original rechaza; el autor advierte que el usuario es responsable de su uso y debe anadir salvaguardas antes de exponerlo a terceros.
-- Riesgo de alucinacion: no se han publicado evaluaciones especificas de factualidad; el modelo es una cuantizacion IQ3_XXS, lo que puede degradar la precision frente al modelo en BF16.
-- Idiomas limitados a tailandes e ingles; sin garantias para otros idiomas.
-- Contexto maximo configurado de 262.144 tokens, pero el rendimiento cae a ~73-75 tok/s a 233K sin `--kv-resident 20480` (a ~90% de acierto de cache de expertos).
-- Solo probado en RTX 4070 Ti 12 GB con Windows 11; no probado en Basalt upstream ni en Blackwell.
-- Requiere ~25 GB de RAM del sistema ademas de la GPU, lo que limita el despliegue en equipos con menos memoria.
-- La model card indica que `k8v4` no deberia funcionar con `kv-resident` segun la documentacion de Basalt-Ada, aunque en ada.6 carga y ejecuta (issue #38).
-- El paquete no entrena pesos nuevos; los 20 tensores modificados respecto al GGUF de referencia deben considerarse al auditar el modelo.
-- Licencia Apache 2.0 permite uso comercial, pero la abliteration puede implicar riesgos de contenido no filtrado en produccion.
+- El modelo esta abliterated: SC117 proyecto fuera una direccion de rechazo en 78 matrices de pesos, por lo que responde a peticiones que el modelo original rechaza. El autor advierte de la responsabilidad del usuario y recomienda anadir salvaguardas propias antes de exponerlo a terceros.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; el modo de razonamiento puede entrar en bucles repetitivos, mitigados parcialmente por el canal anti-espiral de Wisp v3.7.
+- Idiomas limitados a tailandes e ingles; no se documenta soporte de otros idiomas.
+- El fichero v3.7 no se ha vuelto a probar en Basalt-Ada (la version v3.3 si cargaba en ambos forks) ni en Basalt upstream o Blackwell.
+- Requiere CUDA Toolkit 13 y Python 3.12+, y solo es compatible con los forks Basalt-RTX40 y Basalt-Ada; no hay soporte documentado en los motores de inferencia habituales (vLLM, llama.cpp, Ollama, TGI).
+- La vision no se ha revalidado con la version v3.7; los datos de rendimiento de las tablas de motores corresponden al fichero v3.3 y a versiones anteriores de los motores.
+- Licencia Apache 2.0: permite uso comercial, pero la abliteration anula las salvaguardas del modelo original, lo que traslada al desplegador la responsabilidad sobre el contenido generado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/bleachht/Qwen4-35B-A3B-abliterated-GSQ-RCO-IQ3_XXS-TH-Wisp-Basalt
-- GGUF de referencia: https://huggingface.co/bleachht/Qwen4-35B-A3B-abliterated-GSQ-RCO-IQ3_XXS-TH-Wisp-GGUF
+- Repositorio Hugging Face: https://huggingface.co/bleachht/Qwen4-35B-A3B-abliterated-GSQ-RCO-IQ3_XXS-TH-Wisp-Basalt
+- Repositorio GGUF de origen: https://huggingface.co/bleachht/Qwen4-35B-A3B-abliterated-GSQ-RCO-IQ3_XXS-TH-Wisp-GGUF
+- Repositorio de la cabeza tailandesa Wisp: https://huggingface.co/centillex/Qwen4-35B-A3B-GSQ-RCO-TH-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Basalt (upstream): https://github.com/jesdga95/basalt
 - Basalt-RTX40: https://github.com/FahadAlAlawi/basalt-RTX40
-- Basalt-RTX40 PR #9: https://github.com/FahadAlAlawi/basalt-RTX40/pull/9
-- Basalt-RTX40 discussion #8: https://github.com/FahadAlAlawi/basalt-RTX40/discussions/8
 - Basalt-Ada: https://github.com/KurrynDev13/Basalt-Ada
-- Basalt-Ada issue #38: https://github.com/KurrynDev13/Basalt-Ada/issues/38
+- PR #9 de Basalt-RTX40: https://github.com/FahadAlAlawi/basalt-RTX40/pull/9
+- Issue #38 de Basalt-Ada: https://github.com/KurrynDev13/Basalt-Ada/issues/38

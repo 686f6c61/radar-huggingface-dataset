@@ -2,52 +2,55 @@
 
 ## Resumen
 
-Irodori-TTS-v5-Small es un modelo de síntesis de voz (text-to-speech) en japonés desarrollado por Aratako, publicado en Hugging Face bajo licencia MIT. Se trata de la versión Small de la quinta iteración de la familia Irodori-TTS, con aproximadamente 1.190 millones de parámetros (1.187.037.745 según los pesos en safetensors) y un tamaño de repositorio de 4,8 GB. El modelo parte de Aratako/Irodori-TTS-v4.1-Small como base y supone una reescritura profunda de la arquitectura, los datos de entrenamiento y la interfaz de control respecto a esa versión.
+Irodori-TTS-v5-Small es un modelo de síntesis de voz (text-to-speech) en japones desarrollado por Aratako, basado en una arquitectura Rectified Flow Diffusion Transformer (RF-DiT). El modelo recibe texto con etiquetas, audio de referencia, una Voice caption, una Style caption y audio precedente, lo que le permite hacer clonación de voz zero-shot, diseño de voz por texto, control de estilo y continuación de grabaciones existentes. Cuenta con aproximadamente 1.187 millones de parámetros y se distribuye bajo licencia MIT.
 
-El modelo resuelve el problema de la generación de voz expresiva y controlable en japonés a partir de múltiples condiciones simultáneas: texto con etiquetas, audio de referencia, una caption de voz (quién habla), una caption de estilo (cómo se habla) y audio precedente para continuación. Esto permite clonación de voz zero-shot, diseño de voz sin referencia, control de estilo por descripción textual y continuación de una grabación existente, todo con un único modelo.
+La versión v5 representa la mayor actualización del proyecto: se han reescrito la arquitectura, los datos de entrenamiento y la interfaz de control. Entre las novedades destacan el control por etiquetas (tags) con etiquetas libres y etiquetas con ámbito, la separación entre Voice caption y Style caption, la capacidad de continuación de audio y una duración máxima de generación de 60 segundos por pasada. El modelo está orientado exclusivamente al idioma japones y se publica con pesos en formato safetensors.
 
-La relevancia actual radica en su enfoque de control fino mediante etiquetas libres y etiquetas con ámbito insertadas en el propio texto, junto con escalas de guía independientes para voz, estilo y etiquetas. Emplea una arquitectura Rectified Flow Diffusion Transformer (RF-DiT) sobre latentes continuos de un códec DACVAE japonés de 32 dimensiones, lo que permite reconstrucción de forma de onda a 48 kHz y generaciones de hasta 60 segundos por pasada.
+Su relevancia actual radica en que combina en un único modelo de tamaño contenido (1.19B parámetros) cuatro capacidades que habitualmente requieren sistemas separados: clonación de voz, diseño de voz sin referencia, control fino de la entrega mediante etiquetas y continuación coherente de audio. Además, integra marcado de agua invisible mediante SilentCipher.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Rectified Flow Diffusion Transformer (RF-DiT) con codificadores ModernBERT, sobre latentes DACVAE |
-| Parametros totales | 1.187.037.745 (aprox. 1,19B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible como ventana de tokens; generacion de hasta 60 segundos de audio por pasada |
+| Arquitectura | Rectified Flow Diffusion Transformer (RF-DiT) con codificador de texto ModernBERT japones, codificador de captions, codificador de referencia de hablante, codificador de prefijo y predictor de duración |
+| Parametros totales | 1.187.037.745 (aproximadamente 1,19B) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible en tokens; la generación cubre hasta 60 segundos de audio por pasada y admite hasta 120 segundos de audio de referencia combinado |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | japones (las captions de voz y estilo admiten japones e ingles) |
+| Idiomas soportados | japones (ja) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se compone de seis bloques principales. Un codificador de texto basado en un backbone Japanese ModernBERT afinado, seguido de un proyector aprendido, donde las etiquetas con ámbito se incorporan como tokens de control añadidos al vocabulario. Un codificador de captions es un segundo backbone ModernBERT con pesos propios; las captions de voz y de estilo se codifican por separado con proyectores distintos, de modo que cada una puede descartarse o guiarse de forma independiente. Un codificador de referencia de hablante procesa los latentes de audio de referencia parcheados para condicionar la identidad del hablante, admitiendo hasta 120 segundos de audio de referencia combinado. Un codificador de prefijo codifica los latentes del audio precedente para la continuación, en el mismo eje temporal que el audio generado.
+El modelo se compone de seis bloques principales. El codificador de texto es un backbone ModernBERT japones ajustado, seguido de un proyector aprendido, con las etiquetas con ámbito añadidas como tokens de control a su vocabulario. El codificador de captions es un segundo backbone ModernBERT ajustado con pesos propios; las captions de voz y de estilo se codifican por separado con proyectores independientes, de modo que cada una puede descartarse o guiarse de forma individual. El codificador de referencia de hablante codifica latentes de audio de referencia parcheados para condicionar la identidad del hablante, con soporte de hasta 120 segundos de audio de referencia combinado. El codificador de prefijo codifica los latentes del audio precedente para la continuación, sobre el mismo eje temporal que el audio generado.
 
-El núcleo generativo es un Diffusion Transformer con bloques de atención conjunta que atienden a los fotogramas objetivo y a las cinco condiciones simultáneamente, con Low-Rank AdaLN, half-RoPE y MLP SwiGLU. Un predictor de duración estima la longitud de salida como suma de duraciones por token a partir del texto codificado y las condiciones de hablante, voz y estilo; una etiqueta libre cuenta como un evento y una etiqueta con ámbito modifica la tasa del texto que encierra. El audio se representa como secuencias de latentes continuos mediante el códec Aratako/Semantic-DACVAE-Japanese-32dim (32 dimensiones, 25 fotogramas por segundo), que permite reconstrucción de forma de onda a 48 kHz. El modelo integra SilentCipher de Sony para aplicar marcas de agua de audio invisibles y robustas sobre las salidas generadas. No se detalla en la información disponible el número de tokens de entrenamiento ni si se emplearon RLHF o DPO.
+El núcleo generativo es un Diffusion Transformer con bloques de atención conjunta que atienden a los frames objetivo y a las cinco condiciones, con Low-Rank AdaLN, half-RoPE y MLPs SwiGLU. El predictor de duración estima la longitud de salida como suma de duraciones por token a partir del texto codificado y de las condiciones de hablante, voz y estilo; una etiqueta libre cuenta como un evento y una etiqueta con ámbito modifica la tasa del texto que encierra. El audio se representa como secuencias de latentes continuos mediante el códec Aratako/Semantic-DACVAE-Japanese-32dim (32 dimensiones, 25 frames por segundo), que permite reconstrucción de forma de onda a 48 kHz.
+
+El entrenamiento emplea flow matching sobre latentes DACVAE continuos. La model card indica que v5 se entrenó con un conjunto de datos de voz japonesa más amplio y limpio que v4.1, pero no se especifican el número de tokens, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO. La innovación técnica destacable es la separación de condiciones con escalas de guía (guidance scale) independientes para las etiquetas, la caption de estilo y la caption de voz, junto con la integración del marcado de agua SilentCipher en las salidas generadas.
 
 ## Capacidades
 
-- Diseño de voz (voice design): genera una voz a partir de una caption libre en japonés o inglés, sin audio de referencia.
-- Clonación de voz zero-shot: condiciona la generación con uno o varios clips de referencia, hasta 120 segundos combinados.
-- Captions de estilo: describe emoción, ritmo y manera de la locución completa mediante texto; funciona tanto con voz diseñada como clonada.
-- Control por etiquetas: etiquetas libres como `[soft breathy giggle]` o `[calm, matter-of-fact]` y etiquetas con ámbito como `<whisper>...</whisper>` insertadas en el texto, con una escala de guía propia para su intensidad.
-- Continuación: dada una grabación y su transcripción, genera la locución que la sigue manteniendo la voz y las condiciones de grabación.
-- Generación de hasta 60 segundos de audio por pasada; textos más largos se generan por fragmentos con continuación.
-- Síntesis de voz en japonés con reconstrucción a 48 kHz.
-- Marcado de agua de audio integrado mediante SilentCipher.
-- No se documenta soporte de tool calling ni de razonamiento multi-paso; el modelo es específicamente de síntesis de voz.
+- Síntesis de voz en japones de alta calidad a partir de texto.
+- Diseño de voz (voice design): descripción del hablante en una Voice caption en japones o inglés, sin necesidad de audio de referencia.
+- Clonación de voz zero-shot condicionada a uno o varios clips de referencia, con hasta 120 segundos de audio de referencia combinado.
+- Control de estilo global mediante Style captions que describen emoción, ritmo y manera de la locución, aplicable tanto a voces diseñadas como clonadas.
+- Control local por etiquetas: etiquetas libres tipo `[soft breathy giggle]` o `[calm, matter-of-fact]` para entrega y sonidos no verbales, y etiquetas con ámbito tipo `<whisper>...</whisper>` para tramos exactos.
+- Escala de guía (CFG) dedicada para la fuerza de las etiquetas.
+- Continuación de audio: dada una grabación y su transcripción, genera la locución que sigue en la misma voz y condiciones de grabación.
+- Generación de hasta 60 segundos por pasada; textos más largos se generan por fragmentos encadenando continuaciones.
+- Marcado de agua de audio invisible y robusto mediante SilentCipher.
+- No se documentan capacidades de tool calling, agentes, visión ni audio de entrada más allá de las referencias y el prefijo de continuación.
 
 ## Casos de uso
 
-- Doblaje y localización de contenido al japonés: dado un guion con etiquetas de estilo y emoción, el modelo genera locuciones expresivas de hasta 60 segundos por fragmento, con control fino de la entrega mediante etiquetas insertadas en el texto.
-- Audiolibros y narración: la continuación permite encadenar fragmentos manteniendo la misma voz y condiciones de grabación, y las captions de estilo permiten ajustar el tono narrativo por capítulo.
-- Clonación de voz para asistentes personalizados: con hasta 120 segundos de referencia se puede condicionar la identidad del hablante y, combinando con una caption de estilo, modificar la entrega sin cambiar de voz.
-- Diseño de voces para personajes: la caption de voz permite generar voces nuevas sin referencia, útil en videojuegos, animación o prototipado rápido de personajes.
-- Accesibilidad y lectura de textos: síntesis de contenido japonés con control de ritmo y énfasis mediante etiquetas con ámbito, por ejemplo para marcar secciones susurradas o pausas.
-- Generación de contenido para redes y pódcast: fragmentos cortos con estilos como `[calm, matter-of-fact]` o sonidos no verbales como risas, integrables en pipelines de producción de audio.
-- Investigación en TTS expresivo: el marcado de agua con SilentCipher y la interfaz de control por captions lo hacen adecuado para experimentos sobre control de estilo y atribución de audio generado.
+- Doblaje y localización de contenido al japones: el modelo permite clonar la voz de un actor o personaje con hasta 120 segundos de referencia y ajustar la entrega por escena con Style captions y etiquetas, lo que facilita mantener consistencia de voz entre tomas.
+- Audiolibros y narración automatizada: con generaciones de hasta 60 segundos y continuación encadenada, se puede narrar un capítulo completo manteniendo la misma voz y condiciones de grabación entre fragmentos.
+- Diseño de voces para videojuegos y personajes: la Voice caption permite crear voces nuevas sin disponer de grabaciones, y las etiquetas con ámbito permiten introducir susurros, risas o respiraciones en puntos concretos del guion.
+- Asistentes de voz y atención al cliente en japones: la combinación de clonación de voz y control de estilo permite generar respuestas con un tono consistente y ajustable (calmado, cercano, formal) según el contexto de la conversación.
+- Prototipado rápido de contenido de audio para marketing y redes: la generación de hasta 60 segundos por pasada cubre anuncios cortos y piezas promocionales sin necesidad de estudio de grabación.
+- Accesibilidad y lectura de textos: conversión de documentos y artículos a audio en japones con control de ritmo mediante etiquetas de estilo, útil para sistemas de lectura asistida.
+- Investigación en síntesis de voz: el modelo sirve como base para experimentos de flow matching, control por etiquetas y condicionamiento multi-caption, con pesos abiertos bajo MIT y código publicado.
 
 ## Benchmarks y rendimiento
 
@@ -55,40 +58,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 1,19B parámetros y pesos en safetensors (4,8 GB de repositorio), la inferencia en precisión completa requiere del orden de varios GB de VRAM, aunque no se confirma la cifra exacta.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada; los 4,8 GB de pesos sugieren que podría caber en GPU de consumo con suficiente VRAM, pero no se dispone de datos verificados.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; el autor referencia un repositorio de código en GitHub y un Space de demostración en Hugging Face.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita. Con 1,19B parámetros en precisión completa (fp32) se requerirían aproximadamente 4,8 GB solo para pesos; en fp16/bf16 alrededor de 2,4 GB, más el coste del códec DACVAE y de los codificadores ModernBERT. El tamaño del repositorio es de 4,8 GB.
+- GPU recomendadas: no disponible en la información proporcionada. Por tamaño de modelo, cabría esperar ejecución en GPU consumer de gama media-alta (por ejemplo, RTX 3090 o RTX 4090) y en GPU de datacenter (A100, H100), pero el autor no publica requisitos oficiales.
+- Cabe en GPU consumer: previsiblemente sí por el tamaño de parámetros, aunque no hay confirmación oficial ni cifras de VRAM medidas.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI. El proyecto publica código en GitHub y un Demo Space en Hugging Face.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / duracion | Idiomas | Licencia | Notas |
+| Modelo | Parametros | Contexto / duracion | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Irodori-TTS-v5-Small | 1,19B | hasta 60 s por generacion | ja (captions ja/en) | MIT | RF-DiT con control por captions y etiquetas, clonacion y continuacion |
-| Irodori-TTS-v4.1-Small | no disponible | no disponible | ja | MIT | Version base; control unico por caption y emojis en lugar de etiquetas |
-| fishaudio/drama-3 | no disponible | no disponible | no disponible | no disponible | Referencia de formato de etiquetas adoptado por v5; datos no disponibles |
+| Irodori-TTS-v5-Small | ~1,19B | Hasta 60 s por generación; hasta 120 s de referencia | Japones | MIT | Pesos safetensors en Hugging Face |
+| Irodori-TTS-v4.1-Small | no disponible | no disponible | Japones | MIT (según metadatos del modelo base) | Pesos en Hugging Face |
+| fishaudio/drama-3 | no disponible | no disponible | no disponible | no disponible | Referenciado por el formato de etiquetas |
 
-No se dispone de datos de benchmarks ni de especificaciones completas de los modelos alternativos en la información proporcionada, por lo que la comparación cuantitativa de rendimiento no está disponible.
+La comparativa con alternativas de la misma categoría (TTS japones con clonación zero-shot y control por captions) no está disponible en la información proporcionada. El único modelo directamente comparable documentado es la versión anterior Irodori-TTS-v4.1-Small, de la que v5 hereda la licencia MIT y sobre la que introduce arquitectura renovada, datos de entrenamiento ampliados, etiquetas en lugar de emojis, separación de Voice y Style captions, continuación y generación de hasta 60 segundos.
 
 ## Limitaciones y advertencias
 
-- El modelo está orientado al japonés; aunque las captions admiten inglés, la síntesis de voz está entrenada para japonés.
-- Una petición toma la voz de una única fuente: el audio de referencia y la caption de voz no pueden combinarse. Para modificar la entrega de una voz clonada hay que usar audio de referencia junto con caption de estilo y etiquetas.
-- Los emojis ya no son tokens de control en v5; deben sustituirse por etiquetas, lo que rompe la compatibilidad con flujos de trabajo de v4.
-- Riesgo de alucinación y artefactos en la generación de audio, especialmente en textos largos o condiciones poco representadas; no se documentan tasas de error.
-- Sesgos de hablante y estilo heredados del dataset de entrenamiento japonés; no se detalla su composición ni cobertura de acentos o dialectos.
-- La generación se limita a 60 segundos por pasada; textos más largos requieren continuación por fragmentos, lo que puede introducir inconsistencias entre segmentos.
-- Uso comercial permitido por la licencia MIT, pero el marcado de agua SilentCipher está integrado en las salidas y debe tenerse en cuenta en producción.
-- No se documentan requisitos de atribución ni restricciones adicionales más allá de la licencia MIT.
+- El modelo solo soporta japones; no se documenta soporte multilingüe en la síntesis, aunque las Voice captions puedan escribirse en inglés.
+- No se publican benchmarks objetivos ni evaluaciones comparativas, por lo que el rendimiento real frente a otros TTS no está verificado en la información disponible.
+- Riesgo de alucinación y artefactos de audio: al ser un modelo generativo basado en difusión, no se documentan métricas de fidelidad ni tasas de error; conviene validar en producción.
+- Restricción de uso de condiciones: una petición toma la voz de una sola fuente, por lo que no se pueden combinar audio de referencia y Voice caption simultáneamente. Para modificar la entrega de una voz clonada hay que combinar audio de referencia con Style caption y etiquetas.
+- Cambio incompatible respecto a v4: los emojis ya no son tokens de control; deben usarse etiquetas. Los usuarios de v4 necesitan adaptar sus prompts.
+- Sesgos conocidos: no se documentan sesgos específicos, pero el entrenamiento con datos de voz japonesa puede introducir sesgos de acento, género o estilo no evaluados.
+- Restricciones de licencia: MIT permite uso comercial, pero la clonación de voz plantea riesgos de suplantación; el modelo integra marcado de agua SilentCipher para mitigarlo, aunque no se garantiza su robustez frente a todos los ataques.
+- No se documentan requisitos de hardware ni latencias, lo que dificulta planificar despliegues en producción sin pruebas propias.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Aratako/Irodori-TTS-v5-Small
-- Repositorio de código: https://github.com/Aratako/Irodori-TTS
+- Paper (arXiv): https://arxiv.org/abs/2612.20156
+- Código en GitHub: https://github.com/Aratako/Irodori-TTS
 - Documentación de arquitectura: https://github.com/Aratako/Irodori-TTS/blob/main/docs/architecture.md
 - Demo Space: https://huggingface.co/spaces/Aratako/Irodori-TTS-v5-Small-Demo
-- Códec de audio: https://huggingface.co/Aratako/Semantic-DACVAE-Japanese-32dim
+- Códec DACVAE japones: https://huggingface.co/Aratako/Semantic-DACVAE-Japanese-32dim
 - SilentCipher (marcado de agua): https://github.com/sony/silentcipher
 - Modelo base: https://huggingface.co/Aratako/Irodori-TTS-v4.1-Small
 - Referencia de formato de etiquetas: https://huggingface.co/fishaudio/drama-3

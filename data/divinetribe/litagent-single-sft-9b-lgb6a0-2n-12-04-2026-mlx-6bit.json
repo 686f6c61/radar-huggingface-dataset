@@ -5,7 +5,7 @@
   "author": "divinetribe",
   "url": "https://huggingface.co/divinetribe/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026-MLX-6bit",
   "created_at": "2026-12-09T20:19:13.000Z",
-  "updated_at": "2026-12-16T16:22:06.000Z",
+  "updated_at": "2026-12-17T13:52:48.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 155,
+  "downloads_30d": 165,
   "trending_score": 0,
   "parameters": 9409813744,
   "parameters_human": "9.41B",

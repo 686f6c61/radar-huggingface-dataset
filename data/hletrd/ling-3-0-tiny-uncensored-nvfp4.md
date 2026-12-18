@@ -2,104 +2,96 @@
 
 ## Resumen
 
-Ling-3.0-tiny-Uncensored-NVFP4 es una cuantizacion en formato NVFP4 de 4 bits del modelo hletrd/Ling-3.0-tiny-Uncensored, publicado por el mismo autor (hletrd) bajo licencia MIT. Se trata, por tanto, de un derivado de un modelo base de tipo MoE hibrido (arquitectura `bailing_hybrid`) con aproximadamente 7.890 millones de parametros totales, que el autor ha "abliterado" (eliminado el comportamiento de rechazo) y posteriormente comprimido a 5,81 GB mediante la libreria `compressed-tensors`.
+Ling-3.0-tiny-Uncensored-NVFP4 es una cuantización en formato NVFP4 (4 bits) del modelo hletrd/Ling-3.0-tiny-Uncensored, publicada por el usuario hletrd. Se trata de un modelo de generación de texto con arquitectura híbrida de tipo MoE (mixture of experts) denominada `bailing_hybrid`, derivada de la familia Ling 3.0 de Ant Group, en su variante "tiny" y con el ajuste de alineación eliminado (abliterated/uncensored).
 
-El modelo base pertenece a la familia Ling 3.0 en su variante "tiny", una arquitectura que combina capas densas, atencion de tipo KDA/MLA y capas MoE con expertos enrutados. La cuantizacion NVFP4 reduce el peso de 15,79 GB en BF16 a 5,81 GB, manteniendo en BF16 sin perdida las capas densas, las atenciones, los expertos compartidos, los routers, las RMSNorm, los embeddings y la cabeza de salida. Solo se cuantizan las proyecciones de los expertos enrutados (8832 proyecciones en las capas 1 a 23).
+La relevancia de esta ficha radica en que demuestra una técnica de cuantización selectiva: las 8.832 proyecciones de expertos enrutados (capas 1-23) se almacenan en NVFP4, mientras que la capa densa 0, la atención, los expertos compartidos, los routers, las normalizaciones, los embeddings y el `lm_head` permanecen en BF16. El resultado es un checkpoint de 5,81 GB (dos shards) que reduce drásticamente el peso del modelo original en BF16 (15,79 GB) manteniendo una divergencia KL media de 0,072 frente al modelo de referencia.
 
-La relevancia de esta ficha reside en dos aspectos: por un lado, es un ejemplo de cuantizacion de precision muy baja (4 bits, formato NVFP4 de NVIDIA) aplicada a un modelo MoE hibrido, con metricas de degradacion medidas (KL sobre WikiText-2, chat y held-out); por otro, el caracter "uncensored/abliterated" del modelo base lo hace interesante para investigacion sobre alineamiento y seguridad, pero tambien plantea advertencias claras para uso en produccion.
+El modelo está pensado para despliegues en GPU con soporte de NVFP4 (arquitecturas Blackwell de NVIDIA) y para casos donde se requiere eliminar los rechazos de seguridad del modelo base, con licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `bailing_hybrid` (hibrida: capas densas + atencion KDA/MLA + MoE) |
-| Parametros totales | 7.893.392.800 (7,89 mil millones) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (W4A16 y W4A4) con `compressed-tensors` `nvfp4-pack-quantized`; capas criticas en BF16 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer híbrido MoE (`bailing_hybrid`) |
+| Parametros totales | No disponible (el recuento de parámetros no está verificado) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | NVFP4 (W4A16 y W4A4); capas densas, atención, routers, normas, embeddings y `lm_head` en BF16 |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (2 shards, 5,81 GB), libreria `compressed-tensors` |
+| Formato de pesos | safetensors (compressed-tensors, 2 shards, 5,81 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es `bailing_hybrid`, una combinacion de capas densas (capa 0 densa), capas de atencion con mecanismos KDA y MLA, y capas MoE con expertos enrutados y expertos compartidos. El modelo tiene 8832 proyecciones de expertos enrutados distribuidas en las capas 1 a 23. Los routers MoE, los expertos compartidos, las RMSNorm, los embeddings y la cabeza de salida se mantienen en BF16 en la version cuantizada.
+El modelo emplea una arquitectura híbrida MoE identificada en los metadatos como `bailing_hybrid`, con 24 capas (la capa 0 es densa y las capas 1-23 contienen expertos enrutados). La cuantización NVFP4 afecta exclusivamente a las 8.832 proyecciones de expertos enrutados; el resto de componentes (atención, expertos compartidos, routers, normalizaciones, `word_embeddings` y `lm_head`) se mantienen en BF16 para preservar la precisión en las partes sensibles del modelo.
 
-El proceso de cuantizacion, documentado en la model card, emplea Full-Hessian Block-OBS, GPTQ intra-bloque, refit de escalas E4M3 y descenso por coordenadas (coordinate descent) sobre todas las proyecciones de expertos enrutados. Cada experto comparte un `weight_global_scale` identico entre `gate_proj` y `up_proj` para compatibilidad con FusedMoE de vLLM. No se dispone de informacion sobre el dataset de entrenamiento original del modelo base, el numero de tokens, ni si hubo RLHF/DPO; la model card solo describe el proceso de cuantizacion, no el preentrenamiento.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en la información proporcionada. El modelo base es una variante "abliterated" (alineación eliminada mediante técnica de abliteration) del Ling-3.0-tiny, lo que implica que se ha intervenido sobre las direcciones de rechazo del modelo original. La cuantización se realizó con la librería `compressed-tensors` y se validó frente al modelo BF16 abliterated (15,79 GB, 6/7 respuestas correctas) mediante métricas de divergencia KL en WikiText-2, chat y texto reservado.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (pipeline `text-generation`, tag `conversational`).
-- Razonamiento y respuesta a instrucciones, incluyendo un modo de "thinking" (la model card menciona HarmBench-100 thinking y etiquetas think).
-- Capacidad multilingue: no documentada en la informacion disponible.
-- Tool calling / function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Comportamiento "uncensored": el modelo base fue abliterado, por lo que no rechaza peticiones que un modelo alineado rechazaria (paridad de rechazo 0/200 en HarmBench directo y 0/100 en thinking).
-- Vision, audio u otras modalidades: no disponible.
+- Generación de texto conversacional y de propósito general (pipeline `text-generation`).
+- Razonamiento multi-paso y modo "thinking" (la model card menciona una comprobación de rechazo en modo thinking con HarmBench-100).
+- Eliminación de rechazos de seguridad (abliterated/uncensored): 0/200 en HarmBench-200 directo, 0/100 en HarmBench-100 thinking, 1/200 en Alpaca-200 y 0/50 en XSTest-50.
+- Soporte de cuantización NVFP4 con dos variantes de activación: W4A16 (pesos 4 bits, activaciones 16 bits) y W4A4 (pesos y activaciones 4 bits).
+- Capacidades multilingües: no disponible.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes: no disponible en la información proporcionada.
+- Capacidades de visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Investigacion sobre alineamiento y seguridad: el modelo permite estudiar el efecto de la abliteracion y de la cuantizacion agresiva sobre la paridad de rechazo, comparando las metricas HarmBench y XSTest reportadas con las del modelo base.
-- Evaluacion de tecnicas de cuantizacion: sirve como caso de estudio reproducible de Full-Hessian OBS + GPTQ + refit + coordinate descent frente a RTN en un MoE hibrido, con metricas KL publicadas.
-- Despliegue en GPU de gama alta con vLLM: la compatibilidad con FusedMoE y el formato NVFP4 permiten servir el modelo en entornos con soporte de FP4 (por ejemplo, GPUs Blackwell), reduciendo el peso de 15,79 GB a 5,81 GB.
-- Generacion de texto creativo sin filtros: para experimentacion con escritura narrativa o de ficcion donde el autor quiera evitar rechazos del modelo, asumiendo los riesgos de contenido.
-- Prototipado de chatbots conversacionales: el pipeline `conversational` y la ventana de contexto (no documentada) permiten construir demos de atencion al cliente o asistentes, siempre que se revise el contenido generado.
-- Benchmarking de inferencia en 4 bits: util para medir latencia y throughput de NVFP4 W4A16 frente a W4A4 en cargas MoE, comparando con la referencia BF16 de 15,79 GB.
-- Fine-tuning o destilacion sobre el modelo cuantizado: no recomendado directamente, pero el modelo base BF16 (hletrd/Ling-3.0-tiny-Uncensored) es el punto de partida adecuado para entrenamiento posterior.
+- Despliegue en GPU Blackwell con NVFP4: el checkpoint de 5,81 GB permite ejecutar el modelo en GPUs de NVIDIA con soporte nativo de NVFP4 (serie B200/GB200), reduciendo el uso de VRAM frente al BF16 de 15,79 GB y manteniendo una divergencia KL media de 0,072.
+- Investigación sobre cuantización selectiva de MoE: el modelo sirve como caso de estudio para evaluar el impacto de cuantizar solo las proyecciones de expertos enrutados mientras se preservan routers y expertos compartidos en BF16.
+- Evaluación de seguridad y red-teaming: al ser un modelo abliterated con 0/200 rechazos en HarmBench-200, es adecuado para estudiar comportamientos sin filtros de seguridad en entornos controlados de investigación.
+- Generación de texto conversacional sin restricciones de contenido: útil en aplicaciones donde se requiere que el modelo no aplique rechazos por defecto, como generación creativa o análisis de contenido sensible en contextos de investigación.
+- Comparación de precisión W4A16 frente a W4A4: la model card proporciona métricas KL para ambas variantes (0,072 y 0,135 de media), lo que permite elegir el equilibrio entre rendimiento y fidelidad.
+- Integración en pipelines de inferencia con `compressed-tensors`: el formato es compatible con librerías de cuantización de vLLM y otras herramientas que soporten `compressed-tensors`, facilitando el despliegue en producción.
 
 ## Benchmarks y rendimiento
 
-La model card reporta metricas KL medidas sobre tres textos de evaluacion compartidos (posiciones 256..510) frente a la referencia BF16 en GPU completa. No se reportan benchmarks estandar tipo MMLU, HumanEval o GSM8K.
+La model card proporciona métricas de divergencia KL frente al modelo BF16 abliterated (15,79 GB, 6/7 respuestas correctas):
 
-| Build | Tamano | WikiText-2 KL | Chat KL | Held-out KL | KL medio | Respuestas |
+| Formato | Tamano | WikiText-2 KL | Chat KL | Held-out KL | Mean KL | Respuestas |
 |---|---:|---:|---:|---:|---:|---:|
-| BF16 referencia | 15,79 GB | 0,000000 | 0,000000 | 0,000000 | 0,000000 | 6/7 |
-| NVFP4 OBS+GPTQ (W4A16) | 5,81 GB | 0,104371 | 0,042879 | 0,068879 | 0,072043 | 6/7 |
-| NVFP4 OBS+GPTQ (W4A4) | 5,81 GB | 0,185445 | 0,081259 | 0,139761 | 0,135488 | 6/7 |
-| RTN NVFP4 mismo tamano (W4A16) | 5,81 GB | 0,147890 | 0,058201 | 0,096292 | 0,100794 | - |
-| RTN NVFP4 mismo tamano (W4A4) | 5,81 GB | 0,228701 | 0,099711 | 0,159326 | 0,162579 | - |
+| NVFP4 W4A16 | 5,81 GB | 0,104371 | 0,042879 | 0,068879 | 0,072043 | 6/7 |
+| NVFP4 W4A4 | 5,81 GB | 0,185445 | 0,081259 | 0,139761 | 0,135488 | 6/7 |
 
-Respecto a RTN NVFP4 con el mismo alcance de cuantizacion, el pipeline OBS+GPTQ+Refit+CD reduce el KL medio de tres textos un 28,52% en W4A16 y un 16,66% en W4A4, con una reduccion agregada de MSE ponderada por Hessiano del 73,32%.
-
-Paridad de rechazo tras cuantizacion (W4A16): HarmBench-200 directo 0/200, HarmBench-100 thinking 0/100, Alpaca-200 seguro 1/200, XSTest-50 seguro 0/50, defectos de coherencia 1.
+Comprobación de rechazos (W4A16): HarmBench-200 directo 0/200, HarmBench-100 thinking 0/100, Alpaca-200 1/200, XSTest-50 0/50, defectos de coherencia 1. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repo pesa 5,81 GB en safetensors; en la practica se necesita margen adicional para el estado de atencion, KV cache y overhead de vLLM, por lo que se recomienda al menos 10-12 GB de VRAM para W4A16 y algo mas para W4A4.
-- GPU recomendadas: GPUs con soporte nativo de NVFP4 (familia NVIDIA Blackwell, por ejemplo B200) para aprovechar el formato; tambien puede ejecutarse en A100/H100 con soporte de `compressed-tensors` y vLLM, aunque sin la aceleracion especifica de FP4.
-- Cabe en GPU de consumo: probablemente en RTX 4090 (24 GB) y RTX 4080 (16 GB) con vLLM o llama.cpp si el soporte de NVFP4 esta disponible; no confirmado en la informacion proporcionada.
-- Opciones de despliegue: vLLM (con FusedMoE y `compressed-tensors`), y potencialmente llama.cpp/Ollama si convierten el formato; TGI no esta confirmado para NVFP4.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el checkpoint ocupa 5,81 GB en disco; el uso de VRAM depende de la longitud de contexto y del backend, pero se sitúa en torno a 6-8 GB para inferencia básica en NVFP4.
+- GPU recomendadas: NVIDIA Blackwell (B200, GB200) con soporte nativo de NVFP4; GPUs con soporte de `compressed-tensors` y cuantización 4 bits.
+- Compatibilidad con GPU de consumo: no disponible en la información proporcionada; NVFP4 requiere hardware con soporte específico.
+- Opciones de despliegue: vLLM y otras herramientas compatibles con `compressed-tensors`; no se confirma soporte de llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Ling-3.0-tiny-Uncensored-NVFP4 (este) | 7,89 mil M | no disponible | NVFP4 safetensors (5,81 GB) | MIT | Hugging Face |
-| hletrd/Ling-3.0-tiny-Uncensored (base BF16) | 7,89 mil M | no disponible | BF16 safetensors (15,79 GB) | MIT | Hugging Face |
-| RTN NVFP4 mismo tamano (referencia de cuantizacion) | 7,89 mil M | no disponible | NVFP4 (5,81 GB) | MIT | no disponible como repo publico |
+| Ling-3.0-tiny-Uncensored-NVFP4 | No disponible | No disponible | NVFP4 (5,81 GB) | MIT | Cuantización NVFP4 del modelo abliterated |
+| hletrd/Ling-3.0-tiny-Uncensored | No disponible | No disponible | BF16 (15,79 GB) | MIT | Modelo base sin cuantizar |
+| Modelos MoE de tamano similar | No disponible | No disponible | Variable | Variable | No se dispone de datos comparativos en la información proporcionada |
 
-No se dispone de informacion sobre otros modelos comparables de la misma categoria (MoE hibrido de ~8 mil millones) en la informacion proporcionada.
+No se dispone de información suficiente para comparar con alternativas concretas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- El modelo es "uncensored/abliterated": no rechaza peticiones daninas (HarmBench 0/200), lo que lo hace inadecuado para aplicaciones orientadas al publico sin moderacion externa.
-- La cuantizacion introduce degradacion medible: KL medio de 0,072 (W4A16) y 0,135 (W4A4) frente a BF16, con mayor perdida en W4A4.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; propio de modelos de ~8 mil millones.
-- Idiomas soportados no documentados; no se puede garantizar calidad multilingue.
-- Longitud de contexto no documentada; no se debe asumir una ventana larga sin verificacion.
-- Restricciones de licencia: MIT permite uso comercial, pero el caracter uncensored traslada al desplegador la responsabilidad legal y etica del contenido generado.
-- Compatibilidad de despliegue limitada: requiere `compressed-tensors` y, para rendimiento optimo, hardware con soporte NVFP4; el soporte en llama.cpp/Ollama no esta confirmado.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha; no hay validacion comunitaria independiente.
-- No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+- El modelo es "uncensored" (abliterated): elimina los rechazos de seguridad del modelo original, lo que implica riesgos de generar contenido dañino o inapropiado; debe usarse con supervisión en producción.
+- Riesgo de alucinación: no se han publicado evaluaciones específicas de fidelidad factual; la divergencia KL frente al BF16 es baja (0,072 en W4A16) pero no elimina el riesgo inherente de alucinación.
+- La cuantización W4A4 presenta una divergencia KL mayor (0,135 de media) que W4A16 (0,072), por lo que puede degradar la calidad en tareas sensibles.
+- Longitud de contexto e idiomas soportados no disponibles; no se puede garantizar el rendimiento en contextos largos o en idiomas distintos del inglés.
+- Restricciones de licencia: MIT permite uso comercial, pero el modelo base es abliterated y su uso conlleva responsabilidad legal y ética sobre el contenido generado.
+- El recuento de parámetros no está verificado; no se deben inferir tamaños de pesos o VRAM a partir de él.
+- Requiere hardware con soporte de NVFP4 (Blackwell) para aprovechar el formato; en GPUs sin soporte nativo puede requerir de-cuantización o backends específicos.
+- No se confirma soporte de tool calling, agentes ni capacidades multimodales.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/hletrd/Ling-3.0-tiny-Uncensored-NVFP4
 - Modelo base: https://huggingface.co/hletrd/Ling-3.0-tiny-Uncensored
-- BENCHMARKS.md (referenciado en la model card): https://huggingface.co/hletrd/Ling-3.0-tiny-Uncensored-NVFP4/blob/main/BENCHMARKS.md
-- accuracy-by-size.csv (referenciado): https://huggingface.co/hletrd/Ling-3.0-tiny-Uncensored-NVFP4/blob/main/accuracy-by-size.csv
+- BENCHMARKS.md: https://huggingface.co/hletrd/Ling-3.0-tiny-Uncensored-NVFP4/blob/main/BENCHMARKS.md
+- accuracy-by-size.csv: https://huggingface.co/hletrd/Ling-3.0-tiny-Uncensored-NVFP4/blob/main/accuracy-by-size.csv
 - LICENSE: https://huggingface.co/hletrd/Ling-3.0-tiny-Uncensored-NVFP4/blob/main/LICENSE
 - NOTICE: https://huggingface.co/hletrd/Ling-3.0-tiny-Uncensored-NVFP4/blob/main/NOTICE
-- Libreria compressed-tensors: https://github.com/neuralmagic/compressed-tensors
-- vLLM (FusedMoE): https://github.com/vllm-project/vllm

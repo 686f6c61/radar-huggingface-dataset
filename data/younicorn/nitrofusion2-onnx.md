@@ -2,85 +2,100 @@
 
 ## Resumen
 
-NitroFusion2-ONNX es una conversión a formato ONNX del modelo ChenDY/NitroFusion2, publicada por el usuario Younicorn. No se trata de un modelo de lenguaje, sino de un modelo de generación de imágenes (el repositorio incluye gráficos ONNX para todos los componentes, con pesos externos en archivos `.onnx_data`). El paquete proporciona dos precisiones listas para usar: `fp16` (pesos y cómputo en float16) y `q4f16` (pesos cuantizados a 4 bits con cómputo en float16), pensadas para ejecutarse con ONNX Runtime desde Python, C++, C#, transformers.js y otros entornos.
+Nitrofusion2-ONNX es una conversión a formato ONNX del modelo de difusión ChenDY/NitroFusion2, publicada por el usuario Younicorn. Se trata de una familia de grafos ONNX (con pesos externos en ficheros `.onnx_data`) que cubren dos precisiones: `fp16` y `q4f16` (pesos de 4 bits con cómputo en float16). El modelo base pertenece a la categoría de destilación de difusión adversarial one-step/few-step, orientado a text-to-image con el objetivo de generar imágenes en uno o pocos pasos de denoising en lugar de decenas.
 
-La relevancia de esta conversión radica en que permite desplegar el modelo en cualquier runtime compatible con ONNX, sin depender de PyTorch, y con una variante cuantizada de 3,4 GB que cabe en GPUs de consumo. La model card reporta métricas medidas en una NVIDIA RTX 4070 Ti (12 GB) con un Intel i7-8700K y ONNX Runtime 1.29. El repositorio ocupa 22,3 GB en total y se distribuye bajo licencia Apache-2.0, heredada del modelo base.
+El repositorio ocupa 22,3 GB e incluye los grafos por componente (`onnx/{component}_{precision}.onnx`), de modo que cualquier programa con ONNX Runtime (Python, C++, C#, transformers.js) puede cargarlos directamente sin depender de PyTorch. La variante `q4f16` reduce el tamaño a 3.464 MB y permite ejecución en GPU de consumo (medido en una RTX 4070 Ti de 12 GB), lo que la hace relevante para despliegues locales y flujos de ComfyUI.
+
+La ficha se centra en la conversión ONNX, no en el modelo original: los datos de arquitectura, entrenamiento y benchmarks del modelo base no están documentados en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de generacion de imagenes; grafo ONNX) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | fp16 (float16), q4f16 (pesos 4 bits, computo float16) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Modelo de difusion (destilacion adversarial, one-step/few-step); arquitectura interna no disponible |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible (modelo text-to-image, no LLM) |
+| Tipos de cuantizacion | fp16 (pesos y computo float16); q4f16 (pesos 4 bits, computo float16) |
+| Idiomas soportados | Ingles (`en`) segun la model card |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
-| Tamano del repo | 22,3 GB |
+| Formato de pesos | ONNX con pesos externos (`*.onnx_data`); un fichero por componente y precision |
+| Tamano del repositorio | 22,3 GB |
+| Tamano por variante | fp16: 12.311 MB; q4f16: 3.464 MB |
+| Libreria | onnx (ONNX Runtime) |
 | Modelo base | ChenDY/NitroFusion2 |
-| Libreria | onnx |
-| Descargas | 35 |
-| Likes | 0 |
+| Pipeline | text-to-image |
+| Fecha de creacion | 2026-12-12 |
+| Ultima actualizacion | 2026-12-15 |
 
 ## Arquitectura y entrenamiento
 
-La ficha del repositorio no describe la arquitectura interna de NitroFusion2 ni sus datos de entrenamiento; únicamente indica que se trata de una conversión a ONNX del modelo ChenDY/NitroFusion2, con gráficos por componente (`onnx/{component}_{precision}.onnx`) y pesos externos adyacentes. No se dispone de información sobre el número de parámetros, la composición del dataset, el proceso de entrenamiento ni técnicas de optimización como RLHF o DPO.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base ChenDY/NitroFusion2 en la informacion proporcionada. Los tags de la model card indican que se trata de un modelo de difusion con destilacion de difusion y destilacion adversarial, disenado para generacion one-step y few-step, y asociado a la familia z-image-turbo. La conversion ONNX expone grafos por componente, con pesos externos en ficheros `.onnx_data`, y ofrece dos precisiones: `fp16` (pesos y computo en float16) y `q4f16` (pesos cuantizados a 4 bits con computo en float16).
 
-La model card menciona que los gráficos float32 son la referencia a partir de la cual se construyen las variantes publicadas, pero no se publican. Las variantes que perdían calidad o no aportaban ventaja fueron eliminadas y no aparecen listadas. La fidelidad de cada precisión se mide como similitud coseno de las salidas frente al grafo float32 sobre entradas reales (1 = idéntico).
+El autor indica que las variantes que perdian calidad o no aportaban ganancia fueron eliminadas y no se listan. Los grafos float32 son la referencia a partir de la cual se construyen las demas precisiones y no se publican. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF/DPO.
 
 ## Capacidades
 
-- Generación de imágenes a partir de prompts en inglés (la métrica de calidad se evalúa con "image generation prompts-en").
-- Ejecución en múltiples precisiones: `fp16` (12.311 MB) y `q4f16` (3.464 MB).
-- Carga directa en programas de ONNX Runtime (Python, C++, C#, transformers.js).
-- Ejecución en GPU con CUDA y en CPU para las precisiones diseñadas para ello.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo.
+- Generacion de imagenes a partir de texto (text-to-image) en ingles.
+- Generacion en regimen one-step y few-step gracias a la destilacion de difusion y adversarial del modelo base.
+- Ejecucion mediante ONNX Runtime en Python, C++, C# y transformers.js, sin dependencia de PyTorch.
+- Compatibilidad con flujos de ComfyUI segun los tags del repositorio.
+- Dos precisiones seleccionables: `fp16` para maxima fidelidad y `q4f16` para menor huella de memoria.
+- Soporte de tool calling / function calling: no aplica (no es un modelo de lenguaje).
+- Soporte de agentes y razonamiento multi-step: no aplica.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Modo thinking, vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Generación de imágenes en aplicaciones de escritorio o web: los gráficos ONNX se cargan directamente desde C#, C++ o transformers.js, lo que permite integrar el modelo en clientes sin dependencia de PyTorch.
-- Despliegue en GPUs de consumo: la variante `q4f16` (3.464 MB, 8.445 MB de memoria en carga ligera) cabe en una RTX 4070 Ti y en GPUs con 8 GB o más, según los datos medidos.
-- Servicios de generación de imágenes con requisitos de portabilidad: al ser ONNX, el mismo artefacto puede ejecutarse en distintos runtimes y sistemas operativos.
-- Prototipado e investigación: la variante `fp16` ofrece calidad casi idéntica al float32 de referencia (similitud coseno 80,33 frente a 80,26 de `q4f16` en la métrica de prompts en inglés) para evaluaciones de fidelidad.
-- Integración en pipelines de CI/CD que validen la calidad de generación: los gráficos ONNX permiten ejecutar pruebas de inferencia deterministas con ONNX Runtime 1.29.
-- Aplicaciones con restricciones de memoria: la cuantización a 4 bits reduce el tamaño a 3,4 GB, adecuada para entornos con VRAM limitada.
+- Generacion local de imagenes en GPU de consumo: la variante `q4f16` ocupa 3.464 MB y se ha medido en una RTX 4070 Ti de 12 GB con 8.445 MB de memoria de proceso, lo que permite ejecutar el modelo en equipos de gama media sin GPU de datacenter.
+- Integracion en ComfyUI: los tags indican compatibilidad con ComfyUI, por lo que el modelo puede cargarse como nodo en flujos de generacion de imagenes existentes.
+- Despliegue en aplicaciones no-Python: al estar en ONNX, puede cargarse desde C++, C# o transformers.js, lo que facilita su uso en aplicaciones de escritorio, moviles o entornos web sin stack de PyTorch.
+- Prototipado rapido de pipelines text-to-image: la generacion one-step/few-step reduce el numero de pasos de denoising, adecuada para iteracion rapida en diseno y pruebas de concepto.
+- Servicios de generacion de imagenes con requisitos de memoria ajustados: la variante `q4f16` mantiene una fidelidad de 80,26 frente a 80,33 de `fp16` (similitud coseno con el grafo float32 en prompts en ingles), por lo que es una opcion razonable cuando la memoria es la restriccion principal.
+- Evaluacion comparativa de precisiones: el repositorio permite comparar `fp16` y `q4f16` en el mismo entorno de ONNX Runtime para decidir el compromiso entre calidad, velocidad y memoria.
 
 ## Benchmarks y rendimiento
 
-La model card reporta métricas de calidad (similitud coseno frente al grafo float32 sobre prompts de generación de imágenes en inglés) y de velocidad/memoria medidas en una RTX 4070 Ti (12 GB) con Intel i7-8700K y ONNX Runtime 1.29:
+Datos medidos por el autor en una NVIDIA RTX 4070 Ti (12 GB) con un Intel i7-8700K y ONNX Runtime 1.29. La fidelidad es la similitud coseno de las salidas frente al grafo float32 sobre entradas reales (1 = identico). La calidad se mide con prompts en ingles (agreement).
 
-| Precision | Tamano | Ejecucion | Calidad (prompts-en, agreement) | Velocidad | Memoria |
+| Precision | Tamano | Ejecucion | Calidad (agreement) | Velocidad | Memoria |
 |---|---|---|---|---|---|
-| fp16 | 12.311 MB | GPU | 80,33 | no medida | no medida |
+| fp16 | 12.311 MB | GPU | 80,33 | no disponible | no disponible |
 | q4f16 | 3.464 MB | GPU | 80,26 | 0,34 imagenes/s | 8.445 MB |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que el modelo no es de lenguaje.
+No se han publicado resultados de benchmarks estandar (FID, CLIP score, MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: `fp16` ocupa 12.311 MB de tamaño de artefacto; `q4f16` ocupa 3.464 MB y consume 8.445 MB de memoria en carga ligera (medido en RTX 4070 Ti, 12 GB).
-- GPU recomendadas: NVIDIA RTX 4070 Ti (12 GB) es la referencia medida; la variante `q4f16` debería caber en GPUs con 8 GB o más, aunque no se reportan mediciones en otras GPUs.
-- Cabe en GPU de consumo: sí, `q4f16` en RTX 4070 Ti; `fp16` requiere al menos 12 GB según el tamaño del artefacto.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js); no se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 0,34 imágenes/s para `q4f16` en RTX 4070 Ti con ONNX Runtime 1.29; no se reporta velocidad para `fp16`.
+- VRAM estimada: la variante `q4f16` requiere aproximadamente 8.445 MB de memoria de proceso en carga ligera; la variante `fp16` ocupa 12.311 MB de pesos y no se ha medido su memoria de proceso.
+- GPU recomendadas: el autor ha medido en una NVIDIA RTX 4070 Ti (12 GB) con CUDA. No se documentan mediciones en A100, H100 u otras GPU.
+- GPU de consumo: `q4f16` cabe en una GPU de 12 GB como la RTX 4070 Ti; `fp16` con 12.311 MB de pesos excede esa capacidad si se anade el resto del proceso.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js) con CUDA para GPU; el autor menciona que las precisiones "hechas para CPU" se midieron en CPU, aunque no se listan en la tabla publicada.
+- Latencia y throughput: 0,34 imagenes/s en `q4f16` sobre RTX 4070 Ti; no hay datos de latencia para `fp16`.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de modelos comparables de la misma categoría (generación de imágenes en ONNX) ni métricas de otros modelos para establecer una comparación.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Younicorn/nitrofusion2-ONNX (q4f16) | no disponible | no aplica | 0,34 imagenes/s en RTX 4070 Ti; calidad 80,26 | Apache-2.0 | ONNX en Hugging Face |
+| ChenDY/NitroFusion2 | no disponible | no aplica | no disponible | Apache-2.0 | Modelo base en Hugging Face |
+| z-image-turbo (familia referenciada en tags) | no disponible | no aplica | no disponible | no disponible | no disponible |
+
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- No se documentan sesgos conocidos del modelo base ni del proceso de cuantización.
-- Riesgo de alucinación no aplica directamente al ser un modelo de generación de imágenes, pero no se reportan evaluaciones de fidelidad semántica más allá de la similitud coseno.
-- La métrica de calidad se evalúa únicamente con prompts en inglés; no hay datos sobre otros idiomas.
-- La licencia Apache-2.0 permite uso comercial, pero se hereda del modelo base ChenDY/NitroFusion2; conviene verificar las condiciones del modelo base.
-- Las mediciones de memoria y velocidad corresponden a una configuración concreta (RTX 4070 Ti, i7-8700K, ONNX Runtime 1.29) y a carga ligera; lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen más.
-- Los gráficos float32 de referencia no se publican, por lo que no es posible reproducir la comparación de fidelidad localmente sin el modelo base.
-- El repositorio tiene 35 descargas y 0 likes, lo que indica una validación comunitaria muy limitada.
+- Solo se documenta soporte de ingles (`en`) en la model card; el comportamiento con prompts en otros idiomas no esta verificado.
+- La fidelidad de `q4f16` (80,26) es ligeramente inferior a la de `fp16` (80,33) frente al grafo float32; en produccion conviene validar la calidad con prompts propios.
+- Los grafos float32 de referencia no se publican, por lo que no es posible reproducir la comparacion de fidelidad sin el modelo base.
+- La memoria medida (8.445 MB) corresponde a una carga ligera; lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen mas.
+- No hay datos de sesgos, riesgo de alucinacion visual ni comportamiento en dominios especificos.
+- La licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base ChenDY/NitroFusion2.
+- El repositorio tiene 75 descargas y 0 likes en el momento de la consulta, por lo que la validacion comunitaria es limitada.
+- No se documentan requisitos de version de ONNX Runtime distintas de la 1.29 usada en las mediciones.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Younicorn/nitrofusion2-ONNX
+- Repositorio ONNX: https://huggingface.co/Younicorn/nitrofusion2-ONNX
 - Modelo base: https://huggingface.co/ChenDY/NitroFusion2

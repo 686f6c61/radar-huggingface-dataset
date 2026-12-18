@@ -46,6 +46,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Range forecast, last 12 months held out",
+      "dataset": "15-minute bars of six markets from three brokers (not published)",
+      "metric": "Error reduction against HAR-D, next hour",
+      "value": 2.88
+    },
+    {
+      "task": "Range forecast, last 12 months held out",
+      "dataset": "15-minute bars of six markets from three brokers (not published)",
+      "metric": "Share of windows under the limit, next hour",
+      "value": 89.74
+    },
+    {
+      "task": "Range forecast, last 12 months held out",
+      "dataset": "15-minute bars of six markets from three brokers (not published)",
+      "metric": "Error reduction against HAR-D, next 4 hours",
+      "value": 2.69
+    },
+    {
+      "task": "Range forecast, last 12 months held out",
+      "dataset": "15-minute bars of six markets from three brokers (not published)",
+      "metric": "Share of windows under the limit, next 4 hours",
+      "value": 89.91
+    },
+    {
+      "task": "Range forecast, last 12 months held out",
+      "dataset": "15-minute bars of six markets from three brokers (not published)",
+      "metric": "Error reduction against HAR-D, next day",
+      "value": 1.65
+    },
+    {
+      "task": "Range forecast, last 12 months held out",
+      "dataset": "15-minute bars of six markets from three brokers (not published)",
+      "metric": "Share of windows under the limit, next day",
+      "value": 90.55
+    }
+  ],
   "sources": []
 }

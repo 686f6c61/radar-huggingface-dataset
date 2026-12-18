@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 27,
+  "downloads_30d": 16,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -45,8 +45,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "Linguonnx/m2m100_418M_en_lug_rel_news_ft-onnx",
-  "renamed_at": "2026-12-04T05:35:08.511Z",
+  "renamed_to": "OpenVoiceOS-Model-Exports/m2m100_418M_en_lug_rel_news_ft-onnx",
+  "renamed_at": "2026-12-18T07:40:39.610Z",
   "benchmarks": [],
   "sources": [
     {

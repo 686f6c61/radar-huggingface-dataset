@@ -2,90 +2,88 @@
 
 ## Resumen
 
-Younicorn/bge-reranker-v2-m3-CT2 es una conversión a CTranslate2 del modelo de reranking BAAI/bge-reranker-v2-m3, publicada por el usuario Younicorn. Se trata de un modelo cross-encoder destinado a la fase de reranking dentro de pipelines de recuperación de información (RAG, búsqueda semántica), donde recibe pares consulta-documento y devuelve una puntuación de relevancia. El modelo base, bge-reranker-v2-m3, es un reranker multilingüe de BAAI ampliamente utilizado en sistemas de búsqueda y generación aumentada por recuperación.
+Younicorn/bge-reranker-v2-m3-CT2 es una conversión a CTranslate2 del modelo de reranking BAAI/bge-reranker-v2-m3, un cross-encoder basado en arquitectura XLM-RoBERTa orientado a la reordenación de resultados en pipelines de recuperación de información (RAG, búsqueda semántica y sistemas de preguntas y respuestas). El modelo original puntúa pares consulta-documento para asignar una relevancia numérica, y esta conversión añade cuantización int8 y formatos optimizados para inferencia con CTranslate2 en CPU y GPU.
 
-La aportación de esta conversión es el empaquetado en formato CTranslate2 con dos variantes de precisión almacenadas (`float16/` e `int8_float16/`), lo que permite desplegar el reranker con menor huella de memoria y mayor velocidad de inferencia en GPU y CPU sin necesidad de convertir los pesos en tiempo de ejecución. El repositorio ocupa 1,7 GB e incluye ambas carpetas, con la variante int8 ocupando aproximadamente la mitad que la float16.
+El repositorio almacena dos variantes de precisión: una en float16 (1.163 MB) y otra en int8_float16 (606 MB), permitiendo elegir el tipo de cómputo en el momento de la carga. Es relevante porque ofrece una alternativa ligera y desplegable en hardware modesto (medido en una RTX 4070 Ti de 12 GB) con pérdida de calidad mínima respecto al original: NDCG@10 de 99,82 % en bitext-fr-en y 97,96 % en squad-en para la versión int8, frente a 100,00 % y 97,50 % en float16.
 
-Es relevante para desarrolladores que integran reranking en producción y necesitan reducir latencia y consumo de VRAM manteniendo una calidad prácticamente idéntica a la del modelo original, según las métricas reportadas por el autor.
+La licencia Apache 2.0 y el soporte multilingüe lo hacen adecuado para entornos de producción que necesiten reranking de bajo coste computacional sin depender de GPUs de gran tamaño.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cross-encoder basado en transformer (modelo base BAAI/bge-reranker-v2-m3) |
-| Parametros totales | no disponible (repo de 1,7 GB en dos carpetas de precisión) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | XLM-RoBERTa (cross-encoder, text-classification) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | float16, bfloat16, int8_float16, int8_bfloat16, int8_float32, int8, float32, int16 (int16 para CPU Intel); almacenadas: float16 e int8_float16 |
-| Idiomas soportados | no disponible (el modelo base es multilingüe, pero no se detalla en la ficha) |
-| Licencia | apache-2.0 |
+| Tipos de cuantizacion | float16, int8_float16 (carga configurable: float16, bfloat16, int8_float16, int8_bfloat16, int8_float32, int8, float32, int16) |
+| Idiomas soportados | multilingue (etiqueta `multilingual`; lista concreta no disponible) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | CTranslate2 (carpetas `float16/` e `int8_float16/`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una conversión de formato, no un entrenamiento nuevo. El modelo base BAAI/bge-reranker-v2-m3 es un cross-encoder que puntúa la relevancia de un par consulta-documento; esta versión lo empaqueta en CTranslate2 con dos carpetas de precisión almacenada. La carpeta `float16/` (1.163 MB) puede cargarse como float16, bfloat16, int8_float16, int8_bfloat16, int8_float32, int8, float32 o int16 (este último para CPU Intel). La carpeta `int8_float16/` (606 MB) se carga como tipos int8.
+El modelo base BAAI/bge-reranker-v2-m3 es un cross-encoder construido sobre XLM-RoBERTa que recibe un par (consulta, documento) y produce una puntuación de relevancia mediante clasificación de texto. Esta conversión no modifica la arquitectura: únicamente transforma los pesos al formato de CTranslate2 y aplica cuantización int8 en la variante `int8_float16/`.
 
-No se proporcionan datos sobre el entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO) en la información disponible. La innovación técnica de esta publicación es exclusivamente el empaquetado CTranslate2 con selección de tipo de cómputo en tiempo de carga, que permite elegir precisión y consumo de memoria sin reconvertir el modelo.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo original empleó RLHF o DPO. La model card de esta conversión tampoco detalla el proceso de cuantización más allá de indicar que cada carpeta se carga con su propio tipo de cómputo y que `int8_float16/` ocupa la mitad del espacio y se carga con los tipos int8. No se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Reranking de pares consulta-documento (cross-encoder) para pipelines de recuperación.
-- Puntuación de relevancia para ordenar resultados de búsqueda o de un retriever previo.
-- Ejecución en GPU CUDA y en CPU.
-- Selección de tipo de cómputo en tiempo de carga entre múltiples precisiones (float16, bfloat16, int8, float32, int16, etc.).
-- Integración con CTranslate2, orientado a despliegue de alto rendimiento.
-- Capacidades multilingües: no disponibles de forma explícita en la ficha (el modelo base es multilingüe).
-- No se documentan capacidades de generación de texto, tool calling, agentes ni visión.
+- Reranking de pares consulta-documento mediante puntuación de relevancia (pipeline `text-classification`).
+- Reordenación de resultados de búsqueda semántica y de pipelines RAG.
+- Soporte multilingüe declarado en la model card (etiqueta `multilingual`).
+- Inferencia en CPU y GPU mediante CTranslate2 con CUDA.
+- Carga configurable del tipo de cómputo en tiempo de ejecución (float16, bfloat16, int8 y variantes).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking.
 
 ## Casos de uso
 
-- Reranking en pipelines RAG: tras recuperar los k documentos más relevantes con un retriever vectorial, el modelo puntúa cada par consulta-documento y reordena los resultados antes de pasarlos al LLM generador, mejorando la precisión de la respuesta final.
-- Búsqueda semántica en producción: el modelo puede desplegarse con CTranslate2 para ordenar resultados de un motor de búsqueda interno, aprovechando la variante int8 para reducir el consumo de memoria.
-- Atención al cliente basada en base de conocimiento: dado un conjunto de artículos candidatos recuperados, el reranker selecciona los más pertinentes a la consulta del usuario antes de componer la respuesta.
-- Sistemas de preguntas y respuestas sobre documentación técnica: el reranker filtra y ordena fragmentos de documentación para que el modelo generador reciba solo el contexto más relevante.
-- Evaluación de calidad de recuperación: el modelo puede usarse para medir la relevancia de pares consulta-documento en conjuntos de evaluación (el autor reporta métricas ndcg10 sobre bitext-fr-en y squad-en).
-- Despliegue en entornos con GPU de gama media: la variante int8_float16 (606 MB) permite ejecutar el reranker en GPUs con poca VRAM o incluso en CPU, manteniendo una calidad reportada de ndcg10 97,96 % en squad-en.
-- Integración en servicios de búsqueda con latencia ajustada: el autor reporta 13,2 queries/s en GPU con la variante int8, adecuado para servicios con requisitos moderados de throughput.
+- Reranking en pipelines RAG: el modelo puntúa los documentos recuperados por un retriever vectorial y reordena los candidatos antes de pasarlos al LLM generador, mejorando la precisión de las respuestas con un coste de inferencia bajo (13,2 queries/s en GPU según la model card).
+- Búsqueda empresarial multilingüe: al estar basado en XLM-RoBERTa y etiquetado como multilingüe, puede reordenar resultados en corpus con varios idiomas, aunque la lista concreta de idiomas no está disponible.
+- Sistemas de preguntas y respuestas sobre documentos: la variante int8 obtiene NDCG@10 de 97,96 % en squad-en, lo que la hace adecuada para seleccionar el pasaje más relevante antes de la generación.
+- Despliegue en servidores sin GPU: CTranslate2 permite ejecutar la variante float16 o int8 en CPU, con lo que se puede integrar el reranker en entornos de producción con recursos limitados.
+- Servicios de atención al cliente con base de conocimiento: el reranker filtra y ordena los artículos candidatos recuperados antes de componer la respuesta, reduciendo el ruido en el contexto enviado al modelo generativo.
+- Evaluación y filtrado de resultados en motores de búsqueda internos: la puntuación de relevancia permite descartar documentos por debajo de un umbral y priorizar los más pertinentes en la interfaz.
+- Procesamiento por lotes en pipelines de análisis documental: la carga en float16 o int8 con CTranslate2 facilita el reordenamiento masivo de pares consulta-documento en tareas offline.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor, medidos en una NVIDIA RTX 4070 Ti (12 GB) con CTranslate2 y CUDA:
+Datos publicados en la model card, medidos en una NVIDIA RTX 4070 Ti (12 GB) con CTranslate2 y CUDA:
 
-| Variante | Tamano | Calidad (ndcg10) | Velocidad | Memoria |
-|---|---|---|---|---|
-| `float16/` | 1.163 MB | bitext-fr-en: 100,00 % · squad-en: 97,50 % | 10,3 queries/s (GPU) | 1.465 MB |
-| `int8_float16/` | 606 MB | bitext-fr-en: 99,82 % · squad-en: 97,96 % | 13,2 queries/s (GPU) | 889 MB |
+| Variante | Tamano | NDCG@10 bitext-fr-en | NDCG@10 squad-en | Velocidad (GPU) | Memoria |
+|---|---|---|---|---|---|
+| `float16/` | 1.163 MB | 100,00 % | 97,50 % | 10,3 queries/s | 1.465 MB |
+| `int8_float16/` | 606 MB | 99,82 % | 97,96 % | 13,2 queries/s | 889 MB |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+La model card indica que la memoria medida corresponde a una carga ligera y que un batch mayor consume más memoria. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 1.465 MB en la variante float16 y 889 MB en la variante int8_float16, según mediciones del autor en carga ligera (lotes mayores consumen más memoria).
-- GPU recomendadas: el autor midió en una NVIDIA RTX 4070 Ti (12 GB); no se especifican otras GPU, pero por el tamaño del modelo cabe en cualquier GPU consumer con al menos 2 GB de VRAM.
-- Cabe en GPU consumer: sí, en cualquier GPU con 2 GB o más de VRAM (la variante int8 requiere menos de 1 GB).
-- Ejecución en CPU: soportada en ambas variantes (la carpeta float16 admite int16 para CPU Intel).
-- Opciones de despliegue: CTranslate2 (librería nativa del modelo); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 10,3 queries/s (float16) y 13,2 queries/s (int8_float16) en GPU, según el autor.
+- VRAM estimada: 1.465 MB para `float16/` y 889 MB para `int8_float16/` en carga ligera (medido en RTX 4070 Ti de 12 GB); batches mayores incrementan el consumo.
+- GPU recomendadas: cualquier GPU con CUDA; el autor midió en una RTX 4070 Ti de 12 GB. No se especifican modelos como A100 o H100.
+- Cabe en GPU de consumo: sí, con amplio margen, dado el bajo consumo de memoria (menos de 1,5 GB en carga ligera).
+- Opciones de despliegue: CTranslate2 con backend CUDA o CPU; el formato de pesos es específico de CTranslate2, no GGUF ni safetensors estándar.
+- Latencia y throughput: 10,3 queries/s en float16 y 13,2 queries/s en int8_float16 sobre RTX 4070 Ti con CUDA.
+- Tipos de cómputo admitidos en carga: `float16/` acepta float16, bfloat16, int8_float16, int8_bfloat16, int8_float32, int8, float32 e int16 (este último para CPU Intel); `int8_float16/` acepta los tipos int8.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto | Licencia | Formato | Calidad reportada |
+| Modelo | Parametros | Contexto | NDCG@10 (squad-en) | Licencia | Formato |
 |---|---|---|---|---|---|
-| Younicorn/bge-reranker-v2-m3-CT2 | Cross-encoder (reranker) | no disponible | apache-2.0 | CTranslate2 | ndcg10 97,50-100 % (según variante y dataset) |
-| BAAI/bge-reranker-v2-m3 | Cross-encoder (reranker) | no disponible | apache-2.0 | safetensors (modelo base) | no disponible en esta ficha |
-| BAAI/bge-reranker-base | Cross-encoder (reranker) | no disponible | apache-2.0 | no disponible | no disponible |
+| Younicorn/bge-reranker-v2-m3-CT2 (int8) | no disponible | no disponible | 97,96 % | Apache 2.0 | CTranslate2 int8 |
+| Younicorn/bge-reranker-v2-m3-CT2 (float16) | no disponible | no disponible | 97,50 % | Apache 2.0 | CTranslate2 float16 |
+| BAAI/bge-reranker-v2-m3 (original) | no disponible | no disponible | no disponible | Apache 2.0 | safetensors (no confirmado) |
 
-No se dispone de datos de benchmarks comparativos entre estos modelos en la información proporcionada; la comparativa se limita a formato, licencia y disponibilidad.
+No se dispone de datos de parámetros, contexto ni benchmarks de modelos alternativos en la información proporcionada, por lo que la comparativa con otras familias de rerankers queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Es una conversión de formato de terceros (usuario Younicorn), no una publicación oficial de BAAI; conviene validar la fidelidad respecto al modelo base antes de usarla en producción.
-- No se documentan sesgos conocidos ni riesgos específicos de alucinación (el modelo no genera texto, solo puntúa relevancia).
-- La longitud de contexto y los idiomas soportados no se detallan en la ficha; deben consultarse en la model card del modelo base BAAI/bge-reranker-v2-m3.
-- Las métricas de calidad y velocidad provienen de una única GPU (RTX 4070 Ti) y de carga ligera; el rendimiento puede variar en otros entornos.
-- Licencia apache-2.0: permite uso comercial con las obligaciones de atribución correspondientes.
-- El repositorio tiene muy pocas descargas (25) y ningún like, lo que indica una validación comunitaria limitada.
-- No se especifica el pipeline en Hugging Face ni la compatibilidad con librerías de alto nivel (solo CTranslate2).
+- Sesgos conocidos: no se documentan en la model card; al derivar de XLM-RoBERTa, hereda los sesgos del corpus de entrenamiento del modelo base, no detallado.
+- Riesgo de alucinación: el modelo es un clasificador de relevancia, no un generador; el riesgo se limita a puntuaciones erróneas sobre pares consulta-documento.
+- Limitaciones de contexto o idioma: la longitud máxima de contexto no está indicada y la lista concreta de idiomas soportados no está disponible, solo la etiqueta `multilingual`.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y avisos de licencia; no se indican restricciones adicionales.
+- Caveats para producción: el formato CTranslate2 no es directamente compatible con frameworks como Transformers sin conversión; la memoria medida corresponde a carga ligera y aumenta con el tamaño de batch; el repositorio tiene 64 descargas y 0 likes, por lo que no cuenta con validación comunitaria extensa.
+- La model card no documenta el procedimiento de cuantización ni la calibración empleada, lo que limita la reproducibilidad.
 
 ## Enlaces
 

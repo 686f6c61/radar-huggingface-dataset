@@ -2,80 +2,91 @@
 
 ## Resumen
 
-Jorrst/Qwen3.5-9B-Abliterated-VocabTrimmed es un modelo de lenguaje derivado de la familia Qwen3.5, con aproximadamente 9.000 millones de parámetros, publicado por el usuario Jorrst en Hugging Face bajo licencia Apache 2.0. El nombre indica dos modificaciones sobre el modelo base: "Abliterated", un proceso de ablación de direcciones de rechazo (habitual en la comunidad para reducir las negativas del modelo a responder), y "VocabTrimmed", un recorte del vocabulario del tokenizador y de las matrices de embedding asociadas.
+Jorrst/Qwen3.5-9B-Abliterated-VocabTrimmed es una variante modificada del modelo multimodal Qwen3.5-9B (Alibaba Cloud) que parte del checkpoint abliterado de huihui-ai/Huihui-Qwen3.5-9B-abliterated. El autor aplica dos cambios principales: por un lado, recorta el vocabulario del tokenizador de 248.077 a 196.545 tokens eliminando bloques de escrituras no latinas (hangul, kana, cirílico, árabe, devanagari, tailandés), lo que reduce el peso de los embeddings y de `lm_head` en unos 250-300 MB; por otro, mantiene integrada la cabeza nativa de predicción multi-token (MTP) dentro del propio archivo GGUF, de modo que los backends compatibles pueden hacer decodificación auto-especulativa sin descargar un modelo borrador aparte.
 
-La model card publicada es mínima: solo contiene la declaración de licencia Apache 2.0, sin descripción de arquitectura, datos de entrenamiento, idiomas ni benchmarks. Esto limita seriamente la evaluación técnica del modelo a partir de la información disponible. Es relevante para desarrolladores que buscan variantes afinadas de Qwen3.5 con menor huella de vocabulario o con comportamiento menos restrictivo, pero debe tratarse con cautela en producción dado el escaso soporte documental.
+El objetivo declarado es caber por completo en GPU de 6 GB de VRAM con cuantización Q4_K_M (5,15 GiB) y proyectores de visión aparte (`mmproj`), manteniendo compatibilidad con el pipeline image-text-to-text. Se distribuyen tanto los pesos maestros en BF16 safetensors (11 shards, ~17,6 GB) para fine-tuning con LoRA/QLoRA como dos GGUF cuantizados (Q4_K_M y Q8_0) y dos proyectores de visión (Q8_0 y BF16). La licencia es Apache 2.0. La etiqueta "abliterated" indica que se ha eliminado el mecanismo de rechazo del modelo base, lo que tiene implicaciones importantes de uso responsable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Qwen3.5 (detalles no disponibles) |
-| Parametros totales | Aproximadamente 9B (según el nombre del modelo) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | Transformer multimodal (pipeline image-text-to-text), con cabeza nativa MTP (multi-token prediction); detalles internos no disponibles |
+| Parametros totales | No disponible (el recuento de parametros del repo no esta verificado; el nombre del modelo indica 9B) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | 8192 tokens en la configuracion de referencia del autor; maxima nativa no disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M (5,15 GiB) y Q8_0 (8,69 GiB); pesos maestros BF16 safetensors; proyectores de vision mmproj Q8_0 y BF16 |
+| Idiomas soportados | Ingles, indonesio, chino y malayo (etiquetas de la model card); otras escrituras no latinas podadas del vocabulario |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (BF16, 11 shards, ~17,6 GB) y GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura interna, el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. Por el nombre del repositorio se deduce que parte de un modelo Qwen3.5 de unos 9.000 millones de parámetros y que se le aplicaron dos intervenciones: una ablación de direcciones de activación (técnica habitual para eliminar comportamientos de rechazo) y un recorte del vocabulario con ajuste de las matrices de embedding y de la capa de salida.
+El modelo hereda la arquitectura de Qwen3.5-9B: un transformer multimodal con codificador de vision y proyector (`mmproj`) para tareas de imagen y texto. Sobre el checkpoint abliterado de huihui-ai, el autor realiza una poda de vocabulario: elimina 51.532 tokens (de 248.077 a 196.545) correspondientes a escrituras no latinas, manteniendo latino basico y extendido, ideogramas CJK, simbolos griegos y matematicos, y todos los tokens especiales y de control de vision. El respaldo byte-level BPE permanece intacto, por lo que los caracteres podados no rompen el tokenizador, aunque la generacion en esas escrituras queda desaconsejada. Esta poda reduce el tamano de `embed_tokens` y `lm_head` en unos 250-300 MB sin tocar pesos de atencion, MLP ni del codificador de vision.
 
-No hay detalles sobre cómo se realizó el recorte de vocabulario (qué tokens se eliminaron, si se reentrenó la capa de salida o si se recortaron filas directamente) ni sobre el método de ablación empleado. Sin esta información, no es posible verificar la integridad del modelo ni reproducir el proceso.
+La innovacion tecnica principal es la integracion de la cabeza MTP nativa (`mtp.*`) dentro de cada GGUF, con su matriz de vocabulario alineada al vocabulario recortado. Esto permite decodificacion auto-especulativa sin modelo borrador externo en llama.cpp y LM Studio. No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO en el modelo original; la model card no los detalla.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: capacidades heredadas del modelo base Qwen3.5, no documentadas en la model card.
-- Código y matemáticas: presumiblemente heredadas del base, sin confirmación documental.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo pensamiento, visión, audio): no disponible.
+- Generacion de texto conversacional en ingles, indonesio, chino y malayo.
+- Comprension de imagenes y OCR (pipeline image-text-to-text con `mmproj`).
+- Razonamiento y modo de pensamiento (la model card menciona ajustes de muestreo para "thinking mode", con etiquetas think).
+- Decodificacion especulativa auto-especulativa mediante la cabeza MTP integrada.
+- Compatibilidad con llama.cpp, llama-server y LM Studio.
+- Base para fine-tuning con LoRA/QLoRA (Unsloth, Axolotl, LLaMA-Factory) y cuantizaciones personalizadas (IQ4_XS, Q5_K_M, EXL2, AWQ).
+- No se documenta soporte de tool calling ni de agentes multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Experimentación en investigación sobre ablación de rechazo: el modelo sirve para estudiar cómo afecta la eliminación de direcciones de rechazo al comportamiento del modelo en tareas sensibles, comparándolo con el base.
-- Evaluación de recorte de vocabulario: útil para medir el impacto del recorte de vocabulario en perplejidad, cobertura léxica y calidad de generación en distintos idiomas.
-- Prototipado en entornos con restricciones de memoria: un modelo de 9B con vocabulario reducido puede ocupar menos memoria en la capa de embedding, lo que facilita pruebas en GPUs de gama media.
-- Fine-tuning comunitario: como punto de partida para ajustes posteriores en dominios específicos, siempre que se valide antes la calidad del modelo recortado.
-- Comparativas de robustez: para analizar si el recorte de vocabulario degrada el rendimiento en idiomas con alfabetos no latinos o en dominios con vocabulario técnico.
-- Pruebas de seguridad y alineamiento: para estudiar el efecto de la ablación sobre la tasa de respuestas dañinas y calibrar mecanismos de moderación externos.
+- Inferencia local en portatiles con GPU de 6 GB: el GGUF Q4_K_M (4,74 GB en GPU segun el autor) cabe completo en VRAM con cache KV cuantizada a Q8_0, permitiendo ejecutar un modelo de 9B con vision en equipos como una RTX 4050 Laptop.
+- OCR y extraccion de texto de imagenes: el proyector `mmproj-qwen3.5-9b-BF16.gguf` ofrece maxima fidelidad visual para digitalizar documentos en local sin depender de API externas.
+- Asistentes conversacionales multilingues en ingles, indonesio, chino y malayo: el vocabulario recortado conserva latino extendido y CJK, adecuado para mercados del sudeste asiatico.
+- Fine-tuning con LoRA/QLoRA: los safetensors BF16 recortados (~17,6 GB) sirven como base limpia para adaptar el modelo a dominios concretos con Unsloth, Axolotl o LLaMA-Factory.
+- Despliegue con decodificacion especulativa en produccion: la MTP integrada en el GGUF evita gestionar un modelo borrador separado y alcanza 30-44 tok/s en la prueba del autor.
+- Generacion de texto sin filtros de rechazo en entornos de investigacion controlados: el checkpoint abliterado elimina las negativas del modelo base, util para estudiar comportamientos o generar contenido que el modelo original rechaza (con las advertencias de la seccion de limitaciones).
+- Cuantizacion personalizada: los pesos maestros permiten generar variantes IQ4_XS, Q5_K_M, EXL2 o AWQ segun el presupuesto de memoria del despliegue.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El unico dato de rendimiento es la prueba de hardware del autor:
+
+| Escenario | Hardware | Configuracion | Resultado |
+|---|---|---|---|
+| Generacion con MTP (draft=3) | RTX 4050 Laptop 6 GB (75 W) | Q4_K_M + mmproj, contexto 8K, KV cache Q8_0 | 30-44 tok/s, aceptacion de draft ~56-60% |
+| Comparacion sin recorte de vocabulario | Misma GPU | Qwen3.5-9B Q4_K_M bajo presion de VRAM | ~10-15 tok/s |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card. Como referencia orientativa para un modelo de ~9B, en FP16 se requerirían aproximadamente 18-20 GB de VRAM; en cuantización de 8 bits, unos 10-12 GB; en 4 bits, unos 6-8 GB. Estas cifras son estimaciones generales, no datos del autor.
-- GPU recomendadas: no disponible. Por tamaño, cabría esperar compatibilidad con A100, H100, L40S y, en cuantización agresiva, con RTX 4090 o RTX 3090.
-- Compatibilidad con GPU de consumo: no confirmada; dependerá de la cuantización disponible, que no se documenta.
-- Opciones de despliegue: no disponible. No se indica si existen pesos en GGUF, si es compatible con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM para Q4_K_M: ~4,74 GB de huella en GPU segun el autor; cabe en GPUs de 6 GB junto con cache KV cuantizada y `mmproj`.
+- VRAM para Q8_0: 8,69 GiB de pesos; recomendado para GPUs de 12 GB o superiores.
+- Pesos maestros BF16: ~17,6 GB; requieren GPU de 24 GB o mas para inferencia directa, o menos para fine-tuning con tecnicas de ahorro de memoria.
+- GPU probada: NVIDIA RTX 4050 Laptop 6 GB (75 W TGP).
+- Opciones de despliegue: llama.cpp (`llama-server`), LM Studio; los safetensors son compatibles con `transformers`.
+- Ajustes recomendados por el autor: Flash Attention activada, cache K y V en Q8_0 (reduce la cache de 8K de ~1,15 GB a ~0,58 GB), `--draft-max 3`, temperatura 0,6, top-p 0,95, top-k 20, presence penalty 1,2.
+- Throughput estimado: 30-44 tok/s en la RTX 4050 Laptop con MTP activado; latencia no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Jorrst/Qwen3.5-9B-Abliterated-VocabTrimmed | ~9B | no disponible | Apache 2.0 | Hugging Face (0 descargas, 0 likes) |
-| Qwen3.5-9B (base oficial) | ~9B | no disponible en esta ficha | Apache 2.0 (según familia Qwen) | Hugging Face |
-| Otras variantes comunitarias de Qwen3.5 | ~9B | no disponible | variable | Hugging Face |
-
-No se dispone de datos de rendimiento del modelo evaluado ni de comparativas publicadas por el autor, por lo que la comparación se limita a parámetros y licencia.
+| Modelo | Parametros | Contexto | Vision | Licencia | Notas |
+|---|---|---|---|---|---|
+| Jorrst/Qwen3.5-9B-Abliterated-VocabTrimmed | 9B (segun nombre; no verificado) | 8K en config de referencia | Si (`mmproj`) | Apache 2.0 | Vocabulario recortado a 196.545 tokens; MTP integrada; abliterado |
+| huihui-ai/Huihui-Qwen3.5-9B-abliterated | 9B | No disponible | Si (heredada de Qwen3.5-9B) | Apache 2.0 (heredada) | Modelo base abliterado sin recorte de vocabulario; mayor huella de embeddings |
+| Qwen/Qwen3.5-9B | 9B | No disponible | Si | Apache 2.0 | Modelo original de Alibaba Cloud, con rechazos activos y vocabulario completo de 248.077 tokens |
 
 ## Limitaciones y advertencias
 
-- Documentación mínima: la model card solo declara la licencia; no hay información sobre arquitectura, datos, idiomas ni evaluación.
-- Riesgo de degradación por el recorte de vocabulario: eliminar tokens puede provocar errores de tokenización en idiomas no latinos, símbolos técnicos o vocabulario especializado.
-- Riesgo de alucinación: no evaluado; la ablación de rechazo puede aumentar la probabilidad de respuestas inventadas o inseguras.
-- Sesgos conocidos: no documentados.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte.
-- Sin validación comunitaria: 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de pruebas independientes.
-- Caveat para producción: no se recomienda su uso en producción sin una evaluación propia exhaustiva y sin verificar la integridad de los pesos.
+- Modelo abliterado: se ha eliminado el mecanismo de rechazo, por lo que puede generar contenido dañino o inapropiado; no se recomienda su despliegue publico sin filtros adicionales.
+- Vocabulario recortado: no soporta hangul, kana, cirilico, arabe, devanagari ni tailandes; la generacion en esas escrituras producira resultados degradados aunque el tokenizador no falle.
+- El recuento de parametros del repositorio no esta verificado; el tamano de 9B procede del nombre del modelo.
+- El modelo base Qwen3.5-9B es reciente y no hay datos publicados de benchmarks en la informacion disponible para evaluar su calidad frente a alternativas.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no hay evaluaciones publicadas especificas para esta variante.
+- La cuantizacion Q4_K_M introduce perdida de precision; el autor recomienda Q8_0 para contextos que exijan mayor fidelidad.
+- La configuracion probada usa contexto de 8K con cache KV cuantizada; contextos mayores no estan documentados y pueden superar la VRAM de 6 GB.
+- La licencia Apache 2.0 permite uso comercial, pero la naturaleza abliterada traslada al desplegador la responsabilidad sobre el contenido generado.
+- La fecha de creacion del repositorio (diciembre de 2026) y el bajo numero de likes (1) indican una variante comunitaria con poca validacion externa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Jorrst/Qwen3.5-9B-Abliterated-VocabTrimmed
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.
+- Modelo base abliterado: https://huggingface.co/huihui-ai/Huihui-Qwen3.5-9B-abliterated
+- Modelo original: https://huggingface.co/Qwen/Qwen3.5-9B
+- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp

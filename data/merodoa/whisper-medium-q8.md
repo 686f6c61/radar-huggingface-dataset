@@ -2,84 +2,90 @@
 
 ## Resumen
 
-merodoa/whisper-medium-q8 es una versión cuantizada a 8 bits del modelo Whisper Medium de OpenAI, publicada por el usuario merodoa en Hugging Face. Whisper es un modelo de reconocimiento automático del habla (ASR) entrenado con 680.000 horas de audio supervisado multilingüe, y la variante Medium cuenta con 769 millones de parámetros en una arquitectura transformer encoder-decoder. Esta publicación concreta empaqueta esos pesos en una cuantización de 8 bits, presumiblemente para reducir el uso de memoria y acelerar la inferencia en hardware limitado.
+`merodoa/whisper-medium-q8` es un repositorio de Hugging Face que contiene una copia byte a byte del fichero `ggml-medium-q8_0.bin` publicado en el repositorio `ggerganov/whisper.cpp` (commit fijo `0b364b566045a405be7225ee1e415a073e04da77`). Se trata, por tanto, de los pesos del modelo OpenAI Whisper en su variante `medium`, convertidos a formato ggml y cuantizados a Q8_0 mediante whisper.cpp. El autor, `merodoa`, lo publica como réplica para que su aplicacion Merodoa lo descargue y lo use en transcripcion de letras de canciones.
 
-La relevancia de esta ficha es limitada: se trata de un artefacto derivado, no de un modelo original. La model card publicada es prácticamente vacía (solo contiene la declaración de licencia MIT), no se especifica el formato exacto de los pesos, ni el método de cuantización, ni los idiomas soportados, ni datos de evaluación. Además, el repositorio no registra descargas ni interacciones, lo que impide validar su calidad o reproducibilidad.
+El modelo subyacente es un sistema de reconocimiento automatico del habla (ASR) de tipo encoder-decoder transformer, entrenado por OpenAI sobre cientos de miles de horas de audio etiquetado, con capacidad multilingue y de traduccion de voz a texto. La cuantizacion Q8_0 reduce el peso del fichero hasta aproximadamente 0,8 GB, lo que permite ejecutar inferencia en CPU y en GPUs de gama media sin necesidad de infraestructura dedicada.
 
-Por tanto, esta ficha debe leerse como una descripción del modelo base Whisper Medium con las salvedades propias de una cuantización no documentada. Cualquier uso en producción requeriría verificar el contenido real del repositorio y comparar su salida con la del modelo original antes de adoptarlo.
+Su relevancia practica es limitada pero clara: no aporta innovacion tecnica nueva, sino un artefacto empaquetado y verificado por hash para un caso de uso concreto (transcripcion de audio musical en una app), con licencia MIT heredada de OpenAI Whisper y whisper.cpp. Es util como referencia de despliegue de Whisper medium cuantizado en entornos con poca memoria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper Medium, modelo base) |
-| Parametros totales | 769 millones (modelo base Whisper Medium); no disponible tras cuantizacion |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | Ventana de audio de 30 segundos por segmento (modelo base) |
-| Tipos de cuantizacion | q8 (8 bits), segun el nombre del repositorio; metodo exacto no disponible |
-| Idiomas soportados | no disponible en la model card; el modelo base Whisper soporta multilingue (99 idiomas) |
+| Arquitectura | Transformer encoder-decoder (OpenAI Whisper medium) |
+| Parametros totales | 769 M (variante medium de Whisper; no indicado en la model card, dato conocido del modelo base) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la model card; Whisper medium usa ventanas de audio de 30 segundos por segmento |
+| Tipos de cuantizacion | Q8_0 (formato ggml) |
+| Idiomas soportados | No disponible en la model card; Whisper medium es multilingue (99 idiomas segun OpenAI) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (no se especifica safetensors, GGUF, ONNX ni otro) |
+| Formato de pesos | ggml binario (`ggml-medium-q8_0.bin`, 823.369.779 bytes) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Whisper Medium emplea una arquitectura transformer encoder-decoder orientada a la transcripción de audio. El encoder procesa espectrogramas mel de 30 segundos y el decoder genera texto de forma autorregresiva, con tokens especiales para detección de idioma, marcas de tiempo y transcripción. Whisper se entrenó con 680.000 horas de audio débilmente supervisado procedente de internet, complementadas con 117.000 horas de datos supervisados de alta calidad, e incorpora una etapa de ajuste fino supervisado. No se documenta en la información disponible si este repositorio aplica alguna técnica adicional de destilación, poda o calibración más allá de la cuantización a 8 bits.
+El modelo base es OpenAI Whisper `medium`, un transformer encoder-decoder disenado para reconocimiento automatico del habla y traduccion de voz. El encoder procesa espectrogramas log-Mel de 80 canales extraidos de ventanas de 30 segundos de audio, y el decoder genera tokens de texto de forma autorregresiva. La variante `medium` cuenta con 24 capas de encoder y 24 de decoder, con una dimension de modelo de 1024 y 16 cabezas de atencion, lo que suma aproximadamente 769 millones de parametros.
 
-La model card de merodoa/whisper-medium-q8 no aporta detalles sobre el proceso de cuantización: no se indica si se usó cuantización post-entrenamiento (PTQ) con calibración, cuantización dinámica o estática, ni qué herramienta (por ejemplo, bitsandbytes, GPTQ, ONNX Runtime o llama.cpp) generó los pesos. Tampoco se especifica qué componentes se cuantizaron (pesos de atención, capas feed-forward, embeddings) ni si la cuantización afecta al encoder, al decoder o a ambos. Esta ausencia de documentación es el principal caveat técnico del artefacto.
+Los pesos originales de OpenAI fueron entrenados sobre una mezcla de audio supervisado y no supervisado a gran escala, con datos multilingues y tareas de transcripcion, traduccion y deteccion de idioma. En este repositorio no se ha realizado ningun entrenamiento adicional: la unica transformacion es la conversion a formato ggml y la cuantizacion Q8_0 mediante whisper.cpp, que reduce cada peso a 8 bits con una escala por bloque. No hay informacion sobre RLHF, DPO ni ajuste fino posterior.
 
 ## Capacidades
 
-- Transcripción de voz a texto en el modelo base Whisper Medium, con soporte multilingüe y traducción al inglés.
-- Detección automática de idioma y generación de marcas de tiempo a nivel de segmento.
-- Procesamiento de audio de hasta 30 segundos por ventana, con concatenación de ventanas para audios más largos.
-- No se documentan capacidades adicionales (tool calling, agentes, visión, audio generation) en la información disponible.
-- No se especifica si la cuantización preserva las capacidades del modelo base; se asume que sí, pero sin evidencia publicada.
+- Reconocimiento automatico del habla en audio de hasta 30 segundos por segmento, con encadenamiento de ventanas para audios mas largos.
+- Transcripcion multilingue y traduccion de voz a texto (capacidades heredadas de Whisper medium).
+- Deteccion automatica del idioma en el audio de entrada.
+- Generacion de marcas de tiempo por segmento (timestamps) en la salida.
+- Ejecucion en CPU y GPU mediante whisper.cpp, sin dependencias de frameworks de deep learning pesados.
+- Uso como componente dentro de una aplicacion (Merodoa) para transcripcion de letras de canciones.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo especificamente ASR.
+- No dispone de modo de vision, audio generativo ni capacidades de chat.
 
 ## Casos de uso
 
-- Transcripción de reuniones y notas de voz: el modelo base Whisper Medium es adecuado para convertir audio de hasta 30 segundos por segmento en texto con marcas de tiempo, y la versión q8 reduce la huella de memoria para despliegues en servidores modestos.
-- Subtitulado automático de vídeo: la generación de timestamps del decoder permite alinear subtítulos con el audio, aunque la cuantización no documentada obliga a validar la precisión temporal antes de usarlo en producción.
-- Dictado por voz en aplicaciones de escritorio: al ser una cuantización de 8 bits, podría ejecutarse en equipos con GPU de consumo, siempre que se confirme el formato de pesos y el runtime compatible.
-- Análisis de llamadas de atención al cliente: transcripción por lotes de grabaciones cortas para extraer texto indexable, con la salvedad de que no hay datos publicados sobre latencia o throughput de esta variante.
-- Prototipado de pipelines ASR en investigación: útil para experimentar con modelos Whisper de menor huella de memoria antes de escalar a variantes mayores o a servicios gestionados.
-- Traducción de audio a inglés: el modelo base soporta la tarea de traducción de voz, aunque la model card no confirma que esta cuantización conserve esa capacidad con calidad aceptable.
+- Transcripcion de letras de canciones en la aplicacion Merodoa: el modelo se descarga desde este repositorio y se ejecuta localmente con whisper.cpp para convertir el audio musical en texto, aprovechando el tamano reducido del fichero Q8_0 (0,8 GB).
+- Subtitulado automatico de videos en local: se procesa el audio en ventanas de 30 segundos y se generan transcripciones con timestamps, sin enviar datos a servicios en la nube.
+- Actas y notas de reuniones en tiempo casi real: Whisper medium ofrece una precision razonable en espanol e ingles y puede ejecutarse en CPU, lo que lo hace adecuado para portatiles sin GPU dedicada.
+- Archivado y busqueda de contenido audiovisual: transcripcion masiva de grabaciones para indexar y buscar por texto en una base de datos interna.
+- Traduccion de voz a texto en entornos sin conexion: el modelo puede traducir audio en varios idiomas a ingles, util en dispositivos con conectividad limitada.
+- Prototipado de asistentes de voz: integracion como capa ASR en un pipeline mayor (por ejemplo, Whisper para transcribir y un LLM para responder), ejecutandose en el mismo host.
+- Analisis de llamadas o entrevistas en investigacion cualitativa: transcripcion local para preservar la privacidad de los participantes, con control total sobre los datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card de merodoa/whisper-medium-q8 no incluye métricas de WER (word error rate), latencia, throughput ni comparaciones con el modelo original en precisión fp16 o fp32.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de WER, MMLU ni de ningun otro conjunto de evaluacion, y el repositorio es una replica sin evaluacion propia.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo base Whisper Medium en fp16 ocupa aproximadamente 1,5 GB; una cuantización a 8 bits debería reducir esta cifra a alrededor de 0,8-1 GB, aunque no se confirma en la información disponible.
-- GPU recomendadas: no disponible. Para el modelo base se suelen emplear GPU con al menos 4-8 GB de VRAM; la variante q8 podría caber en GPU de consumo como RTX 3060 o superiores, pero no está verificado.
-- Cabe en GPU de consumo: probablemente sí, dado el tamaño del modelo base y la cuantización, pero sin confirmación documentada.
-- Opciones de despliegue: no disponible. No se especifica si los pesos son compatibles con transformers, llama.cpp, ONNX Runtime, faster-whisper o vLLM.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: aproximadamente 1 GB en Q8_0 (el fichero pesa 823 MB y whisper.cpp anade buffers de trabajo; en la practica suele requerir entre 1 y 1,5 GB de RAM/VRAM).
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona bien en GTX 1650, RTX 3060, RTX 4090, A100 o H100, aunque el modelo es lo bastante pequeno para que la GPU no sea determinante.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna; tambien se ejecuta en CPU sin GPU.
+- Opciones de despliegue: whisper.cpp (formato nativo ggml), y a traves de el en herramientas como whisper-cli; no es directamente compatible con vLLM, TGI ni Ollama sin conversion previa.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; dependen del hardware y de la duracion del audio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto audio | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| merodoa/whisper-medium-q8 | 769 M (base) | 30 s por segmento | MIT | Hugging Face, sin descargas registradas |
-| openai/whisper-medium | 769 M | 30 s por segmento | MIT | Hugging Face, ampliamente usado |
-| openai/whisper-small | 244 M | 30 s por segmento | MIT | Hugging Face, menor precisión pero más ligero |
-| openai/whisper-large-v3 | 1.550 M | 30 s por segmento | MIT | Hugging Face, mayor precisión y multilingüe |
+| Modelo | Parametros | Contexto / ventana | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| merodoa/whisper-medium-q8 | 769 M (Whisper medium) | 30 s por segmento | ggml Q8_0 | MIT | Hugging Face (copia) |
+| ggerganov/whisper.cpp (medium-q8_0) | 769 M | 30 s por segmento | ggml Q8_0 | MIT | Hugging Face (original) |
+| openai/whisper-medium | 769 M | 30 s por segmento | PyTorch safetensors | MIT | Hugging Face |
+| openai/whisper-small | 244 M | 30 s por segmento | PyTorch safetensors | MIT | Hugging Face |
 
-La comparación se limita al modelo base porque no hay datos de rendimiento de la variante q8. Frente a whisper-medium original, esta versión promete menor uso de memoria a costa de una posible pérdida de precisión no cuantificada. Frente a whisper-small, ofrece más parámetros y presumiblemente mejor WER, pero con mayor coste computacional. Frente a whisper-large-v3, queda por debajo en tamaño y, en el modelo base, en precisión reportada por OpenAI.
+La diferencia entre este repositorio y `ggerganov/whisper.cpp` es unicamente el empaquetado: el fichero es identico byte a byte (SHA-256 `42a1ffcbe4167d224232443396968db4d02d4e8e87e213d3ee2e03095dea6502`). Frente a `openai/whisper-medium`, este artefacto esta cuantizado y listo para whisper.cpp, mientras que el original requiere conversion.
 
 ## Limitaciones y advertencias
 
-- La model card es prácticamente vacía: no documenta el método de cuantización, el formato de pesos ni los idiomas soportados, lo que impide evaluar su reproducibilidad.
-- No hay métricas de calidad (WER) publicadas para esta variante; la cuantización a 8 bits puede degradar la transcripción, especialmente en audio con ruido o acentos.
-- El modelo base Whisper tiene sesgos conocidos hacia variedades del inglés y puede tener un rendimiento desigual en idiomas de bajos recursos; no se sabe si la cuantización agrava este problema.
-- Riesgo de alucinación en segmentos de silencio o audio ininteligible, comportamiento documentado en el modelo base Whisper.
-- Licencia MIT declarada, lo que permitiría uso comercial, pero al ser un artefacto de terceros conviene verificar la procedencia de los pesos y el cumplimiento de la licencia del modelo original.
-- El repositorio no registra descargas ni interacciones, por lo que no hay evidencia de que los pesos estén completos o sean funcionales.
-- No se especifica compatibilidad con runtimes habituales (transformers, faster-whisper, llama.cpp), lo que añade incertidumbre al despliegue.
+- Es una replica sin modificaciones: no aporta mejoras sobre el Whisper medium original ni sobre el fichero de `ggerganov/whisper.cpp`.
+- La cuantizacion Q8_0 introduce una perdida minima pero no nula de precision frente a los pesos en punto flotante; para aplicaciones sensibles conviene validar el WER en el dominio concreto.
+- Whisper medium tiene un rendimiento inferior a `large-v2`/`large-v3` en acentos marcados, audio con ruido o musica con voces superpuestas, lo que es relevante para el caso de uso declarado (letras de canciones).
+- Riesgo de alucinacion en pasajes de silencio o audio ininteligible: Whisper puede generar texto inventado o repetir frases; debe aplicarse deteccion de silencio y filtros posteriores.
+- La model card no documenta los idiomas soportados ni el comportamiento por idioma; hay que remitirse a la documentacion de OpenAI Whisper.
+- La licencia MIT permite uso comercial, pero se recomienda conservar el fichero `LICENSE` con las atribuciones de OpenAI Whisper y whisper.cpp incluidas en el repositorio.
+- El repositorio tiene 0 descargas y 0 likes y fue creado en 2026; no hay evidencia de mantenimiento ni de evaluacion por parte de la comunidad.
+- El autor no ofrece garantias sobre el uso previsto fuera de su aplicacion Merodoa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/merodoa/whisper-medium-q8
-- Modelo base Whisper Medium (OpenAI): https://huggingface.co/openai/whisper-medium
-- Repositorio oficial de Whisper: https://github.com/openai/whisper
-- Paper de Whisper (Radford et al., 2022): https://arxiv.org/abs/2212.04356
+- Repositorio en Hugging Face: https://huggingface.co/merodoa/whisper-medium-q8
+- Repositorio original de whisper.cpp en Hugging Face: https://huggingface.co/ggerganov/whisper.cpp/tree/0b364b566045a405be7225ee1e415a073e04da77
+- OpenAI Whisper (modelos y licencia): https://github.com/openai/whisper/blob/v20240930/README.md#license
+- Licencia de OpenAI Whisper: https://github.com/openai/whisper/blob/v20240930/LICENSE
+- Licencia de whisper.cpp: https://github.com/ggml-org/whisper.cpp/blob/2eeeba56e9edd762b4b38467bab96c2517163158/LICENSE

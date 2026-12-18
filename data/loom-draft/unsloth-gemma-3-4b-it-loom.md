@@ -2,104 +2,101 @@
 
 ## Resumen
 
-`loom-draft/unsloth-gemma-3-4b-it-loom` es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) generado a partir del checkpoint GGUF `gemma-3-4b-it-UD-Q4_K_XL.gguf` de `unsloth/gemma-3-4b-it-GGUF`. No es un modelo nuevo ni un fine-tuning: es una portabilidad del checkpoint original de Gemma 3 4B Instruct de Google, cuantizado en Q4_K_XL, al runtime Loom de AMD (ROCm/hrx-system), pensado para ejecutarse sobre GPUs AMD, en particular el Ryzen AI Max+ 395 "Strix Halo" (gfx1151).
+`loom-draft/unsloth-gemma-3-4b-it-loom` es un paquete de despliegue para AMD Loom, un runtime de inferencia orientado a GPUs AMD (en concreto la APU Ryzen AI Max+ 395, nombre en clave Strix Halo, arquitectura gfx1151). No es un modelo nuevo: empaqueta el checkpoint GGUF sin modificar `gemma-3-4b-it-UD-Q4_K_XL.gguf` de `unsloth/gemma-3-4b-it-GGUF`, que a su vez es una cuantizacion del modelo Gemma 3 4B instruct de Google. El paquete contiene programas `.loom` generados con la herramienta `loom-port` y una tarjeta `model.json`.
 
-El paquete lo publica el usuario `loom-draft` y lo genera con la herramienta `loom-port` (commit `40c6eb6cf9`), sin ningún LLM en el bucle de generación. Su relevancia es de infraestructura más que de modelado: permite servir Gemma 3 4B Instruct con una API compatible con OpenAI (`/v1/chat/completions`) sobre hardware AMD mediante `loom-serve` o Lemonade, con un contexto de 40.960 tokens por petición y hasta 4.096 tokens de salida.
+El interes practico del repositorio esta en la infraestructura, no en los pesos: permite servir Gemma 3 4B cuantizado en Q4_K_XL sobre hardware AMD mediante una API compatible con OpenAI (`/v1/chat/completions`), con 40.960 tokens de contexto por peticion y un maximo de 4.096 tokens de salida. Es un artefacto en estado de borrador (draft runtime): requiere compilar `loom-serve` desde un commit concreto de `loom-port`, ya que las versiones publicadas de `hrx-loom` 0.3.0 y Lemonade todavia no pueden servirlo.
 
-Es importante señalar que se trata de un runtime en estado de borrador: la versión publicada de `hrx-loom` 0.3.0 y Lemonade todavía no pueden servir estos programas, y las mediciones de rendimiento y las puertas de corrección en Strix Halo figuran como "not yet re-measured". El repositorio tiene 0 descargas y 0 likes en el momento de la consulta.
+La relevancia es acotada: el repositorio tiene 49 descargas, 0 likes y un tamano de 0,0 GB, y las mediciones de rendimiento y las puertas de correccion frente a llama.cpp aun no se han vuelto a medir en Strix Halo. Es un paquete experimental para quien quiera evaluar el ecosistema Loom sobre AMD, no una alternativa de produccion a llama.cpp o vLLM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Gemma 3 4B Instruct, checkpoint original de Google) |
-| Parametros totales | 4B (aproximado, segun el nombre del checkpoint `gemma-3-4b-it`) |
+| Arquitectura | Transformer (modelo base Gemma 3 4B instruct; el paquete no redefine la arquitectura) |
+| Parametros totales | 4B (modelo base Gemma 3 4B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 40.960 tokens por peticion |
-| Tipos de cuantizacion | Q4_K_XL (unsloth Dynamic Quant, fichero `gemma-3-4b-it-UD-Q4_K_XL.gguf`) |
-| Idiomas soportados | no disponibles (la model card no los declara) |
-| Licencia | MIT (segun la model card del paquete Loom) |
-| Formato de pesos | GGUF de origen, empaquetado como programas `.loom` y `weights.loom` |
-| Salida maxima | 4.096 tokens (preset `max_tokens`) |
+| Longitud de contexto | 40.960 tokens por peticion (segun la tarjeta del paquete) |
+| Tipos de cuantizacion | Q4_K_XL (fichero `gemma-3-4b-it-UD-Q4_K_XL.gguf` de Unsloth) |
+| Idiomas soportados | no disponible (la tarjeta del paquete no los lista) |
+| Licencia | MIT (segun metadatos del repo y de la model card) |
+| Formato de pesos | GGUF empaquetado como programas Loom (`program/*.loom`, `weights.loom`) |
+| Tamano del repo | 0,0 GB (segun metadatos de Hugging Face) |
+| Maximo de tokens de salida | 4.096 (preset `max_tokens`) |
 | Concurrencia | 1 peticion concurrente |
-| API | OpenAI-style `/v1/chat/completions` |
-| Tamano del repo | 0.0 GB (segun metadatos de Hugging Face) |
-| Esquema de tarjeta | `loom-card/3` |
-| Generador | `loom-port` commit `40c6eb6cf9`, contra ROCm/hrx-system `4804a0259e` |
+| API | Compatible con OpenAI (`/v1/chat/completions`) |
+| Modelo base | `unsloth/gemma-3-4b-it-GGUF` @ `5a3566e` |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Gemma 3 4B Instruct de Google, un transformer denso de 4.000 millones de parámetros en su variante instruct. El paquete Loom no modifica los pesos: parte del GGUF `gemma-3-4b-it-UD-Q4_K_XL.gguf` de `unsloth/gemma-3-4b-it-GGUF` (revisión `5a3566e`) y genera, mediante `loom-port`, un conjunto de programas `.loom` que implementan las operaciones del modelo sobre el runtime hrx-system de ROCm. La cuantización Q4_K_XL es una cuantización dinámica de Unsloth en formato GGUF de 4 bits.
+El paquete no entrena ni modifica el modelo. Su contenido son programas `.loom` generados por `loom-port` (commit `c78994a957`) a partir del GGUF `gemma-3-4b-it-UD-Q4_K_XL.gguf` de Unsloth, junto con el tokenizer (`tokenizer.json`), la configuracion (`llm_config.json`), el manifiesto `model.json` con hashes sha256 de los ficheros fuente y un `REPORT.md` con la metodologia de medida. El generador se ejecuto sin un LLM en el bucle, segun la model card.
 
-No se dispone en la información proporcionada de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF o DPO en el modelo original. Tampoco se documentan innovaciones técnicas del paquete más allá del propio proceso de generación de programas Loom y de las opciones de ejecución de `loom-serve`: `completion_spin_ns=4294967295` (espera activa de finalizaciones de GPU, consumiendo CPU mientras hay trabajo en vuelo) y `--pool_backing=fixed` (reserva fija del pool de memoria en lugar de crecimiento elástico).
+No hay informacion en la documentacion proporcionada sobre datos de entrenamiento, numero de tokens, composicion del dataset ni si el modelo base uso RLHF o DPO. Tampoco se detallan innovaciones tecnicas del paquete mas alla del propio runtime Loom: la tarjeta indica que la decodificacion especulativa, el razonamiento o thinking, el tool calling y la entrada de audio no son aplicables en este paquete, y que la entrada de imagen no esta soportada por Loom aunque el modelo Gemma 3 subyacente si la tenga. El muestreo aparece como "no determinado".
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno mediante API compatible con OpenAI (`/v1/chat/completions`).
-- Contexto de 40.960 tokens por petición, adecuado para documentos largos y conversaciones extensas.
-- Salida limitada a 4.096 tokens por respuesta (preset `max_tokens`).
-- Concurrencia de 1 petición simultánea.
-- Tool calling: no aplicable según la tabla de características de la model card.
-- Razonamiento / modo thinking: no aplicable.
-- Decodificación especulativa: no aplicable.
-- Entrada de imagen: no soportada por Loom, aunque el modelo original Gemma 3 sí la tiene.
+- Generacion de texto conversacional en formato chat, servida mediante una API compatible con OpenAI.
+- Contexto de hasta 40.960 tokens por peticion, suficiente para documentos largos y conversaciones multi-turno extensas.
+- Generacion de hasta 4.096 tokens de salida por peticion.
+- Tool calling: no aplicable en este paquete.
+- Razonamiento o thinking mode: no aplicable en este paquete.
+- Decodificacion especulativa: no aplicable en este paquete.
+- Entrada de imagen: no soportada por Loom, aunque el modelo Gemma 3 subyacente la admite.
 - Entrada y salida de audio: no aplicable.
-- Muestreo (temperature, top_k, seed, penalizaciones): estado "not determined" en la model card.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Capacidades multilingues: no documentadas en la informacion disponible.
+- Concurrencia: una unica peticion simultanea.
 
 ## Casos de uso
 
-- Servicio de chat local sobre GPU AMD: desplegar Gemma 3 4B Instruct con `loom-serve` o Lemonade en un Ryzen AI Max+ 395 (Strix Halo) y exponer un endpoint compatible con OpenAI para aplicaciones internas que ya hablan el protocolo de OpenAI.
-- Procesamiento de documentos largos: con 40.960 tokens de contexto por petición, el modelo puede resumir o extraer información de documentos extensos en una sola pasada, sin troceado agresivo.
-- Asistente de desarrollo en entornos sin GPU NVIDIA: al ejecutarse sobre ROCm/gfx1151, permite ofrecer asistencia de código y explicaciones técnicas en estaciones de trabajo AMD que no tienen acceso a CUDA.
-- Prototipado y evaluación de runtimes: el paquete incluye puertas de corrección (`kernel_tests`, `golden`, `compare`, `kl`, `sampling`, `logits`, entre otras) que lo convierten en un banco de pruebas para validar la fidelidad de Loom frente a llama.cpp sobre el mismo GGUF.
-- Chat de soporte con contexto medio: la ventana de 40k tokens y la API estándar permiten construir un asistente de atención al cliente con historial largo, siempre que se acepte la concurrencia de 1 petición.
-- Integración en pipelines de CI con Lemonade: el comando `lemonade pull loom-draft/unsloth-gemma-3-4b-it-loom` facilita la provisión reproducible del modelo en máquinas AMD para tareas de generación de texto en pruebas automatizadas.
+- Evaluacion del runtime Loom sobre AMD Strix Halo: el paquete permite levantar un servidor compatible con OpenAI en una APU Ryzen AI Max+ 395 y medir latencia, throughput y correccion frente a llama.cpp en el mismo GGUF. Es el proposito principal de un artefacto en estado draft.
+- Pruebas de integracion de API OpenAI: al exponer `/v1/chat/completions`, se puede apuntar un cliente existente (por ejemplo, un SDK de OpenAI) al endpoint local y validar el flujo de peticiones y respuestas sin cambiar codigo de aplicacion.
+- Resumen y analisis de documentos largos en local: con 40.960 tokens de contexto se pueden procesar informes, contratos o articulos extensos en una maquina de escritorio con GPU AMD, sin enviar datos a la nube.
+- Asistente conversacional de uso personal o interno: el modelo base Gemma 3 4B instruct esta pensado para chat; con 4.096 tokens de salida se cubren respuestas largas en un entorno de un solo usuario.
+- Generacion de texto y borradores en entornos con hardware AMD: para equipos que ya trabajan con ROCm y quieren un stack alternativo a llama.cpp, el paquete ofrece un camino de despliegue reproducible con ficheros versionados y hashes verificados por `loom-fetch`.
+- Banco de pruebas para desarrollo de kernels y puertas de correccion: el repositorio incluye definiciones de gates (`kernel_tests`, `golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `sampling`, `logits`, `decision`) utiles para quien contribuya al runtime, aunque en esta publicacion figuran como "not yet re-measured".
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que las mediciones de rendimiento frente a llama.cpp en Strix Halo (gfx1151) "are not yet re-measured", y que todas las puertas de corrección (`kernel_tests`, `golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `agent_think_off`, `sampling`, `logits`, `decision`) figuran como "not yet re-measured". Una puerta sin ejecución registrada no aporta evidencia.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que los resultados de rendimiento frente a llama.cpp en Strix Halo (gfx1151) "no se han vuelto a medir" y que todas las puertas de correccion figuran como "not yet re-measured". No hay datos de MMLU, HumanEval, GSM8K ni de latencia o throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. Un modelo de 4B en cuantización Q4_K_XL ocupa del orden de 2,5-3 GB de pesos, pero la model card no publica cifras de memoria del runtime Loom.
-- GPU objetivo: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), según la model card.
-- Compatibilidad con GPU de consumo: no disponible; el paquete está orientado a AMD vía ROCm/hrx-system y no se documenta soporte en GPUs NVIDIA ni en otras AMD.
-- Despliegue: `loom-serve` (instalado con `pipx install "hrx-loom[hf]==0.3.0"`), Lemonade (`lemonade pull loom-draft/unsloth-gemma-3-4b-it-loom`) y `loom-fetch` para descargar el paquete. vLLM, llama.cpp, Ollama y TGI no se mencionan como opciones para este paquete.
-- Aviso de versión: los programas se generaron contra ROCm/hrx-system `4804a0259e`; la versión publicada de hrx-loom 0.3.0 y Lemonade no pueden servirlos todavía. Hasta que exista una release con esa revisión, hay que compilar `loom-serve` desde el commit `40c6eb6cf9` de loom-port con `bazel build -c opt --features=-thin_lto @hrx_system//loom/src/loom/tools/loom-serve`.
-- Latencia y throughput: no disponibles (sin mediciones registradas en la model card).
+- VRAM estimada: no disponible en la informacion proporcionada. El modelo base tiene 4B parametros en cuantizacion Q4_K_XL, pero el paquete no publica cifras de memoria.
+- GPU objetivo: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), segun la model card. No se documenta soporte para otras GPU AMD ni NVIDIA.
+- Cabe en GPU de consumo: no disponible; el unico hardware mencionado es la APU Strix Halo.
+- Opciones de despliegue: `loom-serve` (instalado via `pipx install "hrx-loom[hf]==0.3.0"`), `loom-fetch` para descargar el paquete y Lemonade como cliente (`lemonade pull loom-draft/unsloth-gemma-3-4b-it-loom`). La tarjeta advierte de que las versiones publicadas de `hrx-loom` 0.3.0 y Lemonade no pueden servirlo todavia y que hay que compilar `loom-serve` desde el commit `c78994a957` de `loom-port` con Bazel.
+- Opciones de ejecucion recomendadas en la tarjeta: `--device=amdgpu://?completion_spin_ns=4294967295` (espera activa de finalizaciones de GPU, consume CPU mientras hay trabajo en vuelo) y `--pool_backing=fixed` (reserva el pool de memoria por adelantado).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Estado |
+| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Notas |
 |---|---|---|---|---|---|
-| `loom-draft/unsloth-gemma-3-4b-it-loom` | 4B | 40.960 tokens | Loom (`.loom`), runtime hrx-system | MIT | Borrador, sin mediciones |
-| `unsloth/gemma-3-4b-it-GGUF` | 4B | 40.960 tokens (modelo base) | GGUF, ejecutable con llama.cpp | MIT (modelo base) | Publicado, referencia de corrección |
-| Gemma 3 4B Instruct (Google) | 4B | 40.960 tokens | Safetensors / GGUF / otros | Términos de Gemma | Modelo original |
+| `loom-draft/unsloth-gemma-3-4b-it-loom` | 4B (Gemma 3 4B) | 40.960 tokens | Paquete Loom (`.loom`) sobre GGUF Q4_K_XL | MIT | Draft runtime; solo Strix Halo documentado; sin mediciones |
+| `unsloth/gemma-3-4b-it-GGUF` | 4B (Gemma 3 4B) | No disponible en la informacion | GGUF (Q4_K_XL y otras) | No disponible en la informacion | Modelo fuente del paquete; ejecutable con llama.cpp |
+| Gemma 3 4B instruct (Google) | 4B | No disponible en la informacion | Safetensors / GGUF | No disponible en la informacion | Modelo original; admite vision, que Loom no soporta |
 
-La model card utiliza `unsloth/gemma-3-4b-it-GGUF` como referencia de corrección (salidas greedy y top-5 log-probs registradas con llama.cpp sobre el mismo GGUF), pero no se han publicado comparativas de rendimiento con otros modelos de la misma categoría.
+La comparativa se limita a estos tres porque la informacion proporcionada no incluye datos de otros modelos de la misma categoria. No hay cifras de rendimiento para comparar.
 
 ## Limitaciones y advertencias
 
-- Runtime en estado de borrador: hrx-loom 0.3.0 y Lemonade no pueden servir estos programas; es necesario compilar `loom-serve` desde un commit concreto de loom-port.
-- Sin mediciones de rendimiento ni evidencia de corrección registrada en Strix Halo: todas las puertas figuran como "not yet re-measured".
-- Sin soporte de entrada de imagen, pese a que el modelo Gemma 3 original sí la tiene.
-- Sin tool calling, sin modo de razonamiento y sin decodificación especulativa (marcados como no aplicables).
-- Concurrencia limitada a 1 petición simultánea, lo que restringe el uso en producción con múltiples usuarios.
-- Salida máxima de 4.096 tokens por respuesta.
-- Comportamiento del muestreo (temperature, top_k, seed, penalizaciones) sin determinar en la model card.
-- Idiomas soportados no declarados en el paquete.
-- Riesgo de alucinación y sesgos del modelo base: no se documentan en la información proporcionada, pero son inherentes a un modelo de 4B.
-- Licencia MIT declarada en el paquete Loom; conviene verificar los términos aplicables al modelo Gemma 3 subyacente antes de uso comercial.
-- Repositorio con 0 descargas y 0 likes: sin validación de la comunidad.
-- Tamaño de repo reportado como 0.0 GB, lo que sugiere metadatos incompletos o pesos no alojados en el repositorio.
+- Estado draft: la tarjeta advierte de que las versiones publicadas de `hrx-loom` 0.3.0 y Lemonade no pueden servir el paquete; hay que compilar `loom-serve` desde un commit concreto de `loom-port` con Bazel.
+- Sin evidencia de correccion: todas las puertas (`kernel_tests`, `golden`, `compare`, `kl`, `sampling`, `logits`, etc.) figuran como "not yet re-measured"; no hay pruebas registradas de que la salida coincida con llama.cpp.
+- Sin mediciones de rendimiento: no hay datos de latencia ni throughput en Strix Halo para este paquete.
+- Concurrencia limitada a una peticion simultanea, lo que descarta cargas de servidor multi-usuario.
+- Sin tool calling, sin thinking mode, sin decodificacion especulativa y sin entrada de imagen; el modelo Gemma 3 subyacente si admite vision, pero Loom no.
+- Muestreo no determinado: la tarjeta marca el soporte de parametros de muestreo como "?" y la puerta `sampling` no se ha medido.
+- Hardware restringido: solo se documenta AMD Strix Halo (gfx1151); no hay informacion sobre otras GPU.
+- Idiomas: no disponibles en la informacion del paquete; no se puede confirmar el soporte multilingue del modelo base a partir de esta ficha.
+- Sesgos y alucinacion: no hay informacion especifica en la documentacion proporcionada; al tratarse de un modelo de 4B en cuantizacion Q4, cabe esperar el comportamiento habitual de modelos de ese tamano, pero no hay datos que lo respalden aqui.
+- Licencia MIT declarada en el repo y en la model card; conviene verificar las condiciones del modelo base Gemma 3 de Google antes de uso comercial, ya que la informacion proporcionada no detalla la licencia del modelo original.
+- Repositorio con 49 descargas y 0 likes: ecosistema muy reducido, sin soporte comunitario documentado.
 
 ## Enlaces
 
-- Paquete en Hugging Face: https://huggingface.co/loom-draft/unsloth-gemma-3-4b-it-loom
-- Checkpoint base GGUF: https://huggingface.co/unsloth/gemma-3-4b-it-GGUF
+- Repositorio en Hugging Face: https://huggingface.co/loom-draft/unsloth-gemma-3-4b-it-loom
+- Modelo base GGUF: https://huggingface.co/unsloth/gemma-3-4b-it-GGUF
 - Runtime ROCm/hrx-system: https://github.com/ROCm/hrx-system
 - Generador loom-port: https://github.com/loom-fun/loom-port
-- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/40c6eb6cf9625d77c28349cc395771493739cc54
+- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/c78994a9570a94d0da032681a66503a79bf138f7
 - Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
 - Lemonade: https://lemonade-server.ai/docs/guide/install/

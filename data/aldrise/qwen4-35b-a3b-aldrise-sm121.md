@@ -2,110 +2,115 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-ALDRISE-SM121 es una distribución de pesos cuantizados y un drafter especulativo específicamente empaquetados para el motor de inferencia propietario ALDRISE Engine V5.8.5, sobre el modelo base Qwen/Qwen4-35B-A3B. Lo desarrolla ALDRISE (Aldridge Research in Intelligent Systems Engineering) y no se trata de un fine-tune de pesos en el sentido clásico, sino de una conversión del modelo base a formatos binarios propios del motor (trellises QTIP, LUTs Lloyd-Max, block-diffusion drafter) para ejecutarse en hardware Blackwell (sm_121a/sm_120a), incluyendo una única NVIDIA DGX Spark (GB10).
+ALDRISE/Qwen4-35B-A3B-ALDRISE-SM121 es un paquete de inferencia optimizado por ALDRISE sobre el modelo Qwen4-35B-A3B de Qwen, publicado bajo licencia Apache-2.0. No se trata de un modelo entrenado desde cero, sino de un checkpoint derivado de Qwen/Qwen4-35B-A3B (y de su variante cuantizada NVFP4 de RadixArk) acompañado de un pack de sidecars propietarios (OSAQ-295, OSAQ-10, MIP-1, proyecciones densas K7, embeddings 4-bit por capa y un proyector PCA-32 para la LM-head) y de un plan de ejecución específico para NVIDIA GB10 (DGX Spark, arquitectura Blackwell, `sm_121a`).
 
-El modelo base es un MoE de 35B parámetros totales con 3B activos y contexto nativo de 1.048.576 tokens, según los tags del repositorio. La distribución ocupa 32,3 GB en disco (30,5 GiB), con 28,86 GiB residentes en pesos y 39,10 GiB de RAM activa a plena capacidad de 1M de contexto, e incorpora decodificación especulativa con verificación matemáticamente exacta respecto a la distribución cuantizada objetivo.
+El objetivo del paquete es exprimir la arquitectura MoE de Qwen4-35B-A3B en un único DGX Spark con tensor parallelism 1, incorporando decodificación especulativa multi-drafter (cuatro especialistas DSpark-24 junto a Spancast y Slot-SAM) y un motor CUDA propio denominado ALDRISE Engine V8.1. Según la model card, el sistema alcanza 15.663 tok/s en prefill en frío a 32K, 276,1 tok/s en decodificación de código y soporta contextos de hasta 1.048.576 tokens en una sola secuencia.
 
-Su relevancia radica en que demuestra inferencia de un MoE de 35B con contexto de 1M a velocidades de cientos a miles de tokens por segundo en un único dispositivo de consumo profesional (DGX Spark), algo que normalmente requiere múltiples GPUs de datacenter. La licencia es Apache-2.0, heredada del modelo base.
+Su relevancia radica en que demuestra una vía de despliegue de un MoE de ~35B parámetros en hardware de escritorio de gama alta (GB10, 128 GiB) con cuantización agresiva y decodificación especulativa, algo poco habitual en modelos de este tamaño y contexto. El repo ocupa 81,6 GB y el checkpoint principal requiere unos 43,70 GiB adicionales al pack de sidecars (55,52 GiB).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (modelo base Qwen4-35B-A3B); incluye capas Attn y GDN, 81 Hyper-Connections, 40 capas con 256 expertos enrutados y 40 expertos compartidos |
-| Parámetros totales | 35B (modelo base) |
-| Parámetros activos | 3B (modelo base) |
-| Longitud de contexto | 1.048.576 tokens (1M) nativo |
-| Tipos de cuantización | MoE trellises QTIP Hadamard-64 a 3,25 bpp (3,42 bpp en gate_up_proj, 2,91 bpp en down_proj); PLE en 4-bit Block-32 Gaussian Lloyd-Max LUT + escalas FP8; drafter en 3-bit Hadamard-32; spine denso en BF16 cuantizado a FP8 8-bit en el arranque |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE (modelo base Qwen4-35B-A3B); inferencia con motor CUDA propietario ALDRISE Engine V8.1 |
+| Parametros totales | 35B (según nombre del modelo base; no se detalla desglose en la información proporcionada) |
+| Parametros activos | ~3B (según nombre A3B del modelo base; no se detalla desglose) |
+| Longitud de contexto | 1.048.576 tokens (1M) en una sola secuencia; QuickGate a 1.015.527 tokens superado |
+| Tipos de cuantizacion | OSAQ-295, OSAQ-10, MIP-1 (pares de pesos de expertos enrutados), embeddings 4-bit por capa, proyector PCA-32 para LM-head, checkpoint NVFP4 de RadixArk; KV cache en FP8 o BF16 |
+| Idiomas soportados | No disponible en la información proporcionada |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Binarios propios de ALDRISE Engine (.bin, trellises QTIP), safetensors en el repo, directorios dspark16_v3_q3 y base_dense_bf16 |
+| Formato de pesos | safetensors (checkpoint) + sidecars propietarios del pack ALDRISE |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos: 40 capas, 256 expertos enrutados por capa más 40 expertos compartidos, con atención estándar (Attn) combinada con capas GDN (probablemente Gated DeltaNet u operador de estado recurrente similar), 81 Hyper-Connections y una tabla de Per-Layer Embedding (PLE) de 20B parámetros. El contexto nativo es de 1.048.576 tokens. No se dispone de información sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO en el modelo base.
+El modelo subyacente es Qwen4-35B-A3B, un transformer con arquitectura Mixture-of-Experts de aproximadamente 35B parámetros totales y ~3B activos por token. ALDRISE no documenta entrenamiento adicional desde cero: el paquete se describe como derivado de Qwen/Qwen4-35B-A3B y de la variante NVFP4 de RadixArk, y su aportación se centra en la cuantización, el plan de ejecución y el motor de inferencia.
 
-La contribución de ALDRISE es de compresión y despliegue, no de entrenamiento: convierte los pesos a trellises QTIP (Quantization with Trellises and Incoherence Processing) con transformadas de Hadamard, cuantiza la tabla PLE a 4 bits con cuantización vectorial Lloyd-Max gaussiana por bloques de 32, y añade un drafter de difusión por bloques (Q4-DSpark-16 con WideEngram-56) de 3 bits para decodificación especulativa. La verificación especulativa es exacta (0-TV, divergencia de variación total nula) respecto a la distribución cuantizada objetivo, lo que significa que el muestreo no se desvía del modelo cuantizado. La fidelidad de la cuantización se evalúa sobre suites ejecutables de código y razonamiento en lugar de sobre perplejidad.
+Las innovaciones técnicas destacadas del pack son: (1) cuantización OSAQ en varias variantes (OSAQ-295, OSAQ-10) y MIP-1 para los pares de pesos de expertos enrutados; (2) proyecciones densas K7 y embeddings 4-bit por capa; (3) un proyector PCA-32 para la LM-head; (4) decodificación especulativa multi-drafter con cuatro especialistas DSpark-24, Spancast y Slot-SAM; (5) enrutamiento Top-12 con ponderación Eq. 4 durante la fase de razonamiento (etiquetas think) y Top-8 para la respuesta, con Top-8 en prefill; y (6) selección dinámica de precisión de KV cache (FP8 por defecto, BF16 opcional con mirror E4M3 de hasta 3,125 GiB para prefill con atención dispersa). El motor es un único ejecutable CUDA que cubre prefill y decodificación.
+
+No se dispone de información sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de múltiples pasos, con modo de razonamiento de alta intensidad ("2-Phase" en los benchmarks de AIME y GPQA).
-- Generación de código en Python, C++20, JavaScript y SQL, evaluada con ejecución real de tests (HumanEval, MBPP, EvalPlus).
-- Razonamiento matemático de competición (AIME 2025) y STEM de nivel graduado (GPQA-Diamond).
-- Contexto largo nativo de 1M de tokens con direccionamiento verbatim verificado (recuperación de passcodes en la ventana completa).
-- Edición de repositorios y refactorización de ficheros de 2K a 16K tokens con el modo Dual-SAM v2.1.
-- Decodificación multi-stream: hasta 64 flujos concurrentes con estado y muestreo independientes por flujo.
-- Decodificación especulativa integrada con verificación exacta respecto a la distribución cuantizada.
-- Soporte de tool calling, function calling y comportamiento agéntico: no disponible en la información proporcionada.
-- Capacidades de visión o audio: no disponible en la información proporcionada.
+- Generación de texto en contexto largo: soporta hasta 1.048.576 tokens en una sola secuencia, validado con QuickGate a 1.015.527 tokens.
+- Razonamiento con modo think: el enrutamiento cambia entre la fase de razonamiento (Top-12, Eq. 4) y la respuesta (Top-8).
+- Generación de código: la model card reporta 276,1 tok/s en decodificación de código en frío y 308,5 tok/s en una sesión multi-turno en caliente.
+- Decodificación especulativa multi-drafter: cuatro especialistas DSpark-24 más Spancast y Slot-SAM para acelerar la generación.
+- Prefill de alta velocidad: 15.663 tok/s a 32K, 15.654 tok/s a 64K, 15.454 tok/s a 128K y 11.154 tok/s en un prompt en frío de 1.015.527 tokens.
 - Capacidades multilingües: no disponible en la información proporcionada.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente; el modo think y el contexto de 1M son compatibles con flujos agénticos, pero no se documenta soporte formal.
+- Visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Generación de código en producción sobre hardware local: con 445,4 tok/s en HumanEval+ y 93,9% de pass@1, el modelo puede alimentar asistentes de código o pipelines de CI/CD que generen y validen tests en un único DGX Spark, sin depender de APIs externas.
-- Refactorización masiva de repositorios: el modo Dual-SAM v2.1 alcanza 1.539–1.846 tok/s en ediciones de ficheros de 2K–16K tokens con alta superposición de contexto, adecuado para herramientas que reescriben código existente manteniendo coherencia con el original.
-- Análisis de bases de código completas: el contexto de 1M tokens permite cargar repositorios enteros o documentación extensa y hacer preguntas de recuperación verbatim, verificado con passcodes en la ventana completa.
-- Servicio de inferencia multi-tenant en un solo nodo: con 64 flujos concurrentes a 1.895,6 tok/s de decodificación, un único Spark puede atender a decenas de usuarios simultáneos con estado aislado por flujo.
-- Razonamiento matemático y científico asistido: con 80,0% en AIME 2025 y 75,3% en GPQA-Diamond en modo de dos fases, sirve para tutoría, verificación de derivaciones o generación de problemas con solución comprobada.
-- Evaluación y benchmarking de modelos en hardware de borde: al ser una distribución autónoma con QuickGate de 8 puertas y validación en ~34 segundos, es útil para laboratorios que comparan fidelidad de cuantización sobre suites ejecutables.
-- Prototipado de agentes con contexto largo: la combinación de 1M de contexto y decodificación rápida permite mantener historiales de conversación y trazas de herramientas extensas sin truncar, aunque el soporte explícito de tool calling no está documentado.
+- Análisis de repositorios completos: con 1M de tokens de contexto, el modelo puede ingerir un repositorio de código mediano en una sola pasada y responder preguntas sobre arquitectura, dependencias o bugs sin trocear el contexto.
+- Asistente de código en IDE con sesiones multi-turno: la model card reporta 308,5 tok/s y 40 ms hasta el primer token en una sesión de coding en caliente, lo que permite autocompletado y refactorización interactivos en local sobre un DGX Spark.
+- Procesamiento de documentos legales o contractuales extensos: la ventana de 1M tokens permite cargar contratos completos o expedientes y hacer extracción de cláusulas, resúmenes y comparativas sin recuperación externa.
+- Generación de código en pipelines de CI/CD: el motor expone un servicio compatible con la imagen `vllm/vllm-openai:qwen4`, lo que facilita integrarlo como endpoint OpenAI-compatible en tareas de revisión automática de PRs o generación de tests.
+- Razonamiento matemático y analítico de cadena larga: el modo think con enrutamiento Top-12 y Eq. 4 está pensado para problemas que requieren pasos intermedios extensos antes de la respuesta final.
+- Despliegue en infraestructura de borde o laboratorio: al caber en un único DGX Spark (GB10, 128 GiB) con TP 1, es adecuado para entornos donde no hay clúster multi-GPU pero se necesita un MoE de 35B con contexto de 1M.
+- Evaluación comparativa local: el pack incluye SparkModelBench 2.1 (92,8 SparkIndex) y gates de calidad (15/15 decode, 10/12 quality, 24/24 needles, 20,0/20,0 fidelity) para validar el despliegue antes de ponerlo en producción.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en una única NVIDIA DGX Spark (GB10, TP=1), con verificación 0-TV respecto al objetivo cuantizado:
+Resultados publicados en la model card para una NVIDIA DGX Spark (GB10, `sm_121a`, TP 1) con configuración OSAQ-295 y KV FP8:
 
-| Carga y benchmark | Resultado (pass@1) | Throughput (1x Spark) |
-|---|---|---|
-| HumanEval (164 tareas, T=0, tope 2K) | 93,9% (154/164) | 445,4 tok/s E2E |
-| EvalPlus HumanEval+ (164 tareas) | 87,8% (144/164) | 445,4 tok/s E2E |
-| MBPP (378 tareas, T=0, tope 2K) | 88,4% (334/378) | 194,2 tok/s E2E |
-| EvalPlus MBPP+ (378 tareas) | 75,9% (287/378) | 194,2 tok/s E2E |
-| AIME 2025 (30 tareas, 2 fases, tope 28K) | 80,0% (24/30) | 247,5 tok/s E2E |
-| GPQA-Diamond (198 tareas, 2 fases, tope 12K) | 75,3% (149/198) | 178,7 tok/s E2E |
-| Suite propia 81 tareas Python/C++20/SQL (media de 2 semillas) | 72,8% (vs. 65,4% del BF16 denso de 41,7 GiB) | 280–299 tok/s E2E |
-| 37 tareas Python/C++20/JS sin solapamiento | 100% de paso estructural (Q4-DSpark-16) | 309,4 tok/s (327,2 en C++20) |
-| Refactorización de repositorio (2K–16K, Dual-SAM v2.1, T=0,60) | 0-TV exacto respecto al objetivo cuantizado | 1.539,1–1.845,7 tok/s |
-| Contexto completo de 1M tokens | Verificación verbatim de passcode | 2.803,8 tok/s prefill / 122,2 tok/s decode |
-| 64 flujos concurrentes (MAX_BATCH=64) | Estado y muestreo independientes | 1.895,6 tok/s decode (1.433,7 E2E) |
+| Carga de trabajo | Resultado |
+|---|---|
+| Prefill en frío a 32K | 15.663 tok/s |
+| Prefill en frío a 64K | 15.654 tok/s |
+| Prefill en frío a 128K | 15.454 tok/s |
+| Decodificación de código en frío | 276,1 tok/s |
+| Sesión de coding multi-turno en caliente | 308,5 tok/s, 40 ms hasta primer token |
+| QuickGate 1M (prompt en frío de 1.015.527 tokens) | 11.154 tok/s, 8/8 checks superados |
+| SparkModelBench 2.1 (preview local) | 92,8 SparkIndex |
+| Gates: decode · quality · needles | 15/15 · 10/12 · 24/24 |
+| Fidelity | 20,0/20,0 |
 
-No se han publicado comparaciones con modelos de referencia en la información disponible; los únicos datos comparativos son internos (frente al mismo modelo en BF16 denso).
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: 28,86 GiB de pesos residentes; 39,10 GiB de RAM activa total a plena capacidad de 1M de contexto (10,18 GiB de KV FP8 + índice QSA NVFP4 y 0,06 GiB de estado recurrente GDN en FP32).
-- GPU objetivo: NVIDIA DGX Spark (GB10, sm_121a) o GPUs Blackwell (sm_120a). El formato binario es específico de estas arquitecturas.
-- Memoria del sistema: en un DGX Spark de 128 GB quedan ~88 GiB libres a contexto completo. No se documenta el comportamiento en GPUs consumer con menos memoria unificada.
-- Cabe en GPU consumer: no confirmado; el requisito de 39,10 GiB de RAM activa excede la VRAM de la mayoría de GPUs consumer actuales, aunque la arquitectura de memoria unificada del Spark lo hace viable en ese dispositivo.
-- Opciones de despliegue: exclusivamente ALDRISE Engine V5.8.5 (scripts setup_and_download.sh y serve_tp1.sh). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, dado que los pesos usan formatos binarios propietarios.
-- Latencia y throughput: 445,4 tok/s E2E en generación de código en frío, 1.539–1.846 tok/s en edición con solapamiento, 2.803,8 tok/s de prefill y 122,2 tok/s de decode a 1M de contexto, y 1.895,6 tok/s de decode con 64 flujos.
+- VRAM estimada: el checkpoint principal ocupa 43,70 GiB y el pack de sidecars 55,52 GiB; el repo completo pesa 81,6 GB. El despliegue de referencia usa un DGX Spark con 128 GiB.
+- GPU recomendadas: NVIDIA DGX Spark (GB10, arquitectura Blackwell, `sm_121a`) con TP 1. El pack está específicamente compilado para `sm_121a`; no se documenta compatibilidad con A100, H100 ni RTX 4090.
+- GPU de consumo: no se documenta soporte para GPUs consumer (RTX 4090, etc.); el motor es un ejecutable CUDA específico para GB10.
+- Opciones de despliegue: ALDRISE Engine V8.1 (ejecutable CUDA propio, clonado desde `github.com/Aldrise/aldrise-qwen4-spark` en la rama `v8.1.0`), con imagen Docker `vllm/vllm-openai:qwen4` como runtime base. Requiere CUDA 13, compilador C++17, GNU Make, Docker y NVIDIA Container Toolkit. No se documenta soporte para llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 40 ms hasta primer token en sesión en caliente; 276,1 tok/s en decodificación de código en frío; 308,5 tok/s en caliente; 15.663 tok/s de prefill a 32K.
+- KV cache: FP8 por defecto; BF16 opcional con mirror E4M3 de hasta 3,125 GiB para prefill con atención dispersa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-ALDRISE-SM121 | 35B totales / 3B activos | 1M | Apache-2.0 | Pesos en HF, motor propietario | Cuantizado a 3,25 bpp, solo Blackwell |
-| Qwen4-35B-A3B (base) | 35B totales / 3B activos | 1M | Apache-2.0 | Pesos en HF, ecosistema estándar | BF16, requiere mucho más hardware |
-| Otras distribuciones cuantizadas del mismo base | 35B totales / 3B activos | 1M | Apache-2.0 | GGUF/AWQ/GPTQ típicamente | No disponibles en la información proporcionada |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| ALDRISE/Qwen4-35B-A3B-ALDRISE-SM121 | 35B totales / ~3B activos | 1.048.576 tokens | Apache-2.0 | Hugging Face, requiere DGX Spark GB10 |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / ~3B activos | No disponible en la información proporcionada | Apache-2.0 (según modelo base) | Hugging Face |
+| RadixArk/Qwen4-35B-A3B-NVFP4 | 35B totales / ~3B activos | No disponible en la información proporcionada | No disponible en la información proporcionada | Hugging Face |
 
-No se dispone de datos de benchmarks de terceros para establecer una comparación de rendimiento con alternativas; la única referencia publicada es la comparación interna con el BF16 denso (72,8% vs. 65,4% en la suite propia de 81 tareas).
+No se dispone de datos de rendimiento de los modelos base o de la variante NVFP4 en la información proporcionada, por lo que no es posible comparar throughput ni benchmarks entre ellos. La diferencia principal del paquete ALDRISE es el motor de inferencia optimizado para GB10, la decodificación especulativa multi-drafter y el pack de cuantización OSAQ.
 
 ## Limitaciones y advertencias
 
-- Dependencia total del motor propietario ALDRISE Engine V5.8.5: los pesos no son cargables en vLLM, llama.cpp, Ollama, TGI ni transformers estándar, lo que limita la portabilidad y crea dependencia de un único proveedor.
-- Restricción de hardware: los binarios están compilados para sm_121a/sm_120a (Blackwell). No funcionan en GPUs Ampere, Hopper ni en CPU.
-- La exactitud especulativa (0-TV) es respecto a la distribución cuantizada, no al modelo BF16 original; la fidelidad frente al original se mide solo de forma indirecta mediante suites ejecutables.
-- Riesgo de alucinación: no documentado por el autor; como todo modelo generativo, presente, pero sin tasas publicadas.
-- Sesgos conocidos: no disponible.
-- Idiomas soportados: no disponible; no se puede confirmar el rendimiento multilingüe.
-- Soporte de tool calling, function calling y agentes: no documentado en la model card.
-- Los benchmarks son autoinformados por el autor, con protocolos propios (Dual-SAM v2.1, 2-Phase, QuickGate) y sin replicación independiente; deben tomarse con cautela.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
-- Uso comercial: permitido por Apache-2.0, pero sujeto a las condiciones del motor ALDRISE Engine, cuya licencia de uso no se detalla en la información disponible.
+- Acoplamiento fuerte al hardware: el pack está compilado para `sm_121a` (GB10, DGX Spark). No hay garantía de funcionamiento en A100, H100, RTX 4090 ni otras GPUs sin recompilación o adaptación del motor.
+- Dependencia de sidecars propietarios: el checkpoint por sí solo no es suficiente; requiere el pack de sidecars (OSAQ-295, OSAQ-10, MIP-1, K7, embeddings 4-bit, PCA-32) y el plan de ejecución GB10. Los hashes SHA-256 de los sidecars están fijados en `SHA256SUMS.sidecars`.
+- Riesgo de alucinación: no se documenta evaluación de fidelidad más allá del gate "Fidelity 20,0/20,0" del propio pack; no hay datos independientes de alucinación en la información disponible.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Idiomas soportados: no disponible; no se puede asumir cobertura multilingüe más allá de lo que herede del modelo base.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el pack incluye componentes propietarios de ALDRISE (sidecars, motor) cuya licencia específica no se detalla en la información proporcionada; conviene revisar el LICENSE del repo antes de uso comercial.
+- Caveat de producción: el proyecto está en versión V8.1 con cambios respecto a V8.0 (sidecars byte-idénticos, motor reconstruido); la reproducibilidad depende de fijar la revisión del checkpoint RadixArk (`7d83fac3c8f038eebf69d6373e332853fb5001a7`) y la revisión de sidecars (`c3ec3195aad055550da53d7508ea34936b79fd0b`).
+- Estado del modelo: 0 descargas y 3 likes en el momento de la consulta; no hay evidencia de adopción en producción ni de validación independiente.
+- Tool calling y soporte agéntico: no documentados; si se necesitan, deben verificarse empíricamente antes de depender de ellos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ALDRISE/Qwen4-35B-A3B-ALDRISE-SM121
+- Hugging Face: https://huggingface.co/ALDRISE/Qwen4-35B-A3B-ALDRISE-SM121
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio del motor: https://github.com/Aldrise/aldrise-qwen4-spark
-- Informe técnico: https://aldrise.com/releases/v5-8-5/
-- X / Twitter: https://x.com/AldriseAI
+- Checkpoint NVFP4 de RadixArk: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
+- Revisión fijada de RadixArk: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4/tree/7d83fac3c8f038eebf69d6373e332853fb5001a7
+- Revisión fijada de sidecars: https://huggingface.co/ALDRISE/Qwen4-35B-A3B-ALDRISE-SM121/tree/c3ec3195aad055550da53d7508ea34936b79fd0b
+- Manifiesto SHA-256 de sidecars: https://huggingface.co/ALDRISE/Qwen4-35B-A3B-ALDRISE-SM121/blob/main/SHA256SUMS.sidecars
+- Licencia: https://huggingface.co/ALDRISE/Qwen4-35B-A3B-ALDRISE-SM121/blob/main/LICENSE
+- Código del motor (rama v8.1.0): https://github.com/Aldrise/aldrise-qwen4-spark/tree/v8.1.0
+- README del motor: https://github.com/Aldrise/aldrise-qwen4-spark/blob/v8.1.0/README.md#build-and-start
+- Notas de versión técnicas: https://aldrise.com/releases/v8-1/
+- Vídeo de release: https://aldrise.com/assets/aldrise-v81-release.mp4
+- SparkModelBench 2.1 (run): https://github.com/Aldrise/sparkmodelbench/blob/f1319f8eea9dd38bf32a396d676d636c43c739c7/leaderboard/runs/qwen4-35b-a3b-aldrise-v81/CARD.md

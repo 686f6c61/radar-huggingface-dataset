@@ -2,91 +2,91 @@
 
 ## Resumen
 
-Gemma4-26B-A4B-QAT-Uncensored-HauhauCS-Balanced-MTP-NInfer-v3 es un artefacto de inferencia empaquetado por el usuario WaveCut para su fork NInfer-all, construido sobre el modelo HauhauCS/Gemma4-26B-A4B-QAT-Uncensored-HauhauCS-Balanced-MTP. Se trata de una variante de Gemma 4 de 26.000 millones de parametros totales con arquitectura MoE (4.000 millones activos, de ahi "A4B"), cuantizada con QAT (quantization-aware training) y con los rechazos eliminados ("uncensored"), en la variante "Balanced" del autor original. El artefacto integra en un unico paquete el modelo cuantizado en formato GGUF propietario de NInfer, el cabezal MTP (multi-token prediction) para decodificacion especulativa y el proyector de vision multimodal.
+Gemma4-26B-A4B-QAT-Uncensored-HauhauCS-Balanced-MTP-NInfer-v3 es un artefacto de inferencia publicado por WaveCut para su motor NInfer-all, un fork del motor NInfer. Empaqueta el modelo Gemma 4 26B-A4B en su variante QAT (quantization-aware training) y "uncensored" de HauhauCS, junto con el drafter MTP (multi-token prediction) y el proyector de visión que acompañan a la release original, todo en formato GGUF y consumido por una librería propietaria del ecosistema NInfer.
 
-El modelo es relevante porque combina tres piezas habitualmente separadas: un MoE multimodal con vision, decodificacion especulativa mediante MTP y cuantizacion QAT que preserva los bloques ggml originales sin recuantizar. El autor lo desarrolla y mide sobre una RTX 3090, lo que lo situa en el segmento de inferencia local con GPU de consumo de gama alta. La licencia Gemma impone restricciones de uso comercial que deben revisarse antes de produccion.
+El modelo subyacente es un Gemma 4 de arquitectura MoE con 26.000 millones de parámetros totales y aproximadamente 4.000 millones activos (de ahí "A4B"), con 30 bloques de atención (25 de ventana deslizante y 5 de atención completa) y 128 expertos enrutados por bloque. La variante "uncensored" elimina los rechazos del modelo instruct original, y la cuantización QAT preserva el comportamiento del modelo entrenado a baja precisión.
 
-La ficha se basa exclusivamente en la informacion publicada en la model card y en los metadatos de Hugging Face; los datos no documentados se marcan como "no disponible".
+Su relevancia es doble: por un lado, demuestra que es posible ejecutar un MoE multimodal de 26B en una GPU de consumo (RTX 3090) combinando cuantización QAT, decodificación especulativa con MTP y un motor optimizado; por otro, muestra el coste de ese enfoque, ya que el artefacto solo funciona con un fork concreto del motor (NInfer-all), no con llama.cpp, Ollama ni vLLM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (Gemma 4), con atencion de ventana deslizante y atencion completa, torre de vision y cabezal MTP |
-| Parametros totales | 26B (segun el identificador del modelo) |
-| Parametros activos | 4B (segun el identificador "A4B") |
+| Arquitectura | Transformer MoE (Gemma 4), 30 bloques de atención (25 sliding-window, 5 full-attention) y 128 expertos enrutados por bloque |
+| Parametros totales | 26B (nombre del modelo) |
+| Parametros activos | ~4B (nombre "A4B") |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (modelo principal); Q4_K, Q6_K, Q8_0, Q5_0 y FP32 por componente; drafter en Q4_0; proyector de vision en BF16/FP32 |
-| Idiomas soportados | no disponible en los metadatos (la model card no los enumera) |
-| Licencia | Gemma |
-| Formato de pesos | GGUF (formatos propietarios de NInfer, con bloques ggml preservados byte a byte) |
+| Tipos de cuantizacion | QAT; pesos en Q4_K, Q6_K, Q8_0, Q5_0 y Q4_0 segun componente; drafter Q4_0; vision tower en BF16/FP32 |
+| Idiomas soportados | no disponible |
+| Licencia | gemma |
+| Formato de pesos | GGUF (matrices ggml con bloques propios del motor NInfer) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Gemma 4 con mezcla de expertos: 30 bloques de atencion (25 de ventana deslizante y 5 de atencion completa) y 128 expertos enrutados por bloque. La cuantizacion es mixta y por componente: Q, K y salida en Q4_K, V en Q6_K o Q4_K segun bloque, MLP denso con gate/up en Q4_K y down en Q8_0 o Q5_0, tabla de tokens y cabeza atada en Q6_K, y normas, router y escalas en FP32. El artefacto no recuantiza: cada matriz conserva los bloques ggml del release original en su propio formato y el motor los multiplica in situ.
+El modelo base es Gemma 4 26B-A4B en su versión instruct y multimodal: 30 bloques de atención, de los cuales 25 usan ventana deslizante y 5 atención completa, con 128 expertos enrutados por bloque en el MLP. El artefacto incluye tres componentes diferenciados: el modelo principal (atención con Q, K y salida en Q4_K y V en Q6_K o Q4_K según bloque; MLP denso con gate/up en Q4_K y down en Q8_0 o Q5_0; tabla de tokens y cabeza atada en Q6_K; normas, router y escalas en FP32), un drafter MTP de cuatro bloques y anchura 1024 que lee la propia caché KV del modelo para decodificación especulativa, y un proyector de visión de 27 bloques y anchura 1152 con matrices BF16 y normas FP32, idéntico byte a byte al mmproj QAT de Google.
 
-El paquete incluye dos componentes adicionales. El primero es un drafter MTP de cuatro bloques y ancho 1024 que lee la propia KV cache del modelo para decodificacion especulativa (`--spec mtp`), creditado a los GGUFs de Gemma 4 de Unsloth y distinto del drafter QAT actual de Unsloth. El segundo es la torre de vision (`--vision`), con 27 bloques de ancho 1152, matrices BF16, normas FP32 y proyeccion de parches en BF16; sus 356 tensores coinciden byte a byte con el mmproj QAT de Google. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO; esos datos figuran como no disponibles. La version de tokenizer del 2026-11-27 incorpora la remediacion de glitch-tokens de Google: al pedirle repetir 30 cadenas afectadas, el modelo reproduce 25 frente a 17 de la revision anterior, con los pesos identicos.
+La cuantización es de tipo QAT (quantization-aware training), por lo que el modelo fue entrenado teniendo en cuenta la precisión reducida y no es una cuantización post-entrenamiento clásica. El artefacto no re-cuantiza: cada matriz conserva los bloques ggml de la release original y el motor multiplica los bloques in-place. La variante "uncensored" procede de HauhauCS, que eliminó los rechazos del modelo instruct; "Balanced" indica el compromiso entre capacidad y censura. Se desconoce el número de tokens de entrenamiento, la composición del dataset y si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento, con canal de razonamiento separado cuando se activa el modo thinking.
-- Procesamiento de imagen y video junto a texto (pipeline image-text-to-text), mediante la torre de vision incluida.
+- Generación de texto multimodal: acepta texto, imágenes y vídeo (pipeline `image-text-to-text`).
+- Razonamiento con modo thinking: el razonamiento se emite en un canal propio cuando la petición activa el modo pensamiento.
+- Tool calling y function calling: las llamadas en el markup de Gemma se devuelven como tool calls en formato OpenAI.
 - Salida estructurada (structured output).
-- Tool calling: las llamadas en el marcado de Gemma se devuelven como tool calls en formato OpenAI.
-- Concurrencia de una a ocho peticiones con reutilizacion de prefijo de prompt, imagenes incluidas.
-- Decodificacion especulativa con el cabezal MTP incluido.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Variante "uncensored": los rechazos fueron eliminados respecto al modelo base.
+- Decodificación especulativa con MTP (`--spec mtp`) para acelerar la generación.
+- Codificación de imágenes y vídeo mediante el vision tower (`--vision`).
+- Servicio concurrente de una a ocho peticiones con reutilización de prefijo de prompt (incluidas imágenes).
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente multimodal local en estacion de trabajo: con la torre de vision y el MoE de 4B activos, el modelo puede analizar capturas, diagramas o fotogramas de video en una RTX 3090 sin depender de servicios en la nube.
-- Automatizacion de agentes con tool calling: el modelo emite llamadas en el marcado de Gemma que NInfer-all traduce a tool calls OpenAI, lo que permite integrarlo en orquestadores de agentes existentes sin adaptadores propios.
-- Generacion de codigo asistida en IDE o CI: la salida estructurada y el modo thinking permiten generar parches y explicaciones con formato controlado, aunque la licencia Gemma debe revisarse para uso comercial.
-- Procesamiento de documentos con imagenes: extraccion de informacion de facturas, formularios o tablas escaneadas combinando entrada de imagen y texto en una sola peticion.
-- Servicio de chat multi-turno con concurrencia: el soporte de una a ocho peticiones simultaneas con reutilizacion de prefijo reduce el coste de prompts largos repetidos, adecuado para atencion al cliente interna.
-- Investigacion sobre decodificacion especulativa: el paquete MTP permite medir el impacto del drafter de cuatro bloques sobre throughput sin montar infraestructura adicional.
-- Evaluacion de modelos sin censura en entornos controlados: la variante uncensored sirve para estudiar el comportamiento del modelo en dominios donde el base rechaza peticiones, siempre dentro de los terminos de la licencia Gemma.
+- Asistente multimodal local en estación de trabajo con RTX 3090: el artefacto está desarrollado y medido para esa GPU, de modo que un investigador puede ejecutar un MoE de 26B con visión y tool calling sin depender de la nube.
+- Análisis de imágenes y vídeo en pipelines de investigación: el vision tower codifica imágenes y vídeo junto al texto, útil para descripción de contenido, extracción de información o anotación asistida.
+- Agentes con tool calling: las llamadas en markup de Gemma se traducen a tool calls OpenAI, lo que permite integrar el modelo en frameworks de agentes existentes sin adaptadores propios.
+- Generación de código con razonamiento activado: el canal de thinking separado facilita depurar cadenas de razonamiento en tareas de programación.
+- Procesamiento por lotes con prefijos compartidos: la reutilización de prefijo de prompt, imágenes incluidas, reduce el coste en escenarios con instrucciones o documentos repetidos.
+- Experimentación con decodificación especulativa: el drafter MTP incluido permite medir el impacto de la decodificación especulativa en throughput sin entrenar un drafter propio.
+- Evaluación de modelos sin censura para investigación de seguridad: la variante uncensored permite estudiar comportamientos de rechazo y sesgo en un modelo de tamaño medio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta una medida cualitativa de la remediacion de tokenizer: repeticion exacta de 25 de 30 cadenas afectadas frente a 17 en la revision anterior, en modo greedy y con thinking desactivado. No hay cifras de MMLU, HumanEval, GSM8K ni de throughput o latencia.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 53,4 GB en disco; el modelo principal en Q4_K_M con componentes Q6_K/Q8_0/FP32 y el proyector BF16 requieren una GPU con al menos 24 GB para cargar el conjunto completo, aunque la model card no publica una cifra exacta de VRAM en inferencia.
-- GPU recomendadas: RTX 3090, donde el autor desarrollo y midio la familia; los builds para RTX 40 y RTX 50 compilan pero no estan medidos.
-- GPU de consumo: si, cabe en una RTX 3090 de 24 GB segun el propio tag del modelo; no hay datos para GPUs de menos VRAM.
-- Opciones de despliegue: exclusivamente NInfer-all (rama master de iamwavecut/ninfer-all), disponible en releases de GitHub o como imagen Docker `ghcr.io/iamwavecut/ninfer-all`. El NInfer upstream rechaza este archivo porque la familia Gemma 4 y los formatos `gguf_*` solo existen en ese fork. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; no se publican cifras.
+- VRAM estimada: el repo ocupa 53,4 GB e incluye modelo principal, drafter y proyector de visión. El modelo principal en Q4_K/Q6_K/Q8_0 mixto debería caber en una GPU de 24 GB junto con el drafter y el proyector, aunque no se especifica el reparto exacto por componente.
+- GPU recomendadas: RTX 3090 (familia desarrollada y medida en esa GPU); builds para RTX 40 y RTX 50 compilan pero no están medidas.
+- Cabe en GPU de consumo: sí, según el autor, en RTX 3090.
+- Opciones de despliegue: únicamente NInfer-all (fork `iamwavecut/ninfer-all`, rama `master`, build compatible 2026-12-17.4 o imagen Docker `ghcr.io/iamwavecut/ninfer-all`). Las builds estándar de NInfer rechazan el archivo; llama.cpp, Ollama, vLLM y TGI no están soportados.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Gemma4-26B-A4B-QAT-Uncensored-HauhauCS-Balanced-MTP-NInfer-v3 | 26B totales / 4B activos | no disponible | Gemma | Solo NInfer-all | Paquete con MTP y vision; Q4_K_M |
-| Gemma4-26B-A4B-QAT-Uncensored-HauhauCS-Balanced-MTP (base) | 26B totales / 4B activos | no disponible | Gemma | Hugging Face | Release original de HauhauCS; sin empaquetado NInfer |
-| Gemma 4 26B-A4B QAT de Google | 26B totales / 4B activos | no disponible | Gemma | Hugging Face | Version oficial con rechazos; el mmproj de vision coincide byte a byte con el de este paquete |
-| Drafter MTP QAT de Unsloth | no disponible | no disponible | no disponible | Hugging Face | Alternativa al drafter incluido, que difiere del archivo actual de Unsloth |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Gemma4-26B-A4B-QAT-Uncensored-HauhauCS-Balanced-MTP (base) | 26B totales / ~4B activos | no disponible | gemma | Hugging Face, formato GGUF |
+| Gemma4-26B-A4B-QAT-Uncensored-HauhauCS-Balanced-MTP-NInfer-v3 (este) | 26B totales / ~4B activos | no disponible | gemma | Solo NInfer-all |
+| Modelos Gemma 4 oficiales de Google | no disponible | no disponible | gemma | Múltiples motores (llama.cpp, vLLM, etc.) |
+
+El artefacto se diferencia de la release base en que añade el drafter MTP y el proyector de visión en un único paquete y en que solo es consumible por NInfer-all. Frente a los modelos Gemma 4 oficiales, pierde portabilidad a cambio de un motor especializado con decodificación especulativa y visión integradas.
 
 ## Limitaciones y advertencias
 
-- Dependencia exclusiva de NInfer-all: el artefacto no carga en NInfer upstream ni en otros motores; requiere compilar el fork o usar su imagen Docker.
-- Licencia Gemma: impone condiciones de uso, incluida la politica de uso prohibido; el uso comercial requiere revision legal previa.
-- Variante uncensored: la eliminacion de rechazos incrementa el riesgo de generar contenido inapropiado o danoso; no es adecuada para exposicion directa a usuarios sin filtros adicionales.
-- Riesgo de alucinacion: no hay evaluaciones publicadas de fidelidad; como cualquier LLM, puede inventar hechos, y el modo thinking no garantiza correccion.
-- Contexto e idiomas no documentados: la model card no publica la longitud de contexto ni la lista de idiomas, lo que impide planificar cargas de contexto largo o despliegues multilingues con datos firmes.
-- Medidas de rendimiento ausentes: no hay cifras de throughput ni latencia; los builds para RTX 40 y RTX 50 no estan medidos.
-- Tokenizer con glitch-tokens residuales: la remediacion reproduce 25 de 30 cadenas afectadas, no todas.
-- Madurez del ecosistema: el proyecto depende de un fork mantenido por un solo autor que solicita patrocinio para costear GPU; riesgo de continuidad.
+- Dependencia total de NInfer-all: las builds estándar de NInfer rechazan el archivo y otros motores no lo soportan. La familia Gemma 4 y los formatos `gguf_*` solo existen en esa línea del fork.
+- La variante "uncensored" elimina los rechazos del modelo instruct, lo que aumenta el riesgo de contenido inapropiado o dañino en producción.
+- Riesgo de alucinación no cuantificado: no hay benchmarks publicados.
+- Idiomas soportados no disponibles.
+- Licencia Gemma: existen restricciones de uso comercial y una política de uso aceptable que deben revisarse antes de desplegar.
+- El autor advierte de que el proyecto depende de financiación externa para alquiler de GPU; el mantenimiento del fork no está garantizado.
+- El tokenizer incluye la corrección de glitch tokens de Google (2026-11-27); en la prueba de repetir 30 cadenas, el archivo repite 25 frente a 17 de la revisión anterior.
+- Las builds para RTX 40 y RTX 50 compilan pero no están medidas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/WaveCut/Gemma4-26B-A4B-QAT-Uncensored-HauhauCS-Balanced-MTP-NInfer-v3
 - Modelo base: https://huggingface.co/HauhauCS/Gemma4-26B-A4B-QAT-Uncensored-HauhauCS-Balanced-MTP
-- NInfer upstream: https://github.com/Neroued/ninfer
+- NInfer (upstream): https://github.com/Neroued/ninfer
 - NInfer-all (fork): https://github.com/iamwavecut/ninfer-all
-- Releases de NInfer-all: https://github.com/iamwavecut/ninfer-all/releases/latest
-- Commit de la torre de vision: https://github.com/iamwavecut/ninfer-all/commit/877fe16eff19734d19e86083d2e227048608af8c
-- Modelo de referencia de tokenizer y plantilla: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Contacto del autor para patrocinio: https://selit.ski/#contact
+- Build compatible: https://github.com/iamwavecut/ninfer-all/releases/tag/2026-12-17.4
+- Commit del vision tower: https://github.com/iamwavecut/ninfer-all/commit/877fe16eff19734d19e86083d2e227048608af8c
+- Contacto del autor: https://selit.ski/#contact

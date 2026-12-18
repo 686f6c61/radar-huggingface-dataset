@@ -2,65 +2,67 @@
 
 ## Resumen
 
-BGE-M3 Turkish Legal es un modelo de embeddings de frases especializado en recuperación densa de legislación turca a nivel de artículo. Lo desarrolla Selim Keskin (publicado en el Hub bajo la cuenta SeniorGrandMaster) y se obtiene mediante fine-tuning del modelo multilingüe BAAI/bge-m3. Su propósito es resolver un problema concreto: dada una consulta jurídica en turco, recuperar el artículo de ley correcto dentro de un corpus de 90.721 artículos, una tarea donde el modelo base falla a menudo al confundir artículos "cercanos pero incorrectos".
+BGE-M3 Turkish Legal es un modelo de embeddings de frases derivado de BAAI/bge-m3, ajustado por Selim Keskin (KOMPUTEK) sobre legislacion turca para recuperacion a nivel de articulo. El modelo transforma consultas y articulos legales en vectores de 1024 dimensiones con similitud coseno, disenado para tareas de dense retrieval en el dominio juridico turco.
 
-El modelo mantiene la arquitectura XLM-RoBERTa de 24 capas y 1.024 dimensiones ocultas del base, con 567,7 millones de parámetros, salida de 1.024 dimensiones, pooling CLS con normalización L2 y una longitud máxima de 8.192 tokens, lo que permite indexar artículos largos y textos multiscción sin truncar. Según la model card, mejora al base en R@1 en +10,1 puntos (0,294 → 0,395) y supera en +8,1 puntos al modelo jurídico turco competidor Whis29, colocando el artículo correcto en rango mediano 1.
+El problema que resuelve es la recuperacion precisa del articulo de ley aplicable dentro de un corpus de 90.721 articulos: el modelo base bge-m3 a menudo confunde articulos "cercanos pero incorrectos", y este ajuste aprende esa distincion. Segun la model card, mejora el Recall@1 en 10,1 puntos sobre el modelo base (0,294 a 0,395) y situa el articulo correcto en rango mediano 1.
 
-Es relevante ahora porque la recuperación jurídica de precisión es la pieza crítica de cualquier sistema RAG legal: un fallo en la recuperación invalida el razonamiento posterior del LLM generador. El modelo se publica con licencia MIT, la misma del base, y es compatible con text-embeddings-inference y endpoints.
+Es relevante porque cubre una necesidad concreta de RAG juridico en turco, un idioma con menos recursos que el ingles, y lo hace con contexto largo de hasta 8.192 tokens. Sin embargo, la licencia es CC BY-NC 4.0, lo que restringe el uso comercial sin licencia adicional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | XLM-RoBERTa (24 capas, 1.024 dimensiones ocultas, 16 cabezas de atención) |
+| Arquitectura | XLM-RoBERTa (24 capas, 1024 hidden, 16 cabezas), fine-tune de BAAI/bge-m3 |
 | Parametros totales | 567.754.752 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 8.192 tokens |
-| Tipos de cuantizacion | no disponible (modelo de embeddings; admite cuantización estándar de sentence-transformers, pero no se documenta) |
-| Idiomas soportados | turco (tr), especializado en turco jurídico |
-| Licencia | MIT |
-| Formato de pesos | safetensors (librería sentence-transformers) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | turco (dominio legal) |
+| Licencia | CC BY-NC 4.0 (uso comercial requiere licencia separada; el modelo base es MIT) |
+| Formato de pesos | safetensors |
+| Dimension de salida | 1024 |
+| Pooling | CLS + normalizacion L2 |
+| Tamano del repo | 1,2 GB |
+| Libreria | sentence-transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de BAAI/bge-m3, un encoder multilingüe basado en XLM-RoBERTa con 24 capas, dimensión oculta de 1.024 y 16 cabezas de atención. La salida es un vector de 1.024 dimensiones obtenido con pooling CLS seguido de normalización L2, de modo que la similitud entre consulta y documento se calcula como producto escalar (coseno). La longitud máxima de entrada es de 8.192 tokens, lo que cubre artículos de ley extensos y textos con múltiples secciones.
+El modelo parte de BAAI/bge-m3, un transformer multilingue basado en XLM-RoBERTa con 24 capas, 1024 dimensiones ocultas y 16 cabezas de atencion, y lo ajusta (finetune) para recuperacion densa a nivel de articulo en legislacion turca. La salida es un vector de 1024 dimensiones con pooling sobre el token CLS y normalizacion L2, comparable mediante similitud coseno.
 
-El fine-tuning se realizó sobre legislación turca para recuperación a nivel de artículo. La evaluación se llevó a cabo con el protocolo FREEZE-400: un conjunto de 400 consultas retenidas frente a un pool de 90.721 artículos, con partición a nivel de ley (ningún paso de preprocesamiento toca el corpus de test) y métricas Recall@k y Hit@k. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se empleó RLHF o DPO; esos datos figuran como no disponibles.
+La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO (en un modelo de embeddings no son habituales). La evaluacion se realizo con el protocolo FREEZE-400: un conjunto de 400 consultas reservadas frente a un pool de 90.721 articulos de ley, con split a nivel de ley para que ningun paso de preprocesado toque el corpus de test. La innovacion principal es el ajuste especifico para distinguir articulos "cercanos pero incorrectos", algo que el modelo base suele fallar.
 
 ## Capacidades
 
-- Generación de embeddings de texto para similitud semántica y recuperación densa.
-- Recuperación a nivel de artículo sobre corpus de legislación turca (90.721 artículos en la evaluación).
-- Manejo de artículos largos y textos multiscción de hasta 8.192 tokens.
-- Distinción entre artículos "cercanos pero incorrectos", que el modelo base suele confundir.
-- Búsqueda semántica de consultas jurídicas en turco.
-- Integración como recuperador en pipelines RAG legales.
-- Compatible con text-embeddings-inference y endpoints del Hub.
-- No es un modelo generativo: no produce texto, solo representaciones vectoriales.
+- Generacion de embeddings de frases y articulos legales en turco (1024 dimensiones, similitud coseno).
+- Recuperacion densa (dense retrieval) de articulos de ley a partir de una consulta en lenguaje natural.
+- Manejo de articulos y textos legales largos de hasta 8.192 tokens.
+- Distincion entre articulos similares pero incorrectos, mejorada respecto al modelo base.
+- Compatibilidad con sentence-transformers y text-embeddings-inference.
+- No soporta tool calling, agentes ni razonamiento multi-paso: es un modelo de embeddings, no generativo.
+- No soporta vision ni audio.
 
 ## Casos de uso
 
-- Sistemas RAG jurídicos en turco: el modelo actúa como recuperador de primera etapa; dada una pregunta legal, devuelve los artículos candidatos que el LLM generador usará como contexto. Su R@1 de 0,395 y su Hit@200 de 0,915 lo hacen adecuado para alimentar un reranker posterior.
-- Asistentes legales de atención al ciudadano: permite responder "qué artículo regula X" recuperando el precepto exacto del corpus de legislación, con el artículo correcto en rango mediano 1.
-- Búsqueda semántica sobre bases de mevzuat (legislación turca): indexar el corpus completo y ofrecer búsqueda por significado en lugar de por palabras clave, útil en portales jurídicos y herramientas internas de despachos.
-- Recuperación de candidatos en productos de asistencia legal: el modelo está pensado explícitamente como etapa de candidate retrieval, dejando la verificación y el razonamiento a un modelo generativo o a revisión humana.
-- Indexación de artículos largos sin truncado: gracias a los 8.192 tokens de contexto, se pueden vectorizar artículos extensos y textos con múltiples secciones sin dividirlos, reduciendo pérdida de contexto en la recuperación.
-- Clasificación y agrupación de consultas jurídicas: los embeddings permiten agrupar preguntas similares o enrutarlas a la sección legal correspondiente en un sistema de triaje.
-- Evaluación comparativa de recuperadores jurídicos: sirve como referencia en benchmarks internos de RAG legal en turco frente al base bge-m3 o a Whis29.
+- Asistente juridico con RAG: dado un pool de articulos de ley, el modelo recupera los candidatos relevantes para una consulta y los pasa a un LLM que redacta la respuesta. Es adecuado porque su Hit@200 alcanza 0,9150 sobre 90.721 articulos.
+- Busqueda semantica sobre legislacion turca: indexar articulos de ley y permitir consultas en lenguaje natural, aprovechando que el articulo correcto aparece en rango mediano 1.
+- Recuperacion de candidatos en productos de asistencia legal: primera fase de un pipeline de recuperacion que filtra el corpus antes de un reranker o de un LLM generativo.
+- Procesamiento de articulos largos y textos multiseccion: gracias a la ventana de 8.192 tokens se pueden codificar articulos extensos sin truncar.
+- Clasificacion y agrupacion de consultas legales: agrupar preguntas por articulo de ley probable mediante similitud coseno de embeddings.
+- Integracion en pipelines de text-embeddings-inference: el tag endpoints_compatible indica que puede desplegarse en infraestructura de inferencia de embeddings estandarizada.
 
 ## Benchmarks y rendimiento
 
-Protocolo: FREEZE-400, 400 consultas retenidas, pool de 90.721 artículos, partición a nivel de ley. Solo se reportan métricas del conjunto gold.
+Protocolo FREEZE-400: 400 consultas reservadas, pool de 90.721 articulos, split a nivel de ley.
 
-Recall@k (mayor es mejor; Δ = frente al base):
+Recall@k (mayor es mejor):
 
-| Modelo | R@1 | R@5 | R@10 | R@50 | Δ R@1 |
+| Modelo | R@1 | R@5 | R@10 | R@50 | Delta R@1 |
 |---|---|---|---|---|---|
 | Selim Keskin-Türkçe Hukuk | 0,3948 | 0,5805 | 0,6524 | 0,7679 | +10,1 |
 | Whis29 (TR legal) | 0,3140 | 0,5403 | 0,6194 | 0,7568 | +2,0 |
 | BAAI/bge-m3 (base) | 0,2936 | 0,5085 | 0,6006 | 0,7371 | — |
 
-Hit@k (probabilidad de que el artículo correcto aparezca en el top k):
+Hit@k (probabilidad de que el articulo correcto aparezca en el top k):
 
 | Modelo | Hit@1 | Hit@5 | Hit@10 | Hit@50 |
 |---|---|---|---|---|
@@ -68,46 +70,45 @@ Hit@k (probabilidad de que el artículo correcto aparezca en el top k):
 | Whis29 (TR legal) | 0,3925 | 0,6175 | 0,6975 | 0,8300 |
 | BAAI/bge-m3 (base) | 0,3725 | 0,5850 | 0,6800 | 0,8100 |
 
-Techo de recuperación:
+Techo de recuperacion:
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
 | Recall@100 / @200 | 0,8083 / 0,8418 |
 | Hit@100 / @200 | 0,8850 / 0,9150 |
-| Rango del artículo correcto — mediana / media / p90 | 1 / 11,97 / 31 |
+| Rango del articulo correcto (mediana / media / p90) | 1 / 11,97 / 31 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo tiene 567,7 millones de parámetros en fp32 (unos 2,3 GB de pesos); en fp16/bf16 ronda 1,1-1,2 GB y en int8 aproximadamente 0,6 GB. El tamaño del repo en el Hub es de 1,2 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp16; A100, H100, L4, T4 o RTX 3090/4090 funcionan sin problemas. Para indexar corpus grandes conviene una GPU con mayor throughput.
-- Cabe en GPU de consumo: sí, en RTX 3060 (12 GB), RTX 4070, RTX 4090 y similares; incluso en GPUs de 4-8 GB en fp16 o cuantizado.
-- Opciones de despliegue: sentence-transformers (librería nativa), text-embeddings-inference (etiqueta endpoints_compatible en el Hub), y servidores de embeddings estándar compatibles con TEI.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: al tratarse de un modelo de 568 millones de parametros, en precision fp32 ocupa aproximadamente 2,3 GB de pesos; en fp16/bf16 alrededor de 1,1 GB; en int8 cerca de 0,6 GB. El consumo de memoria de activaciones depende de la longitud de secuencia (hasta 8.192 tokens), por lo que secuencias largas incrementan la VRAM necesaria.
+- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM para secuencias cortas; para lotes grandes o secuencias de 8.192 tokens conviene una GPU de 16 GB o superior (RTX 4090, A100, H100).
+- Cabe en GPU consumer: si, en tarjetas de 8 GB o superiores para inferencia de una sola frase; para indexar corpus grandes en lotes se recomienda 16 GB o mas.
+- Opciones de despliegue: sentence-transformers, text-embeddings-inference (tag endpoints_compatible), y servidores de embeddings compatibles con Hugging Face Inference Endpoints.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | R@1 (FREEZE-400) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | R@1 (FREEZE-400) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BGE-M3 Turkish Legal | 567,7 M | 8.192 tokens | 0,3948 | MIT | Hugging Face |
+| Selim Keskin-Türkçe Hukuk | 567,75 M | 8.192 | 0,3948 | CC BY-NC 4.0 | Hugging Face |
 | Whis29 (TR legal) | no disponible | no disponible | 0,3140 | no disponible | Hugging Face |
-| BAAI/bge-m3 (base) | ~568 M | 8.192 tokens | 0,2936 | MIT | Hugging Face |
-
-El modelo supera al base bge-m3 en +10,1 puntos de R@1 y a Whis29 en +8,1 puntos, manteniendo la misma arquitectura y longitud de contexto del base. Frente al base, la mejora se concentra en la distinción de artículos jurídicos turcos; en turco general el rendimiento es equivalente al del base, según la model card.
+| BAAI/bge-m3 (base) | 567,75 M | 8.192 | 0,2936 | MIT | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Entrenado sobre legislación (artículos de ley); no cubre jurisprudencia ni precedentes (Yargıtay, Danıştay).
-- Optimizado para recuperación, no para tareas de similitud semántica textual (STS); no debe usarse como modelo de scoring STS.
-- Ajustado a jerga jurídica turca; en turco general rinde igual que el base, sin mejora.
-- Riesgo de recuperar artículos "cercanos pero incorrectos": aunque el modelo mejora la distinción, el R@1 de 0,395 implica que en más de la mitad de las consultas el artículo correcto no está en primera posición; conviene usar top-k amplio y reranking.
-- No es un modelo generativo: no produce respuestas ni asesoramiento legal; cualquier salida debe pasar por revisión humana.
-- Licencia MIT, sin restricciones conocidas para uso comercial, igual que el modelo base.
-- Datos de entrenamiento (tokens, composición del dataset, método de alineación) no documentados en la model card.
-- No se han publicado datos de sesgo ni de robustez fuera del dominio jurídico turco.
+- Entrenado solo sobre legislacion (articulos de ley); no cubre jurisprudencia ni precedentes (Tribunal de Casacion, Consejo de Estado).
+- Optimizado para recuperacion, no para tareas de similitud textual semantica (STS).
+- Ajustado para jerga legal turca; el rendimiento en turco general es equivalente al del modelo base.
+- Licencia CC BY-NC 4.0: el uso comercial requiere licencia separada, a diferencia del modelo base BAAI/bge-m3 que es MIT.
+- Riesgo de alucinacion no aplica directamente por ser un modelo de embeddings, pero la recuperacion puede devolver articulos incorrectos; el Hit@1 es 0,4725, por lo que no debe usarse como unica fuente de verdad legal.
+- No debe emplearse para asesoramiento legal sin revision humana.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Modelo con muy pocas descargas (10) y sin likes en el momento de la consulta, lo que implica poca validacion comunitaria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SeniorGrandMaster/bge-m3-turkish-legal
 - Modelo base: https://huggingface.co/BAAI/bge-m3
+- Web del autor: https://komputek.com.tr
 - GitHub del autor: https://github.com/selimkeskin
 - LinkedIn del autor: https://www.linkedin.com/in/selim-keskin-9821833a0/

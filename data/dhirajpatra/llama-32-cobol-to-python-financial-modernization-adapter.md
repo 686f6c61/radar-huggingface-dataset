@@ -2,76 +2,95 @@
 
 ## Resumen
 
-El modelo `dhirajpatra/Llama-32-COBOL-to-Python-Financial-Modernization-Adapter` es un adaptador publicado en Hugging Face por el usuario dhirajpatra, orientado según su nombre a la modernización de código COBOL hacia Python en el ámbito financiero. Se presenta como un adaptador sobre una base denominada "Llama-32", presumiblemente vinculada a la familia Llama 3.2 de Meta, aunque la model card no confirma esta relación ni aporta detalles sobre la arquitectura subyacente.
+`dhirajpatra/Llama-32-COBOL-to-Python-Financial-Modernization-Adapter` es un repositorio de Hugging Face que documenta una arquitectura de referencia y un plan de entrenamiento reproducible para un sistema de modernizacion de codigo COBOL de mainframe AS/400 a Python, orientado a rutinas de pagos internacionales SWIFT en banca de inversion. El autor, dhirajpatra, lo presenta como el resultado de un proyecto de modernizacion legacy para un banco de inversion global de primer nivel, aunque **los pesos del adaptador no se distribuyen publicamente**: permanecen en una VPC aislada del cliente por politicas de gobernanza de datos y propiedad intelectual. Lo que si se publica es la especificacion arquitectonica, el esquema de prompts, los hiperparametros de QLoRA y un notebook de fine-tuning.
 
-La información disponible es extremadamente limitada: la model card únicamente contiene la etiqueta de licencia MIT, sin descripción, sin datos de entrenamiento, sin especificaciones técnicas ni ejemplos de uso. El repositorio registra cero descargas y cero likes en el momento de la consulta, y no se ha publicado pipeline asociado.
+El modelo base es `meta-llama/Llama-3.2-3B-Instruct`, un transformer decoder-only de 3.210 millones de parametros con 128.000 tokens de contexto, sobre el que se aplica un adaptador LoRA entrenado con cuantizacion 4-bit NormalFloat (nf4) y doble cuantizacion. El repositorio es relevante ahora porque documenta un patron concreto de especializacion vertical: en lugar de un modelo generalista, se propone un adaptador pequeno que resuelve cuatro modos de fallo especificos de la banca (precision decimal fija, inyeccion de contexto de copybooks, integridad de mensajes SWIFT y cumplimiento de estandares de codigo institucionales) mediante datos curados y enmascaramiento de perdida solo en el asistente.
 
-Por tanto, esta ficha se redacta con las limitaciones propias de un artefacto sin documentación técnica verificable. Cualquier evaluación de idoneidad para producción debe considerar que los datos aquí recogidos proceden casi exclusivamente del nombre del repositorio y de las etiquetas de Hugging Face, no de una model card sustantiva.
+Conviene subrayar desde el principio que este artefacto es fundamentalmente **documental**: no contiene pesos descargables, por lo que no puede ejecutarse tal cual. Su valor es metodologico y de referencia para equipos que quieran replicar el pipeline.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (se infiere adaptador sobre un modelo base tipo Llama, sin confirmar) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only (Llama 3.2), adaptador LoRA sobre el modelo base |
+| Parametros totales | 3.210 millones (modelo base); adaptador LoRA con rango r=16 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 128.000 tokens (heredada del modelo base Llama 3.2 3B Instruct) |
+| Tipos de cuantizacion | Entrenamiento en 4-bit NormalFloat (nf4) con doble cuantizacion y `bfloat16` como dtype de computo (`bitsandbytes`); pesos del adaptador en safetensors (no publicados) |
+| Idiomas soportados | Ingles (`en` segun la model card); el codigo COBOL y Python generado es independiente del idioma natural |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors (adaptador `adapter_model.safetensors`, no distribuido publicamente); el modelo base usa safetensors/GGUF segun el repositorio de Meta |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del adaptador ni del modelo base. El nombre del repositorio sugiere un adaptador de tipo LoRA o similar sobre un modelo "Llama-32", pero no se especifica la técnica de ajuste, el rango, los módulos objetivo ni la composición del dataset de entrenamiento.
+El sistema parte de `meta-llama/Llama-3.2-3B-Instruct`, un transformer decoder-only con atencion causal estandar, y le aplica un adaptador LoRA con rango `r = 16`, `lora_alpha = 32` y `lora_dropout = 0.05` sobre los modulos `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`. El entrenamiento se realiza con QLoRA en 4-bit NormalFloat con doble cuantizacion, usando `bfloat16` como dtype de computo, optimizador Paged AdamW de 8 bits y un scheduler coseno con warmup y tasa de aprendizaje `2e-5`.
 
-Tampoco hay datos sobre el número de tokens de entrenamiento, la procedencia de los pares COBOL-Python utilizados, ni si se aplicaron técnicas de alineación como RLHF o DPO. La model card no incluye ninguna innovación técnica destacable ni referencias a papers o blogs.
+La ingenieria de datos es la parte mas detallada de la model card. Se armonizan dos fuentes: un corpus abierto de COBOL a Python de Hugging Face (cobertura sintactica general) y patrones bancarios curados de AS/400 y SWIFT (anonimizados y sinteticos). El proceso incluye normalizacion a la plantilla de chat de Llama 3.2 (`system`, `user`, `assistant`), enriquecimiento sintetico de las muestras abiertas extrayendo declaraciones de variables a bloques `COPYBOOK` estructurados, y sanitizacion de los objetivos Python mediante analisis estatico AST para eliminar anti-patrones como aritmetica de moneda en coma flotante. El loss se calcula exclusivamente sobre los tokens del asistente (enmascaramiento assistant-only) y las ultimas fases de entrenamiento ponderan al alza los pares de transacciones financieras de alta precision.
+
+Las innovaciones tecnicas destacables son tres: el mapeo de campos COBOL de decimal empaquetado (`PIC 9(13)V99 COMP-3`) a `decimal.Decimal` con reglas de redondeo explicitas en lugar de `float` IEEE 754; la inyeccion de contexto de `WORKING-STORAGE` y `COPYBOOK` junto a la logica de `PROCEDURE DIVISION`; y la preservacion de la logica de parseo, validacion y enrutado a nivel de campo de mensajes SWIFT MT103 y MT202.
 
 ## Capacidades
 
-- Se presume capacidad de traducción de código COBOL a Python, según el nombre del repositorio, aunque no está documentada ni verificada.
-- No hay evidencia publicada de soporte de tool calling o function calling.
-- No hay evidencia publicada de capacidades de agentes o razonamiento multi-paso.
-- Capacidades multilingües: no disponibles.
-- No se documentan modos especiales (thinking, visión, audio).
+- Traduccion de codigo COBOL de mainframe AS/400 a Python tipado e idiomatico.
+- Mapeo de aritmetica financiera de precision fija a `decimal.Decimal` con reglas de redondeo explicitas.
+- Parseo de contexto de copybooks y `WORKING-STORAGE` para desambiguar estructuras de registro.
+- Preservacion de logica de mensajeria SWIFT (MT103, MT202) a nivel de campo.
+- Generacion de codigo con anotaciones de tipado estricto, manejo de excepciones y estructura modular.
+- Capacidad de generacion de texto generica heredada del modelo base Llama 3.2 3B Instruct.
+- No se documenta soporte de tool calling, function calling, agentes o razonamiento multi-paso especifico para este adaptador.
+- No se documenta capacidad multimodal (vision, audio) ni modo de pensamiento.
 
 ## Casos de uso
 
-- Migración asistida de módulos COBOL a Python en entornos financieros: el adaptador podría emplearse para generar borradores de traducción que un ingeniero revise posteriormente; sin documentación ni benchmarks, requiere validación manual exhaustiva.
-- Prototipado de pipelines de modernización: útil como punto de partida experimental en pruebas de concepto internas, nunca como componente autónomo en producción sin evaluación previa.
-- Generación de documentación técnica comparada: podría ayudar a explicar la equivalencia entre rutinas COBOL y su versión Python en procesos de auditoría.
-- Formación interna de equipos: serviría como ejemplo didáctico de adaptadores especializados en dominios concretos, siempre que se valide su calidad.
-- Investigación sobre transferencia de código legacy: interesante como artefacto de estudio para quienes investigan la modernización de sistemas mainframe.
-- Evaluación comparativa de adaptadores: puede incluirse en experimentos que midan la calidad de adaptadores comunitarios frente a modelos base, dado su carácter abierto y licencia MIT.
-
-En todos los casos, la ausencia de documentación obliga a realizar una evaluación propia antes de cualquier uso real.
+- Migracion de rutinas de pago SWIFT: el adaptador traduce modulos COBOL de procesamiento de transacciones internacionales a Python, manteniendo la logica de parseo y validacion de campos MT103/MT202, lo que permite sustituir componentes del mainframe sin reescribir la logica de negocio a mano.
+- Refactorizacion de calculo financiero con precision decimal: al mapear campos `COMP-3` a `decimal.Decimal`, el modelo evita la perdida de precision de IEEE 754 en calculos de tipos de cambio y redondeos, un requisito regulatorio en banca.
+- Generacion de codigo con contexto de copybooks: en pipelines de modernizacion, se inyectan los layouts de `COPYBOOK` y `WORKING-STORAGE` en el prompt para que el Python generado respete exactamente la estructura de registros del sistema legado.
+- Validacion automatica en CI/CD: el codigo generado se puede pasar por `mypy` y `ruff` como puerta de calidad en un pipeline, y el framework de evaluacion descrito verifica equivalencia funcional con las rutinas COBOL originales mediante payloads SWIFT sinteticos.
+- Formacion de equipos de modernizacion: el repositorio sirve como blueprint reproducible (notebook de fine-tuning incluido) para que otros equipos de ingenieria financiera entrenen sus propios adaptadores con datos propietarios.
+- Auditoria de conformidad numerica: la verificacion de que el 100% de los campos de moneda y tipo de cambio usan `decimal.Decimal` (cero fuga de `float`) se puede integrar como test automatizado en el proceso de aceptacion de codigo migrado.
+- Prototipado de asistentes de codigo internos: el esquema de prompts y la plantilla de chat normalizada sirven de base para desplegar un asistente de traduccion COBOL-Python dentro de una VPC aislada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+La model card no publica resultados numericos de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.). Describe un framework de evaluacion en tres capas sobre un conjunto retenido de transacciones financieras: validacion sintactica y analisis estatico con AST, `mypy` y `ruff`; cumplimiento de tipos numericos con verificacion del 100% de conversion a `decimal.Decimal`; y pruebas de equivalencia funcional ejecutando payloads SWIFT sinteticos a traves de las rutinas COBOL legacy y de los modulos Python generados para verificar paridad bit a bit en redondeos y casos limite. No se proporcionan cifras concretas de esas pruebas.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el tamaño del modelo base y del adaptador.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable sin especificaciones.
-- Opciones de despliegue: no documentadas; en principio, un adaptador requeriría cargarse junto al modelo base mediante frameworks como PEFT, vLLM o llama.cpp, pero no hay confirmación.
+- VRAM estimada para inferencia del modelo base en 4-bit: aproximadamente 2,5-3 GB de pesos mas overhead de contexto; en `bfloat16` completo, alrededor de 6,5-7 GB.
+- El adaptador LoRA en si es pequeno (rango 16 sobre siete modulos), del orden de decenas de MB, pero **no esta disponible para descarga**.
+- GPU recomendadas para el modelo base: cualquier GPU consumer con 8 GB o mas (RTX 3060 Ti, RTX 4060 Ti, RTX 4070, RTX 4090) para inferencia cuantizada; A100 o H100 para entrenamiento QLoRA a mayor escala.
+- Cabe en GPU consumer: si, el modelo base de 3B en 4-bit cabe en GPUs de 6-8 GB.
+- Opciones de despliegue del modelo base: vLLM, llama.cpp, Ollama, TGI y transformers; el adaptador, al no publicarse, no es desplegable.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen adaptadores comparables documentados en la información proporcionada, y el propio repositorio carece de métricas que permitan una comparación rigurosa.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad de pesos |
+|---|---|---|---|---|---|
+| Este adaptador (Llama 3.2 3B + LoRA COBOL-Python) | 3.210 M (base) + LoRA r=16 | 128.000 | Traduccion COBOL a Python financiero | MIT | No (solo blueprint) |
+| meta-llama/Llama-3.2-3B-Instruct | 3.210 M | 128.000 | Instrucciones generales | Llama 3.2 Community License | Si |
+| Qwen2.5-Coder-3B-Instruct | 3.090 M | 32.768 | Generacion de codigo general | Apache 2.0 | Si |
+| CodeLlama-7B-Instruct | 6.740 M | 16.384 | Generacion de codigo | Llama 2 Community License | Si |
+
+La comparativa es aproximada: no hay benchmarks publicados de este adaptador que permitan contrastar su rendimiento frente a los modelos generalistas de codigo. La diferencia principal no es de tamano sino de especializacion: los alternativos son modelos generalistas de codigo, mientras que este adaptador esta orientado a un dominio muy concreto (COBOL financiero AS/400 y SWIFT) y no es descargable.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card sustantiva: no hay descripción, datos de entrenamiento ni evaluación.
-- Riesgo elevado de alucinación y de traducciones COBOL-Python incorrectas, al no existir validación publicada.
-- Cero descargas y cero likes: no hay evidencia de uso comunitario ni de revisión por terceros.
-- Licencia MIT permite uso comercial, pero la falta de documentación traslada todo el riesgo de validación al usuario.
-- No se especifican idiomas soportados; el tratamiento de comentarios o cadenas en castellano dentro del código COBOL no está garantizado.
-- No apto para producción sin una evaluación exhaustiva propia y revisión humana de cada traducción generada.
+- **Los pesos del adaptador no estan publicados**: el repositorio es una especificacion arquitectonica y un blueprint de entrenamiento, no un modelo ejecutable. No se puede descargar ni inferir con el.
+- La model card justifica la no distribucion por politicas de gobernanza de datos y propiedad intelectual del cliente; cualquier reutilizacion requiere reentrenar con datos propios.
+- Riesgo de alucinacion en codigo generado: como todo LLM, puede producir APIs inexistentes o logica incorrecta; por eso el propio autor recomienda validacion AST, `mypy`, `ruff` y pruebas de equivalencia funcional.
+- Sesgos heredados del modelo base Llama 3.2 3B Instruct y de los corpus de entrenamiento; no se documenta analisis de sesgo.
+- Cobertura limitada al dominio financiero COBOL/SWIFT; el rendimiento fuera de ese ambito no esta evaluado.
+- Idioma natural documentado solo en ingles; el codigo generado es independiente del idioma, pero los prompts y la documentacion estan en ingles.
+- La licencia MIT del repositorio aplica al artefacto publicado (documentacion y notebook), pero el modelo base tiene su propia licencia (Llama 3.2 Community License) con restricciones de uso comercial que deben respetarse al reentrenar.
+- No hay datos de benchmarks estandar ni de latencia/throughput, lo que impide comparar objetivamente con alternativas.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/dhirajpatra/Llama-32-COBOL-to-Python-Financial-Modernization-Adapter
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información disponible.
+- Repositorio en Hugging Face: https://huggingface.co/dhirajpatra/Llama-32-COBOL-to-Python-Financial-Modernization-Adapter
+- Notebook de fine-tuning reproducible: https://github.com/dhirajpatra/jupyter_notebooks/blob/badddee811390023fb64752bba6d21b2444616a5/LLM/fine-tune-llama3-2.ipynb
+- Modelo base: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct
+- Libreria bitsandbytes (cuantizacion 4-bit): https://github.com/TimDettmers/bitsandbytes

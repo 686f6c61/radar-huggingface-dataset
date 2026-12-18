@@ -2,107 +2,106 @@
 
 ## Resumen
 
-`Avifenesh/Qwen4-35B-A3B-EXL3-32GB` es una cuantizacion EXL3 de 5,45 bits por peso (bpw) del modelo MoE `Qwen/Qwen4-35B-A3B`, publicada por el usuario Avifenesh y optimizada especificamente para ejecutarse integra en una unica GPU de 32 GB (RTX 5090 o RTX PRO 4500 Blackwell) con ExLlamaV3 sin modificaciones. El checkpoint ocupa 25,0 GB en disco y consume 26,013 GiB de VRAM incluyendo una cache KV de 65.536 tokens, dejando 5,83 GiB libres para contexto de 128K, el drafter especulativo MTP y el compositor de escritorio.
+Qwen4-35B-A3B-EXL3-32GB es una cuantizacion EXL3 (formato de ExLlamaV3) del modelo Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) desarrollado por Qwen. La publica el usuario Avifenesh y esta pensada para ejecutarse en GPUs de 32 GB, en concreto la RTX 5090 (aunque las mediciones se hicieron sobre una RTX PRO 6000 Blackwell con un limite de 31,5 GiB del asignador de PyTorch).
 
-El modelo base es un transformer MoE de Qwen con 35.000 millones de parametros totales y 3.000 millones activos por token, con 40 capas y una arquitectura que combina capas GatedDeltaNet y QSA. La cuantizacion emplea una escalera 2D por capas sobre los expertos SwiGLU enrutados, manteniendo el backbone denso y la cabeza de salida a 8 bits, y deja la tabla de embeddings PLE (`ng8`, 20,80 GB) residente en RAM del sistema.
+El objetivo de esta build es dejar mas espacio para el contexto en una GPU de 32 GB: con una cache de 64K ocupa 26,01 GiB tras la carga y alcanza un pico de 27,58 GiB durante el scoring. Los pesos ocupan 47,1 GB en disco y la tabla de embeddings requiere otros 20,8 GB de RAM del sistema. La cuantizacion aplica una media de 5,4500 bits por peso en los expertos enrutados, 8 bits en la cabeza de salida y reutiliza el backbone y la tabla de embeddings de la rama 5.13bpw_h6_ng8 de turboderp.
 
-Su relevancia radica en que demuestra que un MoE de 35B puede caber en una GPU de consumo de 32 GB con contexto de 64K-128K y decodificacion especulativa, con una perdida de fidelidad medida de 0,01835 nats de KLD medio y 96,81% de acuerdo top-1 frente al modelo BF16 de referencia, superando a checkpoints EXL3 publicos de mayor bitrate en dominios agenticos y estructurados.
+Es relevante porque permite desplegar un MoE de 35B parametros totales con 64K de contexto en hardware de consumo de gama alta, con una calidad medida cercana a BF16 (KL medio de 0,01835 y 96,81% de acuerdo top-1 frente al modelo original).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con capas GatedDeltaNet y QSA, 40 capas |
-| Parametros totales | 35.000 millones (modelo base Qwen4-35B-A3B) |
-| Parametros activos | 3.000 millones (A3B) |
-| Longitud de contexto | 64K-128K con cache KV; evaluado a 65.536 tokens |
-| Tipos de cuantizacion | EXL3 5,45 bpw (escalera 2D SwiGLU); expertos enrutados a 5,0/6,0 bits, capas tempranas L00-L06 a 6,0/6,0, backbone denso y lm_head a 8,0 bits, shared_expert a 8,0 bits |
+| Arquitectura | Transformer MoE (qwen4_moe) |
+| Parametros totales | 35B (segun nombre del modelo; recuento no verificado) |
+| Parametros activos | A3B, aproximadamente 3B (segun nombre del modelo) |
+| Longitud de contexto | 64K en la configuracion de ejemplo (cache de 65.536 tokens) |
+| Tipos de cuantizacion | EXL3: 5,4500 bpw de media en expertos enrutados, 8 bits en cabeza de salida, backbone de la rama 5.13bpw_h6_ng8 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (EXL3), libreria exllamav3 |
-| Tamano del repo | 25,0 GB |
-| VRAM en inferencia | 26,013 GiB con cache KV de 64K; 5,83 GiB libres en GPU de 31,84 GiB |
-| RAM del sistema requerida | 48-64 GB DDR5 (tabla PLE `ng8` de 20,80 GB residente en CPU) |
-| Drafter especulativo | MTP 5-bit (`mtp5.safetensors`) |
-| Calibracion | 294.912 tokens limpios multidominio |
+| Formato de pesos | safetensors (ExLlamaV3 / EXL3) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `Qwen4-35B-A3B` es un transformer de mezcla de expertos con 40 capas que alterna capas GatedDeltaNet (30 capas) y capas QSA (10 capas), con 256 expertos SwiGLU enrutados por capa (10.240 en total) mas un `shared_expert` por capa. El checkpoint cuantizado no ha sido reentrenado: es una cuantizacion post-entrenamiento generada con la herramienta `drinkme` (`--door rtx5090-32g --model qwen4-35b-a3b`) sobre 294.912 tokens de calibracion que combinan texto no aleatorio multidominio y conversaciones Qwen4 disjuntas.
+El modelo base es Qwen4-35B-A3B, un transformer de mezcla de expertos con 35B parametros totales y aproximadamente 3B activos por token, lo que reduce el coste de inferencia respecto a un modelo denso del mismo tamano. Esta build no reentrena el modelo: cuantiza los expertos y la cabeza de salida del Qwen4-35B-A3B original mediante la herramienta drinkme, y toma el resto de tensores del backbone, la tabla de embeddings y un drafter opcional de 5 bits de la rama 5.13bpw_h6_ng8 de turboderp.
 
-La innovacion tecnica principal es la escalera 2D por capas sobre los expertos SwiGLU enrutados con `MultiLinear-Fused Per-Layer 2D SwiGLU +1 Staircase`: un sondeo de MSE en la capa 12 determino que la configuracion (5,0, 6,0) reduce la distorsion un 42,8% frente a (5,0, 5,0) por solo +0,333 bpw. Las capas L00-L06 usan (6,0, 6,0) y L07-L39 usan (5,0, 6,0), con `down_proj` siempre a K_down = 6,0. Se aplica Schur-Kronecker two-sided `ldlq_2hess`, `SwiGLU-GPTAQ` y un refit de escala `w2` con Hessiano cruzado sobre los 10.240 expertos y los 40 modulos `shared_expert` (K = 8,0), con ponderacion RTAQ 2x sobre tokens de decision. El backbone denso (GatedDeltaNet y QSA), la torre de vision (`model.visual.*`), la tabla PLE `ng8` y el drafter `mtp5` se mantienen a 8 bits o 5 bits segun el caso, y `lm_head` (248.320 x 2048) se cuantiza a K = 8,0 secuencialmente contra los estados ocultos finales tras la capa 39.
+La innovacion principal es el ajuste de la cuantizacion para maximizar la calidad dentro de un presupuesto de 32 GB. El autor evaluo 49.749 tokens de asistente procedentes de 120 conversaciones y ajusto las builds comparando la divergencia KL y el acuerdo top-1 frente a BF16: esta build obtiene un KL medio de 0,01835 y un 96,81% de acuerdo top-1, frente a 0,02193 / 96,41% de la rama 5.13 de turboderp y 0,01730 / 96,85% de la rama 6.08. La mayor diferencia entre builds se observa en texto multilingue. El prompt de ejemplo muestra que el modelo soporta un modo de razonamiento con etiquetas think y un parametro de esfuerzo de razonamiento ("Reasoning effort is set to off").
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-turno con contexto de 64K-128K tokens.
-- Codigo y tareas de software: el checkpoint obtiene 97,54% de acuerdo top-1 en el dominio `software` (12,6K posiciones evaluadas).
-- Razonamiento agentico y multi-paso: 97,18% top-1 en el dominio `agentic` (12,0K posiciones).
-- Salidas estructuradas (JSON, formatos tabulares): 97,53% top-1 en el dominio `structured`.
-- Capacidad multilingue: 95,61% top-1 en el dominio `multilingual` (8,5K posiciones), aunque la lista de idiomas no esta detallada en la informacion disponible.
-- Prosa y generacion abierta: 95,90% top-1 en el dominio `prose`.
-- Vision: la torre de vision (`model.visual.*`) se conserva en el checkpoint, aunque no se detallan las tareas visuales soportadas.
-- Decodificacion especulativa mediante drafter MTP de 5 bits (`mtp5.safetensors`).
-- Compatibilidad con ExLlamaV3 >= 1.7.4 con `support_fused = True` en las 40 capas.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento en un modelo MoE de 35B parametros totales y unos 3B activos.
+- Modo de razonamiento configurable mediante etiquetas think y un ajuste de esfuerzo de razonamiento en el prompt de sistema.
+- Conversaciones multi-turno con contexto de hasta 64K tokens.
+- Capacidades multilingues: el autor menciona texto multilingue como dominio evaluado, aunque no se detallan los idiomas soportados.
+- Cuantizacion EXL3 optimizada para ExLlamaV3 con CUDA, pensada para GPUs de 32 GB.
+- Posible decodificacion especulativa mediante un drafter opcional de 5 bits incluido en la rama de origen.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de vision o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistencia de codigo en estacion de trabajo local: con 97,54% de acuerdo top-1 en el dominio `software`, el modelo puede autocompletar, explicar y refactorizar codigo en un IDE con 64K-128K de contexto, sin salir de una unica RTX 5090.
-- Agentes autonomos locales: el dominio `agentic` obtiene 0,01481 de KLD, mejor que el checkpoint de 6,08 bpw de turboderp; es adecuado para bucles de razonamiento multi-paso con tool calling en entornos de desarrollo.
-- Generacion de salidas estructuradas: con 97,53% top-1 en `structured`, sirve para producir JSON validado, extraccion de entidades y transformacion de documentos en pipelines de datos.
-- Atencion al cliente automatizada: la ventana de 64K-128K permite conversaciones multi-turno largas con historial extenso, y el drafter MTP reduce la latencia en respuestas cortas.
-- Procesamiento multilingue: 95,61% top-1 en el dominio `multilingual` lo hace util para traduccion, resumen y clasificacion en varios idiomas en un unico equipo.
-- Investigacion sobre cuantizacion MoE: el checkpoint y la metodologia `drinkme` sirven como referencia reproducible para estudiar escaleras 2D de bits en expertos SwiGLU y su impacto en KLD.
-- Despliegue en estaciones de trabajo con GPU Blackwell: al consumir 26,013 GiB con cache de 64K, cabe junto al compositor de escritorio y deja margen para contexto de 128K y el drafter.
+- Asistente conversacional con contexto largo en una GPU de 32 GB: el modelo cabe con una cache de 64K tokens (26,01 GiB tras la carga, pico de 27,58 GiB), lo que permite mantener conversaciones extensas o procesar documentos largos sin fragmentar el contexto.
+- Analisis de documentos extensos: con 64K de ventana se pueden introducir informes, contratos o articulos completos y hacer preguntas sobre ellos en una unica pasada.
+- Generacion de codigo asistida en local: un MoE de 35B con unos 3B activos ofrece buena calidad de generacion con un coste de computo reducido, adecuado para entornos de desarrollo sin acceso a la nube.
+- Razonamiento con esfuerzo configurable: el parametro de esfuerzo de razonamiento permite desactivar el modo think para respuestas rapidas o activarlo para tareas de razonamiento mas complejas, ajustando latencia y calidad.
+- Despliegue en estaciones de trabajo con RTX 5090: el modelo esta etiquetado para RTX 5090 y permite inferencia local en hardware de consumo de gama alta, con 20,8 GB adicionales de RAM del sistema para la tabla de embeddings.
+- Evaluacion de cuantizaciones y ajuste de calidad: la metodologia del autor (KL medio y acuerdo top-1 sobre 49.749 tokens de 120 conversaciones) sirve como referencia para comparar builds EXL3 en distintos presupuestos de VRAM.
+- Procesamiento por lotes con ExLlamaV3: la libreria exllamav3 con CUDA permite integrar el modelo en pipelines de generacion por lotes en servidores con GPU de 32 GB o superiores.
 
 ## Benchmarks y rendimiento
 
-Evaluacion frente a checkpoints EXL3 publicos sobre 49.749 posiciones de asistente no vistas, cache KV de 64K, referencia BF16 con PPL 1,2763:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor publica metricas de fidelidad de la cuantizacion frente a BF16:
 
-| Checkpoint | VRAM (+64K KV) | KLD medio | Top-1 | PPL asst | software KLD / Top-1 | agentic KLD / Top-1 | prose KLD / Top-1 | structured KLD / Top-1 | multilingual KLD / Top-1 |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Avifenesh/Qwen4-35B-A3B-EXL3-32GB (5,45 bpw) | 26,013 GiB | 0,01835 | 96,81% | 1,2775 | 0,01034 / 97,54% | 0,01481 / 97,18% | 0,02236 / 95,90% | 0,01674 / 97,53% | 0,03221 / 95,61% |
-| turboderp/Qwen4-35B-A3B-exl3 (5,13 bpw) | 24,269 GiB | 0,02193 | 96,41% | 1,2798 | 0,01199 / 97,30% | 0,01855 / 96,57% | 0,02734 / 95,47% | 0,01912 / 97,27% | 0,03792 / 95,17% |
-| turboderp/Qwen4-35B-A3B-exl3 (6,08 bpw) | 28,019 GiB | 0,01730 | 96,85% | 1,2757 | 0,00888 / 97,56% | 0,01552 / 97,05% | 0,02048 / 96,28% | 0,01720 / 97,73% | 0,02894 / 95,39% |
-| Avifenesh/Qwen4-35B-A3B-EXL3-24GB (3,98 bpw) | 20,394 GiB | 0,03504 | 95,54% | 1,2905 | 0,01774 / 96,82% | 0,02727 / 96,06% | 0,04640 / 93,82% | 0,03057 / 96,74% | 0,06296 / 93,76% |
+| Checkpoint | Cargado con 64K | KL medio | Acuerdo top-1 |
+|---|---:|---:|---:|
+| turboderp 5.13 | 24,27 GiB | 0,02193 | 96,41% |
+| Esta build (EXL3-32GB) | 26,01 GiB | 0,01835 | 96,81% |
+| turboderp 6.08 | 28,02 GiB | 0,01730 | 96,85% |
+| Build 6.0 bpw de Avifenesh | 28,01 GiB | 0,01668 | 96,87% |
 
-El checkpoint de 5,45 bpw reduce el KLD un 16,33% frente al de 5,13 bpw y captura el 77,3% de la ganancia de KLD entre 5,13 y 6,08 bpw con menos de la mitad del incremento de VRAM. Frente al de 6,08 bpw, gana en `agentic` (-4,56% KLD), `structured` (-2,71% KLD) y top-1 multilingue (95,61% vs 95,39%) ahorrando 2,01 GiB de VRAM. El p99 de KLD es 0,3001.
+La evaluacion se realizo sobre 49.749 tokens de asistente procedentes de 120 conversaciones. Un KL menor indica probabilidades de siguiente token mas cercanas a BF16.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 26,013 GiB con cache KV de 65.536 tokens, incluyendo el drafter MTP; con contexto de 128K se anaden aproximadamente 1,25 GiB de cache KV.
-- GPU recomendadas: NVIDIA GeForce RTX 5090 (31,84 GiB) o RTX PRO 4500 Blackwell; el checkpoint se diseno para una unica GPU de 32 GB con tope CUDA de 31,5 GiB.
-- Cabe en GPU de consumo: si, en RTX 5090 de 32 GB; no cabe en GPUs de 24 GB sin reducir contexto o usar el checkpoint de 24 GB.
-- RAM del sistema: 48-64 GB DDR5 obligatorios, porque la tabla PLE `ng8` de 20,80 GB permanece en CPU (`prefer_cpu = True`, 0 VRAM).
-- Opciones de despliegue: ExLlamaV3 >= 1.7.4 con `support_fused = True`; no se mencionan otros runtimes (vLLM, llama.cpp, Ollama, TGI) en la informacion disponible.
-- Latencia y throughput: no disponible; se emplea decodificacion especulativa con `mtp5.safetensors` de 5 bits.
+- VRAM estimada: 26,01 GiB tras la carga con cache de 64K y pico de 27,58 GiB durante el scoring, medido con un limite de 31,5 GiB del asignador de PyTorch.
+- RAM del sistema: 20,8 GB adicionales para la tabla de embeddings.
+- Disco: 47,1 GB de pesos (tamano del repo 47,3 GB).
+- GPU recomendadas: RTX 5090 (32 GB) segun la etiqueta del modelo; las mediciones se hicieron en una RTX PRO 6000 Blackwell. No se ha probado en una RTX 5090 fisica.
+- Cabe en GPU de consumo: si, en RTX 5090 de 32 GB; no cabe en GPUs de 24 GB como la RTX 4090.
+- Opciones de despliegue: ExLlamaV3 (version 1.7.4 usada por el autor) con CUDA. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato EXL3.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | KLD medio / Top-1 | VRAM | Licencia |
+| Modelo | Parametros | Contexto | Calidad (KL medio / top-1) | VRAM con 64K | Licencia |
 |---|---|---|---|---|---|
-| Avifenesh/Qwen4-35B-A3B-EXL3-32GB | 35B totales, 3B activos | 64K-128K | 0,01835 / 96,81% | 26,013 GiB | Apache 2.0 |
-| turboderp/Qwen4-35B-A3B-exl3 (5,13 bpw) | 35B totales, 3B activos | 64K | 0,02193 / 96,41% | 24,269 GiB | Apache 2.0 (derivada) |
-| turboderp/Qwen4-35B-A3B-exl3 (6,08 bpw) | 35B totales, 3B activos | 64K | 0,01730 / 96,85% | 28,019 GiB | Apache 2.0 (derivada) |
-| Avifenesh/Qwen4-35B-A3B-EXL3-24GB (3,98 bpw) | 35B totales, 3B activos | no disponible | 0,03504 / 95,54% | 20,394 GiB | Apache 2.0 |
+| Esta build (EXL3-32GB) | 35B totales, ~3B activos | 64K | 0,01835 / 96,81% | 26,01 GiB | Apache 2.0 |
+| turboderp 5.13 | 35B totales, ~3B activos | 64K | 0,02193 / 96,41% | 24,27 GiB | Apache 2.0 |
+| turboderp 6.08 | 35B totales, ~3B activos | 64K | 0,01730 / 96,85% | 28,02 GiB | Apache 2.0 |
+| Build 6.0 bpw de Avifenesh | 35B totales, ~3B activos | 64K | 0,01668 / 96,87% | 28,01 GiB | Apache 2.0 |
 
-Los cuatro checkpoints derivan del mismo modelo base `Qwen/Qwen4-35B-A3B`; la comparativa mide fidelidad frente a BF16 y consumo de VRAM, no capacidad absoluta.
+Todas las alternativas son cuantizaciones EXL3 del mismo modelo base Qwen4-35B-A3B. Esta build ocupa un punto intermedio: 2 GiB menos que las builds de 6.0 bpw con una perdida de calidad pequena, y 1,7 GiB mas que la rama 5.13 con mejor fidelidad. No se dispone de comparativas con modelos de otros formatos o familias en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Requiere ExLlamaV3 >= 1.7.4 con `support_fused = True`; no es portable a otros runtimes sin reconversion.
-- La tabla PLE `ng8` de 20,80 GB exige 48-64 GB de RAM del sistema; con menos RAM el modelo no carga.
-- El checkpoint de 6,08 bpw alcanza 29,59 GiB de pico antes de cargar `mtp6`, cache de 128K o el compositor de escritorio; este de 5,45 bpw deja 5,83 GiB libres, margen ajustado si se anaden procesos graficos.
-- Riesgo de alucinacion inherente al modelo base; no se han publicado evaluaciones de seguridad ni de sesgos en la informacion disponible.
-- La lista de idiomas soportados no esta detallada; el rendimiento multilingue se evaluo solo con 8,5K posiciones.
-- Licencia Apache 2.0: permite uso comercial, pero el usuario debe verificar las condiciones del modelo base `Qwen/Qwen4-35B-A3B`.
-- El checkpoint tiene 0 descargas y 0 likes en el momento de la consulta; no hay validacion comunitaria independiente.
-- La cuantizacion degrada mas en prosa y multilingue (KLD 0,02236 y 0,03221) que en software y agentico (0,01034 y 0,01481).
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no cuantificado; como cualquier modelo de lenguaje, puede generar contenido incorrecto.
+- Limitaciones de contexto o idioma: el contexto de ejemplo es de 64K tokens; los idiomas soportados no se detallan y el autor senala el texto multilingue como el dominio donde mas se nota la diferencia entre builds.
+- Restricciones de licencia: Apache 2.0, permite uso comercial con atribucion y aviso de licencia.
+- La cuantizacion introduce perdida de fidelidad frente a BF16 (KL medio de 0,01835, acuerdo top-1 del 96,81%), mayor en texto multilingue.
+- Requiere ExLlamaV3 con CUDA; no es compatible con otros runners sin conversion.
+- El modelo se midio en una RTX PRO 6000 Blackwell, no en una RTX 5090 fisica; el comportamiento real en una 5090 no esta verificado.
+- Necesita 20,8 GB de RAM del sistema para la tabla de embeddings, ademas de la VRAM.
+- El recuento de parametros no esta verificado; el tamano de 35B y los 3B activos provienen del nombre del modelo.
+- El ejemplo de la model card incluye etiquetas think en el prompt; el modo de razonamiento debe configurarse correctamente para evitar respuestas vacias o truncadas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Avifenesh/Qwen4-35B-A3B-EXL3-32GB
+- Modelo en Hugging Face: https://huggingface.co/Avifenesh/Qwen4-35B-A3B-EXL3-32GB
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Checkpoint hermano de 24 GB: https://huggingface.co/Avifenesh/Qwen4-35B-A3B-EXL3-24GB
-- Repositorio de cuantizacion `drinkme`: https://github.com/avifenesh/drinkme
+- Rama 5.13bpw_h6_ng8 de turboderp: https://huggingface.co/turboderp/Qwen4-35B-A3B-exl3/tree/5.13bpw_h6_ng8
+- Rama 6.08bpw_h6_ng8 de turboderp: https://huggingface.co/turboderp/Qwen4-35B-A3B-exl3/tree/6.08bpw_h6_ng8
+- Build 6.0 bpw de Avifenesh: https://huggingface.co/Avifenesh/Qwen4-35B-A3B-EXL3-6.0bpw
 - ExLlamaV3: https://github.com/turboderp-org/exllamav3
+- Herramienta drinkme: https://github.com/avifenesh/drinkme
+- Metodologia y resultados por dominio: https://github.com/avifenesh/drinkme/blob/main/docs/results.md#qwen4-35b-a3b

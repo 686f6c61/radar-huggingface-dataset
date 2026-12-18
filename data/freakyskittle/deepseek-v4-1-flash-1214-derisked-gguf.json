@@ -33,8 +33,8 @@
     "region:us",
     "conversational"
   ],
-  "likes": 0,
-  "downloads_30d": 13434,
+  "likes": 1,
+  "downloads_30d": 17731,
   "trending_score": 0,
   "parameters": 748494643824,
   "parameters_human": "748.49B",
@@ -54,5 +54,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "DeepSeek-V4.1-Flash-1214-DERISKED-GGUF - Hugging Face",
+      "url": "https://huggingface.co/freakyskittle/DeepSeek-V4.1-Flash-1214-DERISKED-GGUF",
+      "snippet": "The source Engram tables are identical to upstream DeepSeek, so this table is byte-identical to the one in AtomicChat/DeepSeek …"
+    },
+    {
+      "title": "freakyskittle/DeepSeek-V4.1-Flash-1214-DERISKED-GGUF — …",
+      "url": "https://openmodelstats.com/models/freakyskittle/deepseek-v4.1-flash-1214-derisked-gguf",
+      "snippet": "DeepSeek-V4.1-Flash-1214-DERISKED-GGUF is a text generation model published by freakyskittle. OpenModelStats has tracked …"
+    },
+    {
+      "title": "DeepSeek-V4.1-Flash-1214-DERISKED-GGUF - Hugging Peers",
+      "url": "https://huggingpeers.co/models/freakyskittle/DeepSeek-V4.1-Flash-1214-DERISKED-GGUF",
+      "snippet": "3 days ago · The source Engram tables are identical to upstream DeepSeek, so this table is byte-identical to the one in …"
+    },
+    {
+      "title": "freakyskittle/DeepSeek-V4.1-Flash-1214-DERISKED-GGUF …",
+      "url": "https://modelpulse.ifsp.dev/model/freakyskittle/DeepSeek-V4.1-Flash-1214-DERISKED-GGUF",
+      "snippet": "freakyskittle/DeepSeek-V4.1-Flash-1214-DERISKED-GGUF is a text generation model by freakyskittle. In the last 30 days it was …"
+    },
+    {
+      "title": "DeepSeek-V4.1-Flash-1214 for 4x DGX Sparks - GitHub",
+      "url": "https://github.com/MiaAI-Lab/DeepSeek-V4.1-Flash-1214-4x-DGX-Sparks",
+      "snippet": "Serve DeepSeek-V4.1-Flash-1214 at native FP8/FP4 precision with 16M total live KV (16 × 1M context slots) on four NVIDIA DGX …"
+    }
+  ]
 }

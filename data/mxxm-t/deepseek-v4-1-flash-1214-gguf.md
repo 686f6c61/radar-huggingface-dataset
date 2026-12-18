@@ -2,93 +2,86 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-GGUF es una cuantización comunitaria en formato GGUF del modelo DeepSeek-V4.1-Flash-1017, publicado por el usuario mxxm-t. El modelo base lo desarrolla DeepSeek y se distribuye con licencia MIT. Se trata de un modelo MoE multimodal (texto e imagen) de aproximadamente 748.500 millones de parámetros totales, orientado a inferencia en llama.cpp y en el fork mx-llama.cpp, con soporte para decodificación especulativa mediante DSpark y DFly2.
+DeepSeek-V4.1-Flash-1214 es un modelo de lenguaje multimodal de tipo Mixture-of-Experts (MoE) publicado por DeepSeek el 14 de diciembre de 2026, del que esta ficha describe la conversion a GGUF realizada por el usuario mxxm-t. El modelo combina un decoder de lenguaje con router de expertos enrutados y un encoder de vision de 32 capas, y anade un modulo de decodificacion especulativa propio denominado DSpark (tres etapas `mtp.*` que atienden a las capas 37, 38 y 39 del modelo objetivo). Los pesos completos declarados en los metadatos del Hub suman 748.494.684.784 parametros, aunque el reparto entre parametros activos y totales no esta documentado en la informacion disponible.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de escala frontera en hardware multi-GPU mediante cuantización MXFP4 de los expertos enrutados, junto con un encoder de visión separado en F16. El repositorio ocupa 1246,3 GB e incluye doce shards del modelo principal, un sidecar de draft y un fichero mmproj para entrada de imagen.
+La relevancia de esta publicacion es practica: permite ejecutar un modelo MoE multimodal de gran escala en hardware local mediante llama.cpp y el runtime llmx, con los expertos enrutados almacenados en MXFP4 bit a bit respecto al checkpoint original. El repositorio ocupa 1866,7 GB e incluye dos variantes que solo difieren en el formato de las dos tablas Engram (MXFP4 o Q8_0), ademas de un archivo `mmproj` para el encoder de vision y un archivo independiente para las etapas DSpark. La licencia declarada es MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE multimodal (transformer con expertos enrutados, encoder de visión de 32 capas y etapas de draft MTP/DSpark) |
-| Parametros totales | 748.494.684.784 (~748,5 mil millones) |
-| Parametros activos | no disponible (el sidecar indica 128 expertos enrutados con 3 activos por etapa de draft; no se especifica el total de activos del modelo principal) |
-| Longitud de contexto | no disponible (el ejemplo de ejecución usa `-c 32768`) |
-| Tipos de cuantizacion | MXFP4 (expertos enrutados), Q8_0 (tensores FP8 dequantizados), F32 (norms, coeficientes hyper-connection, sesgos de router e imagen), BF16 (router, markov, confidence), F16 (encoder de visión en mmproj) |
+| Arquitectura | Transformer MoE multimodal (decoder de lenguaje con expertos enrutados + encoder de vision de 32 capas + etapas DSpark de decodificacion especulativa) |
+| Parametros totales | 748.494.684.784 (metadatos del Hub) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | MXFP4 (expertos enrutados y tablas Engram), Q8_0 (variante E8 de las tablas Engram y otros tensores FP8), F16 y F32 (encoder de vision) |
 | Idiomas soportados | no disponible |
-| Licencia | MIT (heredada del modelo base, Copyright (c) 2023 DeepSeek) |
-| Formato de pesos | GGUF (12 shards principales, sidecar DSpark y mmproj) |
+| Licencia | MIT |
+| Formato de pesos | GGUF (12 shards para el modelo principal, archivo DSpark aparte y `mmproj` para vision) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE multimodal de DeepSeek. La cuantización conserva la arquitectura original: expertos enrutados repackados de FP4 a MXFP4 (cambio de formato, no recuantización), tensores FP8 block-scaled dequantizados a Q8_0, y componentes sensibles en F32 o BF16. El sidecar DSpark contiene tres etapas `mtp.*` con 128 expertos enrutados y 3 activos cada una, que toman la entrada de atención de las capas objetivo 37, 38 y 39, actuando como draft para decodificación especulativa. El fichero mmproj incluye un encoder de visión de 32 capas, un patch merger 3x3, el proyector y los embeddings de inicio, fin y salto de línea de imagen.
+El modelo es un MoE multimodal con dos componentes diferenciados. Por un lado, el decoder de lenguaje emplea expertos enrutados cuyos pesos se conservan en FP4 del checkpoint original, junto con un router que dispone de 40 tensores de sesgo de enrutamiento para imagenes (`blk.N.exp_probs_b_vl.bias`). Por otro lado, el encoder de vision tiene 32 capas, un merger de parches 3x3, un proyector y embeddings de inicio, fin y salto de linea de imagen; se distribuye como archivo `mmproj` en F16 (0,90 GiB) o F32 (1,81 GiB). Las etapas DSpark (`mtp.*`) son tres stages con 128 expertos enrutados cada uno y 3 activos, que atienden a las capas 37, 38 y 39 y operan solo sobre texto.
 
-Los shards 00009 y 00011 contienen cada uno una tabla Engram (unos 97 GiB en total) que se leen de forma aleatoria durante el procesamiento del prompt y permanecen en disco en lugar de VRAM. Los tensores de sesgo de enrutamiento de imagen (`blk.N.exp_probs_b_vl.bias`, 40 tensores) residen en los ficheros principales porque el router MoE del modelo de lenguaje los usa sobre tokens de imagen. No se indican datos de entrenamiento (número de tokens, composición del dataset, RLHF/DPO) en la información disponible.
+Una innovacion destacable son las dos tablas Engram (`blk.1.engram_embed.weight` y `blk.14.engram_embed.weight`, forma 256 x 384006168 y 256 x 384016682), que el checkpoint almacena en FP8 E4M3 con escala E8M0 por cada 32 valores. En la variante `-MXFP4-` se cuantizan a MXFP4 con una desviacion RMS del 12,0 % y 11,9 % respecto al checkpoint; en la variante `-MXFP4-E8-` se guardan como Q8_0 con una desviacion del 0,55 %. Segun las mediciones del autor sobre un prompt de tool-call de 344 tokens, la variante E8 alcanza 329 aciertos top-1 frente a 320 de MXFP4, y reduce la divergencia KL media de 0,064 a 0,037 (el limite con los pesos FP8 originales es 0,024). No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento; las respuestas de chat se colocan en `reasoning_content`.
-- Procesamiento de imagen (pipeline image-text-to-text) mediante el mmproj; las imágenes se redimensionan a un máximo de 1024 tokens de imagen.
-- Decodificación especulativa con DSpark (sidecar incluido) y con DFly2 (drafter alternativo, soporte en desarrollo).
-- Soporte de tool calling y function calling: no disponible explícitamente en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente.
-- Capacidades multilingües: no disponible.
-- Ejecución multi-GPU con paralelismo de pipeline por capas (`-sm layer`) y paralelismo de tensores (`-sm tensor -tps N`, con N de 1, 2, 4 u 8) con AllReduce personalizado.
+- Generacion de texto conversacional en formato multi-turno.
+- Procesamiento de imagen y texto combinados (pipeline `image-text-to-text`), con encoder de vision de 32 capas y merger de parches 3x3.
+- Razonamiento y generacion de codigo: el autor evalua el modelo con un prompt de tool-call, lo que indica soporte de llamada a herramientas.
+- Decodificacion especulativa nativa mediante las etapas DSpark, que aceleran la generacion autoregresiva.
+- Capacidades de agente y razonamiento multi-paso, inferidas del soporte de tool calling y del prompt de evaluacion empleado.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Modo de pensamiento explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia multimodal en clúster multi-GPU: desplegar el modelo con `llama-server` y `--mmproj` para atender consultas texto-imagen sobre diez GPUs de 32 GB, usando `-sm layer` que ocupa unos 288 GiB de pesos.
-- Asistente conversacional de contexto largo: usar `-c 32768` con `-fa 1` y decodificación especulativa DSpark para reducir latencia en generación de respuestas largas.
-- Análisis de documentos con imágenes: pasar capturas o fotografías a `llama-mtmd-cli` con `--image` para extraer información combinando el encoder de visión y el modelo de lenguaje.
-- Servicio de chat con razonamiento separado: aprovechar el campo `reasoning_content` para separar la traza de razonamiento de la respuesta final en aplicaciones de cliente.
-- Evaluación de modelos frontera en hardware AMD/ROCm o NVIDIA/CUDA: usar las imágenes Docker de mx-llama.cpp para reproducir inferencia multi-GPU con paralelismo de tensores.
-- Investigación en decodificación especulativa: comparar DSpark y DFly2 como drafters sobre los mismos ficheros principales para medir aceleración y tasa de aceptación.
-- Despliegue con almacenamiento rápido: mantener los shards de tablas Engram en disco NVMe para acelerar el procesamiento de prompts largos.
+- Asistente multimodal de atencion al cliente: el modelo puede recibir capturas de pantalla o fotografias junto con texto y responder en conversaciones multi-turno, gracias al encoder de vision y al router con sesgos especificos para tokens de imagen.
+- Generacion de codigo en pipelines de CI/CD: el soporte de tool calling permite integrar el modelo como agente que invoca funciones de compilacion, pruebas o despliegue, con la decodificacion especulativa DSpark reduciendo la latencia por token.
+- Analisis documental con imagenes: extraccion de informacion de facturas, formularios o diagramas combinando el `mmproj` F16 (0,90 GiB) con el modelo principal, adecuado para entornos con GPU de 80 GB o superiores.
+- Agentes autonomos de varios pasos: el modelo puede planificar y ejecutar llamadas a herramientas encadenadas, aprovechando el formato conversacional y el soporte de function calling.
+- Inferencia local de alta capacidad en servidores: al estar en GGUF y soportar llama.cpp y llmx, permite desplegar un MoE de ~748.000 millones de parametros en infraestructura propia sin depender de APIs externas.
+- Evaluacion de calidad de cuantizacion: las dos variantes (MXFP4 y MXFP4-E8) permiten comparar fidelidad frente al checkpoint original con una diferencia de 104,5 GB de disco, util para decidir el compromiso entre tamano y precision en produccion.
+- Generacion aumentada por recuperacion (RAG) multimodal: el modelo puede combinar contexto textual recuperado con imagenes adjuntas en la misma ventana de conversacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta metricas de fidelidad de cuantizacion sobre un prompt de tool-call de 344 tokens:
+
+| Variante de tablas Engram | Aciertos top-1 (de 344) | Fallos con margen top-2 > 0,1 | Divergencia KL media |
+|---|---:|---:|---:|
+| MXFP4 (`-MXFP4-`) | 320 | 22 | 0,064 |
+| Q8_0 (`-MXFP4-E8-`) | 329 | 13 | 0,037 |
+| FP8 original (limite) | 329 | 11 | 0,024 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 288 GiB de pesos en diez tarjetas con `-sm layer`; 305 GiB con `-sm tensor -tps 2`.
-- GPU recomendadas: diez GPU de 32 GB (el ejemplo usa MI50 sobre PCIe); se mencionan imágenes precompiladas para AMD/ROCm y NVIDIA/CUDA.
-- Cabe en consumer GPU: no, el tamaño del modelo (748,5 mil millones de parámetros y 375,8 GiB en shards principales) excede la VRAM de tarjetas de consumo.
-- Opciones de despliegue: mx-llama.cpp (`llama-server`, `llama-mtmd-cli`), llmx, imágenes Docker en `mxxm/mx-llama.cpp`.
-- Almacenamiento: los shards 00009 y 00011 (tablas Engram, ~97 GiB) se leen de disco durante el procesamiento del prompt, por lo que conviene almacenamiento rápido.
-- Latencia: con imágenes y DSpark a `-c 32768` en diez tarjetas de 32 GB se requiere `--no-mmproj-offload`; el encoder se ejecuta en CPU con 10 a 20 segundos por imagen.
-- Throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma oficial; el modelo principal ocupa 375,8 GiB (variante MXFP4) o 473,1 GiB (variante MXFP4-E8), mas 7,43 GiB del archivo DSpark y 0,90 GiB del `mmproj` F16.
+- GPU recomendadas: no disponible en la informacion proporcionada; por el tamano de los pesos, se requiere infraestructura multi-GPU de centro de datos (A100, H100 o similar), aunque el autor no lo especifica.
+- Cabe en GPU de consumo: no, dado que solo los pesos principales superan los 375 GiB.
+- Opciones de despliegue: llmx (runtime recomendado por el autor), mx-llama.cpp (compatible con el layout de los archivos 1017, aunque los 1214 no se han probado aun), y llama.cpp en general por el formato GGUF.
+- Latencia y throughput: no disponibles. El autor senala que las tablas Engram se leen de forma aleatoria durante el procesamiento del prompt, por lo que recomienda ubicar los shards `00009` y `00011` en el almacenamiento mas rapido disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos alternativos en la información proporcionada para establecer una comparativa cuantitativa fiable.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-GGUF (esta ficha) | ~748,5 mil millones | no disponible | MIT | GGUF en Hugging Face |
-| DeepSeek-V4.1-Flash-1017 (base) | no disponible | no disponible | MIT | checkpoint original en Hugging Face |
-| DeepSeek-V4.1-Flash (versión previa) | no disponible | no disponible | MIT | rama `v4.1-flash-previous` |
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria ni datos de rendimiento que permitan establecer una comparativa.
 
 ## Limitaciones y advertencias
 
-- El modelo requiere builds recientes de mx-llama.cpp: desde el 17 de noviembre de 2026 los ficheros principales incluyen 40 tensores de sesgo de enrutamiento de imagen; builds anteriores fallan al cargar con error de recuento de tensores.
-- La entrada de imagen necesita un build actual de mx-llama.cpp con soporte de imagen para DeepSeek-V4.1.
-- El sidecar DSpark no es un modelo independiente y no puede generar por sí solo.
-- Los ficheros DFly2 no se pueden cargar hasta que el soporte en mx-llama.cpp y llmx esté implementado.
-- Con imágenes y DSpark a `-c 32768` en diez tarjetas de 32 GB, el drafter, el encoder de visión y los buffers de imagen no caben juntos en la primera tarjeta; el encoder pasa a CPU con 10-20 s por imagen.
-- Los shards de tablas Engram se leen de disco de forma aleatoria durante el procesamiento del prompt, lo que puede limitar el rendimiento si el almacenamiento no es rápido.
-- Sesgos conocidos y riesgo de alucinación: no disponible en la información proporcionada.
-- Idiomas soportados: no disponible; no se garantiza cobertura multilingüe.
-- Licencia MIT: permite uso comercial con atribución, según los términos del fichero LICENSE incluido (Copyright (c) 2023 DeepSeek).
-- El modelo base no ha sido reentrenado ni ajustado; la cuantización solo altera el formato de los pesos.
+- Las tablas Engram en MXFP4 introducen una desviacion RMS del 12,0 % y 11,9 % respecto a los valores FP8 del checkpoint, con una divergencia KL media de 0,064 frente a 0,024 del limite; la variante E8 reduce esa brecha a 0,037 a cambio de 104,5 GB adicionales.
+- Las etapas DSpark no incluyen los sesgos de enrutamiento de imagen y solo operan sobre texto, por lo que la decodificacion especulativa no cubre la generacion condicionada por imagenes.
+- Los archivos 1214 no se han ejecutado aun en mx-llama.cpp; solo llmx esta validado por el autor.
+- El acceso aleatorio a las tablas Engram durante el procesamiento del prompt puede degradar el rendimiento si los shards `00009` y `00011` no residen en almacenamiento rapido.
+- No se dispone de informacion sobre sesgos conocidos, riesgo de alucinacion, idiomas soportados ni longitud de contexto, lo que impide evaluar su idoneidad para produccion en esos aspectos.
+- La licencia MIT permite uso comercial, pero se recomienda verificar la licencia del modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214` antes de desplegarlo en produccion.
+- El repositorio ocupa 1866,7 GB, lo que exige planificacion de almacenamiento y ancho de banda considerables para la descarga y el despliegue.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mxxm-t/DeepSeek-V4.1-Flash-1214-GGUF
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Rama de versión previa: https://huggingface.co/mxxm-t/DeepSeek-V4.1-Flash-1017-GGUF/tree/v4.1-flash-previous
-- Fork mx-llama.cpp: https://github.com/mxxm-t/mx-llama.cpp
-- Imágenes Docker: https://hub.docker.com/r/mxxm/mx-llama.cpp
+- Repositorio GGUF: https://huggingface.co/mxxm-t/DeepSeek-V4.1-Flash-1214-GGUF
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
 - Runtime llmx: https://github.com/mxxm-t/llmx
-- Drafter DFly2 (GGUF): https://huggingface.co/mxxm-t/DeepSeek-V4.1-Flash-DFly2-GGUF
-- Drafter DFly2 (base): https://huggingface.co/AngelSlim/DS-V4.1-Flash-DFly2-B6
+- Runtime mx-llama.cpp: https://github.com/mxxm-t/mx-llama.cpp
+- Rama con la version anterior 1017: https://huggingface.co/mxxm-t/DeepSeek-V4.1-Flash-1214-GGUF/tree/1017
+- Rama con la primera release V4.1: https://huggingface.co/mxxm-t/DeepSeek-V4.1-Flash-1214-GGUF/tree/v4.1-flash-previous

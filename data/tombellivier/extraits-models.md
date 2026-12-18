@@ -2,136 +2,131 @@
 
 ## Resumen
 
-EXTRAITS models (v0.1.0) es una coleccion de pesos publicada por TomBellivier que implementa el componente de vision por computador del proyecto EXTRAITS, una herramienta para medir morfometricamente insectos a partir de imagenes dorsales. No se trata de un modelo de lenguaje ni de un transformer generativo, sino de un conjunto de tres artefactos especializados: un ensemble de cinco modelos YOLO-pose (uno por pliegue de validacion cruzada) que detectan 42 puntos clave anatomicos, un detector YOLO de barra de escala y 27 clasificadores de random forest (scikit-learn) que validan si cada medicion derivada es fiable.
+EXTRAITS models (v0.2.0) es un conjunto de pesos publicados por TomBellivier que da soporte al proyecto EXTRAITS, una herramienta de morfometría de insectos a partir de imágenes dorsales. El paquete combina dos componentes: un ensamble de cinco modelos YOLO-pose (uno por fold de validación cruzada) que predice 42 keypoints sobre el cuerpo del insecto, y una colección de clasificadores de bosque aleatorio de scikit-learn que determinan, para cada una de las 27 medidas derivadas de esos keypoints, si la medición es válida o no.
 
-La relevancia del artefacto es practica y de nicho: automatiza la morfometria de insectos, una tarea que tradicionalmente requiere medicion manual con software como ImageJ y que resulta cuello de botella en estudios de biodiversidad, taxonomia y ecologia. El ensemble de pose alcanza un oks_ap de 0,810 ± 0,007 en validacion cruzada de 5 pliegues sobre 2643 imagenes anotadas del proyecto GRIT, cubriendo Coleoptera, Diptera, Hymenoptera y Lepidoptera.
+El modelo resuelve un problema concreto de biología computacional: automatizar la extracción de medidas morfológicas (longitud total, anchura de cabeza, longitudes de alas, fémur, tibia, tarsos, etc.) sobre especímenes fotografiados en vista dorsal, sustituyendo el trabajo manual de medición con regla o software de anotación. Los modelos de pose se ajustan finamente desde `yolo26n-pose.pt` de Ultralytics, con entrada de 640x640 píxeles, y el ensamble alcanza un oks_ap medio de 0,810 ± 0,007 en validación cruzada de 5 folds.
 
-El repositorio ocupa 0,1 GB, se distribuye bajo licencia AGPL-3.0 (heredada de Ultralytics YOLO) y esta pensado para consumirse mediante la CLI `extraits`, que verifica la integridad de cada fichero contra un sha256 fijado en el paquete. La fecha de creacion del repositorio (2026-11-21) y su actualizacion inmediata (2026-11-22) indican una publicacion inicial reciente.
+Es relevante ahora porque publica de forma abierta los pesos y las métricas de validación por medición, algo poco habitual en pipelines de morfometría, y porque la validez de cada medida se modela explícitamente en lugar de asumirse. La licencia AGPL-3.0 (heredada de Ultralytics YOLO) condiciona su uso en productos propietarios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ensemble de 5 modelos YOLO-pose (Ultralytics `yolo26n-pose.pt` fine-tuneado) + 1 detector YOLO de barra de escala + 27 random forests (scikit-learn) |
+| Arquitectura | Ensamble de 5 modelos YOLO-pose (Ultralytics, fine-tuned desde `yolo26n-pose.pt`) + 27 clasificadores Random Forest de scikit-learn (`.joblib`) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, entrada 640x640 px) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no aplica; modelo de vision) |
-| Licencia | AGPL-3.0 (pesos); codigo EXTRAITS bajo MIT |
-| Formato de pesos | `.pt` (Ultralytics) para pose y detector; `.joblib` (pickle de Python) para los clasificadores |
-| Puntos clave | 42 keypoints (esquema `insect42_v1`), de los que se derivan 27 mediciones |
-| Tamano del repositorio | 0,1 GB |
-| Descargas | 208 |
-| Pipeline declarado | keypoint-detection |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos nativos Ultralytics; no se documentan variantes GGUF/ONNX) |
+| Idiomas soportados | no disponible (no es un modelo lingüístico) |
+| Licencia | AGPL-3.0 (pesos); código EXTRAITS bajo MIT |
+| Formato de pesos | Pesos Ultralytics YOLO (`.pt`) para pose; `.joblib` (pickles de Python) para los clasificadores de validez |
 
 ## Arquitectura y entrenamiento
 
-El nucleo del sistema es un ensemble de cinco modelos YOLO-pose, uno por pliegue de una validacion cruzada agrupada (`kfold5_grouped_seed42_pooled`). Cada miembro se fine-tunea desde `yolo26n-pose.pt` de Ultralytics y predice 42 puntos clave sobre imagenes de entrada de 640x640 pixeles. A partir de esos keypoints se calculan 27 mediciones morfometricas (longitud total, anchura de cabeza, distancia interocular, longitudes de antenas, alas, patas con femur/tibia/tarso, etc.). El detector de barra de escala, entrenado fuera del repositorio EXTRAITS y publicado solo como pesos, localiza la barra de calibracion; su valor numerico lo lee EasyOCR.
+La parte de detección de keypoints es un ensamble de cinco detectores YOLO-pose, cada uno entrenado sobre un fold distinto de una validación cruzada agrupada (`kfold5_grouped_seed42_pooled`). Cada miembro predice 42 keypoints según el esquema `insect42_v1`, a partir de los cuales se derivan 27 mediciones morfológicas. La entrada es de 640x640 píxeles y los modelos parten de `yolo26n-pose.pt` de Ultralytics. La escala de la imagen (barra de escala o regla) se lee sin modelo entrenado, mediante procesamiento determinista.
 
-Los clasificadores de validez son 27 random forests independientes, uno por medicion, entrenados sobre 1201 muestras cada uno, que determinan si la medicion correspondiente es fiable ("unmeasurable" es la clase positiva para la average precision). Los datos de entrenamiento son imagenes dorsales de insectos de varias bases de datos de historia natural, anotadas para el proyecto GRIT: 2643 imagenes en total (1060 Coleoptera, 487 Diptera, 341 Hymenoptera, 661 Lepidoptera). Las imagenes y anotaciones no son redistribuibles y no se publican. No se documentan detalles sobre funciones de perdida, aumentos de datos ni hiperparametros de entrenamiento mas alla de la configuracion de validacion cruzada.
+La parte de validez de medición está formada por 27 clasificadores Random Forest independientes, uno por medida, entrenados con 1198 muestras cada uno. La clase positiva para la average precision es "unmeasurable", es decir, el clasificador predice si una medida concreta debe descartarse. Los datos de entrenamiento son imágenes dorsales de insectos de varias bases de imágenes de historia natural, anotadas para el proyecto GRIT; ni las imágenes ni las anotaciones son redistribuibles, por lo que no se publican. Los insectos cubiertos pertenecen a cuatro órdenes: Coleoptera, Diptera, Hymenoptera y Lepidoptera.
 
 ## Capacidades
 
-- Deteccion de 42 puntos clave anatomicos en imagenes dorsales de insectos de cuatro ordenes (Coleoptera, Diptera, Hymenoptera, Lepidoptera).
-- Derivacion de 27 mediciones morfometricas a partir de los keypoints.
-- Deteccion de barra de escala en la imagen y lectura de su valor mediante EasyOCR para calibracion metrica.
-- Validacion automatica de la fiabilidad de cada medicion mediante clasificadores de random forest.
-- Inferencia por lotes a traves de la CLI `extraits process -i <carpeta> -o results.csv`, que produce un CSV de resultados.
-- Descarga verificada de pesos con `extraits download-models`, con comprobacion sha256 de cada fichero.
-- Adaptacion a nuevas imagenes mediante `extraits finetune` para reentrenar los modelos de pose.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un pipeline de vision especifico.
+- Detección de pose de insectos en vista dorsal con 42 keypoints por espécimen (`insect42_v1`).
+- Derivación de 27 mediciones morfológicas a partir de los keypoints (longitud total, anchura y longitud de cabeza, distancia interocular, antenas, tórax, abdomen, distancia intertegular, alas anteriores y posteriores, fémur, tibia y tarso de patas traseras).
+- Clasificación de validez por medición: cada Random Forest indica si la medida es fiable o debe marcarse como no medible.
+- Lectura de escala (barra o regla) sin modelo entrenado, para convertir píxeles a unidades físicas.
+- Procesado por lotes mediante la CLI de EXTRAITS (`extraits process -i <carpeta> -o results.csv`).
+- Adaptación a nuevas imágenes mediante fine-tuning (`extraits finetune`).
+- Verificación de integridad de los pesos por sha256 en la descarga (`extraits download-models`).
+- No es un modelo de lenguaje: no tiene generación de texto, tool calling, agentes, capacidades multilingües ni modo de razonamiento.
 
 ## Casos de uso
 
-- Digitalizacion de colecciones entomologicas: procesar lotes de fotografias dorsales de especimenes de museo para extraer automaticamente 27 mediciones por individuo y exportarlas a CSV, sustituyendo la medicion manual en ImageJ.
-- Estudios de morfometria comparada: comparar proporciones anatomicas (por ejemplo, distancia intertegular o longitud de alas) entre poblaciones de abejas o escarabajos con mediciones reproducibles y validadas por los clasificadores de fiabilidad.
-- Monitorizacion de biodiversidad: medir rasgos funcionales de insectos capturados en trampas o muestreos para estudios de ecologia de comunidades, aprovechando que el pipeline cubre los cuatro ordenes mas frecuentes en muestreos.
-- Control de calidad de datasets de imagen: usar los clasificadores de validez para descartar automaticamente imagenes donde una medicion concreta no es fiable (por ejemplo, alas ocultas o antenas rotas) antes de un analisis estadistico.
-- Taxonomia asistida: obtener mediciones estandarizadas de alta precision (interocular MCC 0,964; thorax width MCC 0,991) como apoyo a la identificacion y descripcion de especies.
-- Investigacion en biologia del desarrollo o evolutiva: cuantificar asimetrias izquierda-derecha comparando mediciones homologas (ala izquierda frente a derecha, pata izquierda frente a derecha), para lo que el modelo predice ambos lados de forma independiente.
-- Docencia y talleres de morfometria: pipeline reproducible y con pesos verificados por sha256 que permite a estudiantes obtener mediciones sin experiencia previa en software de analisis de imagen.
+- Digitalización de colecciones entomológicas: procesar lotes de fotografías dorsales de especímenes de museo para obtener un CSV con 27 medidas por individuo, reduciendo el tiempo de medición manual con regla o con software de anotación.
+- Estudios de morfometría comparada: comparar distribuciones de medidas (por ejemplo, longitud del ala posterior o distancia intertegular) entre órdenes o poblaciones, usando la columna de validez para filtrar medidas no fiables antes del análisis estadístico.
+- Monitorización de polinizadores: medir abejas y otros himenópteros en programas de seguimiento, donde la distancia intertegular es un proxy habitual del tamaño corporal y el clasificador de validez alcanza MCC 0,930 en esa medida.
+- Control de calidad de datasets de imágenes: usar los clasificadores de validez como filtro automático para descartar imágenes mal orientadas, ocluidas o con partes fuera de plano antes de entrenar otros modelos.
+- Investigación en taxonomía y ecología: obtener rasgos morfológicos cuantitativos de coleópteros, dípteros, himenópteros y lepidópteros para análisis de forma, alometría o identificación asistida.
+- Adaptación a una colección propia: ejecutar `extraits finetune` sobre imágenes nuevas del laboratorio o de una base concreta para reajustar los modelos de pose al dominio de captura (iluminación, fondo, cámara).
+- Integración en pipelines de biología computacional: consumir el CSV resultante desde Python o R para análisis posteriores, con la ventaja de que la validez de cada medida viene ya etiquetada.
 
 ## Benchmarks y rendimiento
 
-### Ensemble de pose (oks_ap sobre pliegue retenido)
+Evaluación del ensamble de pose (oks_ap en el fold retenido, 5 folds):
 
-| Miembro | Pliegue retenido | oks_ap |
+| Miembro | Fold retenido | oks_ap |
 |---|---|---|
-| fold0 | 0 | 0,809 |
-| fold1 | 1 | 0,808 |
-| fold2 | 2 | 0,820 |
-| fold3 | 3 | 0,801 |
-| fold4 | 4 | 0,812 |
-| Ensemble (media ± desv.) | 5 pliegues | 0,810 ± 0,007 |
+| `...fold0__pooled_yolo-tuned__e019aa15` | 0 | 0,809 |
+| `...fold1__pooled_yolo-tuned__dc08bcf5` | 1 | 0,808 |
+| `...fold2__pooled_yolo-tuned__9a1dc23c` | 2 | 0,820 |
+| `...fold3__pooled_yolo-tuned__ef4ff9d8` | 3 | 0,801 |
+| `...fold4__pooled_yolo-tuned__583de0c4` | 4 | 0,812 |
+| Media del ensamble | — | 0,810 ± 0,007 |
 
-### Validez de medicion (seleccion de las 27 mediciones)
+Evaluación de los clasificadores de validez (n = 1198 por medida; clase positiva "unmeasurable"):
 
-| Medicion | n | MCC | Average precision | Balanced accuracy |
-|---|---|---|---|---|
-| total length | 1201 | 0,489 | 0,720 | 0,700 |
-| head width | 1201 | 0,826 | 0,908 | 0,897 |
-| head length | 1201 | 0,523 | 0,684 | 0,776 |
-| inter ocular distance | 1201 | 0,964 | 0,982 | 0,975 |
-| right antenna length | 1201 | 0,981 | 0,952 | 0,993 |
-| left antenna length | 1201 | 0,981 | 0,954 | 0,998 |
-| thorax width | 1201 | 0,991 | 0,984 | 0,998 |
-| abdomen width | 1201 | 0,895 | 0,940 | 0,935 |
-| abdomen length | 1201 | 0,478 | 0,685 | 0,762 |
-| intertegular distance | 1201 | 0,984 | 0,997 | 0,995 |
-| left hind wing length | 1201 | 0,943 | 0,999 | 0,976 |
-| right hind wing length | 1201 | 0,912 | 0,999 | 0,946 |
-| left hind wing width | 1201 | 0,961 | 0,999 | 0,976 |
-| right hind wing width | 1201 | 0,926 | 0,999 | 0,948 |
-| left fore wing length | 1201 | 0,594 | 0,703 | 0,872 |
-| right fore wing length | 1201 | 0,613 | 0,747 | 0,871 |
-| left fore wing width | 1201 | 0,745 | 0,934 | 0,875 |
-| right fore wing width | 1201 | 0,794 | 0,946 | 0,899 |
-| left hind leg length | 1201 | 0,879 | 1,000 | 0,947 |
-| left hind leg femur length | 1201 | 0,916 | 1,000 | 0,934 |
-| left hind leg tibia length | 1201 | 0,976 | 0,995 | 0,985 |
-| left hind leg tarsus length | 1201 | 0,964 | 0,994 | 0,976 |
-| right hind leg length | 1201 | 0,784 | 0,999 | 0,955 |
-| right hind leg femur length | 1201 | 0,928 | 0,999 | 0,970 |
-| right hind leg tibia length | 1201 | 0,972 | 0,992 | 0,983 |
-| right hind leg tarsus length | 1201 | 0,969 | 0,991 | 0,981 |
+| Medida | MCC | Average precision | Balanced accuracy |
+|---|---|---|---|
+| total length | 0,281 | 0,523 | 0,612 |
+| head width | 0,684 | 0,797 | 0,772 |
+| head length | 0,486 | 0,575 | 0,768 |
+| inter ocular distance | 0,616 | 0,806 | 0,748 |
+| right antenna length | 0,325 | 0,474 | 0,657 |
+| left antenna length | 0,288 | 0,439 | 0,638 |
+| thorax width | 0,845 | 0,905 | 0,886 |
+| abdomen width | 0,701 | 0,845 | 0,805 |
+| abdomen length | 0,366 | 0,323 | 0,770 |
+| intertegular distance | 0,930 | 0,945 | 0,944 |
+| left hind wing length | 0,926 | 0,997 | 0,957 |
+| right hind wing length | 0,894 | 0,996 | 0,939 |
+| left hind wing width | 0,945 | 0,998 | 0,973 |
+| right hind wing width | 0,924 | 0,996 | 0,960 |
+| left fore wing length | 0,540 | 0,613 | 0,825 |
+| right fore wing length | 0,549 | 0,641 | 0,798 |
+| left fore wing width | 0,748 | 0,899 | 0,875 |
+| right fore wing width | 0,757 | 0,918 | 0,881 |
+| left hind leg length | 0,281 | 0,998 | 0,781 |
+| left hind leg femur length | 0,202 | 0,997 | 0,605 |
+| left hind leg tibia length | 0,636 | 0,946 | 0,814 |
+| left hind leg tarsus length | 0,654 | 0,929 | 0,815 |
+| right hind leg length | 0,193 | 0,997 | 0,670 |
+| right hind leg femur length | 0,256 | 0,994 | 0,756 |
+| right hind leg tibia length | 0,652 | 0,930 | 0,814 |
+| right hind leg tarsus length | 0,715 | 0,930 | 0,846 |
 
-Las mediciones con peor discriminacion son total length (MCC 0,489) y abdomen length (MCC 0,478), seguidas de head length (MCC 0,523) y las longitudes de ala anterior (MCC 0,594 y 0,613). No se han publicado resultados comparativos frente a otros modelos de keypoint detection en la informacion disponible.
+No se han publicado resultados de benchmarks comparativos con otros modelos de pose en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la informacion proporcionada. Al tratarse de un ensemble de cinco modelos YOLO-n pose (variante nano, `yolo26n`) con entrada de 640x640, la huella es reducida y cabe holgadamente en GPUs de consumo, pero el autor no publica cifras.
-- GPU recomendadas: no especificadas. Por el tamano de los modelos (variante nano) y la entrada 640x640, cualquier GPU con CUDA resulta suficiente; una RTX 3060 o superior deberia manejar el pipeline sin problemas, aunque esta estimacion no procede de datos publicados por el autor.
-- GPU de consumo: si, segun el tamano de los modelos; no hay requisitos oficiales documentados.
-- Opciones de despliegue: la via prevista es la CLI `extraits` (`extraits download-models` y `extraits process`), que orquesta Ultralytics para pose y deteccion, EasyOCR para la barra de escala y scikit-learn para los clasificadores. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; por tratarse de YOLO de la familia `n` (nano) con entrada 640x640, el modelo cabe con holgura en GPUs de consumo, aunque el autor no publica cifras de VRAM.
+- GPU recomendadas: no disponible; cualquier GPU con soporte CUDA para PyTorch/Ultralytics es suficiente en la práctica, y el procesado también puede ejecutarse en CPU en lotes pequeños.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior), dado el tamaño nano del backbone y la resolución de entrada.
+- Opciones de despliegue: librería Ultralytics (PyTorch) para los modelos de pose; scikit-learn para los `.joblib`; la CLI oficial `extraits download-models` y `extraits process` como vía recomendada. No se documentan exportaciones a ONNX, TensorRT, vLLM, llama.cpp ni Ollama (no aplica a este tipo de modelo).
+- Latencia y throughput estimados: no disponible.
+- Tamaño del repositorio: 0,2 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tarea | Parametros | Contexto / entrada | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto / entrada | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| EXTRAITS models (v0.1.0) | Ensemble YOLO-pose + random forests | 42 keypoints y 27 mediciones en insectos | no disponible | 640x640 px | AGPL-3.0 | Hugging Face + CLI |
-| Ultralytics YOLO-pose (`yolo26n-pose.pt`) | YOLO-pose | Keypoints genericos (persona) | no disponible | 640x640 px | AGPL-3.0 | Ultralytics |
-| Detectores de keypoints de insectos especificos | no disponible | Keypoints en insectos | no disponible | no disponible | no disponible | no disponible |
+| EXTRAITS models (v0.2.0) | Ensamble YOLO-pose + Random Forest | no disponible (backbone `yolo26n-pose`) | Entrada 640x640, 42 keypoints | oks_ap 0,810 ± 0,007 (5 folds) | AGPL-3.0 | Hugging Face |
+| Ultralytics `yolo26n-pose.pt` | YOLO-pose genérico | no disponible | Entrada configurable | no disponible en la información | AGPL-3.0 | Ultralytics |
+| Otros modelos de keypoint detection para insectos | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos publicados de otros modelos de keypoint detection especificos para morfometria de insectos en la informacion proporcionada, por lo que la comparativa cuantitativa con alternativas no esta disponible.
+No se dispone de datos de benchmarks de alternativas comparables en la información proporcionada; la comparación se limita al modelo base del que derivan los pesos.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente con imagenes dorsales de cuatro ordenes (Coleoptera, Diptera, Hymenoptera, Lepidoptera); otros ordenes o vistas distintas de la dorsal quedan fuera de distribucion.
-- Las imagenes y anotaciones de entrenamiento no se publican por restricciones de redistribucion, lo que limita la reproducibilidad completa del entrenamiento.
-- Los clasificadores de validez tienen rendimiento desigual: las mediciones de longitud total y abdomen length presentan MCC en torno a 0,48-0,49, por lo que su validacion automatica es poco fiable.
-- Riesgo de mediciones erroneas en imagenes con oclusiones, alas plegadas, antenas rotas o escalas ausentes; el pipeline depende de la deteccion correcta de la barra de escala y de su lectura por EasyOCR.
-- Licencia AGPL-3.0 en los pesos (heredada de Ultralytics): el uso en servicios en red puede obligar a liberar el codigo del servicio; revisar implicaciones antes de uso comercial. El codigo EXTRAITS es MIT, pero los pesos no.
-- Los ficheros `.joblib` son pickles de Python: solo deben cargarse desde fuentes de confianza; la CLI `extraits` verifica su sha256, pero una carga manual sin verificacion es un riesgo de seguridad.
-- No se documentan sesgos demograficos ni linguisticos (no aplica), pero si un sesgo de dominio claro hacia las condiciones de fotografia de las bases de datos de historia natural usadas.
-- No hay informacion sobre latencia, throughput ni requisitos minimos de hardware, lo que dificulta planificar despliegues a escala.
+- Dominio restringido: entrenado solo con cuatro órdenes (Coleoptera, Diptera, Hymenoptera, Lepidoptera) en vista dorsal; otros órdenes o vistas (lateral, ventral) quedan fuera de distribución.
+- Clasificadores de validez desiguales: varias medidas tienen MCC bajo (por ejemplo, longitud total 0,281, fémur de pata trasera izquierda 0,202, longitud de antena derecha 0,325), por lo que la etiqueta de validez no es fiable para esas medidas.
+- Datos de entrenamiento no redistribuibles: ni las imágenes ni las anotaciones están publicadas, lo que dificulta auditar sesgos o reproducir el entrenamiento.
+- Riesgo de alucinación de keypoints: como cualquier YOLO-pose, puede predecir keypoints con confianza en imágenes fuera de dominio o con oclusiones; el filtro de validez mitiga pero no elimina este riesgo.
+- Licencia AGPL-3.0 en los pesos: derivada de Ultralytics YOLO; impone obligaciones de copyleft en servicios en red y puede ser incompatible con productos propietarios. El código EXTRAITS es MIT, pero los pesos no.
+- Los `.joblib` son pickles de Python: solo deben cargarse desde una fuente de confianza; la CLI oficial verifica el sha256, pero una carga manual de un archivo manipulado implica ejecución de código arbitrario.
+- Sin datos de latencia, throughput ni requisitos de VRAM publicados: la planificación de producción requiere medición propia.
+- Idiomas y contexto: no aplica, al no ser un modelo de lenguaje; no debe esperarse ninguna capacidad textual.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/TomBellivier/extraits-models
-- Repositorio del proyecto EXTRAITS: https://github.com/TomBellivier/EXTRAITS
-- DOI Zenodo: https://doi.org/10.5281/zenodo.24439992
-- Ultralytics YOLO: https://github.com/ultralytics/ultralytics
-- EasyOCR: https://github.com/JaidedAI/EasyOCR
-- scikit-learn: https://scikit-learn.org
+- Hugging Face: https://huggingface.co/TomBellivier/extraits-models
+- Repositorio EXTRAITS: https://github.com/TomBellivier/EXTRAITS
+- Ultralytics (modelos base YOLO-pose): https://github.com/ultralytics/ultralytics
+- Proyecto GRIT: no disponible (referenciado en la model card sin enlace directo)

@@ -5,7 +5,7 @@
   "author": "kjarni-ai",
   "url": "https://huggingface.co/kjarni-ai/whisper-small",
   "created_at": "2026-12-04T15:06:31.000Z",
-  "updated_at": "2026-12-07T10:10:39.000Z",
+  "updated_at": "2026-12-18T11:50:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -225,7 +225,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 543,
+  "downloads_30d": 621,
   "trending_score": 0,
   "parameters": 241734912,
   "parameters_human": "241.7M",

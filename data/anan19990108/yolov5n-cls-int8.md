@@ -2,118 +2,105 @@
 
 ## Resumen
 
-YOLOv5n-cls-int8 es un paquete de artefactos de inferencia cuantizados a INT8 del checkpoint oficial de clasificación YOLOv5n de Ultralytics, publicado por el usuario anan19990108. El modelo original predice las 1.000 clases de ImageNet a partir de un recorte RGB de 224 × 224 píxeles, y este repositorio distribuye tres artefactos equivalentes: un grafo ONNX, un modelo TFLite y un contexto compilado para el backend HTP de Qualcomm, todos ellos con pesos de 8 bits.
+YOLOv5n-cls-int8 es un paquete de modelos de clasificación de imágenes derivado del checkpoint oficial de clasificación YOLOv5n de Ultralytics, cuantizado a INT8 y distribuido en tres formatos: ONNX, TFLite y un contexto compilado para el HTP de Qualcomm (QNN). El modelo predice las 1.000 clases de ImageNet a partir de un recorte RGB de 224 × 224 píxeles. Lo publica el usuario anan19990108 en Hugging Face.
 
-La relevancia del paquete es practica: no se trata de un modelo nuevo, sino de un empaquetado reproducible orientado al despliegue en hardware Qualcomm (SoC ID 603, QAIRT 2.47.0) con medidas de latencia y precision documentadas. Incluye la receta determinista de calibracion y las transformaciones de grafo en el directorio de ejemplo, lo que permite reconstruir los artefactos a partir del checkpoint original.
+El paquete está orientado a despliegue en dispositivos con aceleración NPU de Qualcomm (SoC ID 603, QAIRT 2.47.0, Linux AArch64), con runtimes probados mediante ONNX Runtime QNN EP, el delegado QNN de LiteRT/TFLite y el backend nativo HTP. La cuantización INT8 se realiza dentro del grafo, incluyendo la normalización de ImageNet, de modo que la entrada es directamente uint8 RGB sin preprocesado externo de normalización.
 
-El tamano del repositorio es de 0,0 GB y cada artefacto ronda los 2,5 MiB (2,55 MiB ONNX, 2,52 MiB TFLite, 2,54 MiB contexto nativo). La licencia es AGPL-3.0, heredada de Ultralytics. El modelo no es un modelo de lenguaje: es un clasificador de imagenes, por lo que las secciones de esta ficha se adaptan a esa naturaleza.
+Su relevancia práctica radica en que mantiene una precisión muy cercana a FP32 (dentro de un punto porcentual en Top-1 y Top-5 sobre ImageNetV2) con latencias de milisegundos en hardware Qualcomm, y en que publica la receta de transformación y calibración determinista para reproducir la cuantización bajo licencia AGPL-3.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN YOLOv5n en tarea de clasificacion (backbone YOLOv5n con cabeza de clasificacion) |
+| Arquitectura | CNN YOLOv5n en tarea de clasificación (derivada del checkpoint oficial yolov5n-cls.pt) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada de imagen 224 × 224 RGB) |
-| Tipos de cuantizacion | INT8 (post-training quantization) |
-| Idiomas soportados | no aplica (clasificacion de imagenes, etiquetas en ingles ImageNet) |
+| Longitud de contexto | no aplica (modelo de visión; entrada 224 × 224 RGB) |
+| Tipos de cuantizacion | INT8 (ONNX, TFLite y contexto QNN nativo); referencia FP32 para comparación |
+| Idiomas soportados | no disponible (clasificación de imágenes, sin componente textual) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | ONNX, TFLite, contexto QNN HTP compilado (context.bin) |
-| Entrada | 224 × 224 RGB; uint8 NCHW para ONNX/nativo, int8 NHWC para TFLite |
-| Salida | 1.000 clases ImageNet con probabilidades |
-| Normalizacion | ImageNet, integrada dentro del grafo INT8 |
-| Runtime probado | ONNX Runtime QNN EP, LiteRT/TFLite QNN delegate, QTI Linux AArch64 HTP |
-| Hardware objetivo | Qualcomm SoC ID 603, QAIRT 2.47.0, Linux AArch64 |
-| Tamano de artefactos | 2,55 MiB (ONNX), 2,52 MiB (TFLite), 2,54 MiB (contexto) |
+| Formato de pesos | ONNX (2,55 MiB), TFLite (2,52 MiB), contexto QNN HTP compilado context.bin (2,54 MiB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es el checkpoint oficial yolov5n-cls.pt de Ultralytics v7.0, una red convolucional de la familia YOLOv5 adaptada a clasificacion de imagenes en lugar de deteccion. El backbone es el de YOLOv5n (variante nano), con una cabeza de clasificacion especifica que produce las 1.000 clases de ImageNet. No hay datos publicados sobre el numero exacto de parametros ni sobre la composicion del dataset de entrenamiento mas alla de ImageNet; el autor no los detalla y se remite al checkpoint original.
+El modelo es una red convolucional YOLOv5n adaptada a clasificación de imágenes, derivada del checkpoint oficial de Ultralytics `yolov5n-cls.pt` (release v7.0). No se trata de un transformer ni de un modelo de lenguaje: es un clasificador de 1.000 clases ImageNet que opera sobre recortes RGB de 224 × 224. La cuantización a INT8 se aplica sobre ese checkpoint mediante transformaciones de grafo y una receta de calibración determinista publicada en el repositorio (`examples/rebuild/README.md`), con los hashes del checkpoint incluidos en `config.json`.
 
-La innovacion tecnica del paquete no esta en el modelo sino en el proceso de cuantizacion y empaquetado. Se aplica post-training quantization a INT8 con una receta de calibracion determinista (documentada en examples/rebuild/README.md) y transformaciones de grafo especificas. El resultado se exporta a tres formatos con layouts de tensor distintos pero semantica equivalente, y se compara contra una referencia construida con el flujo por defecto de Qualcomm (PTQ train400). Los hashes del checkpoint estan en config.json, lo que permite verificar la procedencia. No se menciona RLHF, DPO ni tecnicas de alineacion, logicamente por la naturaleza de la tarea.
+Los detalles concretos de entrenamiento (número de tokens o imágenes, composición del dataset, uso de técnicas de aumento o regularización, si hubo destilación) no están disponibles en la información proporcionada. La innovación destacable del paquete es de despliegue más que de entrenamiento: la normalización de ImageNet se integra dentro del grafo INT8, se ofrecen layouts específicos por runtime (uint8 RGB NCHW para ONNX y nativo, int8 RGB NHWC para TFLite) y se incluye un contexto QNN compilado para HTP en Linux AArch64 (SoC ID 603, QAIRT 2.47.0).
 
 ## Capacidades
 
-- Clasificacion de imagenes en 1.000 clases de ImageNet a partir de un recorte RGB de 224 × 224.
-- Inferencia INT8 con precision dentro de un punto porcentual respecto a FP32 en top-1 y top-5, segun las tablas del autor.
-- Tres rutas de ejecucion: ONNX Runtime con QNN EP, TFLite/LiteRT con QNN delegate y contexto nativo compilado para HTP.
-- Preprocesamiento integrado: la normalizacion ImageNet se ejecuta dentro del grafo INT8.
-- Ejemplos de uso en Python 3.12 que imprimen las cinco etiquetas y probabilidades mas altas.
-- Utilidad para escribir la entrada nativa (rgb.raw) y leer las puntuaciones nativas (scores_native.raw).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un clasificador visual puro.
-- No dispone de modo thinking, vision generativa ni audio.
+- Clasificación de imágenes en 1.000 clases ImageNet a partir de un recorte RGB de 224 × 224.
+- Inferencia cuantizada INT8 con precisión cercana a FP32 (diferencia inferior a un punto porcentual en Top-1 y Top-5).
+- Ejecución en tres runtimes: ONNX Runtime con QNN EP, LiteRT/TFLite con delegado QNN y backend nativo QNN HTP.
+- Preprocesado de normalización integrado en el grafo INT8 (entrada directa uint8 RGB).
+- Script de ejemplo en Python que imprime las cinco etiquetas y probabilidades más altas.
+- Flujo nativo con escritura de entrada RGB cruda y lectura de puntuaciones nativas (`rgb.raw`, `scores_native.raw`).
+- No dispone de generación de texto, razonamiento, código, matemáticas, tool calling, agentes, capacidades multilingües, visión generativa, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Clasificacion en el borde sobre hardware Qualcomm: el contexto compilado se ejecuta en el HTP de un SoC ID 603 con latencias p95 de 0,725 ms (TFLite) a 2,423 ms (nativo), adecuado para pipelines de vision en tiempo real embebidos.
-- Preetiquetado de datasets de imagenes: dado su bajo coste computacional y su top-5 cercano a FP32, sirve para generar etiquetas preliminares sobre grandes volumenes de imagenes antes de una revision humana.
-- Filtrado rapido en aplicaciones moviles: el modelo TFLite de 2,52 MiB cabe en el almacenamiento de un dispositivo movil y permite descartar o priorizar imagenes antes de enviarlas a un modelo mayor en la nube.
-- Modulo de verificacion en pipelines de CI: al ser determinista y con hashes documentados, se puede usar como prueba de regresion para comprobar que una cadena de cuantizacion o un runtime concreto no degrada la precision mas alla del umbral esperado.
-- Demostraciones de cuantizacion INT8: el repositorio incluye la receta de reconstruccion y comparativas contra el flujo PTQ por defecto de Qualcomm, lo que lo convierte en material de referencia para evaluar tecnicas de cuantizacion.
-- Clasificacion de bajo consumo en dispositivos con acelerador neuronal: la ejecucion en HTP libera la CPU para el preprocesamiento (decodificacion JPEG, resize/crop y ranking), que el autor mantiene en el host.
-- Prototipado de aplicaciones de vision con ONNX Runtime: el grafo ONNX de 2,55 MiB se integra facilmente en entornos de escritorio o servidor con el execution provider QNN.
+- Clasificación en dispositivos móviles o embebidos con NPU Qualcomm: el contexto QNN compilado permite ejecutar la inferencia en el HTP con latencias p95 de 0,7 a 2,4 ms según runtime, adecuado para aplicaciones de cámara en tiempo real.
+- Etiquetado automático de imágenes en pipelines de datos: el modelo puede preclasificar lotes de imágenes en las 1.000 clases ImageNet antes de una revisión humana, reduciendo el coste de anotación.
+- Filtrado rápido de contenido visual: con latencias de milisegundos y un modelo de 2,5 MiB, es viable descartar o enrutar imágenes en un servicio de ingesta antes de modelos más costosos.
+- Prototipado de visión en Linux AArch64: los ejemplos incluidos (`examples/classify.py` con `--runtime tflite` y el flujo nativo) permiten validar el despliegue en el SoC objetivo sin escribir código de integración desde cero.
+- Benchmarking de cuantización y runtimes: el paquete publica métricas comparativas frente a una referencia PTQ train400 de Qualcomm, útil para evaluar el impacto de la cuantización INT8 en un pipeline propio.
+- Clasificación en el borde sin conexión: al ser un modelo de 2,5 MiB con normalización integrada, puede embeberse en aplicaciones que no pueden enviar imágenes a la nube por privacidad o latencia.
+- Componente de un sistema de búsqueda o recuperación visual: las etiquetas y probabilidades Top-5 pueden usarse como metadatos para indexar imágenes por categoría.
 
 ## Benchmarks y rendimiento
 
-Precision top-1 / top-5 sobre recortes RGB identicos, segun el autor (medido el 2026-12-10):
+Precisión Top-1 / Top-5 sobre recortes RGB idénticos, medidos el 2026-12-10:
 
-| Evaluacion | Imagenes | FP32 | ONNX | TFLite | Nativo |
+| Evaluación | Imágenes | FP32 | ONNX | TFLite | Nativo |
 |---|---:|---:|---:|---:|---:|
 | ImageNetV2 MatchedFrequency | 10000 | 50,54% / 74,16% | 50,21% / 73,71% | 50,27% / 73,75% | 50,21% / 73,71% |
-| ImageNetV2 Threshold0.7 (subconjunto disjunto) | 3902 | 59,76% / 83,06% | 59,23% / 82,37% | 59,25% / 82,34% | 59,23% / 82,37% |
-| ImageNetV2 TopImages (confirmacion final disjunta) | 3869 | 71,44% / 91,26% | 70,66% / 90,70% | 70,79% / 90,93% | 70,66% / 90,70% |
+| ImageNetV2 Threshold0.7, subconjunto disjunto | 3902 | 59,76% / 83,06% | 59,23% / 82,37% | 59,25% / 82,34% | 59,23% / 82,37% |
+| ImageNetV2 TopImages, confirmación disjunta final | 3869 | 71,44% / 91,26% | 70,66% / 90,70% | 70,79% / 90,93% | 70,66% / 90,70% |
 
-Latencia Linux (JPEG a top-5, p95, medidas el 2026-12-03, mismas condiciones de placa, entrada 224 × 224 y afinidad de CPU; orden ABBABAAB, diez calentamientos y 500 imagenes por ejecucion; mediana de cuatro medidas p95):
+Latencia Linux (JPEG a Top-5 p95, 2026-12-03, mismo checkpoint, placa, entrada 224 × 224 y afinidad de CPU; orden ABBABAAB, diez calentamientos y 500 imágenes por ejecución; mediana de cuatro mediciones p95 por brazo; incluye decodificación JPEG en memoria, resize/crop, empaquetado, inferencia HTP y ranking):
 
-| Runtime | p95 | Referencia p95 | Reduccion |
+| Runtime | p95 | Referencia p95 | Reducción |
 |---|---:|---:|---:|
 | ONNX QNN EP | 1,166 ms | 1,210 ms | 3,57% |
 | TFLite QNN delegate | 0,725 ms | 0,916 ms | 20,86% |
 | QNN nativo | 2,423 ms | 2,645 ms | 8,41% |
 
-El autor advierte que estas medidas no sustituyen el benchmark oficial de validacion de ImageNet, que el solapamiento con el conjunto de entrenamiento es desconocido y que no se han medido consumo, temperatura ni memoria.
+La referencia es el mismo checkpoint cuantizado con el flujo PTQ train400 por defecto de Qualcomm, reconstruido para la comparación. La precisión de la referencia se comprobó sobre el fixture de 500 imágenes de la medición de latencia. Consumo, temperatura y memoria no se midieron. Estas mediciones no sustituyen al benchmark oficial de validación de ImageNet.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el sentido habitual; los artefactos ocupan entre 2,52 y 2,55 MiB, por lo que caben en cualquier acelerador objetivo con holgura.
-- GPU recomendadas: no se documentan GPU de escritorio; el paquete esta orientado a Qualcomm SoC ID 603 con QAIRT 2.47.0 sobre Linux AArch64.
-- Consumer GPU: el grafo ONNX podria ejecutarse en CPU o GPU convencional mediante ONNX Runtime, pero el autor solo valida el execution provider QNN; no hay datos de rendimiento en GPU de consumo.
-- Opciones de despliegue: ONNX Runtime con QNN EP, LiteRT/TFLite con QNN delegate, y runtime QNN nativo con el contexto compilado.
-- Python: 3.12 para los ejemplos incluidos.
-- Latencia: p95 de 0,725 ms (TFLite), 1,166 ms (ONNX) y 2,423 ms (nativo) en el hardware de referencia, incluyendo decodificacion JPEG en memoria, resize/crop, empaquetado, inferencia HTP y ranking.
-- Throughput: no disponible de forma explicita; a partir de las latencias p95 se puede estimar el orden de miles de imagenes por segundo en el hardware objetivo, pero el autor no publica una cifra de throughput.
-- Memoria, potencia y consumo termico: no medidos.
+- VRAM/memoria: el modelo pesa entre 2,52 y 2,55 MiB en INT8; la memoria de trabajo es mínima, aunque no se publican cifras de memoria en ejecución.
+- GPU/NPU recomendadas: el paquete está probado en NPU HTP de Qualcomm (SoC ID 603) con QAIRT 2.47.0 sobre Linux AArch64. Para el ejemplo en CPU se indica Python 3.12.
+- GPU de consumo: no hay datos de ejecución en GPU de consumo; los runtimes documentados son QNN EP, delegado QNN de LiteRT y backend nativo HTP.
+- Despliegue: ONNX Runtime con QNN EP, LiteRT/TFLite con delegado QNN, y runtime QNN nativo (`examples/run-native.sh`). No se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a un clasificador CNN).
+- Latencia: p95 de 0,725 ms (TFLite QNN delegate), 1,166 ms (ONNX QNN EP) y 2,423 ms (QNN nativo) en el hardware de referencia. Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Precision | Formatos | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| YOLOv5n-cls-int8 (este) | no disponible | 224 × 224 RGB | INT8 | ONNX, TFLite, contexto QNN | AGPL-3.0 | Hugging Face |
-| YOLOv5n-cls FP32 (Ultralytics) | no disponible | 224 × 224 RGB | FP32 | PyTorch (.pt) | AGPL-3.0 | GitHub Ultralytics |
-| Referencia PTQ train400 de Qualcomm | no disponible | 224 × 224 RGB | INT8 | contexto QNN | no disponible | no disponible (referencia interna del autor) |
+| Modelo | Tipo | Entrada | Precisión publicada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| YOLOv5n-cls-int8 (este) | CNN clasificación, INT8 | 224 × 224 RGB | Top-1 50,21–70,79% / Top-5 73,71–90,93% según subconjunto ImageNetV2 | AGPL-3.0 | Hugging Face, ONNX/TFLite/QNN |
+| YOLOv5n-cls FP32 (checkpoint oficial Ultralytics) | CNN clasificación, FP32 | 224 × 224 RGB | Top-1 50,54–71,44% / Top-5 74,16–91,26% en los mismos subconjuntos | AGPL-3.0 | GitHub Ultralytics (v7.0) |
+| Referencia PTQ train400 de Qualcomm | CNN clasificación, INT8 | 224 × 224 RGB | Comprobada solo en el fixture de 500 imágenes de latencia | no disponible | no disponible (reconstruida para la comparación) |
 
-Las alternativas comparables de la misma categoria (clasificadores ligeros tipo MobileNetV3, EfficientNet-B0 o ResNet-18) no aparecen en la informacion proporcionada con datos de rendimiento equiparables, por lo que no se incluyen cifras que no se puedan verificar.
+No se dispone de datos de otros clasificadores comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un clasificador de imagenes, no un modelo de lenguaje: no genera texto, no razona y no soporta conversacion ni agentes.
-- Las etiquetas son las 1.000 clases de ImageNet en ingles; no hay soporte multilingue ni clasificacion fuera de ese vocabulario.
-- El recorte con Pillow difiere ligeramente del recorte legacy con OpenCV del flujo original, lo que puede introducir pequenas diferencias respecto a otras implementaciones.
-- El solapamiento entre los conjuntos de evaluacion y el entrenamiento es desconocido; las cifras de precision no equivalen al benchmark oficial de validacion de ImageNet.
-- No se han medido consumo energetico, temperatura ni uso de memoria, lo que limita las estimaciones para produccion en dispositivos con restricciones termicas.
-- La licencia AGPL-3.0 es copyleft fuerte: el uso comercial o la distribucion de derivados exige cumplir las obligaciones de la AGPL y las condiciones de licencia de Ultralytics; conviene revisar ultralytics.com/license antes de desplegar.
-- El paquete esta validado unicamente en un SoC y una version de QAIRT concretos; otros hardware Qualcomm o versiones del runtime pueden requerir recompilacion del contexto.
-- Riesgo de alucinacion no aplica, pero si de clasificacion erronea en clases visualmente proximas o en imagenes fuera de la distribucion de ImageNet.
-- El repositorio tiene un tamano declarado de 0,0 GB y pocas descargas (15), lo que sugiere poca validacion externa por parte de la comunidad.
+- Las métricas de precisión se midieron sobre subconjuntos de ImageNetV2, no sobre la validación oficial de ImageNet; el solapamiento con el conjunto de entrenamiento es desconocido. Threshold0.7 y TopImages usan subconjuntos disjuntos fijos y el conjunto final de TopImages se evaluó después de que los dos primeros pasaran.
+- El recorte con Pillow difiere ligeramente del recorte legacy con OpenCV usado por el modelo original, lo que puede introducir pequeñas diferencias de precisión frente a pipelines upstream.
+- La licencia AGPL-3.0 impone obligaciones de copyleft para uso en red; para uso comercial conviene revisar la licencia de Ultralytics.
+- El modelo está probado específicamente en Linux AArch64 con SoC Qualcomm ID 603 y QAIRT 2.47.0; otros SoC, versiones de QAIRT u otros sistemas operativos no están validados en la documentación.
+- No se midieron consumo energético, temperatura ni memoria en ejecución.
+- No hay información sobre sesgos del modelo ni sobre su comportamiento fuera de las 1.000 clases ImageNet.
+- Riesgo de alucinación no aplica en el sentido de modelos generativos, pero sí existe riesgo de clasificación errónea fuera de la distribución de entrenamiento.
+- El repositorio aparece con tamaño 0.0 GB y las descargas apuntan a una ruta de otro repositorio (`yolov5n-cls-int8-onnx-tflite-qnn`); conviene verificar la integridad de los artefactos antes de desplegar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/anan19990108/yolov5n-cls-int8
-- Descarga ONNX: https://huggingface.co/anan19990108/yolov5n-cls-int8/resolve/main/onnx/model.onnx
-- Descarga TFLite: https://huggingface.co/anan19990108/yolov5n-cls-int8/resolve/main/tflite/model.tflite
-- Descarga contexto QNN: https://huggingface.co/anan19990108/yolov5n-cls-int8/resolve/main/qnn/linux-aarch64-htp/context.bin
-- Checkpoint original YOLOv5n-cls: https://github.com/ultralytics/yolov5/releases/download/v7.0/yolov5n-cls.pt
+- Hugging Face: https://huggingface.co/anan19990108/yolov5n-cls-int8
+- Descarga ONNX: https://huggingface.co/anan19990108/yolov5n-cls-int8-onnx-tflite-qnn/resolve/main/onnx/model.onnx?download=true
+- Descarga TFLite: https://huggingface.co/anan19990108/yolov5n-cls-int8-onnx-tflite-qnn/resolve/main/tflite/model.tflite?download=true
+- Descarga contexto QNN: https://huggingface.co/anan19990108/yolov5n-cls-int8-onnx-tflite-qnn/resolve/main/qnn/linux-aarch64-htp/context.bin?download=true
+- Checkpoint oficial YOLOv5n-cls: https://github.com/ultralytics/yolov5/releases/download/v7.0/yolov5n-cls.pt
 - Licencia Ultralytics: https://www.ultralytics.com/license
-- Receta de reconstruccion (referenciada en la model card): examples/rebuild/README.md dentro del repositorio
-- Detalles de evaluacion (referenciados en la model card): evaluation/results.json dentro del repositorio

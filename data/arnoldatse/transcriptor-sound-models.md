@@ -2,92 +2,88 @@
 
 ## Resumen
 
-`arnoldatse/transcriptor-sound-models` es un repositorio de modelos ONNX para clasificación de audio (sound tagging) sobre el catálogo AudioSet, publicado por el usuario arnoldatse y pensado como componente del motor de búsqueda de sonidos de la aplicación de escritorio Transcriptor. No es un modelo entrenado desde cero, sino un paquete de tres exportaciones ONNX de arquitecturas ya conocidas: YAMNet (Google), EfficientAT mn04_as (Florian Schmid) y PANNs CNN14 (Kong et al.). El objetivo es detectar eventos sonoros (disparos, risas, música, etc.) en grabaciones de audio de forma totalmente local mediante ONNX Runtime, sin enviar datos a ningún servidor.
+`arnoldatse/transcriptor-sound-models` es un repositorio de modelos ONNX orientados a clasificación de audio y diarización de hablantes, empaquetados para su uso local con ONNX Runtime en la aplicación de escritorio Volutora Studio. No es un modelo único, sino un conjunto de cinco grafos ONNX que cubren dos tareas: etiquetado de eventos sonoros (sound tagging) y separación de hablantes (segmentación más embeddings de voz).
 
-El repositorio es pequeño (0,4 GB) y contiene tres grafos independientes que integran el front-end log-mel dentro del propio grafo: cada uno recibe una forma de onda mono en float32 con valores en [-1, 1] y devuelve un vector de probabilidades sigmoideas por clase. Los tres modelos están entrenados sobre AudioSet (clips de YouTube), por lo que su vocabulario de clases es el mapa de AudioSet (521 o 527 clases según el modelo).
+Los taggers de sonido son tres modelos AudioSet preentrenados (YAMNet, EfficientAT mn04_as y PANNs CNN14) exportados a ONNX con el front-end log-mel integrado en el grafo, de forma que la entrada es directamente la forma de onda. Para la separación de hablantes se combinan dos piezas: una segmentación de pyannote 3.0 que identifica hasta tres hablantes locales por ventana de 10 segundos, y un extractor de embeddings WeSpeaker ResNet34 que convierte cada voz en un vector de 256 dimensiones para agrupar hablantes entre ventanas.
 
-Es relevante para desarrolladores que necesiten un etiquetador de audio ligero, offline y multiplataforma (vía ONNX Runtime), con licencias permisivas por archivo y verificación numérica frente a las implementaciones originales (diferencias máximas de 1,6e-5 y 2e-6). No obstante, la información pública es escasa: no hay benchmarks propios, ni idiomas declarados, ni documentación de latencia o throughput.
+El interés del repositorio es práctico: ofrece un pipeline completo de análisis de audio (detección de eventos y diarización) ejecutable en local y sin envío de datos a servidores externos, con pesos derivados de modelos consolidados y verificados numéricamente frente a los originales (diferencias máximas del orden de 1e-5 frente a TensorFlow y 2e-6 frente a PyTorch). El tamaño total del repositorio es de 0,4 GB.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Tres modelos independientes exportados a ONNX: YAMNet (CNN), EfficientAT mn04_as (CNN eficiente), PANNs CNN14 (CNN) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no son MoE) |
-| Longitud de contexto | no aplica; ventana de audio de 0,975 s (YAMNet) o 3 s (EfficientAT, PANNs) |
-| Tipos de cuantizacion | no disponible (solo se documentan pesos float32) |
-| Idiomas soportados | no disponible (clasificación de eventos sonoros, no dependiente de idioma) |
-| Licencia | per-file: Apache-2.0 (yamnet.onnx), MIT (efficientat-mn04-3s.onnx), CC BY 4.0 pesos + MIT código (panns-cnn14-3s.onnx) |
-| Formato de pesos | ONNX (opset 17, batch dinámico, front-end log-mel incluido en el grafo) |
-
-Detalle por archivo:
-
-| Archivo | Modelo base | Frecuencia | Ventana | Clases | SHA-256 |
-|---|---|---|---|---|---|
-| `yamnet.onnx` | YAMNet (Google) | 16 kHz | 15 600 muestras (0,975 s) | 521 (mapa YAMNet) | `98936f40...a2a2bef` |
-| `efficientat-mn04-3s.onnx` | EfficientAT mn04_as (Schmid) | 32 kHz | 96 000 muestras (3 s) | 527 (AudioSet) | `db3ae00d...fb436749` |
-| `panns-cnn14-3s.onnx` | PANNs CNN14 (Kong et al.) | 32 kHz | 96 000 muestras (3 s) | 527 (AudioSet) | `f8d75f78...8d94cb0e` |
+| Arquitectura | CNN (YAMNet, PANNs CNN14, EfficientAT), ResNet34 (WeSpeaker), red de segmentación tipo pyannote |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelos de audio; ventanas de 0,975 s y 3 s en taggers; 10 s en segmentación) |
+| Tipos de cuantización | no disponible (pesos ONNX sin cuantizar en el repositorio) |
+| Idiomas soportados | no disponible (depende del contenido de audio, no de idioma de texto) |
+| Licencia | per-file (Apache-2.0, MIT y CC BY 4.0 según el archivo) |
+| Formato de pesos | ONNX (opset 17, batch dinámico) |
 
 ## Arquitectura y entrenamiento
 
-Los tres grafos son redes convolucionales (CNN) de clasificación de audio multi-etiqueta, no modelos generativos ni transformers. Cada uno incorpora su propio front-end de espectrograma log-mel dentro del grafo ONNX, de modo que el consumidor solo aporta la forma de onda cruda. La salida es un vector de probabilidades por clase con activación sigmoide (clasificación multietiqueta, no softmax), coherente con el etiquetado múltiple de AudioSet.
+El repositorio agrupa modelos de naturaleza distinta. Los tres taggers de sonido son redes convolucionales entrenadas sobre AudioSet (527 clases, salvo YAMNet con 521). YAMNet (Google) se portó desde los pesos Keras oficiales (`yamnet.h5`) a PyTorch y luego a ONNX, con el front-end log-mel dentro del grafo; trabaja a 16 kHz con ventanas de 15 600 muestras (0,975 s) y devuelve 521 puntuaciones sigmoideas. EfficientAT mn04_as (Florian Schmid, release v0.0.1, `mn04_as_mAP_432.pt`) y PANNs CNN14 (Kong et al., `Cnn14_mAP=0.431.pth`) se exportaron desde el código PyTorch original y operan a 32 kHz con ventanas de 96 000 muestras (3 s) y 527 clases.
 
-El entrenamiento no lo ha realizado el autor del repositorio: los pesos provienen de los proyectos originales. YAMNet se portó desde los pesos Keras oficiales `yamnet.h5` (tensorflow/models, `research/audioset/yamnet`) a PyTorch y luego se exportó; se validó contra la implementación de TensorFlow 2.21 en 377 ventanas de voz y sonido de juego, con una diferencia máxima de puntuación de 1,6e-5 y la misma clase top en todas las ventanas. EfficientAT mn04_as se exportó desde la release v0.0.1 (`mn04_as_mAP_432.pt`) y PANNs CNN14 desde `Cnn14_mAP=0.431.pth` (Zenodo 3987831), ambos con una diferencia máxima de 2e-6 frente al código PyTorch original. Los tres se entrenaron sobre AudioSet. No se documentan detalles de composición del dataset, número de tokens (no aplica) ni fases de RLHF/DPO.
+Para la diarización, `pyannote-segmentation-3.0.onnx` es una copia ONNX sin cambios del modelo de Hervé Bredin (CNRS), con entrada de 10 s a 16 kHz y salida de logits powerset de forma `(batch, 589, 7)` (silencio, tres hablantes y tres pares). `wespeaker-resnet34-fbank.onnx` parte de `Wespeaker/wespeaker-voxceleb-resnet34` y le antepone un front-end de filter bank implementado con operadores ONNX estándar (tramas de 25 ms cada 10 ms, pre-énfasis 0,97, ventana Hamming, espectro de potencia de 512 puntos, 80 bandas mel de 20 Hz a Nyquist, logaritmo natural y normalización de media), de modo que acepta directamente la forma de onda y produce un vector de 256 números por voz. Los pesos de WeSpeaker no se modifican.
+
+El entrenamiento de los modelos originales usó AudioSet (tres taggers), VoxCeleb 1 y 2 (WeSpeaker) y, para la segmentación, los conjuntos AISHELL-4, AliMeeting, AMI, AVA-AVD, DIHARD, Ego4D, MSDWild, REPERE y VoxConverse.
 
 ## Capacidades
 
-- Clasificación de eventos sonoros multi-etiqueta sobre el vocabulario de AudioSet (521 clases en YAMNet, 527 en EfficientAT y PANNs).
-- Detección de sonidos concretos como disparos, risas o música, según el caso de uso declarado por la app Transcriptor.
-- Ejecución 100 % local con ONNX Runtime, sin envío de datos a servicios externos.
-- Procesamiento por lotes gracias al batch dinámico del grafo.
-- Entrada de forma de onda mono en float32 con valores en [-1, 1]; el preprocesado log-mel está integrado.
-- Soporte de tres ventanas y frecuencias de muestreo distintas (16 kHz/0,975 s y 32 kHz/3 s) para ajustar coste y resolución temporal.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, generación de texto, código, matemáticas, visión ni audio generativo: es exclusivamente un clasificador.
+- Detección de eventos sonoros en grabaciones: disparos, risas, música y el resto de clases AudioSet (521 o 527 según el modelo).
+- Diarización de hablantes: segmentación local de hasta tres voces por ventana de 10 s, con solapamientos incluidos.
+- Extracción de embeddings de voz de 256 dimensiones para comparar y agrupar hablantes entre ventanas.
+- Inferencia completamente local con ONNX Runtime, sin envío de datos a servicios externos.
+- Ejecución sobre cualquier execution provider de ONNX Runtime, incluido CPU.
+- Batch dinámico en los grafos ONNX.
+- Front-end acústico integrado en el grafo (log-mel en los taggers, filter bank en WeSpeaker), lo que simplifica la integración.
+- No dispone de generación de texto, tool calling, agentes ni capacidades multilingües de texto.
 
 ## Casos de uso
 
-- Indexación y búsqueda de sonidos en grabaciones largas: dividir el audio en ventanas de 0,975 s o 3 s, ejecutar el modelo correspondiente y almacenar las etiquetas con marcas de tiempo para permitir búsquedas del tipo "encuentra las risas" o "localiza disparos". Es el caso de uso nativo de la app Transcriptor.
-- Moderación de contenido en plataformas de vídeo o audio: detectar clases sensibles (disparos, gritos, música con derechos) en fragmentos subidos por usuarios antes de su publicación, con inferencia local para evitar enviar material a terceros.
-- Etiquetado automático de archivos de audio para bibliotecas multimedia: generar metadatos de eventos sonoros que permitan filtrar y organizar grabaciones de campo, podcasts o samples musicales.
-- Monitorización de entornos físicos con dispositivos de borde: al ser ONNX y ligero, puede desplegarse en mini-PC o Raspberry Pi para detectar eventos acústicos (cristales rotos, alarmas) en tiempo casi real.
-- Análisis forense o de investigación: localizar eventos relevantes en horas de grabación antes de la escucha manual, reduciendo el tiempo de revisión.
-- Preprocesado para pipelines de vídeo: usar las etiquetas de audio como señal auxiliar para segmentación, búsqueda o generación de subtítulos descriptivos.
-- Evaluación comparativa de extractores de características de audio: al reunir tres arquitecturas con la misma interfaz ONNX, sirve como banco de pruebas para medir precisión y coste en un dominio concreto.
+- Etiquetado automático de archivos de audio: aplicar los taggers sobre grabaciones para generar metadatos de eventos (música, voces, efectos) que alimenten un índice de búsqueda o un sistema de recomendación.
+- Moderación y análisis de contenido en apps de audio: detectar risas, gritos, disparos u otros eventos relevantes en clips subidos por usuarios, ejecutando el modelo en local para preservar la privacidad.
+- Diarización de reuniones y entrevistas: combinar `pyannote-segmentation-3.0.onnx` con `wespeaker-resnet34-fbank.onnx` para saber quién habla en cada momento y agrupar intervenciones del mismo hablante a lo largo de una grabación.
+- Transcripción con etiquetas de hablante: usar la salida de diarización como capa previa o posterior a un sistema ASR para anotar cada segmento de texto con el hablante correspondiente.
+- Análisis de grabaciones de videojuegos o streaming: YAMNet y los taggers a 32 kHz permiten localizar eventos sonoros concretos en partidas o directos, útil para resaltar momentos o generar clips automáticos.
+- Herramientas de accesibilidad: generar descripciones de eventos sonoros para personas con discapacidad auditiva a partir de la salida de los taggers.
+- Procesado por lotes en servidor sin GPU: al ser ONNX y con batch dinámico, los modelos pueden ejecutarse en CPU en pipelines de análisis masivo de audio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye métricas de fidelidad de la exportación (diferencia máxima de 1,6e-5 para YAMNet y 2e-6 para EfficientAT y PANNs frente a las implementaciones originales) y las referencias de mAP de los pesos originales en el nombre de los ficheros (`mn04_as_mAP_432.pt`, `Cnn14_mAP=0.431.pth`), que corresponden a los pesos de origen y no a una evaluación propia del repositorio.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta verificaciones de equivalencia numérica frente a los modelos originales: diferencia máxima de 1,6e-5 en YAMNet frente a TensorFlow 2.21 sobre 377 ventanas (misma clase top en todas), y diferencia máxima de 2e-6 en EfficientAT y PANNs frente a sus implementaciones PyTorch. Los nombres de los checkpoints originales incluyen mAP de AudioSet (`mn04_as_mAP_432`, `Cnn14_mAP=0.431`), pero no se detallan métricas adicionales en el repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. El repositorio pesa 0,4 GB en total, lo que da una cota superior del orden de cientos de MB si se cargan los tres modelos simultáneamente en float32.
-- GPU recomendadas: no disponibles. Al ser modelos CNN pequeños y ONNX, cualquier GPU con soporte CUDA para ONNX Runtime debería ser suficiente; también funcionan en CPU.
-- ¿Cabe en GPU de consumo? No hay datos oficiales, pero por el tamaño del repositorio es altamente probable que quepa en cualquier GPU de consumo moderna; no se confirma en la documentación.
-- Opciones de despliegue: ONNX Runtime (CPU y GPU), que es el runtime declarado por el autor. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explícita; el repositorio completo ocupa 0,4 GB, y los grafos individuales van desde unos 6 MB (segmentación) y 27 MB (WeSpeaker) hasta los taggers de mayor tamaño.
+- GPU recomendadas: no se especifican; al ser modelos ONNX pequeños, son aptos para GPU consumer (RTX 3060, RTX 4090) y también para CPU.
+- Cabe en GPU consumer: sí, con amplio margen, dado el tamaño reducido de los grafos.
+- Opciones de despliegue: ONNX Runtime (cualquier execution provider), integración en aplicaciones de escritorio; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a estos modelos.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Ventana | Clases | Licencia | Formato |
+| Modelo | Tarea | Parámetros | Contexto / ventana | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| YAMNet (este repo) | CNN (MobileNet) | 0,975 s a 16 kHz | 521 | Apache-2.0 | ONNX |
-| EfficientAT mn04_as (este repo) | CNN eficiente | 3 s a 32 kHz | 527 | MIT | ONNX |
-| PANNs CNN14 (este repo) | CNN | 3 s a 32 kHz | 527 | CC BY 4.0 (pesos) + MIT (código) | ONNX |
-| AST (Audio Spectrogram Transformer) | Transformer | variable | 527 | no disponible en esta ficha | PyTorch/HF |
-| BEATs | Transformer | variable | 527 | no disponible en esta ficha | PyTorch |
+| Este repositorio (YAMNet + EfficientAT + PANNs + pyannote + WeSpeaker, ONNX) | Audio tagging y diarización | no disponible | 0,975 s / 3 s / 10 s | per-file (Apache-2.0, MIT, CC BY 4.0) | Hugging Face, ONNX |
+| YAMNet original (TensorFlow) | Audio tagging | no disponible | 0,975 s a 16 kHz | Apache-2.0 | tensorflow/models |
+| PANNs CNN14 original | Audio tagging | no disponible | 3 s a 32 kHz | CC BY 4.0 (pesos) / MIT (código) | GitHub, Zenodo |
+| pyannote/segmentation-3.0 original | Diarización (segmentación) | no disponible | 10 s a 16 kHz | MIT | Hugging Face, PyTorch |
+| WeSpeaker ResNet34 original | Speaker embedding | no disponible | variable a 16 kHz | Apache-2.0 | Hugging Face, ONNX/PyTorch |
 
-La comparativa se limita a los tres modelos incluidos en el propio repositorio, ya que no se han proporcionado datos de rendimiento de alternativas. No se dispone de cifras de mAP comparables entre ellos en la información disponible.
+La ventaja diferencial de este repositorio frente a los originales es el empaquetado en ONNX con el front-end acústico integrado y la verificación numérica frente a las implementaciones de referencia, lo que facilita el despliegue local sin dependencias de TensorFlow o PyTorch.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: los tres modelos se entrenaron sobre AudioSet (clips de YouTube), por lo que heredan los sesgos de dominio, idioma y distribución de esa fuente; los sonidos poco representados en AudioSet tendrán peor detección.
-- Riesgo de alucinación: al ser clasificadores multietiqueta con salida sigmoide, pueden producir falsos positivos con confianza moderada en audio ambiguo o ruidoso; no hay umbral calibrado documentado.
-- Limitaciones de ventana: las ventanas son cortas (0,975 s o 3 s); eventos más largos requieren segmentación y agregación manual, y la resolución temporal depende del tamaño de ventana elegido.
-- Idiomas: no se declara ningún soporte lingüístico; no es un modelo de voz ni de transcripción, solo de eventos sonoros.
-- Licencias: la licencia es "per-file" y "other" a nivel de repositorio. `yamnet.onnx` es Apache-2.0, `efficientat-mn04-3s.onnx` es MIT y `panns-cnn14-3s.onnx` combina pesos CC BY 4.0 con código MIT. El uso comercial exige respetar la atribución de PANNs (Kong et al., 2020) y las condiciones de cada fichero; no hay una licencia única para todo el paquete.
-- Producción: no hay benchmarks propios, ni documentación de latencia, ni versionado semántico; el repositorio tiene 0 descargas y 0 likes, por lo que no hay evidencia de uso en producción.
-- Dependencia de ONNX Runtime: el front-end log-mel está embebido en el grafo, lo que simplifica el uso pero impide ajustar parámetros del espectrograma sin reexportar.
+- La licencia es "per-file": cada archivo tiene su propia licencia (Apache-2.0, MIT o CC BY 4.0), por lo que el uso comercial exige revisar y cumplir la licencia y atribución de cada modelo por separado.
+- Los taggers están entrenados sobre AudioSet (clips de YouTube) y WeSpeaker sobre VoxCeleb (vídeos públicos de celebridades); pueden heredar sesgos de esos conjuntos y degradarse en dominios acústicos distintos.
+- La segmentación limita a tres hablantes locales por ventana de 10 s; escenas con más voces simultáneas pueden requerir procesado adicional.
+- La diarización depende de la calidad del embedding para agrupar hablantes entre ventanas; no se documentan umbrales ni métricas de error (DER) en la información disponible.
+- No se especifican idiomas soportados ni evaluación multilingüe.
+- Los términos de los conjuntos de entrenamiento originales los publican sus propietarios, no este repositorio.
+- No hay datos de latencia, throughput ni requisitos mínimos de hardware documentados.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de uso en producción por parte de la comunidad.
 
 ## Enlaces
 
@@ -95,6 +91,8 @@ La comparativa se limita a los tres modelos incluidos en el propio repositorio, 
 - YAMNet (tensorflow/models): https://github.com/tensorflow/models/tree/master/research/audioset/yamnet
 - EfficientAT: https://github.com/fschmid56/EfficientAT
 - PANNs (audioset_tagging_cnn): https://github.com/qiuqiangkong/audioset_tagging_cnn
-- Pesos PANNs CNN14: https://zenodo.org/records/3987831
-- Artículo PANNs: Kong, Cao, Iqbal, Wang, Wang, Plumbley, "PANNs: Large-Scale Pretrained Audio Neural Networks for Audio Pattern Recognition", IEEE/ACM TASLP 28 (2020)
-- AudioSet: https://research.google.com/audioset/
+- Pesos PANNs CNN14 (Zenodo): https://zenodo.org/records/3987831
+- pyannote.audio: https://github.com/pyannote/pyannote-audio
+- Copia ONNX de pyannote-segmentation-3.0: https://huggingface.co/onnx-community/pyannote-segmentation-3.0
+- WeSpeaker: https://github.com/wenet-e2e/wespeaker
+- Modelo WeSpeaker VoxCeleb ResNet34: https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34

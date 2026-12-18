@@ -5,7 +5,7 @@
   "author": "aflah",
   "url": "https://huggingface.co/aflah/Qwen3-0.6B-SFT-Clean-Tool-Use",
   "created_at": "2026-12-17T18:39:29.000Z",
-  "updated_at": "2026-12-17T20:05:13.000Z",
+  "updated_at": "2026-12-17T22:20:57.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -22,7 +22,7 @@
     "full-finetuning",
     "bf16",
     "conversational",
-    "dataset:aflah/dolci-tool-use-10k-clean",
+    "dataset:Tool-Deference/dolci-tool-use-10k-clean",
     "base_model:Qwen/Qwen3-0.6B",
     "base_model:finetune:Qwen/Qwen3-0.6B",
     "text-generation-inference",
@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Tool-Deference/Qwen3-0.6B-SFT-Clean-Tool-Use",
+  "renamed_at": "2026-12-18T08:33:45.103Z",
   "benchmarks": [],
   "sources": []
 }

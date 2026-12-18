@@ -2,47 +2,52 @@
 
 ## Resumen
 
-Spark-X2.6-4B-GGUF es la version cuantizada en formato GGUF del modelo XHToken/Spark-X2.6-4B, publicada por el usuario ggufvault. El modelo base es un LLM conversacional de 4,11 mil millones de parametros con arquitectura Spark2_5ForCausalLM y una ventana de contexto declarada de 1.048.576 tokens (1024K). Esta orientado a generacion de texto en ingles y chino, con licencia Apache 2.0.
+Spark-X2.6-4B-GGUF es la version cuantizada en formato GGUF del modelo XHToken/Spark-X2.6-4B, un modelo de lenguaje de 4,11 mil millones de parametros desarrollado por XHToken y empaquetado para inferencia local por ggufvault. Emplea la arquitectura Spark2_5ForCausalLM (transformer causal con codigo personalizado) y ofrece una ventana de contexto maxima de 1.048.576 tokens, una cifra muy por encima de lo habitual en modelos de su tamano.
 
-La relevancia de esta publicacion radica en que ofrece conversiones estaticas K-Quant (Q8_0, Q6_K y Q5_K_M) generadas con llama.cpp, lo que permite ejecutar el modelo en local mediante Ollama, llama.cpp, LM Studio, Jan o KoboldCpp sin necesidad de GPU de gran capacidad. El archivo recomendado, Q5_K_M, ocupa 3,06 GB y requiere aproximadamente 3,8 GB de RAM o VRAM, lo que lo hace viable en equipos de consumo.
+El modelo esta orientado a generacion de texto conversacional con soporte de modo de razonamiento configurable (etiquetas think con niveles `low` y `high` de esfuerzo) y de llamadas a herramientas mediante plantilla Jinja2 con bloque `<tools>`. Se distribuye bajo licencia Apache 2.0 y soporta ingles y chino.
 
-El repositorio tiene 7,8 GB en total, no registra descargas ni likes en el momento de la consulta, y fue creado el 15 de diciembre de 2026. La model card no aporta informacion sobre datos de entrenamiento, benchmarks ni capacidades detalladas del modelo base.
+Su relevancia practica radica en que permite ejecutar un modelo de 4B con contexto de un millon de tokens en hardware de consumo mediante cuantizaciones K-Quant (Q8_0, Q6_K, Q5_K_M y Q4_K_M), integrándose en llama.cpp, Ollama, LM Studio, Jan y Open WebUI sin necesidad de GPUs de datacenter.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Spark2_5ForCausalLM |
+| Arquitectura | Spark2_5ForCausalLM (transformer causal, `custom_code`) |
 | Parametros totales | 4.112.079.360 (4,11B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 1.048.576 tokens (1024K) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M (se menciona Q4_K_M en la descripcion del metodo, sin archivo listado) |
-| Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantizado con llama.cpp); el modelo base usa transformers |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quant estaticas); variantes iMatrix en repo separado `ggufvault/Spark-X2.6-4B-i1-GGUF` |
+| Idiomas soportados | ingles (en), chino (zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (destinado a llama.cpp, Ollama, LM Studio, Jan, Open WebUI) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada es Spark2_5ForCausalLM, un modelo causal de generacion de texto de 4,11B de parametros. La model card no detalla si se trata de un transformer denso, MoE, SSM o hibrido, ni especifica numero de capas, dimensiones de atencion o mecanismos de atencion particulares. Tampoco se indica si el modelo emplea decodificacion especulativa u otras optimizaciones de inferencia.
+El modelo base es un transformer causal de 4,11B de parametros identificado como Spark2_5ForCausalLM, con implementacion de codigo personalizado (`custom_code`) en transformers. La model card no detalla el numero de capas, dimensiones ocultas ni atencion (no disponible). La ventana de contexto declarada es de 1.048.576 tokens.
 
-No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset, el proceso de alineacion (RLHF, DPO u otros) ni innovaciones tecnicas del modelo base. La unica informacion de linaje es que el modelo base es XHToken/Spark-X2.6-4B y que este deriva de XHToken/Spark-X2.6-4B-Base. La cuantizacion se realizo mediante conversion estatica K-Quant con llama.cpp.
+No se dispone de informacion sobre el corpus de preentrenamiento, el numero de tokens procesados ni sobre tecnicas de alineacion como RLHF o DPO (no disponible). Lo que si se documenta es el proceso de cuantizacion: ggufvault aplico conversion K-Quant estatica con llama.cpp usando el corpus de calibracion `bartowski_v6` en su variante v6 Hybrid, que combina `Bartowski calibration_datav5.txt` con `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, con `--chunks 40` y `--chunk 512` (aproximadamente 20.480 tokens de calibracion). El objetivo declarado es una mezcla estratificada de chat multi-turno, llamadas a funciones, matematicas con cadena de pensamiento y codigo.
+
+La plantilla de chat Jinja2 embebida en el GGUF (compatible con `--jinja`) incorpora un canal de razonamiento con parametro `reasoning_effort` (`high` o `low`), un bloque `<tools>` para definiciones de funciones en JSON y tokens especiales `<｜start▁of▁sentence｜>`, `<|System|>` y `<｜end▁of▁sentence｜>` como EOS.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y chino.
-- El pipeline declarado es text-generation y la etiqueta de la model card indica "conversational".
-- La model card menciona soporte de tool calling nativo mediante el flag `--jinja` en llama-server, aunque no detalla el formato de llamada a herramientas.
-- No se documentan capacidades de vision, audio, razonamiento multi-paso explicito ni modo de pensamiento.
-- No se especifican capacidades de codigo o matematicas en la informacion disponible.
+- Generacion de texto conversacional multi-turno con plantilla de chat Jinja2 embebida.
+- Modo de razonamiento (etiquetas think) con esfuerzo configurable `low` y `high` mediante `reasoning_effort`.
+- Soporte de tool calling / function calling: la plantilla renderiza un bloque `<tools>` con las funciones en JSON.
+- Capacidad de agente y razonamiento multi-paso derivada del canal de pensamiento y del soporte de herramientas.
+- Contexto extenso de hasta 1.048.576 tokens, habilitando tareas sobre documentos o historiales muy largos.
+- Capacidades multilingues limitadas a ingles y chino.
+- Generacion de codigo y resolucion de problemas matematicos (el corpus de calibracion incluye GSM8K y Python code instructions, lo que sugiere cobertura de estas tareas, aunque no hay benchmarks publicados).
 
 ## Casos de uso
 
-- Asistente conversacional local en ingles o chino: el modelo puede gestionar dialogos multi-turno en equipos de consumo gracias a que la cuantizacion Q5_K_M ocupa 3,06 GB y cabe en GPUs de 4-6 GB de VRAM.
-- Despliegue en Ollama o LM Studio para prototipado rapido: la model card incluye comandos directos (`ollama run hf.co/ggufvault/Spark-X2.6-4B-GGUF:Q5_K_M`) que permiten tener el modelo operativo en minutos sin configuracion de servidores.
-- Servidor OpenAI-compatible en local: mediante `llama-server` con `--jinja` se puede exponer una API compatible con OpenAI en el puerto 8080 e integrarla en Open WebUI o en aplicaciones existentes que consuman ese formato.
-- Procesamiento de documentos largos: la ventana declarada de 1.048.576 tokens permitiria, en teoria, analizar documentos extensos, aunque la model card no aporta evidencia de rendimiento en contextos largos y las cuantizaciones K-Quant pueden degradar la calidad en ventanas muy grandes.
-- Integracion en pipelines de agentes con tool calling: el soporte de `--jinja` permite habilitar llamadas a funciones nativas en llama-server, util para agentes que consultan APIs o ejecutan herramientas.
-- Uso educativo y de investigacion: al ser Apache 2.0 y ejecutable en CPU con llama.cpp, es adecuado para experimentacion academica sin requisitos de hardware especializados.
+- Atencion al cliente automatizada: el modelo puede mantener conversaciones multi-turno sobre historiales extensos gracias a su ventana de 1.048.576 tokens, con la plantilla de chat ya embebida en el GGUF lista para Ollama o LM Studio.
+- Asistente local con herramientas: la plantilla renderiza definiciones de funciones en `<tools>`, lo que permite conectar el modelo a APIs internas (consultas a bases de datos, ticketing, calendario) sin infraestructura en la nube.
+- Analisis de documentos largos en local: con contexto de 1024K, se pueden cargar manuales tecnicos, contratos o logs completos en una sola pasada usando llama.cpp con `--jinja`.
+- Generacion de codigo asistida en el escritorio: el modelo se integra en LM Studio o Jan para autocompletado y explicacion de codigo en entornos de desarrollo sin conexion.
+- Razonamiento con esfuerzo ajustable: en tareas de matematicas o logica se activa `reasoning_effort=high` para obtener cadenas de pensamiento mas largas; en tareas simples se usa `low` para reducir latencia y tokens generados.
+- Despliegue embebido en aplicaciones con Open WebUI: el GGUF funciona como backend de un frontend de chat self-hosted para equipos pequenos, con licencia Apache 2.0 sin restricciones comerciales.
+- Prototipado de agentes multi-paso: combinando el canal de pensamiento con tool calling se pueden construir flujos de agente en local antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
@@ -50,36 +55,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM minima segun cuantizacion (datos de la model card): Q8_0 4,38 GB de archivo y ~5,4 GB de headroom; Q6_K 3,46 GB de archivo y ~4,3 GB de headroom; Q5_K_M 3,06 GB de archivo y ~3,8 GB de headroom.
-- GPU recomendadas: no se especifican modelos concretos. Cualquier GPU consumer con al menos 4-6 GB de VRAM (por ejemplo, RTX 3050, RTX 4060, RTX 3060) deberia poder ejecutar Q5_K_M con offload completo; Q8_0 requiere aproximadamente 6 GB o mas.
-- Cabe en GPU consumer: si, en tarjetas de gama media con 6 GB o mas de VRAM para Q5_K_M y Q6_K; Q8_0 puede requerir 6-8 GB.
-- Opciones de despliegue: Ollama, llama.cpp (CLI y servidor OpenAI-compatible), LM Studio, Jan, KoboldCpp y Open WebUI mediante conexion OpenAI-compatible.
-- Latencia y throughput: no disponibles. La model card no proporciona mediciones de tokens por segundo.
+- VRAM estimada para inferencia (aproximada, segun cuantizacion): Q8_0 en torno a 4,5-5 GB; Q6_K alrededor de 3,5-4 GB; Q5_K_M cerca de 3-3,5 GB; Q4_K_M aproximadamente 2,5-3 GB. La cache KV para contexto de 1024K anade memoria significativa no cuantificada en la informacion disponible.
+- GPU recomendadas: no disponible en la model card; por tamano, cabria en GPUs de consumo con 8 GB o mas (RTX 3060 Ti, RTX 4060 Ti, RTX 4070, RTX 4090) y en GPUs de datacenter (A100, H100) si se necesita contexto muy largo.
+- Cabe en GPU de consumo: si, en tarjetas con 6-8 GB de VRAM para cuantizaciones Q4_K_M o Q5_K_M con contexto moderado; el contexto de 1024K completo exige mucha mas memoria.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI (todas mencionadas en la model card); el repo tambien declara `endpoints_compatible`.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks del modelo, por lo que la comparativa se limita a caracteristicas estructurales. Los modelos comparables de tamano similar (4B) en formato GGUF con licencia permisiva incluyen Qwen2.5-3B/7B, Llama-3.2-3B y Phi-3.5-mini; sin embargo, no se han encontrado en la informacion proporcionada datos que permitan comparar rendimiento, contexto o calidad de forma rigurosa.
-
-| Modelo | Parametros | Contexto | Licencia | Formato GGUF |
+| Modelo | Parametros | Contexto | Licencia | Formato / despliegue |
 |---|---|---|---|---|
-| Spark-X2.6-4B-GGUF | 4,11B | 1.048.576 | Apache 2.0 | Si (Q8_0, Q6_K, Q5_K_M) |
-| Alternativas 3-4B de la misma categoria | no disponible en esta ficha | no disponible | no disponible | no disponible |
+| Spark-X2.6-4B-GGUF (este) | 4,11B | 1.048.576 | Apache 2.0 | GGUF (llama.cpp, Ollama, LM Studio) |
+| XHToken/Spark-X2.6-4B (base) | 4,11B | 1.048.576 | Apache 2.0 | transformers (safetensors, presumiblemente) |
+| ggufvault/Spark-X2.6-4B-i1-GGUF | 4,11B | 1.048.576 | Apache 2.0 | GGUF con iMatrix (IQ4_NL, IQ4_XS, IQ3_M...) |
+
+No se dispone de datos de rendimiento comparado con otros modelos de 4B de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos, datos de entrenamiento ni evaluaciones de seguridad.
-- No hay benchmarks publicados, por lo que no se puede verificar la calidad real del modelo ni compararlo con alternativas.
-- El soporte multilingue se limita a ingles y chino; no se garantiza un rendimiento adecuado en castellano.
-- La ventana de contexto declarada de 1.048.576 tokens no viene acompanada de evidencia de rendimiento en contextos largos; las cuantizaciones K-Quant pueden degradar la calidad en ventanas muy extensas.
-- El repositorio no registra descargas ni likes, lo que impide validar su adopcion por la comunidad.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y los pesos cuantizados no incluyen garantias ni documentacion sobre cumplimiento normativo.
-- La model card menciona Q4_K_M en la descripcion del metodo de cuantizacion, pero no lista ningun archivo Q4_K_M en la tabla de archivos disponibles.
-- No se documentan capacidades de vision, audio ni modo de razonamiento explicito.
+- Sesgos conocidos: no disponible; al estar entrenado solo en ingles y chino, el rendimiento en castellano no esta garantizado.
+- Riesgo de alucinacion: no cuantificado en la model card; como cualquier LLM de 4B, es esperable en tareas factuales sin herramientas.
+- Limitaciones de contexto o idioma: la ventana de 1024K es nominal; el uso efectivo a longitudes extremas depende de la implementacion de atencion y de la memoria disponible, y no hay evaluaciones publicadas de recuperacion en contexto largo.
+- Restricciones de licencia: Apache 2.0 permite uso comercial sin restricciones adicionales, pero el modelo usa `custom_code`, por lo que la ejecucion en transformers requiere `trust_remote_code`.
+- Caveats para produccion: la cuantizacion K-Quant introduce degradacion respecto al modelo base (no medida en la informacion disponible); la plantilla Jinja2 requiere `--jinja` en llama.cpp; los valores de muestreo por defecto (`temperature=1.0`, `top_p=0.95`, `top_k=-1`, `repetition_penalty=1.0`) pueden no ser adecuados para todas las tareas; el repo ocupa 13,6 GB, por lo que conviene descargar solo el archivo de la cuantizacion deseada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ggufvault/Spark-X2.6-4B-GGUF
+- Hugging Face (este repo): https://huggingface.co/ggufvault/Spark-X2.6-4B-GGUF
 - Modelo base: https://huggingface.co/XHToken/Spark-X2.6-4B
-- Modelo base upstream: https://huggingface.co/XHToken/Spark-X2.6-4B-Base
+- Linea upstream (base): https://huggingface.co/XHToken/Spark-X2.6-4B-Base
+- Variante iMatrix: https://huggingface.co/ggufvault/Spark-X2.6-4B-i1-GGUF
 - Perfil del cuantizador: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp

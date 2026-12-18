@@ -2,101 +2,107 @@
 
 ## Resumen
 
-SuperSAM es un sistema de segmentación de imágenes y vídeo que combina un modelo de visión-lenguaje (Molmo-3 4B) con un modelo de segmentación (SAM 3.1) mediante un mecanismo denominado "Plato's Key". En lugar de encadenar ambos modelos mediante generación de texto o puntos de coordenadas, SuperSAM proyecta los estados internos de Molmo-3 en la capa 28 directamente sobre SAM 3.1 en un único forward pass, sin generación de texto intermedia. El resultado es un pipeline que acepta prompts en lenguaje natural multilingüe y devuelve máscaras de segmentación de alta precisión.
+SuperSAM es un modelo de segmentacion de imagenes y video desarrollado por Alissonerdx, construido como un fine-tune de `allenai/Molmo3-4B` que conecta los estados internos del modelo multimodal de Molmo directamente con SAM 3.1 Multiplex. A diferencia del flujo nativo de Molmo-3, que requiere generacion de texto y cadenas de coordenadas (x, y) para generar mascaras, SuperSAM utiliza un unico forward pass sobre los estados ocultos internos del modelo, eliminando la generacion autoregresiva y el limite de 32 tokens de CLIP. El modelo resuelve el problema del grounding espacial open-world multilingue en video, con soporte para descripciones complejas de mas de 28 tokens en siete idiomas.
 
-El modelo está desarrollado por el usuario Alissonerdx (repositorio asociado a alisson-anjos) y se distribuye a través de Hugging Face. La relevancia principal reside en que habilita segmentación guiada por lenguaje natural en seis idiomas (inglés, portugués, español, francés, alemán y japonés) sobre SAM 3.1, que de forma nativa no soporta estos prompts, además de permitir segmentación por imagen de referencia externa (Re-ID) en escenas con múltiples personas u objetos, incluyendo cortes de cámara en vídeo.
-
-El repositorio ocupa 31 GB e incluye los pesos del "Plato's Key" (~85 MB), los donantes de Molmo-3 4B en bf16 e int8, y los pesos unificados. El sistema se puede usar como librería Python/PyTorch o como nodo personalizado de ComfyUI.
+La version v12 introduce una rama desacoplada de texto open-world, un refinador residual SAM-guiado de 28x28 y soporte de referencia externa por imagen (multi-referencia y referencia negativa) para re-identificacion de objetos pequenos. El modelo se distribuye como checkpoint unificado INT8 ConvRot de aproximadamente 7,0 GB, con un pico de VRAM de unos 6,3 GB, e incluye nodos personalizados para ComfyUI y una API en Python. La licencia es Apache 2.0 y el pipeline declarado es `image-segmentation`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: Molmo-3 4B (VLM) + proyección Plato's Key + SAM 3.1 (segmentación) |
-| Parametros totales | no disponible (Molmo-3 4B + SAM 3.1; el key añadido pesa ~85 MB) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bf16 e int8 (convrot) para los pesos de Molmo-3 |
-| Idiomas soportados | EN, PT, ES, FR, DE, JA (prompts de segmentación) |
-| Licencia | Apache 2.0 (código, Plato's Key y bridge); SAM 3.1 sujeto a SAM License de Meta |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | 31.0 GB |
+| Arquitectura | Fine-tune de `allenai/Molmo3-4B` con puente `UnifiedMolmo3Bridge` (doble rama desacoplada) hacia SAM 3.1 Multiplex; fusion multicapa L16 + L22 + L28 y refinador residual SAM-guiado 28x28 |
+| Parametros totales | No disponible (el modelo base es Molmo3-4B; el checkpoint distribuido ocupa 7,0 GB en INT8) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible en tokens; soporta descripciones de 28+ tokens y ventanas de contexto por chunks (`chunk_frames`) para videos de 1+ minuto |
+| Tipos de cuantizacion | INT8 ConvRot (checkpoint unificado); el modelo base Molmo3-4B se usa en BF16 para comparativas |
+| Idiomas soportados | en, pt, es, fr, de, ja, zh (7 idiomas) |
+| Licencia | apache-2.0 |
+| Formato de pesos | No disponible explicitamente; checkpoint unificado INT8 ConvRot de 7,0 GB (repo de 117,7 GB) |
 
 ## Arquitectura y entrenamiento
 
-SuperSAM no es un modelo único entrenado desde cero, sino un sistema de acoplamiento entre dos modelos preentrenados. Molmo-3 4B (de AllenAI, licencia Apache 2.0) actúa como codificador de la intención del prompt en lenguaje natural; sus estados internos de la capa 28 se proyectan mediante "Plato's Key" (un adaptador ligero de ~85 MB que incluye LoRA y un componente denominado Molmo3InstanceBridge) directamente sobre el espacio de SAM 3.1 Multiplex (de Meta). Todo el proceso ocurre en un único forward pass, sin llamadas a `molmo.generate()` ni encadenamiento de puntos (x, y).
+SuperSAM conecta `allenai/Molmo3-4B` con SAM 3.1 Multiplex mediante un puente denominado `UnifiedMolmo3Bridge` de doble rama desacoplada. La representacion visual se extrae de los estados internos del modelo en una unica pasada hacia adelante, fusionando las capas L16, L22 y L28 mediante `MultiLayerFusion`, sin invocar `molmo.generate()`, sin coordenadas (x, y) y sin cajas delimitadoras. Sobre esa representacion actua un refinador residual SAM-guiado de 28x28 (`txt_sam_refine_28`) inicializado a cero. La rama de re-identificacion por imagen de referencia de la version v10.4 y los pesos `R`/`te_lora` de la v9.2 se mantienen congelados bit-exactos en la v12.
 
-El entrenamiento del key se realiza con la herramienta LatentFlow, también del mismo autor, que permite entrenar un key especializado (~85 MB) para un dominio concreto (imagen médica, inspección industrial, productos de comercio electrónico, personajes personalizados) en una única GPU de consumo en minutos. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
+El entrenamiento de la rama open-world de texto se realizo con LatentFlow v1.0.32 sobre 14.773 pares de RefCOCO, RefCOCO+ y RefCOCOg, mas 2.400 traducciones nativas a portugues, espanol, chino y japones, junto con negativos duros entre imagenes. La rama de texto incluye las proyecciones `txt_q_proj`, `txt_k_proj`, `txt_spatial_mlp`, `txt_box_token_head` y `txt_cls_token_head`, con lectura dual causal (`add_generation_prompt=True`) en un solo forward pass. No se especifica el numero total de tokens de entrenamiento ni si se emplearon tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Segmentación de imágenes y vídeo guiada por prompt en lenguaje natural.
-- Prompts multilingües nativos: inglés, portugués, español, francés, alemán y japonés (conceptos como "homem de jaqueta amarela", "óculos", "xícara", "frasco", "顔").
-- Segmentación por imagen de referencia externa (Re-ID): aislar una persona u objeto concreto en escenas con múltiples personas, incluso con cambios de ropa, reflejos en cristal o cortes de cámara en vídeo.
-- Razonamiento visual sobre color y atributos (por ejemplo, seleccionar "la persona con camiseta roja").
-- Procesamiento de vídeo por lotes (acepta batches de fotogramas).
-- Salidas: máscara, imagen superpuesta (overlay) y mapa de atención de la capa 28.
-- Integración como nodo de ComfyUI (Loader y Segment) y como librería Python (`SuperSAMPipeline`).
-- Entrenamiento de keys especializados por dominio mediante LatentFlow.
+- Segmentacion de imagenes y video con grounding espacial open-world a partir de descripciones de texto complejas (28+ tokens) en siete idiomas.
+- Segmentacion guiada por imagen de referencia externa (Ref-Only, con `prompt=""`), capaz de aislar objetos de hasta el 0,15% del area del frame con 0,00% de falsos positivos en cortes donde el objeto esta ausente.
+- Multi-referencia: admite hasta 8 angulos de referencia simultaneos mediante `ImageBatch`.
+- Referencia negativa (`negative_reference_image`): permite pasar de 1 a 4 imagenes negativas para suprimir o restar personas u objetos no deseados.
+- Seguimiento temporal de video con deteccion automatica de cortes de escena, stride de keyframes (`molmo_every_n_frames`) y ventanas de contexto por chunks (`chunk_frames`) para videos de mas de un minuto.
+- Propagacion de mascaras mediante SAM 3.1 Multiplex tras un unico forward pass de Molmo-3 sobre keyframes.
+- Integracion con ComfyUI mediante nodos personalizados y API en Python.
+- Capacidades multilingues de grounding espacial en en, pt, es, fr, de, ja y zh.
 
 ## Casos de uso
 
-- **Edición de vídeo y postproducción:** aislar a una persona concreta a lo largo de un clip con cortes de cámara duros, usando una imagen de referencia; el sistema mantiene la identidad entre planos (Re-ID con score 0.91 reportado).
-- **Comercio electrónico:** segmentar un producto exacto (botella, frasco, taza) en fotos de catálogo con varios objetos similares, usando prompts como "frasco" o "xícara" y una imagen de referencia del producto.
-- **Atención al cliente visual / búsqueda por imagen:** permitir que un usuario describa en su idioma ("la taza junto al jarrón") y obtener la máscara del objeto para recortes o búsquedas.
-- **Automatización de flujos en ComfyUI:** integrar los nodos SuperSAM en pipelines de generación o edición de imagen para enmascarar regiones antes de aplicar inpainting o composición.
-- **Vigilancia y análisis de multitudes:** aislar a una persona concreta en una escena con un grupo de tres o cuatro personas, filtrando por referencia visual.
-- **Entrenamiento de modelos especializados:** usar LatentFlow para crear un key de ~85 MB adaptado a imagen médica o inspección industrial en una GPU de consumo, sin reentrenar los modelos base.
-- **Investigación en acoplamiento de modelos:** estudiar la comunicación entre estados internos de un VLM y un modelo de segmentación como alternativa al encadenamiento por texto.
+- Edicion de video y postproduccion: SuperSAM permite aislar y seguir sujetos concretos descritos en lenguaje natural (por ejemplo, "mujer de vestido con bolinillas blancas") a lo largo de planos con oclusiones, propagando la mascara con SAM 3.1 Multiplex y reduciendo el coste frente a segmentar cuadro a cuadro.
+- Re-identificacion de objetos pequenos en metraje de vigilancia o deportivo: con la rama Ref-Only y multi-referencia, el modelo aísla objetos de hasta el 0,15% del area del frame (como una pulsera) y mantiene 0,00% de falsos positivos en cortes donde el objeto no aparece.
+- Generacion de datasets de segmentacion: el modelo puede producir mascaras de alta calidad a partir de descripciones textuales multilingues sobre RefCOCO y similares, util para anotacion automatica y aumento de datos.
+- Pipelines de vision en produccion con ComfyUI: los nodos personalizados permiten integrar SuperSAM en flujos de trabajo de edicion y analisis sin escribir codigo, con un pico de unos 6,3 GB de VRAM.
+- Analisis de contenido multilingue: para equipos que trabajan con material en portugues, espanol, chino, japones, frances o aleman, el modelo realiza grounding espacial en el idioma de la consulta sin traduccion intermedia.
+- Segmentacion interactiva con referencia negativa: en herramientas de edicion donde se quiere extraer a una persona concreta de un grupo, las imagenes negativas permiten restar sujetos no deseados y evitar fugas de mascara.
+- Procesamiento de video de larga duracion: con `chunk_frames` y deteccion de cortes de escena, el modelo puede procesar videos de mas de un minuto manteniendo consistencia temporal y un coste de inferencia acotado.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son benchmarks visuales cualitativos publicados por el autor, no benchmarks estándar (MMLU, HumanEval, etc.):
+Resultados publicados en la model card sobre un split open-world no visto (v11 frente a v12):
 
-| Escenario | Comparación | Resultado reportado |
-|---|---|---|
-| Vídeo de grupo de 3 personas | SAM 3.1 solo texto (det=3, 119 ms) vs SuperSAM PT "pessoa" + Ref (det=1, 245 ms) | 120/120 fotogramas (100%), avg_score 0.973 |
-| Taza sobre mesa reflectante | SAM 3.1 solo texto (det=4, engañado por reflejo y jarrón) vs SuperSAM PT "xícara" + Ref (det=1, 267 ms) | Aísla solo la taza real; det=0 cuando la taza sale de escena |
-| Par de botellas cosméticas | SAM 3.1 solo texto (det=2) vs SuperSAM PT "frasco" + Ref (det=1, 277 ms) | 96.7% de tasa de detección, avg_score 0.863 |
-| Grupo de 4 personas + Re-ID en vídeo | Imagen de referencia externa (0 puntos, 0 generate()) | 5/5 aislamientos det=1 pixel-perfect; Re-ID entre cortes con score 0.91 |
+| Metrica | v11 (14x14) | v12 (28x28 SAM-Guiado) | Ganancia |
+|---|---|---|---|
+| Composite Score | 0.4110 | 0.6144 | +49.5% |
+| English Attention IoU (`en_ht`) | 0.508 | 0.726 | +42.9% |
+| English SAM 3.1 Mask IoU (`en_geo`) | 0.516 | 0.645 | +25.0% |
+| Multilingual Attention IoU (`ml_ht`) | 0.433 | 0.709 | +63.7% |
+| Multilingual SAM 3.1 Mask IoU (`ml_geo`) | 0.381 | 0.671 | +76.1% |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+Comparativa en nodo ComfyUI (v9.2 frente a v12 INT8, mismos frames):
+
+| Caso | v9.2 | v12 | Resultado |
+|---|---|---|---|
+| PT: "mulher de vestido com bolinhas brancas" (f=96) | 0.00% | 9.46% | v12 aísla a la mujer exacta |
+| PT: misma consulta (f=60, 70% ocluida) | 0.00% | 4.68% | v12 sigue tras el hombre |
+| ZH: "穿红衣服的男人" (3 amigos) | 0.00% | 8.56% | v12 aísla al hombre de rojo |
+| ZH: "戴太阳镜的男人" (3 amigos) | 0.00% | 9.63% | v12 aísla al hombre con gafas |
+| EN (28 tokens): persona con camisa de cuadros | 0.00% | 23.05% | v12 aísla a la persona |
+| ZH: "女人" (control de fuga, pareja f=12) | 13.37% (fuga) | 5.46% | v12 elimina la fuga |
+| Ref-Only (`prompt=""`): pulsera presente (030.mp4 f=64) | 0.15% | 0.15% | Paridad bit-exacta |
+| Ref-Only (`prompt=""`): pulsera ausente (030.mp4 f=16) | 0.00% | 0.00% | Cero falsos positivos |
+
+Comparativa cualitativa frente a Molmo3-4B nativo (BF16): SuperSAM v12 es entre 5 y 15 veces mas rapido en video, con consistencia temporal, y devuelve 0,00% de falsos positivos en cortes ausentes donde Molmo-3 nativo alucino una mascara del 0,08% en la correa de una mochila.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; requiere cargar Molmo-3 4B (en bf16 o int8) más SAM 3.1 Multiplex, por lo que se necesita una GPU con memoria suficiente para ambos modelos (orientativamente 16-24 GB en función de la cuantización, dato no confirmado en la información).
-- GPU recomendadas: no especificadas; el autor menciona que el entrenamiento de un key con LatentFlow cabe en una "single consumer GPU".
-- Cabe en GPU de consumo: sí para el entrenamiento del key (~85 MB); para inferencia completa depende de la VRAM disponible para Molmo-3 4B + SAM 3.1.
-- Opciones de despliegue: librería Python/PyTorch (`from supersam import SuperSAMPipeline`), nodos personalizados de ComfyUI (carpeta `ComfyUI/custom_nodes/SuperSAM`, checkpoints en `models/checkpoints/`), plantillas de entrenamiento LatentFlow.
-- Latencia reportada: entre 245 ms y 277 ms por fotograma en los escenarios de benchmark (con `det=1`), frente a 119 ms de SAM 3.1 solo texto.
-- Throughput: no disponible.
+- VRAM estimada: aproximadamente 6,3 GB de pico en el checkpoint unificado INT8 ConvRot (7,0 GB en disco).
+- GPU recomendadas: no se especifican modelos concretos; el consumo de 6,3 GB permite ejecucion en GPU consumer de gama media-alta (por ejemplo, RTX 3060 12 GB o superiores) y en GPUs de datacenter (A100, H100) con margen amplio.
+- Cabe en GPU consumer: si, con al menos 7 GB de VRAM disponibles para el checkpoint y overhead de inferencia.
+- Opciones de despliegue: nodos personalizados de ComfyUI (SuperSAM >= v0.2.0 / v0.1.7+ para checkpoints v12), API en Python, y la libreria `transformers` (pipeline `image-segmentation`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no se publican cifras absolutas; la model card indica que SuperSAM es 5x-15x mas rapido que Molmo-3 nativo en video, que Molmo-3 tarda aproximadamente 0,8-1,5 s por frame en BF16 y que SuperSAM ejecuta Molmo-3 en un unico forward pass solo sobre keyframes y cortes de escena.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SuperSAM | VLM + segmentación acoplados | Molmo-3 4B + SAM 3.1 | no disponible | Apache 2.0 + SAM License | Hugging Face, ComfyUI, pip |
-| SAM 3.1 (facebook/sam3.1) | Segmentación | no disponible | no disponible | SAM License | Hugging Face |
-| Molmo-3 4B (allenai/Molmo3-4B) | VLM | 4B | no disponible | Apache 2.0 | Hugging Face |
-| SAM 2 / SAM (versiones previas) | Segmentación | no disponible | no disponible | Apache 2.0 / SAM License | Hugging Face |
-
-La comparativa se limita a los modelos base citados por el autor; no se dispone de datos de otros sistemas equivalentes de segmentación guiada por lenguaje con Re-ID para comparar rendimiento de forma directa.
+| SuperSAM v12 | Base Molmo3-4B; checkpoint INT8 de 7,0 GB | Descripciones de 28+ tokens; chunks para video de 1+ min | Composite 0.6144; IoU multilingue 0.709 | Apache 2.0 | Hugging Face, ComfyUI, Python API |
+| `allenai/Molmo3-4B` nativo | 4B | No disponible | Segmentacion 2D/3D por pointing y difusion en 2 pasos; ~0,8-1,5 s por frame en BF16 | No disponible en la informacion | Hugging Face |
+| SAM 3.1 Multiplex | No disponible | No disponible | Segmentacion y propagacion de mascaras; 0.00 en grounding textual open-world segun la model card | No disponible en la informacion | Uso como modulo de propagacion dentro de SuperSAM |
 
 ## Limitaciones y advertencias
 
-- No se han publicado evaluaciones en benchmarks estándar ni comparaciones independientes; los resultados provienen de showcases del propio autor.
-- La licencia del componente SAM 3.1 es la SAM License de Meta, con posibles restricciones para uso comercial; debe revisarse antes de producción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por la comunidad.
-- Depende de dos modelos externos (Molmo-3 4B y SAM 3.1) cuyas versiones y disponibilidad pueden cambiar.
-- No se documentan sesgos conocidos ni tasas de alucinación; al ser segmentación, el riesgo principal es falsos positivos o máscaras incorrectas en escenas ambiguas.
-- El rendimiento en dominios no cubiertos por el key universal puede degradarse; el autor recomienda entrenar un key específico con LatentFlow.
-- No se especifican límites de longitud de contexto ni de resolución de imagen/vídeo.
-- La información sobre requisitos de hardware y latencia es parcial y basada en los benchmarks del autor.
+- El modelo es un fine-tune de investigacion de un autor individual con 0 descargas registradas en el momento de la consulta; no hay evidencia de validacion independiente ni de uso en produccion a gran escala.
+- Los benchmarks publicados provienen exclusivamente de la model card del autor, sobre splits propios y sin comparacion con terceros; deben interpretarse con cautela.
+- La segmentacion depende de la calidad de la descripcion textual y de las imagenes de referencia; descripciones ambiguas o atributos poco visibles pueden degradar el IoU.
+- El modelo base Molmo3-4B puede alucinar mascaras en objetos ausentes (la model card reporta un 0,08% de mascara espuria en la correa de una mochila); SuperSAM v12 lo corrige en los casos evaluados, pero no hay garantia general.
+- El checkpoint distribuido es INT8 ConvRot; no se documentan versiones BF16 o FP16 del fine-tune, lo que limita la comparacion de precision.
+- El repo ocupa 117,7 GB, muy por encima del checkpoint de 7,0 GB, lo que puede complicar la descarga y el almacenamiento.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base `allenai/Molmo3-4B` tiene su propia licencia y condiciones que deben verificarse antes de un despliegue comercial.
+- No se documentan sesgos conocidos ni evaluaciones de robustez frente a dominios fuera de RefCOCO y video de escenas naturales.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Alissonerdx/SuperSAM
-- Repositorio LatentFlow: https://github.com/alisson-anjos/LatentFlow
+- Hugging Face: https://huggingface.co/Alissonerdx/SuperSAM
 - Repositorio SuperSAM: https://github.com/alisson-anjos/SuperSAM
-- Molmo-3 4B: https://huggingface.co/allenai/Molmo3-4B
-- SAM 3.1 Multiplex: https://huggingface.co/facebook/sam3.1
+- LatentFlow: https://github.com/alisson-anjos/LatentFlow
+- Modelo base: https://huggingface.co/allenai/Molmo3-4B

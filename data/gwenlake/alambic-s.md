@@ -2,68 +2,69 @@
 
 ## Resumen
 
-Alambic-S es un reranker (cross-encoder) especializado en texto biomédico y clínico, desarrollado por gwenlake. Con 68 millones de parámetros, su propósito es reordenar los candidatos devueltos por un sistema de recuperación de primera etapa (por ejemplo, BM25) para mejorar la calidad de los resultados en tareas de búsqueda sobre literatura biomédica, ensayos clínicos y preguntas médicas. Es relevante porque, según los datos del autor, supera a todos los rerankers abiertos de hasta 568M de parámetros en sus cuatro benchmarks médicos, y lo hace sin necesidad de GPU.
+Alambic-S es un reranker (cross-encoder) especializado en texto biomédico y clínico, desarrollado por Gwenlake y publicado en Hugging Face bajo el identificador `gwenlake/alambic-s`. Con 68 millones de parámetros, su función es puntuar la relevancia de un pasaje respecto a una consulta dentro de un pipeline de recuperación de información (RAG), no generar respuestas. El modelo está destilado a partir de Qwen3-Reranker-4B y forma parte de una familia de tres modelos (Alambic-S, Alambic-M y Alambic-L) documentada en el paper *Alambic: Open Medical Rerankers* (arXiv:2612.26959).
 
-El modelo es uno de los tres destilados de Qwen3-Reranker-4B (la familia Alambic-S/M/L), y se inicializa a partir del encoder Ettin 68M (`jhu-clsp/ettin-encoder-68m`). Su arquitectura es un cross-encoder ModernBERT de 19 capas con tamaño oculto de 512. Se distribuye bajo licencia Apache 2.0, en inglés, y está pensado para integrarse en pipelines de RAG médico o de búsqueda documental clínica.
-
-Su interés práctico radica en la relación calidad/tamaño: ofrece cifras cercanas a las de un teacher de 4B en recuperación biomédica con un coste de inferencia que permite ejecutarlo en CPU (44,8 pares por segundo con 8 hilos) o en una sola GPU H100 (3.765 pares por segundo en bf16).
+Su relevancia radica en que, según la model card, supera a todos los rerankers abiertos de hasta 568M de parámetros en los cuatro benchmarks médicos evaluados (bio-en, Clinical trials, HAKARI medical y MTEB medical), manteniendo un tamaño lo bastante reducido para ejecutarse en CPU sin GPU. Está construido sobre una arquitectura ModernBERT de 19 capas con tamaño oculto de 512, inicializado desde el encoder Ettin 68M (`jhu-clsp/ettin-encoder-68m`), y se distribuye con licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | ModernBERT cross-encoder, 19 capas, hidden size 512 |
-| Parametros totales | 68.407.809 |
+| Parametros totales | 68.407.809 (~68M) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | entrenado con hasta 1.024 tokens; acepta hasta 7.999 tokens |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés |
+| Longitud de contexto | Entrenado con entradas de hasta 1.024 tokens; acepta hasta 7.999 tokens |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos en safetensors, ejecutable en fp32 y bf16) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compatible con sentence-transformers y transformers) |
+| Formato de pesos | safetensors (tamano del repo: 0,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-Alambic-S es un cross-encoder basado en ModernBERT con 19 capas y tamaño oculto de 512, inicializado desde el encoder Ettin 68M (`jhu-clsp/ettin-encoder-68m`). Recibe un par consulta-pasaje y devuelve una puntuación de relevancia; no requiere instrucción ni prefijo especial. Fue entrenado con entradas de hasta 1.024 tokens, aunque acepta secuencias de hasta 7.999 tokens (los resultados de HAKARI y MTEB medical usan entradas de hasta esa longitud).
+Alambic-S es un cross-encoder basado en ModernBERT, con 19 capas y dimensión oculta de 512, inicializado desde el encoder `jhu-clsp/ettin-encoder-68m`. Recibe un par (consulta, pasaje) y devuelve una puntuación de relevancia; no requiere instrucciones ni prefijos especiales. Fue entrenado con entradas de hasta 1.024 tokens, aunque en evaluación admite secuencias de hasta 7.999 tokens.
 
-El entrenamiento consistió en destilación listwise de las puntuaciones de Qwen3-Reranker-4B sobre aproximadamente 257.000 listas de candidatos. La composición del dataset incluye question answering biomédico, consultas sintéticas sobre abstracts de PubMed y ensayos clínicos generadas por un generador de pesos abiertos, y consultas largas que requieren razonamiento. En las listas de razonamiento se combina un segundo teacher más potente, Nemotron-3.5-Rerank-8B, junto con el primero. Como medida de higiene de evaluación, los datos de entrenamiento se filtraron contra todos los conjuntos de test antes del entrenamiento.
+El entrenamiento consistió en destilación listwise de las puntuaciones de Qwen3-Reranker-4B sobre aproximadamente 257.000 listas de candidatos, que combinan preguntas biomédicas, consultas sintéticas generadas sobre resúmenes de PubMed y ensayos clínicos, y consultas largas que requieren razonamiento. En las listas de razonamiento se combinó además un segundo profesor más potente, Nemotron-3.5-Rerank-8B. Los datos de entrenamiento se filtraron contra todos los conjuntos de test antes del entrenamiento para evitar contaminación.
 
 ## Capacidades
 
-- Reordenación de pasajes para recuperación de información: puntuación de relevancia consulta-pasaje en un rango continuo (mayor es más relevante).
-- Recuperación biomédica: evaluación en 12 datasets biomédicos (NFCorpus, SciFact, SCIDOCS, TREC-COVID descontaminados y las ocho tareas R2MED).
-- Recuperación en ensayos clínicos: TREC Clinical Trials 2021 y 2022 y BIRCO Clinical-Trial.
-- Razonamiento médico: evaluación en HAKARI medical (13 datasets de razonamiento, medicina y ensayos clínicos).
-- Integración en pipelines de RAG: pensado para reordenar el top-k de un retriever de primera etapa antes de la generación.
-- Ejecución sin GPU: inferencia viable en CPU con ordenación por longitud de candidatos para acelerar el batching (2,4 a 2,9 veces más rápido al reordenar 100 candidatos).
-- No soporta tool calling, agentes, visión ni audio: es exclusivamente un reranker de texto.
+- Puntuación de relevancia consulta-pasaje mediante cross-encoder, apta para reordenar candidatos de una primera etapa de recuperación (por ejemplo, resultados de BM25).
+- Especialización en dominios biomédico, clínico y de ensayos clínicos (literatura PubMed, tareas de recuperación médica, preguntas clínicas).
+- Soporte de consultas largas de hasta 7.999 tokens, útil para pasajes extensos o consultas con razonamiento.
+- No requiere instrucciones ni prefijos: funciona directamente con pares (query, passage).
+- Integración sencilla con `sentence-transformers` (`CrossEncoder`) y con `transformers` (`AutoModelForSequenceClassification`).
+- Compatible con Text Embeddings Inference (TEI) y endpoints compatibles según los tags del Hub.
+- Capacidad de ordenación optimizada en CPU: ordenar los candidatos por longitud antes de agrupar en lotes produce puntuaciones idénticas y acelera el reranking de 100 candidatos entre 2,4 y 2,9 veces.
+- No es un modelo generativo: no produce texto, no tiene modo de razonamiento explícito ni capacidades multimodales.
 
 ## Casos de uso
 
-- RAG sobre literatura biomédica: reordenar el top-100 devuelto por BM25 o un retriever denso sobre PubMed antes de pasarlo al generador, mejorando la precisión de las citas y reduciendo el ruido en las respuestas.
-- Búsqueda en ensayos clínicos: ordenar candidatos de TREC Clinical Trials o BIRCO Clinical-Trial para que un investigador encuentre ensayos relevantes a una pregunta clínica concreta; el modelo está entrenado específicamente sobre este tipo de consultas.
-- Asistencia a la revisión sistemática: priorizar abstracts recuperados por palabra clave en una búsqueda de evidencia, usando el reranker para descartar documentos poco relevantes antes de la lectura manual.
-- Question answering médico con recuperación aumentada: integrar el modelo como segunda etapa en un sistema de preguntas y respuestas sobre guías clínicas y artículos, aprovechando que acepta entradas de hasta 7.999 tokens para pasajes largos.
-- Despliegue en entornos con recursos limitados: al ejecutarse en CPU (44,8 pares/s con 8 hilos en un Xeon Platinum 8468), es adecuado para servicios on-premise o edge sin GPU dedicada.
-- Filtrado de candidatos en pipelines de datos clínicos: reordenar grandes volúmenes de documentos médicos para seleccionar los más relevantes antes de un proceso de anotación o extracción de información.
-- Búsqueda interna en hospitales o aseguradoras: ordenar documentos clínicos y protocolos internos en inglés para consultas de personal sanitario, con la ventaja de no requerir GPU.
+- RAG sobre literatura biomédica: reordenar los 100 primeros candidatos devueltos por un buscador léxico (BM25) o vectorial para mejorar la precisión del contexto entregado al LLM en un sistema de preguntas y respuestas sobre PubMed.
+- Recuperación en ensayos clínicos: ordenar candidatos de bases de datos de ensayos clínicos (como TREC Clinical Trials) para localizar estudios relevantes a una consulta clínica concreta.
+- Búsqueda de evidencia en sistemas internos de hospitales o aseguradoras: integrar el reranker como segunda etapa de un pipeline de recuperación documental sobre guías clínicas y protocolos, aprovechando que se ejecuta en CPU sin GPU.
+- Asistente de revisión sistemática: priorizar artículos candidatos según su relevancia a una pregunta de investigación, reduciendo el volumen de documentos que el revisor debe leer manualmente.
+- Reranking en plataformas de datos médicos: usar el modelo como componente de un pipeline de búsqueda semántica en entornos con recursos limitados (sin GPU), gracias a su tamaño de 68M y a su rendimiento en CPU (44,8 pares por segundo con 8 hilos).
+- Evaluación y benchmarking de sistemas de recuperación médica: emplear el modelo como componente de referencia en experimentos de recuperación sobre conjuntos como bio-en, HAKARI medical o MTEB medical, donde la model card publica resultados reproducibles.
+- Búsqueda de respuestas clínicas en preguntas de razonamiento: reordenar candidatos para consultas largas que requieren varios pasos de razonamiento, aprovechando la ventana de hasta 7.999 tokens, aunque con la limitación de que la brecha frente a rerankers grandes es mayor en este tipo de consultas.
 
 ## Benchmarks y rendimiento
 
-nDCG@10 tras reordenar el top-100 de la primera etapa; HAKARI es la puntuación del leaderboard (0 a 100).
+Resultados de nDCG@10 tras reordenar los 100 primeros candidatos de la primera etapa (HAKARI es la puntuación del leaderboard, de 0 a 100):
 
-| Modelo | Parámetros | bio-en | Clinical trials | HAKARI medical | MTEB medical |
+| Modelo | Parametros | bio-en | Clinical trials | HAKARI medical | MTEB medical |
 |---|---|---|---|---|---|
 | Alambic-S | 68M | 0,322 | 0,400 | 39,3 | 0,361 |
 | ettin-reranker-68m | 68M | 0,282 | 0,353 | 36,3 | 0,336 |
 | ms-marco-MiniLM-L6-v2 | 23M | 0,230 | 0,254 | 28,3 | 0,271 |
-| Qwen3-Reranker-4B (teacher) | 4B | 0,384 | 0,407 | 48,2 | 0,429 |
+| Qwen3-Reranker-4B (profesor) | 4B | 0,384 | 0,407 | 48,2 | 0,429 |
 
-Fuera del dominio biomédico:
+Detalle de los conjuntos: bio-en agrupa 12 datasets biomédicos con 1.266 consultas (NFCorpus, SciFact, SCIDOCS y TREC-COVID decontaminados, más las ocho tareas R2MED, con top-100 de BM25); Clinical trials incluye TREC Clinical Trials 2021 y 2022 y BIRCO Clinical-Trial (175 consultas, top-100 de BM25); HAKARI medical es el leaderboard público con 13 datasets; MTEB medical es la media de 17 tareas de recuperación médica de MTEB con top-100 de BM25. Todos los modelos se midieron con los mismos candidatos y protocolo.
+
+Fuera del dominio biomédico, el modelo rinde ligeramente por debajo de un reranker general del mismo tamaño:
 
 | Benchmark | Alambic-S | ettin-reranker-68m |
 |---|---|---|
 | NanoBEIR (13 datasets) | 0,680 | 0,695 |
-| MTEB(eng, v2), 10 tareas de retrieval | 0,540 | 0,569 |
+| MTEB(eng, v2), 10 tareas de recuperación | 0,540 | 0,569 |
 
 Velocidad (pares por segundo, entradas de hasta 512 tokens):
 
@@ -74,40 +75,42 @@ Velocidad (pares por segundo, entradas de hasta 512 tokens):
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo tiene 68M de parámetros (unos 0,3 GB en el repositorio); en fp32 ocupa aproximadamente 0,27 GB de pesos y en bf16 unos 0,14 GB, más memoria para activaciones y batches.
-- GPU recomendadas: H100 para máximo throughput (3.765 pares/s en bf16); cualquier GPU consumer moderna (RTX 4090, RTX 3090, etc.) es más que suficiente para el modelo.
-- Cabe en cualquier GPU consumer e incluso en CPU: el autor reporta 44,8 pares/s con 8 hilos en un Xeon Platinum 8468 en fp32.
-- Opciones de despliegue: sentence-transformers (`CrossEncoder`), transformers (`AutoModelForSequenceClassification`), y el tag `text-embeddings-inference` y `endpoints_compatible` indica compatibilidad con Text Embeddings Inference y endpoints de Hugging Face.
-- Latencia y throughput: 3.765 pares/s en H100 bf16 y 44,8 pares/s en CPU fp32 con 8 hilos (entradas de hasta 512 tokens). En CPU, ordenar los candidatos por longitud antes de hacer batching acelera el reranking de 100 candidatos entre 2,4 y 2,9 veces sin cambiar las puntuaciones.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 68M de parámetros en bf16 los pesos ocupan aproximadamente 0,14 GB, por lo que cabe en cualquier GPU consumer con holgura.
+- GPU recomendadas: la model card reporta 3.765 pares por segundo en una H100 con bf16; no se publican cifras para otras GPU.
+- Cabe en GPU consumer: sí, por tamaño (68M de parámetros, repo de 0,3 GB); no se especifican modelos concretos de GPU consumer.
+- Opciones de despliegue: `sentence-transformers` (`CrossEncoder`), `transformers` (`AutoModelForSequenceClassification`), Text Embeddings Inference (TEI) y endpoints compatibles (según los tags del Hub). También se ejecuta en CPU sin GPU.
+- Latencia y throughput: 44,8 pares por segundo en CPU con 8 hilos (Intel Xeon Platinum 8468, fp32) y 3.765 pares por segundo en H100 con bf16, para entradas de hasta 512 tokens. Ordenar los candidatos por longitud antes de agrupar en lotes acelera el reranking de 100 candidatos entre 2,4 y 2,9 veces en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | bio-en (nDCG@10) | HAKARI medical | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Alambic-S | 68M | hasta 7.999 tokens (entrenado a 1.024) | 0,322 | 39,3 | Apache 2.0 | Hugging Face |
-| ettin-reranker-68m | 68M | no disponible | 0,282 | 36,3 | no disponible | Hugging Face |
-| ms-marco-MiniLM-L6-v2 | 23M | no disponible | 0,230 | 28,3 | no disponible | Hugging Face |
-| Qwen3-Reranker-4B (teacher) | 4B | no disponible | 0,384 | 48,2 | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | bio-en | Clinical trials | HAKARI medical | MTEB medical | Licencia |
+|---|---|---|---|---|---|---|---|
+| Alambic-S | 68M | Entrenado a 1.024, acepta hasta 7.999 | 0,322 | 0,400 | 39,3 | 0,361 | Apache 2.0 |
+| ettin-reranker-68m | 68M | no disponible | 0,282 | 0,353 | 36,3 | 0,336 | no disponible |
+| ms-marco-MiniLM-L6-v2 | 23M | no disponible | 0,230 | 0,254 | 28,3 | 0,271 | no disponible |
+| Qwen3-Reranker-4B (profesor) | 4B | no disponible | 0,384 | 0,407 | 48,2 | 0,429 | no disponible |
 
-Alambic-S supera a ettin-reranker-68m (mismo tamaño) y a ms-marco-MiniLM-L6-v2 en los cuatro benchmarks médicos, y se acerca al teacher de 4B con 59 veces menos parámetros. En dominio general, en cambio, queda ligeramente por debajo de ettin-reranker-68m (0,680 frente a 0,695 en NanoBEIR; 0,540 frente a 0,569 en MTEB(eng, v2)).
+Dentro de la propia familia, la model card publica también Alambic-M (120M: 0,352 / 0,403 / 43,6 / 0,390) y Alambic-L (310M: 0,360 / 0,414 / 44,6 / 0,399), ambos con resultados superiores a Alambic-S en los cuatro benchmarks. En dominio general, ettin-reranker-68m supera ligeramente a Alambic-S en NanoBEIR (0,695 frente a 0,680) y en MTEB(eng, v2) (0,569 frente a 0,540).
 
 ## Limitaciones y advertencias
 
-- Solo inglés: no soporta otros idiomas.
-- Modelo especializado: en recuperación de dominio general rinde por debajo de un reranker general del mismo tamaño.
-- Brecha en razonamiento: la diferencia restante frente a los rerankers grandes se concentra en consultas que requieren razonamiento multi-paso.
-- Consultas de entrenamiento sintéticas: las queries de entrenamiento se generaron de forma sintética, lo que puede introducir un sesgo de distribución respecto a consultas reales.
-- No es una herramienta de diagnóstico: recupera documentos, no da consejo médico ni sirve como sistema de apoyo a la decisión clínica.
-- Riesgo de alucinación: no aplica directamente al ser un reranker, pero su uso aguas arriba de un generador puede propagar errores de ordenación; conviene validar el pipeline completo.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en dominios distintos al biomédico.
-- Longitud: aunque acepta hasta 7.999 tokens, fue entrenado con entradas de hasta 1.024; el rendimiento en secuencias mucho más largas no está documentado.
+- El modelo es de dominio específico: solo está especializado en recuperación biomédica y clínica; en dominio general rinde por debajo de un reranker general del mismo tamaño.
+- Solo soporta inglés.
+- Las consultas de entrenamiento son sintéticas, lo que puede introducir sesgos de distribución respecto a consultas reales.
+- La brecha restante frente a rerankers grandes se concentra en consultas que requieren razonamiento multi-paso.
+- No es un modelo generativo ni un sistema de recomendación médica: recupera documentos, no da consejo médico y no debe usarse como herramienta de soporte a decisiones clínicas.
+- Riesgo de alucinación: no aplica en el sentido habitual de generación de texto, pero sí existe riesgo de puntuaciones de relevancia erróneas en pasajes ambiguos o fuera del dominio entrenado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial; no se indican restricciones adicionales en la model card.
+- El modelo base `jhu-clsp/ettin-encoder-68m` y los modelos comparados de la tabla no tienen licencia explícita en la información proporcionada.
+- Versión y fecha: el modelo se creó el 14 de diciembre de 2026 y se actualizó el 18 de diciembre de 2026; con 20 descargas y 2 likes en el Hub, es un modelo reciente con poca validación externa todavía.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/gwenlake/alambic-s
-- Modelo base: https://huggingface.co/jhu-clsp/ettin-encoder-68m
+- Paper *Alambic: Open Medical Rerankers*: https://arxiv.org/abs/2612.26959
+- Modelo base Ettin 68M: https://huggingface.co/jhu-clsp/ettin-encoder-68m
 - Alambic-M: https://huggingface.co/gwenlake/alambic-m
 - Alambic-L: https://huggingface.co/gwenlake/alambic-l
-- Teacher Qwen3-Reranker-4B: https://huggingface.co/Qwen/Qwen3-Reranker-4B
-- Repositorio sentence-transformers: https://github.com/UKPLab/sentence-transformers
-- HAKARI leaderboard: https://huggingface.co/spaces/hakari/leaderboard (referencia del benchmark citado)
+- Web de Gwenlake: https://gwenlake.com/
+- Documentación de Gwenlake Atlas: https://docs.gwenlake.com/atlas/
+- LinkedIn de Gwenlake: https://fr.linkedin.com/company/gwenlake

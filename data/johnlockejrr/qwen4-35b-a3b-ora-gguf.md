@@ -2,97 +2,100 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Ora-GGUF es una redistribución cuantizada en formato GGUF del modelo base Qwen/Qwen4-35B-A3B, desarrollado por el equipo Qwen de Alibaba Cloud. La cuantización original en 3,5 bits por peso (bpw) es obra de Ora Computing, y esta variante concreta, publicada por el usuario johnlockejrr, re-codifica los tensores densos a Q8_0 para que el runtime Loom pueda ejecutarlos con sus kernels existentes. Se trata de un modelo MoE (Mixture of Experts) con 55.518.065.792 parámetros totales según los metadatos del Hub, y la nomenclatura del autor indica 35B de parámetros con 3B activos.
+Qwen4-35B-A3B-Ora-GGUF es una cuantizacion GGUF del modelo Qwen4-35B-A3B (Qwen team, Alibaba Cloud), publicada por el usuario johnlockejrr. Se trata de una variante derivada de la cuantizacion 3.5bpw de Ora Computing en la que los tensores densos (no expertos) se han recodificado como Q8_0 para que el programa Loom pueda ejecutarlos con sus kernels Q8_0 existentes. El modelo base es un MoE multimodal de tipo image-text-to-text con 55.518.065.792 parametros totales segun los metadatos del Hub.
 
-El modelo está orientado a inferencia local en hardware de consumo, con etiquetas que apuntan a Strix Halo (APU de AMD) y al runtime Loom. El pipeline declarado es image-text-to-text, lo que indica soporte multimodal de entrada de imagen y texto, aunque la model card no detalla las capacidades de visión. La relevancia de esta ficha radica en que documenta una variante de cuantización específica para un runtime concreto, con diferencias importantes respecto al GGUF original de Ora.
-
-Advertencia clave: este repositorio no es un reemplazo directo del GGUF de Ora en llama.cpp, ya que elimina la capa MTP (`blk.40`) del primer archivo, lo que impide la decodificación especulativa MTP en llama.cpp.
+La relevancia de esta ficha es acotada: no es un modelo nuevo ni una cuantizacion original, sino un reempaquetado orientado a un runtime concreto (Loom, `loom-serve`) y a hardware Strix Halo. La cuantizacion de los expertos enrutados es obra de Ora Computing y se mantiene byte a byte; el repositorio solo cambia el almacenamiento de los tensores densos y elimina la capa MTP (`blk.40`) del primer fichero. El repo ocupa 26,6 GB repartidos en dos ficheros GGUF (15,10 GB y 11,52 GB).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), con componentes SSM y atención (según nombres de tensores: `ssm_out`, `attn_qkv_gate`, `attn_q/k/v/output`) |
+| Arquitectura | MoE (mixture of experts) con capas SSM y atencion; detalles completos no disponibles |
 | Parametros totales | 55.518.065.792 (metadatos del Hub) |
-| Parametros activos | 3B (según nomenclatura A3B; no confirmado en la model card) |
+| Parametros activos | no disponible (el nombre indica A3B, pero no se detalla en la informacion proporcionada) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Expertos enrutados: IQ2_XS / IQ2_S / IQ3_XXS / IQ3_S (por capa); tensores densos: Q8_0; `token_embd`, `output_hc_up`, `output_hc_down`: Q8_0; `ple_conv1d`: F16; segundo archivo: IQ4_NL |
+| Tipos de cuantizacion | 3.5 bpw en expertos enrutados (IQ2_XS / IQ2_S / IQ3_XXS / IQ3_S por capa); tensores densos en Q8_0; `blk.1.ple_conv1d.weight` en F16; segundo fichero `per_layer_token_embd` en IQ4_NL |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (dos archivos: 15.097.503.424 B y 11.520.258.240 B) |
+| Licencia | Apache 2.0 (heredada de Qwen/Qwen4-35B-A3B) |
+| Formato de pesos | GGUF (dos ficheros, `00001-of-00002` y `00002-of-00002`) |
+| Tamano del repo | 26,6 GB |
+| Modelo base | Qwen/Qwen4-35B-A3B |
+| Libreria | gguf |
+| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
 
-La model card no documenta la arquitectura del modelo base ni su proceso de entrenamiento. Los nombres de tensores visibles en la tabla de diferencias (`attn_qkv_gate`, `ssm_out`, `attn_q/k/v/output`, `ffn_{gate,up,down}_exps`, `ffn_*_shexp`, `ple_conv1d`, `output_hc_up`, `output_hc_down`) sugieren una arquitectura híbrida que combina atención con capas SSM (State Space Model) y un bloque MoE con expertos enrutados y expertos compartidos (`shexp`). También aparece una capa MTP (`blk.40`) con 30 tensores, lo que indica soporte de Multi-Token Prediction para decodificación especulativa en el modelo original.
+El modelo base es un transformer de tipo mixture of experts de Qwen, con atencion y componentes SSM (se observan tensores `ssm_out` y `attn_qkv_gate` en la descripcion de la cuantizacion). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO, ya que la model card del repositorio se centra exclusivamente en el proceso de cuantizacion.
 
-El trabajo de este repositorio es exclusivamente de re-cuantización: los expertos enrutados son byte-idénticos a los de Ora Computing, y solo los tensores densos, embeddings y proyecciones de salida se re-codifican a Q8_0. El autor indica que la re-codificación de Q5_K, Q6_K e IQ4_XS a Q8_0 es casi sin pérdida, mientras que el paso de BF16 a Q8_0 en `token_embd`, `output_hc_up` y `output_hc_down` sí introduce una pequeña pérdida de precisión. No se han publicado datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF o DPO.
+La innovacion tecnica de este repositorio es el reempaquetado: los tensores densos que Ora almacenaba como Q5_K, Q6_K e IQ4_XS se descomprimen y recodifican en Q8_0, y `token_embd.weight`, `output_hc_up.weight` y `output_hc_down.weight` pasan de BF16 a Q8_0. Los expertos enrutados (`ffn_{gate,up,down}_exps`), que concentran la mayor parte de los bits, quedan intactos. La capa MTP (`blk.40`, 30 tensores) se elimina del primer fichero porque Loom la lee desde un fichero Q8_0 separado. El autor indica que la recodificacion a Q8_0 es casi sin perdida respecto a los formatos que sustituye, salvo la conversion de BF16 a Q8_0 en los tres tensores citados, que introduce una pequena perdida de precision.
 
 ## Capacidades
 
-- Generación de texto conversacional (etiqueta `conversational`).
-- Entrada multimodal image-text-to-text según el pipeline declarado, aunque la model card no detalla las capacidades de visión.
-- Razonamiento multi-paso y modo de pensamiento: la model card no menciona etiquetas think ni modo thinking explícito.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible (idiomas no declarados).
-- Decodificación especulativa MTP: presente en el modelo base, pero eliminada en el primer archivo de este repositorio; Loom lee la capa MTP desde un archivo Q8_0 separado.
+- Generacion de texto conversacional (tag `conversational`).
+- Procesamiento multimodal image-text-to-text (pipeline declarado).
+- Razonamiento y generacion de codigo: capacidades inferidas del modelo base Qwen4, no documentadas en esta model card.
+- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
+- Modo thinking: no disponible.
+- Decodificacion especulativa MTP: deshabilitada en este fichero, ya que la capa `blk.40` se ha eliminado.
 
 ## Casos de uso
 
-- Inferencia local en APU Strix Halo: el modelo está etiquetado para `strix-halo` y empaquetado para el runtime Loom, lo que permite ejecutar un MoE de 55B parámetros totales en hardware de consumo con memoria unificada, usando los kernels Q8_0 existentes del runtime.
-- Servidor de chat conversacional en local: con `loom-serve --listen=127.0.0.1:8212 --pool_backing=fixed`, el modelo puede servir una API compatible con endpoints para conversaciones multi-turno, según la etiqueta `endpoints_compatible`.
-- Prototipado de aplicaciones multimodales: el pipeline image-text-to-text permite experimentar con entrada de imagen y texto en local, aunque las capacidades concretas de visión no están documentadas.
-- Evaluación de cuantizaciones para MoE: el repositorio sirve como caso de estudio de re-codificación de tensores densos a Q8_0 y su efecto en la calidad (2 de 6 salidas greedy idénticas frente al original de Ora, 96,3% en Sparkbench).
-- Despliegue en entornos con memoria limitada: los dos archivos suman 26,6 GB, lo que permite cargar el modelo en equipos con 32 GB de memoria unificada o VRAM, ajustando el pool de memoria con `--pool_backing=fixed`.
-- Investigación sobre decodificación especulativa MTP: aunque este repositorio elimina `blk.40` del primer archivo, el paquete Loom asociado lee la capa MTP desde un archivo Q8_0 separado, lo que permite estudiar el rendimiento de MTP en un MoE cuantizado.
+- Inferencia local en equipos Strix Halo con Loom: el fichero esta construido especificamente para `loom-serve`, que lo descarga y sirve con sus kernels Q8_0; es el escenario principal y el unico validado por el autor.
+- Despliegue de un MoE multimodal en VRAM reducida: la cuantizacion de 3,5 bpw en expertos permite cargar un modelo de 55.500 millones de parametros en dos ficheros que suman 26,6 GB, adecuado para equipos con memoria unificada.
+- Servidor HTTP local compatible con endpoints: el tag `endpoints_compatible` y la invocacion `loom-serve --listen=127.0.0.1:8212` permiten exponer el modelo como API local para aplicaciones de chat o pipelines internos.
+- Experimentacion con cuantizaciones hibridas: util para investigadores que quieran comparar el efecto de recodificar tensores densos a Q8_0 manteniendo los expertos en IQ2/IQ3.
+- Evaluacion de calidad de cuantizacion: el autor reporta un 96,3 % en Sparkbench sobre Loom, lo que permite usar el modelo como referencia en estudios de degradacion por cuantizacion.
+- Integracion en flujos de vision-lenguaje: al declararse pipeline image-text-to-text, puede emplearse en tareas de descripcion de imagenes o preguntas sobre imagenes, aunque no se documentan resultados especificos.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado | Contexto |
-|---|---|---|
-| Sparkbench (calidad, Loom sirviendo este archivo) | 96,3% global | Medido por el autor de este repositorio |
-| Retención de precisión (archivos 3,5bpw originales de Ora) | 99,7% | Reportado por Ora Computing en su propio conjunto; no re-medido aquí |
-| Coincidencia greedy (6 prompts, 100 tokens) | 2 de 6 salidas idénticas; 4 divergen en la redacción | Comparado con llama.cpp ejecutando el archivo original de Ora |
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los unicos datos de calidad reportados por el autor son:
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. No se ha realizado comparación de perplejidad ni de logprobs frente al archivo original de Ora.
+| Metrica | Resultado | Notas |
+|---|---|---|
+| Sparkbench (calidad global, Loom) | 96,3 % | Medido por el autor sobre Loom sirviendo este fichero |
+| Retencion de precision (Ora, 3.5bpw original) | 99,7 % | Dato de Ora Computing, no re-medido en este repo |
+| Coincidencia en decoding greedy | 2 de 6 prompts identicos | 100 tokens por prompt, frente a llama.cpp con el fichero original de Ora; los otros 4 divergen en la redaccion pero son coherentes |
+
+No se ha realizado comparacion de perplejidad ni de logprobs frente al fichero original de Ora.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: los dos archivos GGUF suman 26,6 GB (15,10 GB + 11,52 GB); se necesita al menos esa cantidad de memoria más overhead del runtime, por lo que un equipo con 32 GB de memoria unificada o VRAM es el mínimo práctico.
-- GPU recomendadas: no disponible en la información proporcionada; las etiquetas apuntan a Strix Halo (APU de AMD con memoria unificada).
-- Cabe en GPU de consumo: sí, en equipos con 32 GB de memoria unificada o VRAM; no se especifican modelos concretos de GPU.
-- Opciones de despliegue: Loom (`loom-fetch` y `loom-serve`), con `--pool_backing=fixed`. No es compatible como reemplazo directo en llama.cpp por la eliminación de la capa MTP del primer archivo; para llama.cpp deben usarse los archivos originales de Ora.
-- Latencia y throughput: no disponible en la información proporcionada; la model card remite al repositorio del paquete Loom para velocidades y detalles.
+- VRAM estimada: los dos ficheros suman 26,6 GB, por lo que se necesita al menos esa cantidad de memoria mas overhead de contexto y KV cache; no se proporciona una cifra exacta de VRAM de inferencia.
+- GPU recomendadas: el tag `strix-halo` apunta a APUs AMD Strix Halo con memoria unificada; no se documentan pruebas en A100, H100 ni RTX 4090.
+- Cabe en GPU consumer: no disponible; el diseno apunta a memoria unificada de APU, no a GPU discreta consumer.
+- Opciones de despliegue: Loom (`loom-fetch` y `loom-serve`). El autor advierte explicitamente que no es un reemplazo directo para llama.cpp, porque la capa MTP se ha eliminado y no se ha probado en llama.cpp; para llama.cpp recomienda los ficheros originales de Ora.
+- Latencia y throughput: no disponibles en esta ficha; se remite a la model card del paquete Loom.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Runtime |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Ora-GGUF (este repo) | 55.518.065.792 | no disponible | GGUF (2 archivos, 26,6 GB) | Apache 2.0 | Densos en Q8_0, MTP eliminado del primer archivo, para Loom |
-| oracomputing/Qwen4-35B-A3B-Ora-GGUF | no disponible | no disponible | GGUF (3,5bpw) | Apache 2.0 | Original de Ora Computing; densos en Q5_K/Q6_K/IQ4_XS; MTP incluido en el primer archivo |
-| unsloth/Qwen4-35B-A3B-GGUF | no disponible | no disponible | GGUF | Apache 2.0 | Fuente del segundo archivo (`per_layer_token_embd`, IQ4_NL) |
-| Qwen/Qwen4-35B-A3B | 55.518.065.792 (según base) | no disponible | safetensors (presumible) | Apache 2.0 | Modelo base de Alibaba Cloud |
+| Qwen4-35B-A3B-Ora-GGUF (este repo) | 55.518.065.792 | no disponible | 3.5 bpw expertos + Q8_0 densos | Apache 2.0 | Loom |
+| oracomputing/Qwen4-35B-A3B-Ora-GGUF | no disponible | no disponible | 3.5 bpw (Q5_K/Q6_K/IQ4_XS en densos) | Apache 2.0 | llama.cpp |
+| unsloth/Qwen4-35B-A3B-GGUF | no disponible | no disponible | GGUF estandar de Unsloth | Apache 2.0 | llama.cpp y derivados |
+| Qwen/Qwen4-35B-A3B (base) | no disponible | no disponible | pesos completos | Apache 2.0 | transformers y otros |
 
-No se dispone de datos de rendimiento comparativos entre estas variantes más allá de la coincidencia greedy y el Sparkbench citados.
+La diferencia clave frente a los otros dos GGUF es el runtime objetivo y la recodificacion de tensores densos a Q8_0; frente al modelo base, la diferencia es la cuantizacion a 3,5 bpw con perdida controlada.
 
 ## Limitaciones y advertencias
 
-- No es un reemplazo directo en llama.cpp: la capa MTP (`blk.40`, 30 tensores) se elimina del primer archivo, por lo que llama.cpp no puede usar decodificación especulativa MTP con él. El autor no lo ha probado en llama.cpp.
-- Pérdida de precisión en `token_embd`, `output_hc_up` y `output_hc_down` al pasar de BF16 a Q8_0; los expertos enrutados no se modifican.
-- No se ha medido perplejidad ni logprobs frente al archivo original de Ora; la única comparación es cualitativa (2 de 6 salidas greedy idénticas).
-- El 99,7% de retención de precisión es un dato reportado por Ora Computing en su propio conjunto de benchmarks y no ha sido re-medido en este repositorio.
-- Riesgo de alucinación y sesgos: no disponible en la información proporcionada.
-- Idiomas soportados: no declarados; no se puede garantizar cobertura multilingüe.
-- Longitud de contexto: no disponible; limita la evaluación de casos de uso con contexto largo.
-- Dependencia de runtime: el modelo está construido para Loom (`loom-serve`); fuera de ese runtime no hay garantía de funcionamiento.
-- Licencia Apache 2.0 heredada del modelo base, con componentes de terceros listados en el archivo NOTICE (Ora Computing y Unsloth AI); revisar atribuciones antes de uso comercial.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una validación comunitaria muy limitada.
+- No es un reemplazo directo del GGUF de Ora en llama.cpp: la capa MTP (`blk.40`) se ha eliminado del primer fichero, por lo que llama.cpp no puede usar especulacion MTP con el; el autor no lo ha probado en llama.cpp.
+- La recodificacion de `token_embd`, `output_hc_up` y `output_hc_down` de BF16 a Q8_0 introduce una pequena perdida de precision.
+- No se ha medido perplejidad ni logprobs frente al fichero original; la unica comparacion es cualitativa (2 de 6 salidas identicas en decoding greedy).
+- El dato de retencion del 99,7 % procede de Ora Computing y no se ha re-medido en este repositorio.
+- El modelo esta pensado para Loom y Strix Halo; su comportamiento en otras GPU o runtimes no esta documentado.
+- Riesgo de alucinacion y sesgos: no disponible en la informacion proporcionada.
+- Idiomas soportados: no disponible, lo que impide garantizar cobertura multilingue.
+- Licencia Apache 2.0: permite uso comercial, pero deben conservarse los avisos de atribucion a Qwen, Ora Computing y Unsloth recogidos en el fichero NOTICE.
+- El segundo fichero (`per_layer_token_embd`, IQ4_NL) proviene de Unsloth y debe mantenerse en la misma carpeta que el primero.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/johnlockejrr/Qwen4-35B-A3B-Ora-GGUF
-- Cuantización original de Ora Computing: https://huggingface.co/oracomputing/Qwen4-35B-A3B-Ora-GGUF
-- Paquete Loom asociado: https://huggingface.co/johnlockejrr/Qwen4-35B-A3B-Ora-loom
+- Repositorio en Hugging Face: https://huggingface.co/johnlockejrr/Qwen4-35B-A3B-Ora-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- GGUF de Unsloth (fuente del segundo archivo): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Script de conversión: `tools/make_q8dense.py` en el repositorio del paquete Loom (no se proporciona URL directa)
+- Cuantizacion original de Ora Computing: https://huggingface.co/oracomputing/Qwen4-35B-A3B-Ora-GGUF
+- Paquete Loom: https://huggingface.co/johnlockejrr/Qwen4-35B-A3B-Ora-loom
+- GGUF de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Apoyo al autor: https://ko-fi.com/johnlockejrr

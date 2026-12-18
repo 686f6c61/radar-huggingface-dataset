@@ -2,105 +2,104 @@
 
 ## Resumen
 
-rcdl-qwen3.5 es una conversión del modelo Qwen3.5-0.8B de Alibaba Qwen, publicada por el desarrollador ruisv, específicamente empaquetada para ejecutarse en la NPU de las placas Rockchip RK3588 y RK3588S. No se trata de un fine-tune de pesos ni de una variante entrenada de nuevo, sino de un artefacto de despliegue: los pesos del checkpoint original se reorganizan, cuantizan a int8 y compilan para el stack RCDL, una biblioteca C++17/Python que accede directamente al driver del kernel rknpu sin necesidad de librknnrt, rkllm ni rknn-toolkit2. El resultado es un paquete listo para cargar con `rcdl.llm.load()`, sin pasos de conversión en la máquina del usuario.
+rcdl-qwen3.5 es una conversion del modelo Qwen3.5-0.8B de Qwen al stack RCDL, una biblioteca C++17/Python para ejecutar modelos de vision, voz y lenguaje directamente sobre la NPU de las placas Rockchip RK3588 y RK3588S. El modelo combina un encoder de vision con un transformer hibrido de capas Gated DeltaNet y atencion con compuertas, y esta empaquetado en int8 por canal para inferencia en el acelerador neuronal, sin necesidad de ejecutar transformers ni compilar nada en la placa.
 
-El modelo base es un híbrido de capas Gated DeltaNet y atención con compuertas, con un codificador de visión añadido, lo que le permite procesar tanto texto como imágenes en una tarea image-text-to-text. Con 0,8B parámetros y un contexto que la model card no explicita pero que el autor describe como amplio (el razonamiento puede extenderse miles de tokens), está pensado para inferencia en el borde: placas de bajo consumo con NPU de 6 TOPS. La licencia Apache-2.0 del checkpoint original se mantiene.
+El problema que resuelve es la ejecucion local de un modelo vision-lenguaje de 0,8B parametros en hardware de borde con NPU Rockchip, un escenario donde normalmente faltan toolchains maduras. La relevancia practica esta en los datos medidos: 38,2 tokens/s de generacion con decodificacion especulativa, perplexity apenas un 0,23% por encima de float32 y MMLU/C-Eval de 43,2%/50,6% a 0-shot, cifras que superan a rkllm 1.3.1 (W8A8) en la misma placa.
 
-Su relevancia actual radica en que demuestra que un modelo multimodal de la familia Qwen puede ejecutarse en hardware de borde con una degradación de perplejidad de solo +0,13 % frente a float32 y velocidades de 38,2 tokens/s en modo especulativo, superando a la alternativa propietaria de Rockchip (rkllm 1.3.1) tanto en velocidad como en calidad. Es, por tanto, una pieza útil para quien quiera desplegar un VLM pequeño en placas RK3588 sin depender del toolchain oficial de Rockchip.
+La licencia es Apache-2.0 y el modelo base es Qwen/Qwen3.5-0.8B. El repo ocupa 1,0 GB y la carga requiere RCDL 0.10.0 o superior.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida Gated DeltaNet + atención con compuertas, con codificador de visión |
-| Parámetros totales | 0,8B (modelo base Qwen3.5-0.8B) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (la model card menciona razonamientos de miles de tokens, sin cifra exacta) |
-| Tipos de cuantización | int8 (pesos por canal, activaciones por token) en capas lineales; float32 en recurrencias, atención y normas; float16 en el codificador de visión |
-| Idiomas soportados | chino (zh), inglés (en) |
+| Arquitectura | Hibrida: Gated DeltaNet + capas de atencion con compuertas, mas encoder de vision (patches de 16x16, 576 patches) |
+| Parametros totales | 0,8B (heredados del modelo base Qwen3.5-0.8B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | int8 por canal (pesos lineales), activaciones cuantizadas por token en tiempo de ejecucion; float32 para recurrencias, atencion y normas; float16 para el encoder de vision |
+| Idiomas soportados | zh, en |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (layout propio del motor RCDL), más `vision_576.rnpu` para el codificador visual |
+| Formato de pesos | safetensors (weights.safetensors, 741,1 MB) + vision_576.rnpu (197,9 MB) + vision_576.npz (6,8 MB) + tokenizer.json (12,2 MB) + draft_vocab.txt (0,4 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.5-0.8B combina capas Gated DeltaNet (un mecanismo de estado recurrente con compuertas) con capas de atención con compuertas, una arquitectura híbrida que busca reducir el coste computacional del contexto largo manteniendo capacidad de atención selectiva. Sobre esta columna vertebral se añade un codificador de visión que procesa imágenes en parches de 16×16 píxeles (576 parches por imagen en esta build), preservando la relación de aspecto original. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO; la model card de ruisv no los detalla y remite al checkpoint original de Qwen.
+El modelo es un hibrido de capas Gated DeltaNet (recurrencia lineal con compuertas) y capas de atencion con compuertas, acompanado de un encoder de vision que procesa 576 patches de 16x16 pixeles conservando la relacion de aspecto de la imagen. En esta build, todas las capas lineales se ejecutan en la NPU en int8 con escala por canal de salida y activaciones cuantizadas por token; las recurrencias, la atencion y las normas se ejecutan en CPU en float32. El encoder de vision corre en la NPU en float16.
 
-La innovación técnica de esta conversión concreta es doble. Por un lado, la cuantización selectiva: solo las capas lineales van en int8, mientras que las recurrencias, la atención y las normas se mantienen en float32 en CPU, lo que explica la mínima pérdida de perplejidad (+0,13 %). Por otro, el uso de la capa de predicción multi-token del propio modelo como draft para decodificación especulativa: en cada paso se propone un segundo token que el modelo verifica, acelerando la generación de 28,6 a 38,2 tokens/s sin alterar la salida. El codificador de visión se compila a float16 sobre la NPU y se resamplea la tabla de posiciones por tamaño de imagen en CPU.
+La decodificacion especulativa se apoya en la capa de prediccion multi-token del propio modelo: en cada paso se propone un segundo token, que el modelo verifica, de modo que la velocidad aumenta sin alterar las respuestas. El vocabulario de borrador cubre 65.536 tokens. La conversion se realizo con las herramientas de RCDL (`rcdl.llm.convert --precision w8`, `rcdl.llm.draft_vocab` y `rcdl.llm.vision`), y los ficheros resultantes son reproducibles en cualquier maquina. No se detallan en la informacion disponible los datos de entrenamiento del modelo base ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en chino e inglés.
-- Comprensión de imágenes: descripción, respuesta a preguntas visuales y razonamiento sobre una o varias imágenes por mensaje.
-- Razonamiento explícito en modo thinking (`enable_thinking=True`), con la cadena de razonamiento devuelta en `reasoning_content`.
-- Tool calling / function calling con formato OpenAI: las llamadas se devuelven ya parseadas en `tool_calls`.
-- Streaming de tokens mediante `stream_chat`.
-- Decodificación especulativa integrada (activa por defecto) para acelerar la respuesta.
-- Muestreo configurable: `temperature`, `top_p`, `top_k`, `presence_penalty`, `min_p`, `frequency_penalty`, `repetition_penalty`, `logit_bias` y `seed`.
-- Procesamiento de imágenes con relación de aspecto preservada y soporte de rutas, objetos PIL o arrays RGB.
+- Generacion de texto en chino e ingles.
+- Razonamiento con modo thinking opcional (`enable_thinking=True`), que devuelve el razonamiento junto con la respuesta.
+- Comprension de imagenes: descripcion, preguntas sobre imagenes y multiples imagenes por mensaje, con conservacion de la relacion de aspecto.
+- Tool calling / function calling en estilo OpenAI, con las llamadas devueltas ya parseadas.
+- Conversaciones multi-turno con streaming token a token.
+- Decodificacion especulativa activada por defecto para acelerar la generacion.
+- Parametros de muestreo configurables: temperature, top_p, top_k, presence_penalty, min_p, frequency_penalty, repetition_penalty, logit_bias y seed.
+- No se documentan capacidades de audio ni de agentes multi-paso autonomos en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente conversacional en placa de borde: un dispositivo RK3588 puede mantener diálogos multi-turno en chino o inglés con 38,2 tokens/s, suficiente para interacción por voz o chat en tiempo real sin conexión a la nube.
-- Descripción de imágenes en cámara industrial: con 277 ms de codificación visual en NPU, el modelo puede etiquetar o describir fotogramas de una cámara conectada a la placa, útil en inspección o accesibilidad.
-- Automatización con herramientas: el soporte de tool calling permite que el modelo invoque APIs locales (clima, sensores, bases de datos) en un asistente domótico o de planta, devolviendo las llamadas ya parseadas.
-- Razonamiento paso a paso en el borde: el modo thinking permite resolver problemas de lógica o matemáticas sencillas en local, con la cadena de razonamiento accesible para auditoría.
-- Prototipado de VLM en robótica de bajo coste: integrado en un robot con RK3588, el modelo puede interpretar imágenes de su entorno y responder en lenguaje natural a comandos.
-- Servidor de inferencia local para kioscos o terminales: RCDL expone una API de servidor, de modo que varias aplicaciones pueden compartir el modelo en una sola placa.
-- Evaluación comparativa de stacks: útil para medir el rendimiento de RCDL frente a rkllm en la misma placa, dado que el autor publica métricas reproducibles.
+- Asistente de conversacion local en placa RK3588: el modelo gestiona dialogos multi-turno con streaming a 38,2 tokens/s, adecuado para interfaces de voz o chat embebidas donde no hay conectividad a la nube.
+- Descripcion y consulta de imagenes en el borde: con 277 ms por imagen en la NPU, se puede usar en camaras industriales o domoticas para etiquetar escenas, leer paneles o responder preguntas sobre fotogramas sin enviar datos a servidores externos.
+- Automatizacion con tool calling: el soporte de function calling en estilo OpenAI permite integrar el modelo en flujos que consultan APIs locales (temperatura, estado de sensores, bases de datos) desde una placa embebida.
+- Prototipado de agentes de borde: el modo thinking y el multi-turno permiten construir asistentes que razonan sobre el contexto de una tarea antes de responder, con la ventaja de ejecutarse integramente en la NPU.
+- Clasificacion y extraccion de informacion en dispositivos sin red: tareas de resumen, extraccion de campos o preguntas y respuestas sobre documentos cortos en chino o ingles, con requisitos de memoria de unos 2,5 GB.
+- Evaluacion y benchmarking de stacks NPU: al comparar sus metricas publicadas (perplexity +0,23% frente a float32, MMLU 43,2%) con rkllm, sirve como referencia para medir el rendimiento de RCDL frente a otras soluciones en la misma placa.
+- Educacion e investigacion en inferencia cuantizada: el modelo demuestra una pipeline completa de cuantizacion int8 con decodificacion especulativa y encoder de vision en NPU, util como caso de estudio reproducible.
 
 ## Benchmarks y rendimiento
 
-| Métrica | rcdl-qwen3.5 (int8) | float32 (referencia) | rkllm 1.3.1 (W8A8) |
-|---|---|---|---|
-| Velocidad de respuesta, especulativa | 38,2 tok/s (35,6 con governor por defecto) | no disponible | 23,4 tok/s |
-| Velocidad de respuesta, token a token | 28,6 tok/s | no disponible | no disponible |
-| Velocidad de prompt (512 tokens) | 322 tok/s | no disponible | no disponible |
-| Perplejidad WikiText-2 | 15,248 (+0,13 %) | 15,228 | +2,94 % |
-| MMLU (500 preguntas, 0-shot) | 45,0 % | 43,4 % | 39,0 % |
-| C-Eval (500 preguntas, 0-shot) | 51,2 % | 51,6 % | 47,6 % |
-| Coincidencia next-token | 97,7 % | — | no disponible |
-| Codificación de imagen | 277 ms NPU / ~25 ms CPU | — | no disponible |
-| Similitud coseno del codificador visual | 0,9995–0,9997 | — | no disponible |
+Mediciones publicadas por el autor en RK3588S (kernel BSP 6.1.118, driver NPU 0.9.8, NPU a 1 GHz, gobernador `performance`):
 
-Medido en RK3588S (kernel BSP 6.1.118, driver NPU 0.9.8, NPU a 1 GHz, governor `performance`); RK3588 (kernel 6.1.141) da los mismos resultados bit a bit. Perplejidad sobre 32 ventanas de 512 tokens (8160 objetivos).
+| Metrica | rcdl-qwen3.5 | rkllm 1.3.1 (W8A8) | float32 (referencia) |
+|---|---|---|---|
+| Velocidad de respuesta (especulativa) | 38,2 tokens/s (35,6 con gobernador por defecto) | 23,4 tokens/s | no disponible |
+| Velocidad de respuesta (token a token) | 28,6 tokens/s | no disponible | no disponible |
+| Velocidad de prompt (512 tokens) | 510 tokens/s | no disponible | no disponible |
+| Perplexity WikiText-2 | 15,263 (+0,23%) | +2,94% | 15,228 |
+| MMLU (500 preguntas, 0-shot) | 43,2% | 39,0% | 43,4% |
+| C-Eval (500 preguntas, 0-shot) | 50,6% | 47,6% | 51,6% |
+| Concordancia next-token | 97,6% | no disponible | — |
+| Encoder de vision (coseno medio vs float32) | 0,9995-0,9997 | no disponible | — |
+| Latencia por imagen | 277 ms NPU / ~25 ms CPU | no disponible | — |
+
+La perplexity se midio sobre 32 ventanas de 512 tokens (8.160 objetivos). En una placa RK3588 (kernel 6.1.141) los resultados son identicos bit a bit.
 
 ## Requisitos de hardware
 
-- Placa Rockchip RK3588 o RK3588S con kernel BSP y driver NPU RKNPU 0.9.x.
-- Usuario en los grupos `video` y `render`.
-- Aproximadamente 2,5 GB de memoria libre.
-- Almacenamiento: ~1,0 GB para el repositorio completo (741,1 MB de pesos, 197,9 MB del codificador visual, 12,2 MB de tokenizer y ficheros auxiliares).
-- No requiere GPU dedicada ni librknnrt, rkllm ni rknn-toolkit2; el motor RCDL habla directamente con el driver rknpu.
-- Despliegue mediante la librería RCDL 0.4.0 o superior (paquete conda en `mirrors.ruis.ai/conda`), junto con `tokenizers`, `huggingface_hub` y `pillow`.
-- Tiempo de carga del modelo: ~7 s.
-- No cabe en GPU de consumo convencional porque está compilado para la NPU Rockchip; no se distribuyen pesos GGUF ni safetensors estándar para llama.cpp, vLLM u Ollama.
+- Placa Rockchip RK3588 o RK3588S con driver NPU RKNPU 0.9.x de un kernel BSP de Rockchip.
+- Memoria libre: aproximadamente 2,5 GB.
+- Permisos: el usuario debe pertenecer a los grupos `video` y `render`.
+- El modelo cabe en hardware de borde con NPU; no requiere GPU de escritorio ni A100/H100.
+- Despliegue mediante la biblioteca RCDL 0.10.0 o superior (C++17/Python), que accede directamente al driver rknpu sin necesitar librknnrt, rkllm ni rknn-toolkit2.
+- Tiempo de carga: aproximadamente 7 s.
+- Rendimiento medido: 38,2 tokens/s especulativo y 510 tokens/s de prompt a 1 GHz de NPU.
+- No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento en RK3588 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en RK3588 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| rcdl-qwen3.5 (esta ficha) | 0,8B | no disponible | 38,2 tok/s, MMLU 45,0 %, C-Eval 51,2 % | Apache-2.0 | Hugging Face, vía RCDL |
-| Qwen3.5-0.8B (original) | 0,8B | no disponible | no ejecutable en NPU sin conversión | Apache-2.0 | Hugging Face |
-| rkllm 1.3.1 (W8A8, Rockchip) | según modelo | no disponible | 23,4 tok/s, MMLU 39,0 %, C-Eval 47,6 % | propietaria de Rockchip | toolchain oficial |
-
-No se dispone de datos de otros VLM de 0,8B comparables en el mismo hardware en la información proporcionada.
+| rcdl-qwen3.5 (ruisv) | 0,8B | no disponible | 38,2 tok/s, perplexity +0,23%, MMLU 43,2% | Apache-2.0 | Hugging Face, stack RCDL |
+| Qwen3.5-0.8B (original) | 0,8B | no disponible | no ejecuta en NPU sin conversion | Apache-2.0 | Hugging Face, transformers |
+| rkllm 1.3.1 (W8A8) | no disponible | no disponible | 23,4 tok/s, perplexity +2,94%, MMLU 39,0% | no disponible | stack Rockchip |
 
 ## Limitaciones y advertencias
 
-- Solo soporta chino e inglés; no hay evidencia de capacidades en castellano.
-- Modelo de 0,8B parámetros: propenso a errores en razonamiento complejo, matemáticas avanzadas y conocimiento factual extenso; el MMLU de 45,0 % lo sitúa en rango bajo.
-- Riesgo de alucinación inherente a modelos pequeños, especialmente en preguntas abiertas y descripciones de imágenes ambiguas.
-- La cuantización int8 en capas lineales introduce una degradación mínima pero medible (+0,13 % de perplejidad); no es idéntico al modelo en float32.
-- Dependencia estricta del hardware: requiere placa RK3588/RK3588S con driver RKNPU 0.9.x y RCDL ≥ 0.4.0; no es portable a otras plataformas sin reconversión.
-- La licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantías sobre el artefacto convertido; conviene validar el comportamiento en el caso de uso concreto.
-- El modo thinking consume miles de tokens de razonamiento, lo que reduce el throughput efectivo y requiere configurar `max_new_tokens` amplio.
-- La model card no detalla sesgos del checkpoint base ni la composición del dataset de entrenamiento; no se puede evaluar su alineación con precisión.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta: no hay validación comunitaria independiente de las métricas publicadas.
+- Solo soporta chino e ingles; no se documenta soporte de otros idiomas.
+- La longitud de contexto no esta indicada en la informacion disponible.
+- El modelo es de 0,8B parametros: el MMLU de 43,2% indica un conocimiento factual limitado y un riesgo apreciable de alucinacion en tareas que requieran conocimiento enciclopedico.
+- Requiere RCDL 0.10.0 o superior; versiones anteriores fallan con tokenizers 1.0.
+- Depende de un kernel BSP de Rockchip con driver RKNPU 0.9.x y de permisos en los grupos `video` y `render`; no funciona en placas con otros kernels o drivers.
+- El modo thinking consume tokens adicionales antes de la respuesta, lo que reduce la velocidad efectiva percibida.
+- No se han publicado detalles sobre sesgos del modelo base ni sobre datos de entrenamiento.
+- La licencia Apache-2.0 permite uso comercial, pero las dependencias del stack RCDL y del firmware NPU deben verificarse por separado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ruisv/rcdl-qwen3.5
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
 - Repositorio RCDL: https://github.com/ruisv/rcdl
-- Documentación del stack NPU: https://github.com/ruisv/rcdl/blob/main/docs/OPEN_NPU.md
-- Guía de modelos de lenguaje: https://github.com/ruisv/rcdl/blob/main/docs/LLM.md
+- Documentacion del stack NPU: https://github.com/ruisv/rcdl/blob/main/docs/OPEN_NPU.md
+- Guia de modelos de lenguaje: https://github.com/ruisv/rcdl/blob/main/docs/LLM.md

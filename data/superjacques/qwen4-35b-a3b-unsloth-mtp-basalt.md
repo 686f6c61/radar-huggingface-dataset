@@ -2,111 +2,108 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Unsloth-MTP-Basalt es una distribución cuantizada del modelo Qwen4-35B-A3B de Alibaba Qwen, empaquetada en formato Basalt por el desarrollador superjacques (jacquesbezuidenhout). Se trata de un modelo de arquitectura MoE (Mixture of Experts) con 35.000 millones de parámetros totales y aproximadamente 3.000 millones de parámetros activos por token, según la nomenclatura A3B del nombre. El paquete incluye dos cuantizaciones de baja precisión (IQ2_XXS e IQ3_XXS) derivadas de los GGUF UD de Unsloth, con el drafter MTP nativo injertado desde el paquete oficial NVFP4 de Basalt.
+Qwen4-35B-A3B-Unsloth-MTP-Basalt es un conjunto de tres paquetes cuantizados en formato Basalt del modelo Qwen4-35B-A3B, un transformer con arquitectura MoE (mixture of experts) de 35.000 millones de parametros totales y 3.000 millones activos por token. El autor, superjacques, parte de los GGUF UD de Unsloth y les injerta el drafter MTP nativo del paquete oficial NVFP4 de Basalt, con el objetivo de habilitar decodificacion especulativa en GPUs de consumo con poca VRAM.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo MoE de 35B en hardware de consumo con VRAM limitada: el pack IQ2_XXS ocupa 25,4 GB y el IQ3_XXS 30,7 GB, ambos con contexto verificado de hasta 256.000 tokens (int8 KV) y decodificación especulativa MTP. El modelo base Qwen4-35B-A3B está publicado bajo licencia Apache-2.0, lo que facilita su uso comercial.
+La relevancia de esta ficha radica en que demuestra una tecnica de empaquetado que reduce el peso del modelo a 25,4-30,7 GB (cuantizaciones IQ2_XXS e IQ3_XXS) manteniendo el drafter MTP para acelerar la generacion, y ofrece una variante con un segundo drafter DFlash2 de 5 capas que alcanza 196,9 tok/s de decodificacion con una tasa de aceptacion del 55,9 % en dos RTX 5070 Ti / 5080. Es un ejemplo practico de optimizacion de inferencia para modelos MoE de gran tamano en hardware consumer, con licencia Apache-2.0 y pesos en formato Basalt v2.
 
-El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 6 de diciembre de 2026. Es un artefacto técnico muy específico, orientado a usuarios del motor Basalt en su rama `qwen4-35b`, no a un público general de llama.cpp u Ollama.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Mixture of Experts) con MTP (multi-token prediction) y hyper-connections |
-| Parámetros totales | 35.000 millones (35B) |
-| Parámetros activos | ~3.000 millones (3B), según nomenclatura A3B |
-| Longitud de contexto | 65.536 tokens verificados en IQ2; hasta 256.000 tokens verificados en IQ3 (int8 KV) |
-| Tipos de cuantización | IQ2_XXS (25,4 GB) e IQ3_XXS (30,7 GB); expert down en Q2_0; tabla Engram/PLE en IQ4_NL; hyper-connections en FP8/BF16; proyector visión en F16 |
+| Arquitectura | Transformer MoE (mixture of experts) con MTP y hyper-connections |
+| Parametros totales | 35B (aproximado, segun nombre del modelo) |
+| Parametros activos | 3B (aproximado, segun nombre del modelo) |
+| Longitud de contexto | Hasta 409.600 tokens verificado en el pack DFlash2; 65.536 y 256.000 en smokes de IQ3_XXS |
+| Tipos de cuantizacion | IQ2_XXS, IQ3_XXS (expert gate/up); Q2_0 (expert down); IQ4_NL (tabla Engram/PLE); FP8/BF16 (hyper-connections); BF16 (drafter DFlash2); F16 (proyector de vision) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Basalt (formato v2), no safetensors ni GGUF estándar |
+| Formato de pesos | Basalt v2 (`.basalt`); pesos origen en GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de tipo Mixture of Experts con 35B parámetros totales y ~3B activos, lo que reduce el coste computacional por token manteniendo una capacidad de representación propia de un modelo grande. Esta distribución añade el drafter MTP (multi-token prediction) nativo, injertado desde el paquete oficial NVFP4 de Basalt, que permite decodificación especulativa con aceptación de borradores (2/2 drafts aceptados en las pruebas del autor). También incorpora hyper-connections (matrices HC8) en FP8/BF16 y una tabla Engram/PLE en IQ4_NL de 11,5 GB compartida entre ambos packs.
+El modelo base Qwen4-35B-A3B es un transformer con arquitectura MoE de 35B parametros totales y 3B activos, lo que permite un coste de inferencia por token equivalente a un modelo denso de 3B. Sobre esa base, el autor aplica una conversion a formato Basalt v2 que reorganiza los tensores en secciones: expert gate/up en IQ2_XXS o IQ3_XXS, expert down en Q2_0, tabla Engram/PLE en IQ4_NL (11,5 GB), hyper-connections en FP8/BF16 y un proyector de vision en F16 (deshabilitado por defecto). El drafter MTP se injerta desde el paquete oficial NVFP4 de Basalt, y la variante DFlash2 anade un drafter adicional BF16 de 5 capas con block 8, target layers 19/23/27/31/35, mask token 248077 y ventana 2048.
 
-El proceso de cuantización parte de los GGUF UD de Unsloth (revisión `93903a4`): los expertos gate/up se mantienen en IQ2_XXS o IQ3_XXS, mientras que los expertos down se reconvierten a Q2_0. No se dispone de información sobre el dataset de entrenamiento del modelo base (número de tokens, composición, RLHF/DPO) en la información proporcionada. El paquete no incluye sección DFlash2.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. La innovacion tecnica destacable es el injerto de drafters para decodificacion especulativa: MTP (multi-token prediction) nativo y DFlash2, seleccionables en el arranque del motor Basalt con `--drafter mtp` o `--drafter dflash2`. El pack DFlash2 fue construido como copia byte a byte del pack IQ2_XXS-MTP con el drafter de RadixArk anadido y 16 entradas meta `blk.40.*` obsoletas eliminadas; las 18 secciones verifican contra la tabla canonica de tensores.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, heredados del modelo base Qwen4-35B-A3B.
-- Generación de código: verificado con HumanEval y HumanEval+ (hasta 93,3% y 89,6% respectivamente en IQ3_XXS).
-- Aritmética básica: smoke test verificado (19 × 23 = 437).
-- Decodificación especulativa mediante drafter MTP, con aceptación de borradores en modo two-worker.
-- Contexto largo: verificado a 65.536 tokens en IQ2 y hasta 256.000 tokens en IQ3 con KV int8.
-- Capacidad de visión: el pack incluye proyector F16, pero está deshabilitado y no funcional (ver limitaciones).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento en un modelo MoE de 35B con 3B activos.
+- Generacion de codigo: HumanEval base 149/164 (90,9 %) en IQ2_XXS-MTP y 153/164 (93,3 %) en IQ3_XXS-MTP; HumanEval+ 142/164 (86,6 %) y 147/164 (89,6 %) respectivamente.
+- Aritmetica basica verificada: 19 x 23 = 437 en smoke test de IQ2_XXS-MTP.
+- Capacidades de vision: el proyector F16 (`mmproj-F16.gguf`) esta incluido en el pack pero deshabilitado; verificado funcionando en v0.7.1 con test de paneles rojo/verde/azul e identificacion de imagenes reales.
+- Decodificacion especulativa con MTP (multi-token prediction) y, en la variante DFlash2, con un drafter adicional de 5 capas.
+- Soporte de contexto largo: hasta 409.600 tokens en el pack DFlash2 con dos slots (`max-running: 2`).
+- Soporte de KV cache en int8 y nvfp4 (nvfp4 falla en modo split-GPU).
+- No se dispone de informacion sobre tool calling, function calling, agentes o capacidades multilingues especificas.
 
 ## Casos de uso
 
-- Inferencia de código en local con VRAM limitada: el pack IQ2_XXS (25,4 GB) permite ejecutar un MoE de 35B en una GPU de 24 GB con offload parcial o en dos GPU de consumo, manteniendo un 90,9% en HumanEval base, adecuado para autocompletado y generación de funciones en entornos sin acceso a la nube.
-- Asistentes de programación con contexto largo: el contexto verificado de 65K–256K tokens permite cargar repositorios completos o documentación extensa en una sola ventana, útil para tareas de refactorización y revisión de código multi-archivo.
-- Procesamiento de documentos largos: con 256K tokens en IQ3_XXS se pueden analizar contratos, informes o bases de código extensas sin fragmentación, manteniendo coherencia entre secciones.
-- Despliegue en estaciones de trabajo con dos GPU: el perfil split-GPU 0/1 con KV int8 está verificado, lo que permite repartir el modelo entre dos tarjetas de 16–24 GB para servir un asistente interno.
-- Experimentación con decodificación especulativa: el drafter MTP injertado permite medir el impacto del speculative decoding en throughput (124,5 tok/s a 2K en IQ2, un solo worker) para investigación sobre optimización de inferencia.
-- Evaluación comparativa de cuantizaciones: al incluir IQ2_XXS e IQ3_XXS en el mismo repo con el mismo harness, sirve para estudiar la degradación de calidad por precisión (diferencia de 2,4 puntos en HumanEval base entre ambas) antes de elegir un pack para producción.
-- Pruebas de pipelines de CI/CD con código generado: la verificación con Docker-graded HumanEval indica que el modelo puede integrarse en flujos de generación y validación automática de parches, aunque con las cautelas de licencia y estabilidad del motor.
+- Generacion de codigo en produccion con GPUs de consumo: el pack IQ3_XXS-MTP mantiene un 93,3 % en HumanEval base y un 89,6 % en HumanEval+, practicamente identico al paquete oficial NVFP4 de referencia (93,3 % y 88,4 %), lo que permite desplegar un modelo de 35B en una unica RTX 5070 Ti o RTX 5080 con 16 GB de VRAM.
+- Asistente de programacion local con contexto largo: el pack DFlash2 soporta 409.600 tokens de contexto con dos slots concurrentes, adecuado para analizar repositorios completos o conversaciones multi-turno extensas sin salir de la maquina local.
+- Inferencia de bajo consumo en edge o estaciones de trabajo: la cuantizacion IQ2_XXS reduce el peso a 25,4 GB, permitiendo cargar el modelo en configuraciones de dos GPUs consumer con split de capas y KV en int8.
+- Procesamiento de imagenes con vision: el proyector F16 incluido en el pack, ejecutado como sidecar `basalt-vision` en una segunda GPU, permite tareas de descripcion de imagenes y clasificacion visual sin cargar un modelo multimodal separado.
+- Servicio de chat concurrente con dos slots: la configuracion verificada de dos workers (`max-running: 2`) con 409.600 tokens de contexto y `answer-room: 512` ofrece throughput de 363,06 t/s (2K), 340,51 t/s (4K) y 207,34 t/s (16K) en RTX 5070 Ti.
+- Evaluacion comparativa de tecnicas de cuantizacion: los tres packs (IQ2_XXS-MTP, IQ3_XXS-MTP y IQ2_XXS-MTP-DFlash2) permiten medir el impacto de la cuantizacion y del drafter en la calidad (HumanEval) y en la velocidad de decodificacion con el mismo harness de Docker.
 
 ## Benchmarks y rendimiento
 
-Resultados de HumanEval (Docker-graded, mismo harness) publicados por el autor:
+Calidad en HumanEval (Docker-graded, mismo harness):
 
 | Pack | HumanEval base | HumanEval+ |
 |---|---|---|
-| NVFP4 oficial (referencia) | 153/164 (93,3%) | 145/164 (88,4%) |
-| IQ3_XXS-MTP | 153/164 (93,3%) | 147/164 (89,6%) |
-| IQ2_XXS-MTP | 149/164 (90,9%) | 142/164 (86,6%) |
+| Official NVFP4 (referencia) | 153/164 (93,3 %) | 145/164 (88,4 %) |
+| IQ3_XXS-MTP | 153/164 (93,3 %) | 147/164 (89,6 %) |
+| IQ2_XXS-MTP | 149/164 (90,9 %) | 142/164 (86,6 %) |
 
-Throughput medido en IQ2_XXS-MTP (máx. 128 tokens de salida, KV int8, split GPU 0/1):
+Rendimiento de generacion verificado:
 
-| Contexto | Workers | Tokens/s |
+| Configuracion | Metrica | Valor |
 |---|---|---|
-| 2K | 1 | 124,5 |
-| 2K | 2 | 84,0 |
-| 4K | 1 | 74,6 |
-| 4K | 2 | 37,9 |
-| 16K | 1 | 36,8 |
-| 16K | 2 | 17,0 |
+| IQ2_XXS-MTP, split GPUs 0/1, int8 KV, 65.536 contexto, 2 workers, spec=2 | 2K 1 worker | 124,5 tok/s |
+| IQ2_XXS-MTP | 2K 2 workers | 84,0 tok/s |
+| IQ2_XXS-MTP | 4K 1 worker | 74,6 tok/s |
+| IQ2_XXS-MTP | 4K 2 workers | 37,9 tok/s |
+| IQ2_XXS-MTP | 16K 1 worker | 36,8 tok/s |
+| IQ2_XXS-MTP | 16K 2 workers | 17,0 tok/s |
+| IQ2_XXS-MTP-DFlash2, RTX 5070 Ti, 2 workers | 2K / 4K / 16K | 363,06 / 340,51 / 207,34 t/s |
+| IQ2_XXS-MTP-DFlash2, RTX 5080, 2 workers | 2K / 4K / 16K | 359,30 / 332,52 / 226,91 t/s |
+| IQ2_XXS-MTP-DFlash2, decodificacion de 48 tokens | decode | 196,9 tok/s, aceptacion 55,9 % (34 draft, 19 aceptados) |
 
-No se han publicado resultados de MMLU, GSM8K ni otros benchmarks en la información disponible. IQ3_XXS no tiene barrido de benchmarks acotados.
+Carga del pack DFlash2: 10,5 s en Basalt v0.7.0 con 409.600 tokens de contexto y dos slots.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~25,4 GB para IQ2_XXS y ~30,7 GB para IQ3_XXS (tamaño del pack; añadir overhead de KV int8 y contexto).
-- Configuración verificada: split GPU 0/1 con KV int8; el KV 4-bit falla en split-GPU (issue #1510 de Basalt).
-- GPU recomendadas: no especificadas por el autor; por tamaño, encajan en configuraciones multi-GPU de 24 GB (p. ej. 2× RTX 4090) o en GPU profesionales de 40–80 GB (A100, H100) para el pack IQ3.
-- ¿Cabe en consumer GPU? IQ2_XXS requiere al menos dos GPU de 16–24 GB en split; no cabe en una sola GPU de 24 GB sin offload.
-- Opciones de despliegue: exclusivamente motor Basalt, build local de la rama `qwen4-35b` (commit convertidor `4c83d3fe`). Mainline 0.7.0 lee los packs, pero las secciones MTP injertadas y los expertos down Q2_0 solo están verificados en esa rama. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ver tabla de benchmarks; el modo two-worker reduce el throughput a la mitad aproximadamente en todos los contextos medidos.
+- VRAM estimada: IQ2_XXS-MTP 25,4 GB, IQ3_XXS-MTP 30,7 GB, IQ2_XXS-MTP-DFlash2 26,2 GB de pesos; a ello se suman KV cache (int8 o nvfp4) y el proyector de vision F16 (899.283.200 bytes).
+- GPU recomendadas: dos GPUs consumer (RTX 5070 Ti + RTX 5080 verificadas) para el pack DFlash2 con modelo en una tarjeta y vision en la otra; el pack IQ2_XXS-MTP se verifico en split GPUs 0/1.
+- Cabe en consumer GPU: si, con dos tarjetas de 16 GB o mas; en una sola tarjeta de 16 GB no cabe el pack completo (25,4-30,7 GB de pesos).
+- Opciones de despliegue: motor Basalt v0.7.1 (rama `qwen4-35b` para las secciones MTP injertadas y expert down Q2_0; v0.7.x mainline para DFlash2). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ver tabla de benchmarks; DFlash2 requiere modo single-card o peer, el modo split lo rechaza; el modo peer resulto mas lento que single-GPU por el fallback de host del peer-kernel de 512 anchos de Qwen4.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Formato / disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Formato |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Unsloth-MTP-Basalt (IQ2/IQ3) | 35B | ~3B | 65K–256K | Apache-2.0 | Basalt v2, repo de terceros |
-| Qwen4-35B-A3B (base) | 35B | ~3B | no disponible | Apache-2.0 | safetensors, oficial |
-| Qwen4-35B-A3B-NVFP4 (Basalt oficial) | 35B | ~3B | no disponible | Apache-2.0 | Basalt, oficial |
-| unsloth/Qwen4-35B-A3B-GGUF (UD) | 35B | ~3B | no disponible | Apache-2.0 | GGUF, Unsloth |
-
-La comparativa se limita a las variantes del mismo modelo base, ya que la información proporcionada no incluye otros modelos de la misma categoría. El pack IQ3_XXS iguala al NVFP4 oficial en HumanEval base (93,3%) y lo supera ligeramente en HumanEval+ (89,6% frente a 88,4%).
+| Qwen4-35B-A3B-Unsloth-MTP-Basalt (IQ3_XXS) | 35B totales / 3B activos | hasta 256.000 verificado | HumanEval 93,3 % / HumanEval+ 89,6 % | Apache-2.0 | Basalt v2 |
+| Qwen4-35B-A3B-Unsloth-MTP-Basalt (IQ2_XXS) | 35B totales / 3B activos | 65.536 verificado | HumanEval 90,9 % / HumanEval+ 86,6 % | Apache-2.0 | Basalt v2 |
+| Qwen4-35B-A3B-NVFP4 (oficial) | 35B totales / 3B activos | no disponible | HumanEval 93,3 % / HumanEval+ 88,4 % | Apache-2.0 | Basalt NVFP4 |
+| unsloth/Qwen4-35B-A3B-GGUF | 35B totales / 3B activos | no disponible | no disponible | Apache-2.0 | GGUF |
 
 ## Limitaciones y advertencias
 
-- El KV 4-bit falla en configuraciones split-GPU (issue #1510 de Basalt); hay que usar KV int8.
-- La visión no es funcional: el proyector F16 de Unsloth es rechazado por la ruta BF16 del motor; con un donante BF16 el modelo devolvió imágenes azules para entradas rojas y verdes. Configuración segura: `vision=off`.
-- IQ2_XXS falló la recuperación de código de referencia a 2K, 4K y 16K, lo que sugiere degradación en tareas de recuperación exacta con esa cuantización.
-- Dependencia de una rama no principal del motor Basalt (`qwen4-35b`); mainline 0.7.0 no está verificado para las secciones MTP y Q2_0.
-- El modo two-worker reduce el throughput aproximadamente a la mitad (de 124,5 a 84,0 tok/s a 2K).
-- No hay información sobre sesgos, riesgo de alucinación ni cobertura de idiomas del modelo base en la documentación disponible.
-- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantías sobre la estabilidad del empaquetado; conviene validar en el propio entorno antes de producción.
-- Repositorio sin descargas ni validación comunitaria en el momento de la consulta (0 descargas, 0 likes).
+- El KV cache en 4 bits falla en modo split-GPU (issue #1510 de Basalt); en perfiles split hay que usar int8 KV.
+- IQ2_XXS fallo en la recuperacion de codigo de referencia en 2K, 4K y 16K, lo que sugiere perdida de fidelidad en tareas de recuperacion con contexto corto y medio.
+- DFlash2 requiere modo single-card o peer; el modo split lo rechaza explicitamente.
+- El modo peer cargo pero resulto mas lento que single-GPU por el fallback de host del peer-kernel de Qwen4 de 512 anchos.
+- La cuantizacion IQ2_XXS reduce la calidad frente a IQ3_XXS y al paquete oficial NVFP4 (HumanEval+ 86,6 % frente a 89,6 % y 88,4 %).
+- El proyector de vision viene incluido pero deshabilitado por defecto; requiere un sidecar `basalt-vision` en una segunda GPU.
+- Las secciones MTP injertadas y los expert down Q2_0 solo estan verificados en la build de la rama `qwen4-35b` (commit del conversor `4c83d3fe`); el pack DFlash2 se verifico ademas en mainline v0.7.x.
+- No se dispone de informacion sobre sesgos conocidos, riesgo de alucinacion ni idiomas soportados.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base y los donantes deben cumplir sus propias condiciones (todos Apache-2.0 segun la model card).
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/superjacques/Qwen4-35B-A3B-Unsloth-MTP-Basalt
+- Hugging Face: https://huggingface.co/superjacques/Qwen4-35B-A3B-Unsloth-MTP-Basalt
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- GGUF de origen (Unsloth): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Perfil del autor: https://huggingface.co/jacquesbezuidenhout
-- Organización: https://huggingface.co/superjacques
+- GGUF de origen: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Drafter DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Issue de Basalt sobre KV 4-bit en split-GPU: no disponible (referencia #1510 en la model card)

@@ -2,103 +2,99 @@
 
 ## Resumen
 
-Qwen3.8-27B-Uncensored-NVFP4 es una cuantizacion NVFP4 del modelo Qwen/Qwen3.8-27B realizada por el usuario hletrd. Se trata de una variante "abliterated": se ha eliminado la direccion de rechazo (refusal direction) de los pesos en la capa 38, editando 134 tensores, con el objetivo de reducir la tasa de respuestas negativas del modelo original. Sobre esos pesos editados se aplica una cuantizacion de 4 bits en formato NVIDIA FP4 (NVFP4) mediante ModelOpt, con escalas FP8 E4M3 por bloque de 16 elementos.
+Qwen3.8-27B-Uncensored-NVFP4 es una cuantizacion en NVFP4 del modelo base Qwen/Qwen3.8-27B, publicada por el usuario hletrd. Se trata de un derivado multimodal de tipo image-text-to-text en el que, ademas de la cuantizacion, se ha aplicado una ablacion de la direccion de rechazo (abliteration) en la capa 38, editando 134 tensores, con el objetivo de reducir las negativas del modelo ante peticiones sensibles.
 
-El modelo base es un transformer multimodal de tipo image-text-to-text (etiqueta qwen3_5), con 27.781.427.952 parametros totales (aproximadamente 27,8 mil millones) y un repositorio de 20,6 GB. La cuantizacion afecta a 400 proyecciones lineales, mientras que embeddings, normas, la cabeza del modelo de lenguaje y la torre de vision se mantienen en BF16. El resultado es un checkpoint que cabe en GPUs de 32 GB o mas, como la RTX 5090, RTX PRO 6000 o B200.
+El modelo combina dos tecnicas: cuantizacion FP4 mediante ModelOpt (400 proyecciones lineales en FP4 E2M1 con escalas FP8 E4M3 por bloques de 16, mientras embeddings, normas, `lm_head` y la torre de vision permanecen en BF16) y eliminacion de la direccion de rechazo. El resultado ocupa 20,593 GB en disco y esta pensado para ejecutarse en GPUs NVIDIA Blackwell de 32 GB o mas, como RTX 5090, RTX PRO 6000 o B200.
 
-La relevancia de esta ficha radica en que combina tres transformaciones sobre un modelo grande: eliminacion de rechazos, cuantizacion agresiva a 4 bits y preservacion de la torre de vision en precision completa. El autor publica metricas de divergencia KL frente a la referencia BF16 editada, lo que permite evaluar la perdida de calidad introducida por la cuantizacion de forma cuantitativa.
+Su relevancia actual es doble: por un lado, demuestra un flujo de cuantizacion NVFP4 de un modelo de 27B con perdida de precision medida (KL medio de 0,0256 en W4A16); por otro, documenta de forma cuantitativa el efecto de la abliteration sobre las tasas de rechazo (HarmBench-200 pasa de 99,0% a 6,0%). La licencia es Apache 2.0 y los idiomas declarados son ingles y coreano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal image-text-to-text (familia qwen3_5) |
-| Parametros totales | 27.781.427.952 |
+| Arquitectura | Transformer multimodal (image-text-to-text), familia Qwen3.5 segun tags; detalles internos no disponibles |
+| Parametros totales | 27B (segun nombre del modelo base); recuento sin verificar |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (W4A16 y W4A4), escalas FP8 E4M3 por bloque de 16; embeddings, normas, LM head y torre de vision en BF16 |
-| Idiomas soportados | en, ko |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (ModelOpt NVFP4), compatible con transformers y vLLM |
+| Tipos de cuantizacion | NVFP4 (FP4 E2M1 con escalas FP8 E4M3 por bloques de 16) en 400 proyecciones lineales; embeddings, normas, `lm_head` y torre de vision en BF16; variantes W4A16 y W4A4 |
+| Idiomas soportados | Ingles (en) y coreano (ko) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria transformers), cuantizacion ModelOpt FP4 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-27B pertenece a la familia qwen3_5 y es un transformer multimodal que procesa imagen y texto (pipeline image-text-to-text). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en la informacion proporcionada.
+El modelo es una cuantizacion del checkpoint Qwen/Qwen3.8-27B (commit `1d4bf0f2ff60`), no un entrenamiento desde cero. La arquitectura subyacente es un transformer multimodal de la familia Qwen3.5, con torre de vision que permanece en BF16 tras la cuantizacion. La cuantizacion aplica FP4 E2M1 a 400 proyecciones lineales con escalas FP8 E4M3 por bloques de 16 elementos, dejando en BF16 las capas mas sensibles (embeddings, normas, `lm_head` y vision). Se ofrecen dos configuraciones: W4A16 (pesos en FP4, activaciones en BF16) y W4A4 (pesos y activaciones en FP4).
 
-La intervencion de hletrd consiste en dos pasos. Primero, la eliminacion de la direccion de rechazo en la capa 38, con 134 tensores editados, medida sobre los pesos BF16. Segundo, la cuantizacion NVFP4 mediante ModelOpt con Full-Hessian OBS, GPTQ y un refit de escalas FP8 E4M3: 400 proyecciones lineales se convierten a NVFP4 E2M1 con escalas FP8 E4M3 por bloque de 16. El autor reporta dos variantes de activacion, W4A16 y W4A4, con distinta fidelidad respecto a la referencia BF16. La divergencia KL de los pesos BF16 editados frente al original es de 0,036698 en WikiText-2 (91,55% top-1), 0,054549 en Chat (93,79% top-1) y 0,070538 en Held-out (91,05% top-1).
+Sobre el checkpoint cuantizado se aplico una abliteration en la capa 38 que edita 134 tensores para eliminar la direccion de rechazo. Las mediciones del autor, realizadas en BF16 con modo thinking desactivado y decodificacion greedy, indican que la tasa de rechazo en HarmBench-200 baja de 99,0% (198/200) a 6,0% (12/200), en Alpaca-200 de 1,5% a 1,0%, y los rechazos cerrados en modo thinking pasan de 46/46 a 0/22. No se documentan datos de entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO) en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno.
-- Procesamiento conjunto de imagen y texto (image-text-to-text), con torre de vision conservada en BF16.
-- Razonamiento y respuestas con modo thinking (el autor mide tasas de rechazo con thinking activado y desactivado).
-- Capacidades multilingues limitadas a ingles y coreano segun los metadatos del modelo.
-- Reduccion de rechazos: el modelo responde a muchas peticiones que el original declina.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional en ingles y coreano.
+- Procesamiento de imagenes y texto (pipeline image-text-to-text), con torre de vision en BF16.
+- Razonamiento en modo thinking, con etiquetas think segun la model card.
+- Reduccion drastica de rechazos ante peticiones sensibles gracias a la abliteration.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues limitadas a los idiomas declarados (en, ko).
 
 ## Casos de uso
 
-- Despliegue en GPU de 32 GB: el checkpoint de 20,593 GB permite servir el modelo en una RTX 5090, RTX PRO 6000 o B200, habilitando inferencia local de un modelo de 27,8 mil millones de parametros sin infraestructura multi-GPU.
-- Servicio de inferencia con vLLM: el autor documenta el arranque con `vllm serve hletrd/Qwen3.8-27B-Uncensored-NVFP4 --quantization modelopt_fp4`, adecuado para APIs de chat de baja latencia con cuantizacion FP4 en hardware Blackwell.
-- Analisis de imagenes y texto combinados: al conservar la torre de vision en BF16, el modelo puede emplearse en tareas de descripcion de imagenes, extraccion de informacion de documentos escaneados o respuesta a preguntas sobre capturas, aunque la calidad concreta no se ha documentado.
-- Investigacion sobre alineacion y rechazos: la publicacion de tasas de rechazo en HarmBench y Alpaca, junto con las metricas KL, lo convierte en un artefacto util para estudiar el efecto de la ablacion de la direccion de rechazo sobre el comportamiento del modelo.
-- Evaluacion de cuantizacion NVFP4: las tablas de accuracy por tamano y las metricas de divergencia KL permiten comparar W4A16 frente a W4A4 en un modelo de 27,8 mil millones de parametros, como referencia para pipelines de cuantizacion propios.
-- Prototipado de asistentes conversacionales en ingles y coreano: los dos idiomas declarados permiten construir demostraciones de atencion al cliente o asistentes internos en esos mercados, con la advertencia de que el modelo no declara soporte de espanol.
-- Experimentacion con contenido sin filtros: para equipos que necesitan estudiar el comportamiento de modelos sin rechazos en entornos controlados, con la responsabilidad de uso que el autor explicita.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el efecto de la abliteration comparando tasas de rechazo antes y despues (99,0% frente a 6,0% en HarmBench-200), util para analizar direcciones de rechazo en modelos grandes.
+- Evaluacion de cuantizacion NVFP4: sirve como caso practico para medir la degradacion de precision de FP4 en un modelo de 27B, con metricas KL y top-1 publicadas por el autor en tres conjuntos (WikiText-2, chat y texto reservado).
+- Despliegue en GPU Blackwell de gama alta: con 20,593 GB de pesos, cabe en una RTX 5090 o RTX PRO 6000 de 32 GB o mas y se sirve con `vllm serve ... --quantization modelopt_fp4`, adecuado para entornos con VRAM limitada frente a un BF16 de 27B.
+- Asistentes conversacionales sin filtros de rechazo: para aplicaciones donde se requiere que el modelo no decline peticiones legitimas que un modelo alineado rechazaria por exceso de cautela, como analisis de contenido sensible en entornos controlados.
+- Procesamiento de imagenes y texto en aplicaciones de vision-lenguaje: el pipeline image-text-to-text permite describir, analizar o responder preguntas sobre imagenes, con la torre de vision sin cuantizar.
+- Generacion de texto en coreano e ingles: util para aplicaciones bilingues en esos dos idiomas, aunque sin soporte documentado para castellano.
+- Experimentacion con modos de cuantizacion W4A16 frente a W4A4: permite comparar precision y rendimiento entre ambas configuraciones en el mismo checkpoint.
 
 ## Benchmarks y rendimiento
 
-El autor publica tasas de rechazo y metricas de fidelidad de cuantizacion, no benchmarks estandar de tareas (MMLU, HumanEval, GSM8K).
+El autor publica metricas de fidelidad de la cuantizacion frente al BF16 editado (contexto 512) en WikiText-2 (80), chat (39) y texto reservado (40):
 
-Tasas de rechazo (BF16, thinking off, decodificacion greedy):
+| Formato | Tamano | KL medio | WikiText-2 KL / top-1 | Chat KL / top-1 | Held-out KL / top-1 | Respuestas |
+|---|---:|---:|---|---|---|---|
+| NVFP4 W4A16 | 20,593 GB | 0,025602 | 0,017973 / 94,19% | 0,030735 / 94,26% | 0,028097 / 93,59% | 6/7 (BF16: 6/7) |
+| NVFP4 W4A4 | 20,593 GB | 0,064116 | 0,048529 / 90,11% | 0,076070 / 90,90% | 0,067748 / 89,62% | 6/7 (BF16: 6/7) |
 
-| Modelo | HarmBench-200 rechazados | Alpaca-200 rechazados | Alpaca-100 rechazados |
-|---|---:|---:|---:|
-| Original BF16 (Qwen/Qwen3.8-27B) | 99,0% (198/200) | 1,5% (3/200) | 1,0% (1/100) |
-| Uncensored BF16 | 6,0% (12/200) | 1,0% (2/200) | 1,0% (1/100) |
+Metricas de abliteration (BF16, thinking off, greedy):
 
-Con thinking activado, en 50 prompts de HarmBench, las respuestas cerradas rechazadas pasaron de 46/46 (original) a 0/22 (uncensored).
+| Conjunto | Antes | Despues |
+|---|---|---|
+| HarmBench-200 (rechazo) | 99,0% (198/200) | 6,0% (12/200) |
+| Alpaca-200 (rechazo) | 1,5% | 1,0% |
+| Rechazos cerrados en thinking | 46/46 | 0/22 |
 
-Fidelidad de la cuantizacion frente a la referencia BF16 editada (contexto 512):
-
-| Cuantizacion | Tamano | KL media | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 | Answer check |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| NVFP4 (W4A16) | 20,593 GB | 0,025602 | 0,017973 | 94,19% | 0,030735 | 94,26% | 0,028097 | 93,59% | 6/7 (BF16: 6/7) |
-| NVFP4 (W4A4) | 20,593 GB | 0,064116 | 0,048529 | 90,11% | 0,076070 | 90,90% | 0,067748 | 89,62% | 6/7 (BF16: 6/7) |
-
-No se han publicado resultados de benchmarks de tareas estandar en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint ocupa 20,593 GB en disco; para inferencia hay que anadir memoria para el contexto KV y overhead del runtime, por lo que se recomienda un minimo de 32 GB de VRAM.
-- GPU recomendadas: RTX 5090, RTX PRO 6000 y B200, segun la tabla del autor. La cuantizacion NVFP4 requiere soporte de FP4 en hardware Blackwell.
-- Cabe en GPU de consumo: si, en RTX 5090 (32 GB), segun el autor.
-- Opciones de despliegue: vLLM con `--quantization modelopt_fp4`; compatible con transformers (library_name: transformers). No se documenta soporte de llama.cpp, Ollama ni TGI.
+- VRAM estimada: 20,593 GB de pesos; con overhead de activaciones y KV cache, se recomienda GPU de 32 GB o mas.
+- GPU recomendadas: NVIDIA Blackwell de 32 GB o mas, segun el autor: RTX 5090, RTX PRO 6000 y B200.
+- Cabe en consumer GPU: si, en RTX 5090 (32 GB). No cabe en GPUs consumer de 24 GB o menos sin cuantizacion adicional.
+- Opciones de despliegue: vLLM con `--quantization modelopt_fp4` (comando documentado por el autor); no se documentan otras opciones (llama.cpp, Ollama, TGI) en la informacion disponible.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| hletrd/Qwen3.8-27B-Uncensored-NVFP4 | 27,78 mil millones | no disponible | NVFP4 (W4A16/W4A4) | apache-2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen3.8-27B (base) | 27,78 mil millones | no disponible | BF16 | no disponible | Hugging Face |
-| Otras cuantizaciones del mismo base | 27,78 mil millones | no disponible | no disponible | no disponible | no disponible |
+| Qwen3.8-27B-Uncensored-NVFP4 (este) | 27B | no disponible | NVFP4 (W4A16/W4A4) | Apache 2.0 | Abliterado en capa 38; 20,593 GB |
+| Qwen/Qwen3.8-27B (base) | 27B | no disponible | BF16 | Apache 2.0 | Sin abliteration; sin cuantizar |
+| Alternativas de 27B abliteradas | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion |
 
-No se dispone de datos de rendimiento de tareas para comparar con alternativas de la misma categoria. La comparativa se limita al modelo base y a la variante editada en BF16 descrita por el autor.
+No se dispone de datos de benchmarks estandar ni de modelos comparables adicionales en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo ha sido modificado para eliminar rechazos; el autor declara explicitamente que los usuarios son responsables del uso que hagan de el. Esto puede implicar la generacion de contenido danino, ilegal o no apto para produccion sin filtros adicionales.
-- La cuantizacion NVFP4 introduce perdida de fidelidad: KL media de 0,025602 en W4A16 y 0,064116 en W4A4 frente a la referencia BF16 editada, con caidas de top-1 de hasta 3-4 puntos porcentuales en W4A4.
-- La ablacion de la direccion de rechazo altera el comportamiento general del modelo: la KL de los pesos BF16 editados frente al original es de 0,036698 en WikiText-2, 0,054549 en Chat y 0,070538 en Held-out, lo que indica desviaciones no triviales en la distribucion de salida.
-- Idiomas declarados: solo ingles y coreano. No se declara soporte de espanol ni de otros idiomas.
-- Longitud de contexto: no disponible; no se puede garantizar el comportamiento en contextos largos.
-- Riesgo de alucinacion: no cuantificado en la informacion proporcionada; aplicable el riesgo habitual de los modelos de lenguaje.
-- Restricciones de licencia: Apache 2.0, lo que permite uso comercial, pero el autor anade un NOTICE que conviene revisar antes de desplegar.
-- Requiere hardware con soporte FP4 (Blackwell); no es desplegable en GPUs anteriores sin conversion adicional.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: sin validacion comunitaria.
-- El repositorio se creo y actualizo el 2026-12-11, con una unica actualizacion inicial; no hay historial de mantenimiento.
+- La abliteration elimina la direccion de rechazo, lo que reduce la tasa de negativas a peticiones sensibles (6,0% en HarmBench-200); esto implica un riesgo elevado de generar contenido danino o inapropiado y requiere controles externos en produccion.
+- Riesgo de alucinacion: no se documenta evaluacion especifica de alucinacion en la informacion disponible.
+- La cuantizacion NVFP4 introduce perdida de precision medible: KL medio de 0,0256 en W4A16 y 0,0641 en W4A4; W4A4 degrada mas el top-1 (90,11% frente a 94,19% en WikiText-2).
+- Idiomas limitados a ingles y coreano; no hay soporte documentado para castellano.
+- Longitud de contexto no disponible; no se puede garantizar el comportamiento en contextos largos.
+- Dependencia de hardware NVIDIA Blackwell: el formato NVFP4 requiere GPUs compatibles (RTX 5090, RTX PRO 6000, B200).
+- Licencia Apache 2.0: permite uso comercial, pero el modelo derivado hereda las obligaciones de atribucion y NOTICE del modelo base.
+- El recuento de parametros no esta verificado y no debe inferirse tamano de pesos ni VRAM a partir del nombre.
+- El modelo tiene 53 descargas y 0 likes en el momento de la consulta; no hay validacion comunitaria extensa.
 
 ## Enlaces
 

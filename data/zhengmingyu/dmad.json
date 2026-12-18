@@ -5,7 +5,7 @@
   "author": "ZhengmingYu",
   "url": "https://huggingface.co/ZhengmingYu/DMAD",
   "created_at": "2026-10-02T00:48:03.000Z",
-  "updated_at": "2026-10-30T17:49:05.000Z",
+  "updated_at": "2026-12-18T00:41:23.000Z",
   "license": "minimax-h3-community-license-agreement",
   "license_family": "non-commercial",
   "pipeline_tag": "text-to-video",
@@ -25,7 +25,7 @@
     "license:other",
     "region:us"
   ],
-  "likes": 214,
+  "likes": 216,
   "downloads_30d": 69795,
   "trending_score": 10,
   "parameters": null,

@@ -2,101 +2,99 @@
 
 ## Resumen
 
-Qwen3.8-27B-Pantheon-TT es una conversión de formato de los pesos de Qwen/Qwen3.8-27B, el modelo de lenguaje de 27.000 millones de parámetros desarrollado por el equipo Qwen de Alibaba Cloud. La publica TeamIDE como parte de su iniciativa Pantheon, un stack de inferencia local, y su propósito concreto es empaquetar los pesos en el formato de mosaico (tile format) propietario de las tarjetas Tenstorrent Blackhole p150, de modo que el runtime Pantheon pueda cargarlos directamente en ese hardware. No se trata, por tanto, de un modelo nuevo ni de un fine-tuning: es una redistribución modificada de los pesos originales, convertidos desde el GGUF Q8_0 que publica unsloth.
+Qwen3.8-27B-Pantheon-TT es una distribucion cuantizada y convertida de formato del modelo Qwen3.8-27B de Qwen (Alibaba Cloud), publicada por TeamIDE para su uso en aceleradores Tenstorrent Blackhole p150 a traves del runtime Moltra (anteriormente Pantheon). No es un modelo entrenado desde cero ni un GGUF estandar: el repositorio contiene tres artefactos derivados del GGUF Q8_0 de unsloth, donde los pesos de las multiplicaciones matriciales y el embedding se han convertido al formato de tiles Bfp8 propio de la tarjeta (`.fttw`), y el resto de claves y tensores pequenos permanece en un GGUF modificado.
 
-El repositorio contiene tres artefactos: un GGUF reducido con las claves del tokenizador, la configuración y los tensores pequeños (normas, taps de convolución), un fichero `.fttw` de 28,6 GB con todas las matrices de multiplicación y el embedding en formato Bfp8, y un tercer `.fttw` de 451 MB con la capa MTP (multi-token prediction) que Pantheon usa para decodificación especulativa. El modelo es solo de texto, sin visión, y hereda la licencia Apache 2.0 del modelo base.
+El modelo base tiene 27B parametros en precision completa (2.671.616 parametros activos segun los metadatos del Hub, dato que debe interpretarse con cautela porque el modelo no es MoE en la documentacion disponible) y es de tipo texto unicamente, sin vision. Su relevancia es de nicho: permite ejecutar un modelo de 27B en una unica tarjeta Tenstorrent Blackhole p150 con cuantizacion Bfp8, decodificacion especulativa mediante la capa MTP del modelo y checkpoint de prefijo para reanudar conversaciones largas.
 
-Su relevancia es acotada pero clara: es la vía práctica de ejecutar un modelo de 27B en una tarjeta Tenstorrent Blackhole p150 con el stack Pantheon, con métricas de rendimiento medidas y publicadas por el autor. Para el resto de usuarios, el interés está en el modelo base Qwen3.8-27B y en el GGUF Q8_0 de unsloth, no en estos ficheros convertidos, que solo funcionan con Pantheon.
+El repo ocupa 29,1 GB y se distribuye bajo licencia Apache 2.0, la misma del modelo original. La ficha describe el artefacto tal como se publica, con las limitaciones derivadas de ser una conversion de formato para un runtime concreto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (modelo base Qwen3.8-27B); pesos convertidos a formato Bfp8 tile para Tenstorrent Blackhole. Incluye capa MTP para decodificación especulativa |
-| Parametros totales | 27.000 millones (modelo base); el recuento de tensores del repo safetensors reporta 2.671.616, dato no representativo del modelo completo |
-| Parametros activos | no disponible (no se indica que el modelo base sea MoE) |
-| Longitud de contexto | 30.720 tokens con el prefix checkpoint en Pantheon (límite configurado en la build); contexto nativo del modelo base no disponible en la información proporcionada |
-| Tipos de cuantizacion | Q8_0 como origen (GGUF de unsloth); conversión a Bfp8 en formato de mosaico de la tarjeta |
-| Idiomas soportados | no disponible en la información proporcionada |
+| Arquitectura | Transformer (modelo base Qwen3.8-27B; no se detalla la variante exacta en la informacion disponible) |
+| Parametros totales | 27B (nominal del modelo base); metadatos del Hub: 2.671.616 |
+| Parametros activos | no disponible (no se indica que el modelo sea MoE) |
+| Longitud de contexto | 30.720 tokens como limite de contexto medido en Pantheon con checkpoint de prefijo; 8.192 con MTP activado en las mediciones |
+| Tipos de cuantizacion | Q8_0 en origen (GGUF de unsloth); Bfp8 en los tiles `.fttw` de la tarjeta |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.gguf` (metadatos y tensores pequeños), `.fttw` (matrices y embedding en Bfp8), `.fttw` para la capa MTP |
+| Formato de pesos | `.fttw` (tiles Bfp8 para Tenstorrent Blackhole p150) + `.meta.gguf` (claves y tensores pequenos) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen3.8-27B, un transformer decoder-only del equipo Qwen. La información disponible no detalla la composición del dataset de entrenamiento, el número de tokens vistos ni si hubo fases de RLHF o DPO; esos datos corresponden a la model card del modelo base, que no se incluye en la documentación proporcionada. Lo que sí se documenta es el proceso de conversión: se parte del GGUF `Qwen3.8-27B-Q8_0.gguf` de unsloth (sha256 `a680f44a…b67e348`), se separan las claves del tokenizador, la configuración y los tensores pequeños en un GGUF reducido, y se reempaquetan todas las matrices de multiplicación y el embedding en el formato de mosaico Bfp8 que consumen las tarjetas Blackhole p150.
+El repositorio no entrena ningun modelo: parte del GGUF `Qwen3.8-27B-Q8_0.gguf` publicado por unsloth (sha256 `a680f44a…b67e348`), derivado de Qwen/Qwen3.8-27B, y lo descompone en tres ficheros. `Qwen3.8-27B-Q8_0.meta.gguf` (21.652.032 bytes) conserva las claves del GGUF (tokenizer y configuracion) y los tensores pequenos como normas y taps de convolucion, excluyendo los pesos de matmul y el embedding. `Qwen3.8-27B-Q8_0.meta.bfp8.fttw` (28.602.143.000 bytes) contiene todos los pesos de matmul y el embedding en formato de tile Bfp8. `Qwen3.8-27B-Q8_0.meta.bfp8.mtp.fttw` (451.323.072 bytes) contiene la capa MTP del modelo convertida del mismo modo.
 
-La innovación técnica relevante no está en el modelo sino en el pipeline de despliegue: la build incluye una capa MTP convertida al mismo formato, lo que habilita la decodificación especulativa de Pantheon con un token de borrador. Además, el runtime implementa prefix checkpointing, de modo que un segundo turno de conversación reanuda desde el checkpoint en lugar de reprocesar el prefijo. El autor reporta que con MTP activo (un borrador, contexto 8.192) se pasa de 6,8 a 10,6 tok/s en prompts cortos manteniendo la misma salida.
+La innovacion tecnica destacable es el uso de la capa MTP (multi-token prediction) del modelo base para decodificacion especulativa dentro de Moltra: con un draft y contexto de 8.192 tokens, el rendimiento medido pasa de 6,8 tok/s a 10,6 tok/s en prompts cortos con la misma salida. Ademas, el runtime emplea checkpoint de prefijo, lo que permite reanudar un segundo turno en aproximadamente 1,4 s. No se dispone de datos sobre tokens de entrenamiento, composicion del dataset ni si el modelo base empleo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional en modo solo texto; la build excluye explícitamente visión.
-- Razonamiento y generación de código y matemáticas heredados del modelo base Qwen3.8-27B, aunque la información proporcionada no detalla evaluaciones concretas.
-- Decodificación especulativa mediante la capa MTP incluida en el repositorio.
-- Reanudación de conversaciones multi-turno mediante prefix checkpoint a partir del segundo turno.
-- Compatibilidad con endpoints (tag `endpoints_compatible`), lo que sugiere integración con APIs compatibles en el stack Pantheon.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Tool calling, function calling y razonamiento multi-paso: no disponibles en la información proporcionada para esta build.
+- Generacion de texto conversacional en el modelo base Qwen3.8-27B; el artefacto es texto unicamente, sin vision.
+- Decodificacion especulativa mediante la capa MTP incluida en `Qwen3.8-27B-Q8_0.meta.bfp8.mtp.fttw`.
+- Checkpoint de prefijo para reanudar conversaciones largas sin reprocesar el contexto completo.
+- Contexto operativo medido de hasta 30.720 tokens con el checkpoint de prefijo activo.
+- Compatibilidad con endpoints (tag `endpoints_compatible`) y con el runtime Moltra Local.
+- Capacidades de tool calling, agentes, razonamiento multi-paso o modo thinking: no disponibles en la informacion proporcionada; dependen del modelo base y no se documentan en esta ficha.
 
 ## Casos de uso
 
-- Despliegue local en Tenstorrent Blackhole p150: es el caso de uso principal y prácticamente exclusivo. Los ficheros `.fttw` solo los carga Pantheon sobre una tarjeta p150, de modo que sirven para montar un servidor de inferencia local sin GPU convencional.
-- Asistente conversacional de un solo usuario con contexto largo: con un límite de 30.720 tokens y prefix checkpointing, encaja en sesiones de chat o análisis de documentos extensos donde el segundo turno se reanuda en torno a 1,4 s.
-- Procesamiento de documentos largos en local: prompts de hasta 28.882 tokens medidos por el autor, con un tiempo hasta el primer token de 177 s, adecuado para tareas por lotes donde la latencia inicial no es crítica.
-- Evaluación de hardware Tenstorrent: la build sirve como banco de pruebas reproducible para medir rendimiento de decodificación en Blackhole p150 con y sin MTP.
-- Generación de código en entornos con requisitos de soberanía de datos: al ejecutarse en hardware local sin depender de la nube, permite integrar el modelo en flujos de desarrollo internos, siempre que se acepte el throughput de 6-10 tok/s.
-- Prototipado de pipelines de decodificación especulativa: la capa MTP separada permite experimentar con el número de tokens de borrador y medir el impacto en throughput.
-- Sustitución de referencia del modelo base: para equipos que ya usan Qwen3.8-27B vía unsloth y quieren portar su carga de trabajo a Pantheon sin cambiar de modelo.
+- Inferencia local en hardware Tenstorrent: despliegue de un modelo de 27B en una unica tarjeta Blackhole p150 mediante Moltra, con 6,8 tok/s en prompts cortos y 5,6 tok/s a 29k de contexto, adecuado para entornos donde no hay GPU NVIDIA disponible.
+- Asistentes conversacionales de contexto largo: el checkpoint de prefijo permite reanudar un segundo turno en unos 1,4 s, lo que hace viable mantener sesiones de hasta 30.720 tokens sin recalcular el prefijo.
+- Generacion de texto por lotes en modo greedy: la decodificacion determinista medida (6,8 tok/s en corto, 10,6 tok/s con MTP) encaja en tareas de resumen, extraccion o clasificacion donde no se requiere baja latencia interactiva.
+- Evaluacion de cuantizacion Bfp8: el repo sirve para comparar la calidad de la conversion Bfp8 frente al Q8_0 original de unsloth en un mismo conjunto de prompts.
+- Pruebas de decodificacion especulativa: la capa MTP convertida permite medir la ganancia de throughput (6,8 a 10,6 tok/s) en un entorno controlado de una sola tarjeta.
+- Integracion en pipelines compatibles con endpoints: el tag `endpoints_compatible` sugiere su uso como backend de un servicio HTTP de generacion de texto dentro de la infraestructura Moltra.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible. El autor sí publica métricas de rendimiento de inferencia medidas en una p150 con contexto máximo de 30.720, un usuario y MTP desactivado salvo donde se indica:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los unicos datos de rendimiento son mediciones de inferencia en Pantheon con una p150, limite de contexto 30.720 con checkpoint de prefijo, un usuario y decodificacion greedy:
 
-| Metrica | Valor |
+| Metrica | Valor medido |
 |---|---|
-| Decodificacion, prompts cortos (greedy, MTP off) | 6,8 tok/s |
-| Decodificacion a 6k de contexto | 6,6 tok/s |
-| Decodificacion a 11k de contexto | 6,4 tok/s |
-| Decodificacion a 29k de contexto | 5,6 tok/s |
+| Decode, prompts cortos (MTP off) | 6,8 tok/s |
+| Decode a 6k de contexto (MTP off) | 6,6 tok/s |
+| Decode a 11k de contexto (MTP off) | 6,4 tok/s |
+| Decode a 29k de contexto (MTP off) | 5,6 tok/s |
 | Time to first token, prompt de 2.844 tokens | 15,4 s |
 | Time to first token, prompt de 28.882 tokens | 177 s |
 | Reanudacion de segundo turno desde checkpoint | ~1,4 s |
-| Decodificacion con MTP (1 borrador, contexto 8.192) | 10,6 tok/s en prompts cortos |
+| Decode con MTP on (1 draft, contexto 8.192) | 10,6 tok/s en prompts cortos, misma salida |
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo se ejecuta en la memoria de la tarjeta Tenstorrent Blackhole p150, no en GPU con VRAM convencional.
-- GPU recomendadas: ninguna. El formato `.fttw` es específico de Tenstorrent Blackhole p150 y no se carga en CUDA, ROCm ni Metal.
-- Compatibilidad con GPU de consumo: no. Para RTX 4090 u otras GPU consumer habría que usar el GGUF Q8_0 original de unsloth con llama.cpp u Ollama, no estos ficheros.
-- Opciones de despliegue: exclusivamente Pantheon Local sobre una tarjeta p150 (https://git.teamide.dev/David/Pantheon). No es compatible con vLLM, TGI, llama.cpp ni Ollama en su formato actual.
-- Almacenamiento: el repositorio ocupa 29,1 GB; los ficheros principales son de 21,6 MB, 28,6 GB y 451 MB.
-- Throughput y latencia: 6,8 tok/s en decodificación corta y 5,6 tok/s a 29k de contexto; 10,6 tok/s con MTP activo; TTFT de 15,4 s para 2.844 tokens y 177 s para 28.882.
+- VRAM: no disponible; el artefacto esta pensado para memoria de tarjeta Tenstorrent, no para VRAM de GPU. El peso principal Bfp8 ocupa 28.602.143.000 bytes (~28,6 GB) mas 451.323.072 bytes de la capa MTP y 21,6 MB del meta GGUF.
+- GPU recomendadas: no aplica; el formato `.fttw` es especifico de Tenstorrent Blackhole p150. No se documenta soporte en A100, H100 ni RTX 4090.
+- Consumer GPU: no compatible en su formato actual; requeriria volver al GGUF Q8_0 de origen, que tampoco cabe en GPUs de consumo de 24 GB en Q8_0.
+- Despliegue: Moltra / Moltra Local (anteriormente Pantheon), con runtime Foundry para cargar los tiles `.fttw`. No se indica soporte de vLLM, llama.cpp, Ollama ni TGI para estos ficheros.
+- Latencia y throughput: 6,8 tok/s en prompts cortos y 5,6 tok/s a 29k de contexto sin MTP; 10,6 tok/s con MTP y contexto de 8.192; TTFT de 15,4 s (2.844 tokens) y 177 s (28.882 tokens).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Hardware | Licencia |
+| Modelo | Parametros | Contexto | Formato / hardware | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-Pantheon-TT (esta ficha) | 27B | 30.720 en Pantheon | `.fttw` + GGUF parcial | Tenstorrent Blackhole p150 | Apache 2.0 |
-| Qwen/Qwen3.8-27B (original) | 27B | no disponible | safetensors | GPU convencionales | Apache 2.0 |
-| unsloth/Qwen3.8-27B-GGUF (Q8_0) | 27B | no disponible | GGUF | CPU, GPU consumer, llama.cpp, Ollama | Apache 2.0 |
+| Qwen3.8-27B-Pantheon-TT (este) | 27B | 30.720 medido con checkpoint | `.fttw` Bfp8 para Tenstorrent p150 | Apache 2.0 | Hugging Face, 113 descargas |
+| Qwen/Qwen3.8-27B (base) | 27B | no disponible en esta ficha | safetensors, GPU | Apache 2.0 | Hugging Face |
+| unsloth/Qwen3.8-27B-GGUF (Q8_0) | 27B | no disponible en esta ficha | GGUF Q8_0, CPU/GPU | Apache 2.0 | Hugging Face |
 
-La comparación relevante es de formato y hardware, no de calidad: los tres comparten pesos y licencia, y difieren en el runtime de destino. No se dispone de datos de benchmarks que permitan comparar rendimiento de calidad frente a alternativas de la misma categoría.
+La comparativa se limita al linaje directo del artefacto: el modelo base y su GGUF Q8_0 de origen. No se dispone de datos de rendimiento de esos dos formatos en la informacion proporcionada para comparar throughput ni calidad.
 
 ## Limitaciones y advertencias
 
-- Los ficheros `.fttw` son un formato propietario de Pantheon/Foundry y solo funcionan en tarjetas Tenstorrent Blackhole p150 con ese runtime; no son portables a otro hardware.
-- El GGUF incluido está modificado y es un subconjunto: contiene claves y tensores pequeños, pero no las matrices de multiplicación ni el embedding, por lo que no sirve para inferencia por sí solo.
-- El modelo es solo de texto; no hay capacidades de visión en esta build.
-- El contexto está limitado a 30.720 tokens en la configuración medida, no necesariamente al máximo nativo del modelo base.
-- Las métricas de rendimiento provienen de una única tarjeta, un solo usuario y decodificación greedy; el throughput con múltiples usuarios concurrentes no está documentado.
-- La latencia de primer token en prompts largos es alta (177 s para 28.882 tokens), lo que limita su uso interactivo con contextos extensos.
-- Riesgo de alucinación y sesgos: no documentados en la información proporcionada; deben evaluarse sobre el modelo base Qwen3.8-27B.
-- Licencia Apache 2.0 permite uso comercial, pero los ficheros son formas modificadas de los pesos originales y debe conservarse la atribución al equipo Qwen y a unsloth por la cuantización.
-- El repositorio tiene 31 descargas y 0 likes en el momento de la consulta, con muy poca validación comunitaria.
+- El formato `.fttw` es propietario de Moltra/Foundry y solo funciona en tarjetas Tenstorrent Blackhole p150; no es un GGUF estandar y no puede cargarse con llama.cpp, Ollama, vLLM ni TGI.
+- Los ficheros estan modificados respecto al original (subconjunto de tensores en el meta GGUF y conversion de formato a Bfp8), por lo que la calidad numerica puede diferir del Q8_0 de unsloth.
+- Modelo texto unicamente: no hay vision ni audio.
+- Contexto maximo medido de 30.720 tokens con checkpoint de prefijo; con MTP activado las mediciones se hicieron a 8.192 tokens, por lo que el comportamiento con MTP a contextos mayores no esta documentado.
+- El time to first token crece de forma marcada con la longitud del prompt (15,4 s a 2.844 tokens frente a 177 s a 28.882), lo que limita su uso interactivo con contextos muy largos.
+- Riesgo de alucinacion y sesgos: no se documentan en la informacion disponible; son los heredados del modelo base Qwen3.8-27B.
+- Idiomas soportados: no disponibles en la ficha; no se puede confirmar el soporte multilingue del artefacto.
+- Licencia Apache 2.0 permite uso comercial, pero al ser una obra derivada conviene conservar los avisos de copyright del modelo original (Qwen team, Alibaba Cloud) y la atribucion de la cuantizacion Q8_0 a unsloth.
+- El numero de parametros activos de los metadatos del Hub (2.671.616) no concuerda con un modelo denso de 27B y no se explica en la documentacion; debe tratarse como dato no fiable.
+- El repositorio tiene 113 descargas y 0 likes, sin senales de validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/TeamIDE/Qwen3.8-27B-Pantheon-TT
+- Modelo en Hugging Face: https://huggingface.co/TeamIDE/Qwen3.8-27B-Pantheon-TT
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.8-27B/blob/main/LICENSE
-- GGUF Q8_0 de origen (unsloth): https://huggingface.co/unsloth/Qwen3.8-27B-GGUF
-- Repositorio de Pantheon: https://git.teamide.dev/David/Pantheon
+- GGUF Q8_0 de origen: https://huggingface.co/unsloth/Qwen3.8-27B-GGUF
+- Runtime Moltra (anteriormente Pantheon): https://github.com/dcherrera/Moltra

@@ -2,49 +2,48 @@
 
 ## Resumen
 
-inkling-skeleton-lens es un artefacto de interpretabilidad mecanicista publicado por el usuario bubskee sobre el modelo base thinkingmachines/Inkling-2-Mini. No se trata de un modelo generativo al uso, sino de una "lente" (lens) entrenada para leer y manipular representaciones internas de un transformer con bucles (looped transformer). El repositorio se enmarca en el denominado looped-lens-challenge y lleva asociadas las etiquetas mechanistic-interpretability, steering, ndif y lens, lo que indica que su propósito es el análisis de circuitos y la direccionalidad de activaciones, no la inferencia de texto convencional.
+`bubskee/inkling-skeleton-lens` es un repositorio de artefactos de interpretabilidad mecanística (lentes o "lenses") construido sobre el modelo base `thinkingmachines/Inkling-2-Mini`. Lo publica el usuario `bubskee` y está etiquetado con conceptos como `mechanistic-interpretability`, `looped-transformer`, `lens`, `steering`, `ndif` y `looped-lens-challenge`. No es, por tanto, un modelo de lenguaje entrenado desde cero, sino un conjunto de pesos o sondas derivadas de un transformer con bucles (looped transformer) destinadas a analizar y dirigir su representación interna.
 
-El paquete pesa 6,7 GB, coherente con un conjunto de pesos de sonda o diccionarios de direcciones superpuestos al modelo base, más que con un checkpoint completo. El acceso está restringido (gated) en Hugging Face y requiere aceptar condiciones antes de la descarga. La licencia declarada es MIT, aunque conviene verificar las condiciones del modelo base, ya que la licencia del artefacto no necesariamente cubre los pesos subyacentes de Inkling-2-Mini.
+El interés actual del repositorio radica en que se enmarca en el reto comunitario `looped-lens-challenge`, orientado a estudiar cómo se comportan las representaciones internas de transformers que reutilizan capas en bucle, un área poco explorada frente a los transformers estándar. El tamaño del repositorio (7,0 GB) sugiere que contiene pesos o artefactos de tamaño comparable al modelo base, no únicamente ficheros de configuración.
 
-Por su naturaleza, este artefacto es relevante para investigadores que trabajan en interpretabilidad de arquitecturas con cómputo recurrente, donde la noción de profundidad efectiva y la reutilización de bloques complican las técnicas de lensing clásicas. No hay información pública sobre el pipeline, los idiomas soportados ni resultados de evaluación en la información proporcionada.
+La información pública disponible es escasa: no se declaran idiomas soportados ni pipeline, el acceso está restringido (gated) y no hay descargas ni likes registrados. Cualquier dato no presente en la información proporcionada se indica explícitamente como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Lente de interpretabilidad sobre transformer con bucles (looped transformer); arquitectura del artefacto no disponible en detalle |
+| Arquitectura | Transformer con bucles (looped transformer), según las etiquetas del repositorio; detalles concretos no disponibles |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible (repo de 6,7 GB; probable safetensors, sin confirmar) |
+| Formato de pesos | no disponible (el repositorio ocupa 7,0 GB; no se especifica el formato de los ficheros) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del artefacto. Por las etiquetas (looped-transformer, lens, looped-lens-challenge) cabe inferir que se trata de una sonda o conjunto de direcciones entrenadas para interrogar las activaciones de un transformer que reutiliza bloques en múltiples iteraciones (looping). Este tipo de arquitecturas comparte parámetros a lo largo de pasos recurrentes, de modo que las técnicas de lensing por capa deben adaptarse para distinguir el paso de bucle del índice de capa.
+El repositorio se etiqueta como `looped-transformer` y como `base_model:finetune` de `thinkingmachines/Inkling-2-Mini`, lo que indica que los artefactos derivan de ese modelo base mediante algún proceso de ajuste o extracción orientado a interpretabilidad. Las etiquetas `lens` y `steering` apuntan a que el contenido sirve para leer representaciones intermedias (lentes) y para modificar la activación del modelo (steering), probablemente en el contexto del `looped-lens-challenge` y con soporte para la infraestructura `ndif` (National Deep Inference Fabric).
 
-No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO. Tampoco se documentan innovaciones técnicas concretas (decodificación especulativa, atención lineal, etc.) más allá de la propia naturaleza del artefacto de interpretabilidad. Toda esta sección debe considerarse no disponible a falta de la model card completa.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, si hubo RLHF o DPO, ni sobre innovaciones técnicas concretas más allá de la propia naturaleza de transformer con bucles del modelo base. Tampoco se detalla cómo se obtuvieron las lentes ni qué capas o iteraciones del bucle cubren.
 
 ## Capacidades
 
-- Lectura de representaciones internas: el artefacto está diseñado para inspeccionar activaciones del modelo base Inkling-2-Mini, no para generar texto de forma autónoma.
-- Steering: la etiqueta steering sugiere que permite aplicar direcciones de control sobre las activaciones para modular el comportamiento del modelo base.
-- Análisis de transformers con bucles: orientado a estudiar cómo evolucionan las representaciones a lo largo de los pasos recurrentes.
-- Integración con NDIF: la etiqueta ndif apunta a compatibilidad con la infraestructura National Deep Inference Fabric para ejecutar experimentos de interpretabilidad a distancia.
-- Participación en el looped-lens-challenge: el artefacto está pensado como contribución a un reto de investigación comparativa de lentes.
-- Generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes y capacidades multilingües: no disponibles para este artefacto; dependen del modelo base y no se documentan aquí.
+- Interpretabilidad mecanística: el repositorio está orientado a inspeccionar representaciones internas del modelo base mediante lentes.
+- Steering: las etiquetas indican soporte para dirigir el comportamiento del modelo modificando activaciones.
+- Análisis de transformers con bucles: adecuado para estudiar cómo evolucionan las representaciones a lo largo de las iteraciones del bucle.
+- Integración con NDIF: etiqueta `ndif`, lo que sugiere compatibilidad con esa infraestructura de inferencia remota.
+- Generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes y capacidades multilingües: no disponible (no se documentan en la información proporcionada; dependen del modelo base `Inkling-2-Mini`, cuyas capacidades no se detallan aquí).
 
 ## Casos de uso
 
-- Investigación en interpretabilidad mecanicista: usar la lente para proyectar activaciones de Inkling-2-Mini en un espacio legible y estudiar qué direcciones codifican conceptos concretos a lo largo de los bucles.
-- Análisis de circuitos recurrentes: comparar cómo cambia la representación entre el primer y el enésimo paso de bucle para identificar qué información se refina y cuál se descarta.
-- Steering controlado en experimentos: aplicar las direcciones aprendidas para inducir o suprimir comportamientos en el modelo base y medir el efecto con métricas de evaluación.
-- Reproducción de experimentos del looped-lens-challenge: servir como referencia o baseline para otros equipos que compitan en el mismo reto.
-- Auditoría de sesgos internos: inspeccionar direcciones asociadas a atributos sensibles para diagnosticar sesgos latentes antes de desplegar el modelo base.
-- Docencia y formación: ilustrar en cursos de interpretabilidad cómo se construye y valida una lente sobre una arquitectura no estándar.
-- Desarrollo de herramientas de depuración: integrar la lente en pipelines internos que monitoricen la evolución de activaciones durante la inferencia del modelo base.
+- Investigación en interpretabilidad de transformers con bucles: usar las lentes para proyectar activaciones intermedias y estudiar cómo se forman las representaciones a lo largo de las iteraciones del bucle del modelo base.
+- Experimentos de steering: aplicar los artefactos para modificar la dirección de activaciones y medir el efecto en la salida del modelo base en tareas controladas.
+- Reproducción de experimentos del `looped-lens-challenge`: el repositorio está etiquetado con ese reto, por lo que sirve como punto de partida para replicar o comparar resultados dentro de la comunidad.
+- Análisis comparativo entre iteraciones del bucle: inspeccionar si las representaciones convergen o divergen entre iteraciones, un caso de uso típico de lentes en modelos recurrentes en profundidad.
+- Docencia y formación en interpretabilidad: material práctico para explicar cómo funcionan las lentes y el steering sobre un modelo real.
+- Integración en pipelines de análisis con NDIF: ejecutar sondas de interpretabilidad sobre el modelo base aprovechando la infraestructura remota etiquetada.
+- Auditoría de comportamientos internos: usar las lentes para localizar representaciones asociadas a conceptos concretos antes de desplegar el modelo base en producción.
 
 ## Benchmarks y rendimiento
 
@@ -52,30 +51,29 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; el repo ocupa 6,7 GB, por lo que se necesita al menos esa cantidad de memoria para cargar los pesos del artefacto, además de la memoria requerida por el modelo base Inkling-2-Mini.
-- GPU recomendadas: no disponibles; dependerán del tamaño del modelo base y del modo de carga de la lente.
-- Cabe en GPU de consumo: probablemente sí para el artefacto en solitario (6,7 GB), pero el modelo base condiciona el requisito total; sin datos confirmados.
-- Opciones de despliegue: no disponibles; al ser un artefacto de interpretabilidad, el despliegue típico sería mediante scripts de PyTorch y la infraestructura NDIF, no mediante vLLM, llama.cpp u Ollama.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 7,0 GB, lo que da una cota inferior del espacio en disco necesario, pero no se especifica la VRAM requerida para cargar el modelo base ni las lentes.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no disponible (no se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni otras herramientas).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada artefactos comparables de la misma categoría (lentes sobre transformers con bucles) con los que establecer una comparación cuantitativa.
+No disponible. No se han proporcionado modelos comparables en la información disponible, y el repositorio es un artefacto de interpretabilidad más que un modelo de propósito general, por lo que la comparación directa con LLM estándar no resulta aplicable sin datos adicionales.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de la descarga.
-- Naturaleza no generativa: no debe emplearse como modelo de lenguaje; su función es analítica sobre el modelo base.
-- Dependencia del modelo base: cualquier resultado depende de la versión exacta de thinkingmachines/Inkling-2-Mini; cambios en el base pueden invalidar la lente.
-- Licencia: el artefacto es MIT, pero la licencia del modelo base puede imponer restricciones adicionales para uso comercial; verificar antes de producción.
-- Sesgos y alucinación: no aplicables directamente al artefacto, pero las conclusiones extraídas de él heredan los sesgos del modelo base.
-- Idiomas y contexto: no documentados; no asumir cobertura multilingüe ni una ventana de contexto concreta.
-- Madurez: cero descargas y cero likes en el momento de la consulta, lo que sugiere un artefacto reciente y sin validación comunitaria amplia.
-- Documentación escasa: sin model card detallada, pipeline ni métricas publicadas; el uso en producción exigiría una validación propia.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el repositorio.
+- Información muy escasa: no se documentan idiomas, pipeline, formato de pesos, parámetros ni contexto, lo que dificulta evaluar su idoneidad sin consultar el modelo base.
+- Dependencia del modelo base: las capacidades y limitaciones reales dependen de `thinkingmachines/Inkling-2-Mini`, cuyas especificaciones no se detallan en la información proporcionada.
+- Sin métricas publicadas: no hay benchmarks ni evaluaciones que respalden el rendimiento de las lentes o del steering.
+- Sin descargas ni likes: el repositorio no tiene validación comunitaria registrada, por lo que conviene tratarlo como material experimental.
+- Licencia MIT: permite uso comercial y modificación, pero debe conservarse el aviso de copyright; conviene verificar además la licencia del modelo base, que no se detalla aquí.
+- Riesgo de alucinación y sesgos: no disponible (no se documentan para este repositorio ni para el modelo base en la información proporcionada).
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/bubskee/inkling-skeleton-lens
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Infraestructura NDIF: https://ndif.us
-- Looped-lens-challenge: no disponible (no se ha encontrado URL en la información proporcionada)
+- Infraestructura NDIF (referencia por la etiqueta `ndif`): no se proporciona URL en la información disponible
+- Reto `looped-lens-challenge` (referencia por la etiqueta): no se proporciona URL en la información disponible

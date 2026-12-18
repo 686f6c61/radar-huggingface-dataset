@@ -2,103 +2,98 @@
 
 ## Resumen
 
-`Younicorn/nomic-embed-text-v2-moe-ONNX` es una conversión a formato ONNX del modelo de embeddings `nomic-ai/nomic-embed-text-v2-moe`, publicada por el usuario Younicorn. Se trata de una familia de grafos ONNX exportados en distintas precisiones (fp16, int16, q4, q4f16, q8 y una cuantización propia denominada yd-q4sf16) que permiten ejecutar el modelo de embeddings en cualquier runtime compatible con ONNX Runtime: Python, C++, C#, WebGPU, WASM o WebNN.
+`Younicorn/nomic-embed-text-v2-moe-ONNX` es una conversion a formato ONNX del modelo de embeddings de texto `nomic-ai/nomic-embed-text-v2-moe`, un transformer basado en arquitectura NomicBERT con mezcla de expertos (MoE) disenado para generar representaciones vectoriales de frases y documentos. El repositorio, publicado por el usuario Younicorn, empaqueta en un unico lugar multiples precisiones (fp16, int16, q8, q4f16, q4 y una variante propia denominada yd-q4sf16) junto con sus pesos externos, de modo que cualquier runtime de ONNX Runtime pueda cargarlas directamente desde Python, C++, C#, transformers.js o el navegador.
 
-El modelo base es un transformer MoE de tipo `nomic_bert` orientado a la generación de representaciones vectoriales (embeddings) de texto, no a la generación de texto. La relevancia de esta conversión radica en que ofrece una única fuente con todas las precisiones, con métricas de fidelidad respecto al grafo float32 de referencia y datos de velocidad y memoria medidos en hardware concreto (RTX 4070 Ti de 12 GB e Intel i7-8700K), lo que facilita la elección de la precisión adecuada según el entorno de despliegue.
-
-El repositorio ocupa 6,7 GB e incluye pesos externos (`*.onnx_data`) junto a cada grafo. La licencia es Apache-2.0, heredada del modelo base.
+La relevancia de esta ficha radica en que ofrece una alternativa lista para produccion y para entornos con recursos limitados: las variantes cuantizadas reducen el peso del modelo desde 952 MB (fp16) hasta 298 MB (yd-q4sf16), manteniendo una fidelidad de 0.988 respecto al grafo float32 de referencia. El modelo soporta mas de 90 idiomas segun los metadatos de la model card y se distribuye bajo licencia Apache 2.0, lo que facilita su integracion en pipelines de busqueda semantica, RAG y sistemas de recomendacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo `nomic_bert` (MoE, según el modelo base) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | fp16, int16 (A16W8), q4 (pesos 4 bits, cómputo fp32), q4f16 (pesos 4 bits, cómputo fp16), q8 (int8 dinámico), yd-q4sf16 (Youni Dynamic, 4,5 bits de media, cómputo fp16) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
+| Arquitectura | NomicBERT con mezcla de expertos (MoE), segun tags `nomic_bert` y modelo base `nomic-embed-text-v2-moe` |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | fp16, int16 (A16W8), q8 (int8 dinamico), yd-q4sf16 (4.5 bits promedio, computo fp16), q4f16, q4 |
+| Idiomas soportados | Mas de 90 idiomas, incluyendo en, es, fr, de, it, pt, pl, nl, tr, ja, vi, ru, id, ar, cs, ro, sv, el, uk, zh, hu, da, no, hi, fi, bg, ko, sk, th, he, ca, lt, fa, ms, sl, lv, mr, bn, sq, cy, be, ml, kn, mk, ur, fy, te, eu, sw, so, sd, uz, co, hr, gu, ce, eo, jv, la, zu, mn, si, ga, ky, tg, my, km, mg, pa, sn, ha, ht, su, gd, ny, ps, ku, am, ig, lo, mi, nn, sm, yi, st, tl, xh, yo, af, ta, tn, ug, az, ba, bs, dv, et, gl, gn, gv, hy |
+| Licencia | Apache 2.0 |
 | Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
+| Tamano del repositorio | 6.7 GB |
+| Pipeline | sentence-similarity / feature-extraction |
+| Libreria | onnx |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `nomic-ai/nomic-embed-text-v2-moe`, un modelo de embeddings de arquitectura MoE (mixture of experts) basado en `nomic_bert`. Esta conversión no entrena ni modifica el modelo: exporta el modelo base a grafos ONNX en seis precisiones distintas y publica métricas de fidelidad (similitud coseno frente al grafo float32 de referencia) y de rendimiento medidas en una RTX 4070 Ti de 12 GB y un Intel i7-8700K con ONNX Runtime 1.29.
+El modelo base `nomic-ai/nomic-embed-text-v2-moe` emplea una arquitectura NomicBERT con capas de mezcla de expertos, orientada a la generacion de embeddings de texto para tareas de similitud semantica y recuperacion. La model card del repositorio ONNX no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO, por lo que esos datos deben consultarse en la ficha del modelo original.
 
-Las precisiones publicadas y sus métricas declaradas por el autor son:
-
-| Precision | Tamano | Ejecuta en | Fidelidad a fp32 | Velocidad | Memoria |
-|---|---|---|---|---|---|
-| fp16 | 952 MB | GPU, CPU, WebGPU, WASM | 1,000 | 55,9 runs/s (GPU) | 1.173 MB |
-| int16 | 1.055 MB | NPU, CPU, WebNN, WASM | 0,999 | No disponible | No disponible |
-| q4 | 920 MB | CPU, WASM | 0,932 | 6,9 runs/s | 906 MB |
-| q4f16 | 545 MB | GPU, CPU, WebGPU, WASM | 0,955 | 51,1 runs/s (GPU) | 677 MB |
-| q8 | 478 MB | CPU, WASM | 0,915 | 3,1 runs/s | 302 MB |
-| yd-q4sf16 | 298 MB | GPU, CPU, WASM | 0,988 | 50,6 runs/s (GPU) | 579 MB |
-
-Un "run" se define como una llamada a todos los componentes del modelo sobre entradas grabadas. El autor indica que las variantes que perdían calidad o no aportaban nada fueron eliminadas, y que los grafos float32 de referencia no se publican. Los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO) no están disponibles en la información proporcionada.
+La innovacion principal de esta publicacion es la ingenieria de cuantizacion: se ofrecen seis precisiones distintas construidas a partir de un grafo float32 de referencia (no publicado), con metricas de fidelidad medidas como similitud coseno frente a las salidas del grafo float32 sobre entradas reales. La variante `yd-q4sf16` (Youni Dynamic) emplea 4.5 bits en promedio con computo en float16 y alcanza una fidelidad de 0.988, mientras que `q4f16` obtiene 0.955 y `q8` baja a 0.915. Las variantes que perdian calidad o no aportaban ganancia fueron eliminadas del repositorio.
 
 ## Capacidades
 
-- Generación de embeddings de texto (representaciones vectoriales) para tareas de recuperación, similitud semántica y búsqueda vectorial; el modelo no genera texto.
-- Ejecución en múltiples runtimes mediante ONNX Runtime: Python, C++, C#, transformers.js, WebGPU, WASM y WebNN.
-- Selección de precisión según el entorno: fp16 para GPU, int16 para NPU/WebNN, q4/q8 para CPU y WASM, q4f16 y yd-q4sf16 para GPU con menor huella de memoria.
-- Cuantización dinámica propia (yd-q4sf16) con 4,5 bits de media y fidelidad declarada de 0,988 frente a fp32.
-- Soporte de tool calling, agentes, razonamiento multi-paso, visión o audio: no disponible (el modelo es exclusivamente de embeddings).
+- Generacion de embeddings de texto para similitud semantica y recuperacion de informacion.
+- Soporte multilingue en mas de 90 idiomas, con cobertura destacada de lenguas europeas, asiaticas y de Oriente Medio.
+- Ejecucion en multiples backends: Python (ONNX Runtime), C++, C#, transformers.js y navegador via onnxruntime-web.
+- Soporte de WebGPU (requiere onnxruntime-web 1.30 o superior) y WASM para despliegue en cliente.
+- Compatible con Text Embeddings Inference (tag `text-embeddings-inference`) y endpoints compatibles.
+- No es un modelo generativo: no soporta tool calling, agentes, razonamiento multi-paso ni modos de pensamiento.
 
 ## Casos de uso
 
-- Búsqueda semántica en aplicaciones web: el grafo q4f16 (545 MB) o yd-q4sf16 (298 MB) permite ejecutar el modelo en el navegador mediante WebGPU o WASM, habilitando búsqueda vectorial local sin servidor.
-- Recuperación aumentada (RAG) en backend Python: el grafo fp16 (952 MB) se carga con ONNX Runtime y CUDA en una GPU consumer para indexar y consultar corpus documentales con alta fidelidad (1,000 respecto a fp32).
-- Indexación por lotes en CPU: el grafo q8 (478 MB, 302 MB de memoria) es adecuado para entornos sin GPU donde el throughput no es crítico (3,1 runs/s medidos en i7-8700K).
-- Despliegue en dispositivos con NPU: el grafo int16 (A16W8) está pensado para NPU y WebNN, útil en portátiles con aceleradores de IA integrados.
-- Sistemas de recomendación o deduplicación de contenido: los embeddings permiten calcular similitud coseno entre ítems; la precisión q4 (fidelidad 0,932) puede bastar para tareas de agrupación aproximada.
-- Integración en aplicaciones .NET o C++: al ser ONNX, el modelo se carga directamente desde C# o C++ mediante ONNX Runtime sin dependencias de Python.
-- Evaluación comparativa de precisiones: el repositorio incluye todas las variantes en un solo lugar, lo que facilita medir el compromiso calidad/velocidad/memoria en el hardware propio del usuario.
+- Busqueda semantica en produccion: el modelo genera embeddings normalizados que permiten indexar y recuperar documentos por similitud coseno, con la ventaja de poder elegir la precision segun el presupuesto de memoria del servidor (desde 298 MB en yd-q4sf16 hasta 952 MB en fp16).
+- Sistemas RAG (Retrieval-Augmented Generation): integrado como componente de recuperacion en pipelines de generacion aumentada, aprovechando su soporte multilingue para corpus mixtos en castellano, ingles, frances, aleman, etc.
+- Clasificacion y clustering de textos: los vectores generados sirven como entrada para modelos de clasificacion o algoritmos de agrupamiento en tareas de moderacion de contenido, analisis de resenas o segmentacion de tickets.
+- Despliegue en navegador: gracias a las variantes WASM y WebGPU, puede ejecutarse en aplicaciones web del lado del cliente sin enviar datos a un servidor, util para busqueda local en documentacion o notas personales.
+- Deduplicacion y deteccion de near-duplicates: comparando embeddings de documentos o registros para identificar contenido repetido en bases de datos grandes, con la variante q8 (478 MB) como opcion equilibrada para CPU.
+- Sistemas de recomendacion basados en contenido: representar items (articulos, productos, noticias) como vectores y calcular similitud para sugerir elementos relacionados, con latencias de hasta 55.9 runs/s en GPU segun el benchmark del autor.
+- Edge computing y dispositivos con NPU: la variante int16 (A16W8) esta pensada para NPUs y WebNN, permitiendo inferencia en dispositivos sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, MTEB, etc.) en la información disponible. El autor solo publica métricas de fidelidad frente al grafo float32 y de velocidad/memoria en el hardware de prueba:
+El autor publica metricas de fidelidad y rendimiento medidas en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29:
 
-| Precision | Fidelidad (coseno vs fp32) | Velocidad | Memoria |
-|---|---|---|---|
-| fp16 | 1,000 | 55,9 runs/s (GPU) | 1.173 MB |
-| int16 | 0,999 | No disponible | No disponible |
-| q4 | 0,932 | 6,9 runs/s | 906 MB |
-| q4f16 | 0,955 | 51,1 runs/s (GPU) | 677 MB |
-| q8 | 0,915 | 3,1 runs/s | 302 MB |
-| yd-q4sf16 | 0,988 | 50,6 runs/s (GPU) | 579 MB |
+| Precision | Tamano | Ejecuta en | Fidelidad (coseno vs fp32) | Velocidad | Memoria |
+|---|---|---|---|---|---|
+| fp16 | 952 MB | GPU, CPU, WebGPU, WASM | 1.000 | 55.9 runs/s (GPU) | 1,173 MB |
+| int16 | 1,055 MB | NPU, CPU, WebNN, WASM | 0.999 | no disponible | no disponible |
+| q8 | 478 MB | CPU, WASM | 0.915 | 3.1 runs/s | 302 MB |
+| yd-q4sf16 | 298 MB | GPU, CPU, WebGPU, WASM | 0.988 | 50.6 runs/s (GPU) | 579 MB |
+| q4f16 | 545 MB | GPU, CPU, WebGPU, WASM | 0.955 | 51.1 runs/s (GPU) | 677 MB |
+| q4 | 920 MB | CPU, WASM | 0.932 | 6.9 runs/s | 906 MB |
+
+No se han publicado resultados de benchmarks estandar (MMLU, MTEB, etc.) en la informacion disponible. Las metricas anteriores corresponden a una ejecucion de todos los componentes del modelo sobre entradas grabadas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 298 MB (yd-q4sf16) y 1.055 MB (int16) de tamaño de pesos; memoria de proceso medida entre 302 MB (q8) y 1.173 MB (fp16) en carga ligera.
-- GPU recomendadas: el autor midió con una NVIDIA RTX 4070 Ti de 12 GB; cualquier GPU con soporte CUDA y al menos 2 GB de VRAM libre debería poder ejecutar las variantes fp16 y q4f16.
-- Cabe en GPU consumer: sí, todas las precisiones caben holgadamente en GPUs consumer de 8 GB o menos; yd-q4sf16 (298 MB) y q8 (478 MB) caben incluso en GPUs integradas.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#, CUDA, WebGPU, WASM, WebNN) y transformers.js. No se mencionan vLLM, llama.cpp, Ollama ni TGI (el modelo es de embeddings, no de generación).
-- Latencia y throughput estimados: 55,9 runs/s en GPU con fp16, 51,1 runs/s con q4f16, 50,6 runs/s con yd-q4sf16; en CPU, 6,9 runs/s con q4, 3,1 runs/s con q8. Un run es una llamada a todos los componentes sobre entradas grabadas.
+- VRAM estimada para inferencia: entre 302 MB (q8 en CPU) y 1,173 MB (fp16 en GPU) segun la tabla del autor, medido en carga ligera.
+- GPU recomendadas: NVIDIA RTX 4070 Ti (12 GB) es la referencia medida; cualquier GPU con CUDA y al menos 2 GB de VRAM libre deberia poder ejecutar las variantes fp16, q4f16 o yd-q4sf16.
+- Cabe en GPU consumer: si, incluidas GPUs de gama media y baja; la variante yd-q4sf16 ocupa 579 MB de memoria.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#), transformers.js, onnxruntime-web (WebGPU/WASM), Text Embeddings Inference y endpoints compatibles.
+- Latencia y throughput: 55.9 runs/s en GPU con fp16, 51.1 runs/s con q4f16, 50.6 runs/s con yd-q4sf16; en CPU, 3.1 runs/s con q8 y 6.9 runs/s con q4 (medido en i7-8700K).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Younicorn/nomic-embed-text-v2-moe-ONNX | No disponible | No disponible | ONNX (6 precisiones) | Apache-2.0 | Hugging Face, 32 descargas |
-| nomic-ai/nomic-embed-text-v2-moe | No disponible | No disponible | Safetensors (modelo base) | Apache-2.0 | Hugging Face |
-| Otras conversiones ONNX de modelos de embeddings | No disponible | No disponible | ONNX | Variable | No disponible en la información proporcionada |
+| nomic-embed-text-v2-moe-ONNX (este) | no disponible (MoE) | no disponible | Apache 2.0 | ONNX (6 precisiones) | Conversion cuantizada, fidelidad medida |
+| nomic-ai/nomic-embed-text-v2-moe | no disponible (MoE) | no disponible | Apache 2.0 | safetensors | Modelo original; referencia para la conversion |
+| Otros modelos de embeddings multilingues | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
 
-No se dispone de datos de benchmarks ni de parámetros del modelo base en la información proporcionada, por lo que no es posible una comparativa cuantitativa con alternativas.
+No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El modelo es exclusivamente de embeddings: no genera texto, no soporta tool calling ni razonamiento multi-paso.
-- La fidelidad de las cuantizaciones q4 (0,932) y q8 (0,915) implica una pérdida de calidad medible frente a fp32; para tareas sensibles a la precisión conviene usar fp16 o yd-q4sf16 (0,988).
-- Los grafos float32 de referencia no se publican, por lo que no es posible reproducir la medición de fidelidad sin el modelo base.
-- Los datos de memoria y velocidad se midieron en carga ligera y con un hardware concreto; lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen más recursos.
-- No se especifican los idiomas soportados ni la longitud de contexto del modelo base en la información disponible.
-- La licencia Apache-2.0 permite uso comercial, pero se hereda del modelo base y conviene verificar las condiciones de este.
-- El repositorio tiene 32 descargas y 0 likes en el momento de la consulta, lo que indica una validación comunitaria muy limitada.
-- Riesgo de sesgos y de alucinación: no disponible en la información proporcionada (el modelo produce embeddings, no texto generado).
+- Es un modelo de embeddings, no generativo: no produce texto, codigo ni respuestas; solo representaciones vectoriales.
+- Riesgo de alucinacion no aplica en el sentido generativo, pero si existe riesgo de recuperaciones erroneas si los umbrales de similitud no se calibran adecuadamente.
+- La variante q8 pierde notablemente calidad (fidelidad 0.915) frente a fp16; en aplicaciones sensibles conviene preferir fp16, int16 o yd-q4sf16.
+- Los graficos float32 de referencia no se publican, por lo que no es posible reproducir las metricas de fidelidad sin el modelo original.
+- En navegador, la importacion `onnxruntime-web` sin el sufijo `/webgpu` usa un proveedor WebGPU antiguo donde las capas de 8 bits (yd-q4sf16) no cargan y algunos grafos fp16 producen salidas incorrectas; es necesario onnxruntime-web 1.30 o superior.
+- La model card no detalla sesgos conocidos, composicion del dataset de entrenamiento ni limitaciones de contexto; deben consultarse en la ficha del modelo original.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base `nomic-ai/nomic-embed-text-v2-moe`.
+- El repositorio tiene solo 94 descargas y 0 likes en el momento de la consulta, lo que sugiere una validacion comunitaria limitada.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Younicorn/nomic-embed-text-v2-moe-ONNX
 - Modelo base: https://huggingface.co/nomic-ai/nomic-embed-text-v2-moe
+- ONNX Runtime Web (referenciado en la model card): https://www.npmjs.com/package/onnxruntime-web
+- Transformers.js (referenciado en la model card): https://huggingface.co/docs/transformers.js

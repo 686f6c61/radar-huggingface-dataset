@@ -22,23 +22,23 @@ repositorio es su salida de datos y se actualiza tres veces al día.
 ## Qué hay dentro
 
 <!-- radar:stats -->
-Cifras de la exportación del 18 de diciembre de 2026, a las 05:00 UTC. Se
+Cifras de la exportación del 18 de diciembre de 2026, a las 13:00 UTC. Se
 actualizan solas en cada pasada; `manifest.json` lleva además el tamaño y el
 SHA-256 de cada tabla.
 
 | | |
 |---|---|
-| Modelos | 236.485, de 67.123 autores |
-| Con licencia abierta (`oss`) | 173.596 |
-| Sin licencia declarada o no reconocida (`unknown`) | 58.510 |
-| Con licencia no comercial (`non-commercial`) | 4.379 |
-| Retirados del hub (se conservan, marcados) | 19.551 |
-| Renombrados | 8.808 |
-| Puntos de la serie de métricas | 5.275.142, desde el 9 de octubre de 2026 |
+| Modelos | 237.652, de 67.370 autores |
+| Con licencia abierta (`oss`) | 174.356 |
+| Sin licencia declarada o no reconocida (`unknown`) | 58.835 |
+| Con licencia no comercial (`non-commercial`) | 4.461 |
+| Retirados del hub (se conservan, marcados) | 19.720 |
+| Renombrados | 8.944 |
+| Puntos de la serie de métricas | 5.331.655, desde el 9 de octubre de 2026 |
 | Puntos por modelo | mediana de 21, máximo de 71 |
-| Fichas en castellano | 236.485 |
-| Fichas en inglés | 218.303 (92 %) |
-| Cobertura de lo publicado con licencia en los últimos 7 días | 100 % (17.495 de 17.495) |
+| Fichas en castellano | 237.652 |
+| Fichas en inglés | 220.419 (93 %) |
+| Cobertura de lo publicado con licencia en los últimos 7 días | 100 % (17.431 de 17.431) |
 <!-- /radar:stats -->
 
 **No todos los modelos tienen licencia abierta.** Cada uno lleva su licencia
@@ -78,12 +78,12 @@ Seis tablas que se cruzan por el id del modelo en Hugging Face (`id`, o
 <!-- radar:tables -->
 | Tabla | Filas | Qué es |
 |---|---|---|
-| `models.parquet` | 236.485 | Una fila por modelo: metadatos, licencia, tamaño, formatos, avisos |
-| `metrics.parquet` | 5.275.142 | Serie temporal: likes, descargas de 30 días y tendencia por modelo y día |
-| `fichas_es.parquet` | 236.485 | La ficha técnica de cada modelo en castellano (Markdown) |
-| `fichas_en.parquet` | 218.303 | La traducción de la ficha al inglés, donde la hay |
-| `tombstones.parquet` | 19.551 | Modelos retirados del hub, con lo que vivieron y el patrón de su retirada |
-| `renames.parquet` | 8.808 | Repositorios renombrados: id antiguo, id nuevo y fecha |
+| `models.parquet` | 237.652 | Una fila por modelo: metadatos, licencia, tamaño, formatos, avisos |
+| `metrics.parquet` | 5.331.655 | Serie temporal: likes, descargas de 30 días y tendencia por modelo y día |
+| `fichas_es.parquet` | 237.652 | La ficha técnica de cada modelo en castellano (Markdown) |
+| `fichas_en.parquet` | 220.419 | La traducción de la ficha al inglés, donde la hay |
+| `tombstones.parquet` | 19.720 | Modelos retirados del hub, con lo que vivieron y el patrón de su retirada |
+| `renames.parquet` | 8.944 | Repositorios renombrados: id antiguo, id nuevo y fecha |
 <!-- /radar:tables -->
 
 En `models` encontrarás, entre otras columnas:

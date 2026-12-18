@@ -2,51 +2,51 @@
 
 ## Resumen
 
-WorldGround3D-2B es un modelo de visión-lenguaje especializado en *grounding* 3D monocular, desarrollado por VCLab-PolyU (Universidad Politécnica de Hong Kong). Dada una única imagen RGB y un prompt cualquiera —categoría, clic, caja 2D o texto libre—, localiza todos los objetos objetivo y predice sus cajas 3D métricas (centro, tamaño y rotación completa en el marco de la cámara) junto con sus cajas 2D. El modelo se construye sobre el backbone Qwen3.5-2B y sustituye la generación autoregresiva de coordenadas por un decodificador DETR 3D que produce el conjunto completo de objetivos en paralelo.
+WorldGround3D-2B es un modelo de grounding 3D monocular desarrollado por VCLab-PolyU que, a partir de una unica imagen RGB y un prompt arbitrario (categoria, click, caja 2D o texto libre), localiza todos los objetos objetivo y predice sus cajas 3D metricas (centro, tamano y rotacion completa en el sistema de referencia de la camara) junto con sus cajas 2D. Se construye sobre el backbone vision-lenguaje Qwen3.5-2B con adaptadores LoRA y anade un decodificador 3D estilo DETR que decodifica el conjunto completo de objetivos en paralelo, en lugar de generar coordenadas token a token.
 
-La propuesta resuelve un problema clásico de la percepción monocular: obtener localización 3D métrica sin depender de nubes de puntos ni de calibración explícita. WorldGround3D acepta intrínsecos de cámara opcionales y, cuando no se proporcionan, estima una cámara canónica mediante una cabeza dedicada. Esto lo hace relevante para robótica, conducción autónoma, anotación automática y agentes encarnados que necesitan responder "¿dónde está en 3D?" a partir de una sola imagen.
+El modelo aborda el problema del grounding 3D abierto en entornos reales: deteccion de objetos 3D con vocabulario abierto, expresiones referenciales con relaciones espaciales, intencion funcional y consultas composicionales de varios saltos, incluyendo consultas sin objetivo (devuelve conjunto vacio en lugar de alucinar). Las intrinsecas de camara son opcionales: si no se proporcionan, una cabeza de camara integrada las estima.
 
-El modelo reporta 56,31 ODS en WorldGround3D-Bench (+14,3 sobre el mejor baseline), 35,2 AP3D en Omni3D con prompts de categoría y 38,4 con prompts de caja, además de transferencia zero-shot a Argoverse 2 (46,5 ODS) y ScanNet (55,2 ODS). Se distribuye bajo licencia Apache 2.0 con pesos en safetensors y código de inferencia incluido en el repositorio.
+Su relevancia radica en que unifica en un solo esquema tareas de deteccion 3D monocular, referring expression grounding y levantamiento de detecciones 2D a 3D metrico, con un tamano de 2B parametros que permite despliegue en GPU de consumo. Reporta 56,31 ODS en WorldGround3D-Bench (+14,3 sobre el mejor baseline), 35,2 AP3D en Omni3D con prompts de categoria y 38,4 con prompts de caja.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language backbone (Qwen3.5-2B) + decodificador 3D DETR en paralelo |
-| Parametros totales | 2B (backbone); total no disponible |
-| Parametros activos | no disponible (no es MoE declarado) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en |
+| Arquitectura | Backbone vision-lenguaje Qwen3.5-2B (encoder visual + LLM hibrido Gated-DeltaNet / full-attention) con LoRA all-linear (r=16, alpha=64) + decodificador 3D DETR de 6 capas, 16 cabezas y FFN 4096 |
+| Parametros totales | 2B (backbone Qwen3.5-2B; parametros adicionales del decodificador no disponibles) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (libreria pytorch) |
 
 ## Arquitectura y entrenamiento
 
-El backbone es Qwen3.5-2B, compuesto por un codificador visual y un LLM híbrido Gated-DeltaNet / full-attention. Los pesos base permanecen congelados y se aplica LoRA all-linear (r=16, α=64) tanto en la torre visual como en la lingüística. Los hidden states de cinco capas uniformemente espaciadas del LLM (1, 6, 11, 16 y 21) se concatenan, se proyectan mediante una capa lineal y RMSNorm hasta una memoria de 1024 dimensiones; los tokens visuales llevan codificación posicional seno-coseno 2D.
+El modelo parte de Qwen3.5-2B, un backbone vision-lenguaje con encoder visual y un LLM hibrido que combina capas Gated-DeltaNet con capas de atencion completa. Los pesos base permanecen congelados y se aplican adaptadores LoRA all-linear (r=16, alpha=64) tanto en la torre de vision como en la de lenguaje. Las representaciones de 5 capas del LLM espaciadas uniformemente (capas 1, 6, 11, 16 y 21) se concatenan, se proyectan mediante una capa lineal y RMSNorm a una memoria de 1024 dimensiones; los tokens visuales llevan codificacion posicional seno-coseno 2D.
 
-El decodificador 3D consta de 6 capas, 16 cabezas y FFN de 4096. Emplea 600 queries aprendidas ancladas a posiciones 2D para prompts de lenguaje, o una query por prompt visual inicializada en el punto o centro de caja. La cabeza de detección produce score de targetness, caja 2D, offset del centro proyectado y profundidad virtual, levantando cada query a 3D métrico a lo largo de su rayo de cámara bajo una focal canónica. La model card no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; esos datos figuran como no disponibles. El modelo se apoya en las referencias DETR, DAB-DETR, DINO y LoRA.
+El decodificador 3D tiene 6 capas, 16 cabezas y FFN de 4096. Para prompts de lenguaje utiliza 600 queries aprendidas ancladas en 2D; para prompts visuales usa una query por prompt inicializada en la posicion del click o caja. Cada query se ancla a una localizacion 2D de la imagen y se eleva a 3D metrico a lo largo de su rayo de camara bajo una focal canonica. La decodificacion del conjunto completo de objetivos es paralela, inspirada en DETR, DAB-DETR y DINO. Los datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF/DPO) no estan disponibles en la informacion proporcionada.
 
 ## Capacidades
 
-- Grounding 3D monocular open-vocabulary: detecta categorías, nombres de cola larga y objetos no vistos en entrenamiento.
-- Prompts visuales: un clic (x, y) o una caja 2D se elevan exactamente a una caja 3D, en el orden dado.
-- Prompts de texto libre: apariencia, relaciones espaciales, ordenación, intención funcional, consultas multi-hop y composicionales.
-- Consultas sin objetivo: devuelve un conjunto vacío en lugar de alucinar una caja.
-- Predicción conjunta de caja 2D y caja 3D métrica (centro, tamaño y rotación completa en el marco de la cámara).
-- Estimación de intrínsecos de cámara cuando no se proporciona K.
-- Detección multi-categoría con una única codificación de imagen compartida.
-- Capacidades multilingües: solo inglés declarado.
+- Deteccion de objetos 3D monoculares con vocabulario abierto, incluyendo categorias de cola larga ("chair", "traffic cone").
+- Grounding 3D referencial con texto libre: apariencia, relaciones espaciales, ordenacion, intencion funcional y consultas composicionales de varios saltos.
+- Prompts visuales: un click (x, y) o una caja 2D (x1, y1, x2, y2), cada uno elevado a exactamente una caja 3D en el orden dado.
+- Prediccion de cajas 3D metricas completas (centro, tamano y rotacion 3D completa en el sistema de la camara) junto con cajas 2D.
+- Manejo de consultas sin objetivo: devuelve un conjunto vacio en lugar de alucinar una caja.
+- Estimacion automatica de intrinsecas de camara cuando no se proporcionan.
+- Deteccion multi-categoria con una unica codificacion de imagen compartida.
+- Soporte de tool calling, agentes, razonamiento multi-paso o capacidades de audio: no disponible.
 
 ## Casos de uso
 
-- Anotación automática y pseudo-etiquetado 3D: el modelo genera cajas 3D métricas a partir de imágenes sueltas, lo que permite preetiquetar datasets de interior, exterior o conducción y reducir el coste de anotación manual antes de la revisión humana.
-- Robótica de manipulación: un agente encarnado puede consultar "la taza roja sobre la mesa" y recibir la caja 3D con rotación, suficiente para planificar la aproximación y el agarre sin reconstrucción densa de la escena.
-- Navegación de agentes móviles: con prompts de intención funcional ("¿qué vehículo transporta pasajeros?") el modelo localiza el objetivo en 3D, útil para planificación de rutas en interiores y exteriores.
-- Elevación de detecciones 2D a 3D: cualquier detector 2D puede alimentar sus cajas como prompt visual y obtener la caja 3D métrica correspondiente, aprovechando la ventana de 600 queries para múltiples objetos por imagen.
-- Conducción autónoma y análisis de escenas viarias: detección de peatones, señales y vehículos con profundidad métrica y orientación, con transferencia zero-shot verificada en Argoverse 2.
-- Reconstrucción y análisis de interiores: inventario 3D de mobiliario y objetos en escenas ScanNet, con transferencia zero-shot reportada, para tareas de modelado o auditoría de espacios.
-- Asistentes visuales interactivos: un usuario señala con un clic y el modelo devuelve la caja 3D del objeto señalado, habilitando interfaces de realidad aumentada o robótica asistida.
+- Deteccion 3D abierta en entornos indoor, outdoor, conduccion, robotica y egocentricos: el modelo acepta prompts de categoria y devuelve cajas 3D metricas a partir de una sola imagen RGB, lo que lo hace adecuado para escenarios donde no hay LiDAR ni calibracion de camara disponible.
+- Grounding referencial para agentes encarnados: un agente de manipulacion o navegacion puede consultar "donde esta en 3D" mediante texto libre (apariencia, relacion espacial o intencion funcional), recibiendo cajas 3D con rotacion completa en el sistema de la camara.
+- Levantamiento de detecciones 2D a 3D: cualquier detector 2D puede aportar clicks o cajas 2D como prompt visual y WorldGround3D-2B los eleva a cajas 3D metricas, reutilizando el pipeline 2D existente sin reentrenamiento.
+- Anotacion automatica y pseudo-etiquetado 3D: con 600 queries ancladas en 2D y decodificacion paralela del conjunto de objetivos, el modelo puede generar etiquetas 3D masivas sobre imagenes sin anotar para entrenar otros modelos.
+- Deteccion multi-categoria con una unica codificacion de imagen: al compartir la codificacion visual entre categorias, permite consultar varias categorias sobre la misma imagen sin recomputar el encoder.
+- Consultas composicionales y de intencion funcional en escenarios de conduccion: prompts como "que vehiculo esta disenado para llevar muchos pasajeros" se resuelven con cajas 3D metricas, util para analisis de escenas de trafico.
+- Filtrado robusto en produccion: ante prompts que no corresponden a ningun objeto, el modelo devuelve un conjunto vacio, evitando cajas espurias en pipelines automatizados.
 
 ## Benchmarks y rendimiento
 
@@ -58,48 +58,41 @@ El decodificador 3D consta de 6 capas, 16 cabezas y FFN de 4096. Emplea 600 quer
 | Argoverse 2 (zero-shot) | ODS | 46,5 |
 | ScanNet (zero-shot) | ODS | 55,2 |
 
-No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de lenguaje, dado que el modelo no está orientado a esas tareas.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 5,0 GB, lo que sugiere que en fp16 el conjunto (backbone + LoRA + decodificador) puede caber en GPUs con 12-16 GB, aunque esta estimación no está confirmada por el autor.
-- GPU recomendadas: no especificadas; por tamaño del backbone (2B) es plausible su ejecución en RTX 4090, A100 o H100, pero no hay datos oficiales.
-- Compatibilidad con GPU de consumo: probable en tarjetas con suficiente VRAM para un modelo de 2B más el decodificador; no confirmado.
-- Opciones de despliegue: el código de inferencia está incluido en el repositorio bajo `inference/`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El tamano del repositorio es de 5,0 GB, lo que da una cota inferior aproximada para los pesos en precision de almacenamiento.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: el codigo de inferencia esta incluido en el repositorio bajo `inference/`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| WorldGround3D-2B | 2B (backbone) | no disponible | Grounding 3D monocular any-prompt | Apache 2.0 | Hugging Face (preview privada) |
-| Omni3D (Cube R-CNN) | no disponible | no aplica | Deteccion 3D en el wild | no disponible | Referencia academica |
-| DETR / DINO | no disponible | no aplica | Deteccion 2D end-to-end | no disponible | Referencia academica |
-
-La model card no proporciona una comparativa numérica directa con alternativas de la misma categoría más allá de la mejora de +14,3 ODS sobre el mejor baseline en WorldGround3D-Bench. No se dispone de datos de otros modelos de grounding 3D monocular comparables en la información proporcionada.
+No se han proporcionado datos de modelos comparables en la informacion disponible. Los unicos modelos citados en la model card son el backbone Qwen3.5-2B (del que deriva) y los trabajos metodologicos de referencia (DETR, DAB-DETR, DINO, Omni3D), no alternativas de grounding 3D comparables en parametros, contexto, rendimiento y licencia.
 
 ## Limitaciones y advertencias
 
-- El modelo está declarado explícitamente para investigación y desarrollo; el uso en producción no está validado por el autor.
-- Solo se declara soporte de inglés; no hay evidencia de capacidades multilingües.
-- No se documentan sesgos conocidos, pero al entrenarse sobre datasets de percepción (Omni3D, Argoverse 2, ScanNet) puede heredar sesgos de dominio y de composición de escenas.
-- Riesgo de alucinación mitigado parcialmente por consultas sin objetivo que devuelven conjunto vacío, pero no eliminado en escenarios ambiguos.
-- La estimación de intrínsecos de cámara cuando no se proporciona K introduce error adicional en la profundidad métrica.
-- No se detallan los datos de entrenamiento, el número de tokens ni el proceso de alineación, lo que dificulta evaluar la cobertura y los sesgos del modelo.
-- La licencia Apache 2.0 permite uso comercial, pero el backbone Qwen3.5-2B tiene su propia licencia (también Apache 2.0 según la model card) que debe respetarse.
-- El repositorio se publica en "private preview", por lo que la disponibilidad pública estable no está garantizada.
+- El modelo esta etiquetado por el autor como destinado a investigacion y desarrollo, no como producto listo para produccion.
+- Idiomas soportados: solo ingles; no se garantiza el rendimiento en otros idiomas.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: el modelo declara devolver conjunto vacio ante consultas sin objetivo, pero no se han publicado tasas de falsos positivos ni evaluaciones de calibracion.
+- Longitud de contexto: no disponible, lo que impide valorar el manejo de prompts largos o imagenes de alta resolucion.
+- Restricciones de licencia: Apache 2.0 para el modelo y su codigo; el backbone Qwen3.5-2B se incluye sin cambios bajo Apache 2.0 y esta fijado a una revision concreta (`15852e8c16360a2fea060d615a32b45270f8a8fc`).
+- La deteccion 3D monocular depende de una focal canonica y de la cabeza de estimacion de intrinsecas cuando no se proporciona K; la precision puede degradarse en escenas con camaras atipicas o sin calibracion.
+- El modelo se publico en Hugging Face en diciembre de 2026 como vista previa privada, por lo que el ecosistema de herramientas y soporte puede ser limitado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/VCLab-PolyU/WorldGround3D-2B
+- Hugging Face: https://huggingface.co/VCLab-PolyU/WorldGround3D-2B
 - Pagina del proyecto: https://polyu-vclab.github.io/WorldGround3D-page/
 - Demo online: https://huggingface.co/spaces/VCLab-PolyU/WorldGround3D
-- Benchmark: https://huggingface.co/datasets/VCLab-PolyU/WorldGround3D-Bench
+- Tech report (arXiv:2612.11709): https://arxiv.org/abs/2612.11709
+- Benchmark (dataset): https://huggingface.co/datasets/VCLab-PolyU/WorldGround3D-Bench
 - Backbone Qwen3.5-2B: https://huggingface.co/Qwen/Qwen3.5-2B
-- Omni3D (paper): https://arxiv.org/abs/2207.10660
-- DETR (paper): https://arxiv.org/abs/2005.12872
-- DAB-DETR (paper): https://arxiv.org/abs/2201.12329
-- DINO (paper): https://arxiv.org/abs/2203.03605
-- LoRA (paper): https://arxiv.org/abs/2106.09685
-- Codigo de inferencia: https://huggingface.co/VCLab-PolyU/WorldGround3D-2B/tree/main/inference
-- README en chino: https://huggingface.co/VCLab-PolyU/WorldGround3D-2B/blob/main/README_zh.md
+- Omni3D (arXiv:2207.10660): https://arxiv.org/abs/2207.10660
+- DETR (arXiv:2005.12872): https://arxiv.org/abs/2005.12872
+- DAB-DETR (arXiv:2201.12329): https://arxiv.org/abs/2201.12329
+- DINO (arXiv:2203.03605): https://arxiv.org/abs/2203.03605
+- LoRA (arXiv:2106.09685): https://arxiv.org/abs/2106.09685

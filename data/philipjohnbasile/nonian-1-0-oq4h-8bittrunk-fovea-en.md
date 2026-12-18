@@ -2,105 +2,102 @@
 
 ## Resumen
 
-Nonian 1.0 oQ4h-8BitTrunk-Fovea-EN es una requantización híbrida en formato MLX del modelo MoE Qwen/Qwen4-35B-A3B, publicada por philipjohnbasile (Wisp Science Lab) bajo licencia Apache-2.0. El repositorio combina un tronco (trunk) reconstruido en 8 bits affine G64 a partir de los pesos BF16 originales, routers MoE mantenidos en BF16 completo y módulos de expertos enrutados conservados byte a byte en formato trellis Hadamard `t4`/`t5`. La cabeza de salida (`lm_head`) está recortada a 129.657 tokens de inglés y código (denominada Fovea-EN), lo que reduce el coste de la proyección final y habilita decodificación especulativa con un modelo draft DFlash2 de 4 bits.
+Nonian 1.0 oQ4h-8BitTrunk-Fovea-EN es una build cuantizada para MLX (Apple Silicon) del modelo MoE Qwen/Qwen4-35B-A3B, publicada por philipjohnbasile (Wisp Science Lab) bajo licencia Apache-2.0. No es un modelo entrenado desde cero: los pesos base no se reentrenan y el trabajo consiste en una re-cuantizacion selectiva orientada a maximizar la calidad por gigabyte en Mac con memoria unificada.
 
-El modelo está diseñado específicamente para Apple Silicon (MLX) y tareas de código, tool calling y razonamiento en inglés. Su relevancia radica en la estrategia de cuantización selectiva: en lugar de cuantizar uniformemente todo el modelo, protege los routers y los expertos enrutados (que son los módulos más sensibles al ruido de cuantización en arquitecturas MoE) y solo recomprime a 8 bits el tronco de atención, expertos compartidos y cabeza de salida, con métricas SQNR verificadas por módulo.
+La build combina un tronco compartido en 8 bits G64 affine derivado de BF16 sin cuantizar, routers MoE mantenidos en BF16 completo, expertos enrutados en trellis Hadamard de 4 bits (`t4`/`t5`) y una cabeza de salida `lm_head` reducida a 129.664 filas (Fovea-EN) que recorta el vocabulario a ingles y codigo. El repositorio ocupa 35,5 GB en 8 shards safetensors y se presenta como el "daily driver" recomendado para Mac dentro de la familia Nonian 1.0.
 
-El repositorio ocupa 35,5 GB y requiere el runtime propietario "Nonian 1.0" con `omlx >= 0.8.6rc2`. La model card indica explícitamente que el repositorio aún no está publicado en Hugging Face y requiere verificación en GPU M5 Max y aprobación del fundador antes de su publicación definitiva.
+Su relevancia actual es practica: permite ejecutar un modelo MoE de ~35B parametros totales con decodificacion especulativa (DFlash2) en un Apple M5 Max de 128 GB de memoria unificada, con velocidades reportadas de ~182-200 tok/s, algo inusual para un modelo de este tamano en hardware de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido (atención QSA + atención lineal GDN) con hiper-conexiones, derivado de Qwen/Qwen4-35B-A3B |
-| Parametros totales | No disponible (el recuento de parámetros del repositorio no está verificado; no se debe inferir del tamaño de pesos) |
-| Parametros activos | No disponible (modelo base etiquetado como 35B-A3B, pero no se proporciona desglose verificado) |
+| Arquitectura | Transformer MoE hibrido con QSA (`self_attn`) y GDN (`linear_attn`), segun los modulos descritos en la model card; base Qwen4-35B-A3B |
+| Parametros totales | No disponible de forma verificada; el identificador del modelo base indica 35B-A3B (35B totales, 3B activos), dato no verificado en esta ficha |
+| Parametros activos | No disponible de forma verificada (el nombre del base sugiere ~3B activos) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 8-bit affine G64 (tronco, expertos compartidos, lm_head); trellis Hadamard `t4`/`t5` (expertos enrutados MoE); BF16 completo (routers MoE); draft DFlash2 en 4-bit G32 |
-| Idiomas soportados | Inglés (cabeza de salida recortada a 129.657 tokens de inglés y código; para otros idiomas se remite a Nonian-1.0-Studio-MLX) |
+| Tipos de cuantizacion | 8-bit G64 affine en tronco y expertos compartidos; routers MoE en BF16; expertos enrutados en trellis Hadamard 4-bit (`t4`/`t5`); etiqueta general "4-bit" |
+| Idiomas soportados | Ingles (vocabulario recortado Fovea-EN de 129.664 filas) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (8 shards), librería MLX |
+| Formato de pesos | safetensors (MLX), 8 shards, 33,09 GiB / 35.528.518.276 bytes en 28 archivos |
 
 ## Arquitectura y entrenamiento
 
-El modelo no se reentrena: es una requantización del checkpoint Qwen/Qwen4-35B-A3B. La arquitectura subyacente combina bloques de atención QSA (`self_attn`, 50 módulos) con atención lineal GDN (`linear_attn`, 90 módulos), hiper-conexiones y una capa MoE con routers por capa (40 gates) y expertos enrutados (`switch_mlp`, 80 módulos). El tronco completo (262 módulos: QSA, GDN, expertos compartidos y proyecciones PLE) se reconstruye desde BF16 a 8-bit affine con grupo de 64, con SQNR mínimos entre 36,68 dB y 41,48 dB según el grupo de módulos. Los routers MoE se mantienen en BF16 sin cuantizar y los expertos enrutados se copian literalmente del checkpoint `Qwen4-35B-A3B-oQ4h-mtp` en formato trellis Hadamard (`46 t5 + 34 t4`).
+El modelo base es un MoE con dos tipos de atencion: QSA en `self_attn` (50 modulos) y GDN en `linear_attn` (90 modulos), mas expertos compartidos divididos (`gate_proj`/`up_proj`/`down_proj`, 120 modulos) y 40 capas con router MoE. La build re-cuantiza 262 modulos de tronco y expertos compartidos a 8-bit G64 affine partiendo directamente del BF16 sin cuantizar de Qwen/Qwen4-35B-A3B, con SQNR verificado en CPU entre 36,68 dB y 41,52 dB segun el grupo de modulos. Los 40 routers (`mlp.gate.weight`) se conservan en BF16 completo, y los 80 modulos de expertos enrutados (`switch_mlp`) se copian byte a byte desde `Qwen4-35B-A3B-oQ4h-mtp` en trellis Hadamard `t4`/`t5`.
 
-La innovación principal es la cabeza de salida Fovea-EN: un `lm_head` de 129.664 filas (129.657 tokens válidos más 7 filas de relleno con `token_id=248046`) reconstruido a 8-bit G64 con SQNR de 41,18 dB y `max_abs_logit_diff = 0.0` frente a la máscara de logits completa. Esto habilita `fused_argmax_eligible: true` y compatibilidad con el draft DFlash2 de 4-bit G32 para decodificación especulativa. La identidad de hashing PLE de 3-gramas se preserva manteniendo `embed_tokens` sin recortar (248.320 filas). No se documentan datos de entrenamiento, composición del dataset ni etapas de RLHF/DPO, ya que el modelo base no se modifica.
+La innovacion principal es la cabeza de salida Fovea-EN: un `lm_head` de 129.664 filas (129.657 filas validas mas 7 de relleno con `token_id=248046`) derivado de BF16 con SQNR de 41,18 dB y `max_abs_logit_diff = 0.0` frente a la mascara completa de logits. Esto habilita `fused_argmax_eligible: true` y compatibilidad con el borrador especulativo DFlash2 de 4 bits G32. El `embed_tokens` de 248.320 filas no se recorta, preservando el hashing 3-gram de PLE. No se menciona RLHF, DPO ni datos de entrenamiento adicionales: los pesos base no se reentrenan.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en inglés.
-- Generación de código y tareas de programación (el checkpoint se evalúa específicamente en coding).
-- Tool calling y function calling (incluido en la evaluación de 16 tareas del autor).
-- Aplicación rápida de parches (fast-apply) sobre código.
-- Capacidades de imagen a texto: el pipeline declarado es `image-text-to-text`.
-- Decodificación especulativa mediante draft DFlash2 de 4 bits, con tasa de aceptación medida del 71,7 %.
-- Caché de prefijos con continuidad de RoPE en caliente (speedup TTFT de 92,42x en repetición en caliente).
-- Multilingüe limitado: la cabeza de salida está recortada a tokens de inglés y código; para otros idiomas se indica usar Nonian-1.0-Studio-MLX.
+- Generacion de texto en ingles con enfasis declarado en codigo y tareas de programacion.
+- Razonamiento multi-paso y soporte de agentes segun la arquitectura MoE del modelo base (no se detallan capacidades especificas en la informacion disponible).
+- Decodificacion especulativa mediante el borrador DFlash2-4bit (0,44 GB), con ~2,5x de aceleracion reportada al emparejarse con esta build.
+- Compatibilidad con el runtime unificado Nonian 1.0 (`omlx >= 0.8.6rc2`) y con `TrellisExperts` para cargar los expertos en trellis.
+- Capacidades multilingues: no disponibles en esta build; el vocabulario Fovea-EN esta recortado a ingles. Para multilingue existe la build hermana `Nonian-1.0-Studio-MLX` con 248.320 filas.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Vision y audio: no disponibles.
 
 ## Casos de uso
 
-- Asistente de programación en local sobre Apple Silicon: el modelo puede generar y parchear código en inglés con 181,9 tok/s de decodificación en un M5 Max de 128 GB, adecuado para entornos de desarrollo sin conexión a la nube.
-- Tool calling y agentes multi-paso: la evaluación de 16 tareas incluye tool calling y fast-apply, con 12/16 (75,0 %) de pass@1, lo que lo hace apto para pipelines de agentes que invocan herramientas externas.
-- Autocompletado y edición de código en IDE con caché de prefijos: el speedup de 92,42x en TTFT en repetición en caliente permite reutilizar contexto de archivos abiertos sin recalcular el prompt.
-- Aplicación automática de parches en CI/CD: el modelo puede recibir un diff o un informe de error y generar un parche, integrándose en pipelines de revisión automática.
-- Procesamiento de imagen y texto: al declarar pipeline `image-text-to-text`, puede usarse para tareas que combinen capturas de pantalla de código o diagramas con instrucciones textuales.
-- Inferencia especulativa de baja latencia: con el draft DFlash2 de 4 bits y una tasa de aceptación del 71,7 %, es adecuado para aplicaciones interactivas donde la latencia por token es crítica.
-- Evaluación comparativa interna de cuantizaciones: sirve como referencia para medir el impacto de la cuantización selectiva (8-bit trunk + trellis experts) frente a alternativas como la variante Turbo.
+- Asistente de programacion local en Mac: la build esta optimizada para codigo en ingles y alcanza ~182-200 tok/s con DFlash2 en M5 Max, lo que permite usar el modelo como copiloto interactivo sin depender de la nube.
+- Generacion de codigo en pipelines de desarrollo: con 35B parametros totales y ~3B activos (segun nomenclatura del base), el coste por token es bajo para su tamano y encaja en flujos de autocompletado y refactorizacion por lotes en estaciones Apple Silicon.
+- Prototipado de agentes en local: el runtime Nonian 1.0 coordina la decodificacion especulativa y permite ejecutar bucles multi-paso en un unico equipo con 128 GB de memoria unificada, sin GPU dedicada.
+- Evaluacion de tecnicas de cuantizacion: la model card documenta SQNR por grupo de modulos y verificaciones de biyeccion en CPU, lo que convierte al repositorio en una referencia reproducible para estudiar el impacto de 8-bit affine frente a trellis 4-bit.
+- Investigacion sobre decodificacion especulativa: el par `oQ4h` + `DFlash2-4bit` permite medir tasas de aceptacion (se cita 12/16 frente a 11/16 de Turbo) y throughput en Metal 4.
+- Servir cargas de trabajo solo en ingles en macOS: al recortar el vocabulario a 129.664 filas, reduce el coste de la proyeccion final y es adecuado para aplicaciones de texto y codigo en ingles con requisitos de latencia bajos.
+- Despliegue en flotas de Mac Studio/MacBook con MLX: al no requerir CUDA, se puede distribuir como alternativa local a APIs en entornos con requisitos de privacidad.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Notas |
-|---|---|---|
-| Velocidad de decodificación en vivo (T=0, carga de coding) | 181,9 tok/s | M5 Max 128 GB, 8-bit Fovea-EN lm_head + DFlash2 |
-| Tasa de aceptación DFlash2 | 71,7 % | Verificación especulativa exacta |
-| Speedup TTFT en repetición en caliente | 92,42x | Caché de prefijos con continuidad de RoPE |
-| Huella de memoria pico | 34,56 GiB | Medido en M5 Max 128 GB, swap delta 0,0 MiB |
-| Evaluación de 16 tareas (coding, fast-apply, tool calling) | 12/16 (75,0 %) pass@1, 170,6 tok/s | Frente a Turbo: 11/16 (68,8 %), 154,5 tok/s |
-| SQNR tronco QSA (50 módulos) | mín. 36,68 dB, media 38,86 dB, máx. 41,08 dB | Verificado en CPU |
-| SQNR tronco GDN (90 módulos) | mín. 38,10 dB, media 39,73 dB, máx. 40,89 dB | Verificado en CPU |
-| SQNR expertos compartidos (120 módulos) | mín. 36,82 dB, media 39,45 dB, máx. 40,73 dB | Verificado en CPU |
-| SQNR lm_head Fovea-EN | 41,18 dB | `max_abs_logit_diff = 0.0` |
+| Metrica | Valor |
+|---|---|
+| Throughput con DFlash2-4bit (M5 Max, 128 GB) | ~182-200 tok/s |
+| Throughput de la build Turbo-MLX (referencia) | 228-257 tok/s en codigo |
+| Aceptacion especulativa | 12/16 frente a 11/16 de Turbo |
+| SQNR minimo del tronco 8-bit | 36,68 dB (QSA `self_attn`) |
+| SQNR medio del tronco 8-bit | 38,86-39,73 dB segun grupo |
+| SQNR de `lm_head` Fovea-EN | 41,18 dB |
+| `max_abs_logit_diff` del `lm_head` | 0.0 frente a mascara completa |
+| Swap delta durante la medicion | 0,0 MiB |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos de rendimiento son los medidos por el autor en M5 Max y la evaluación propia de 16 tareas.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/unified memory estimada: 34,56 GiB pico medidos en inferencia con DFlash2; el autor recomienda Apple Silicon con 48 GB o más de memoria unificada.
-- GPU recomendadas: Apple M5 Max de 128 GB (medido); no se documentan pruebas en A100, H100 ni RTX 4090, y el formato MLX está orientado a Apple Silicon.
-- Cabe en GPU consumer: sí, en Apple Silicon con al menos 48 GB de memoria unificada; no hay datos para GPUs NVIDIA consumer.
-- Opciones de despliegue: runtime propietario "Nonian 1.0" con `omlx >= 0.8.6rc2`, overlay `oQh v2` trellis activado y `trust_remote_code=True` para el tokenizer/processor de Qwen4. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 181,9 tok/s de decodificación (T=0, coding) y 170,6 tok/s en la evaluación de 16 tareas, medidos en M5 Max.
-- Modelo draft necesario para decodificación especulativa: philipjohnbasile/Nonian-1.0-DFlash2-4bit.
+- VRAM/memoria unificada: el repositorio pesa 35,5 GB (33,09 GiB de pesos en 8 shards); se recomienda al menos 64 GB de memoria unificada y la model card cita verificacion en un M5 Max de 128 GB.
+- GPU recomendadas: Apple Silicon con Metal 4; el modelo es MLX y no esta pensado para CUDA. La verificacion publicada usa un Apple M5 Max (128 GB).
+- Cabe en GPU de consumo: si, en Mac con memoria unificada suficiente (64 GB o mas); no es ejecutable en GPUs NVIDIA consumer por el formato MLX.
+- Opciones de despliegue: runtime unificado Nonian 1.0 con `omlx >= 0.8.6rc2`; requiere el cargador `TrellisExperts` para los expertos en trellis. No se indica soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ~182-200 tok/s con el borrador DFlash2-4bit en M5 Max; sin borrador, el rendimiento no se detalla.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nonian-1.0-oQ4h-8BitTrunk-Fovea-EN | No disponible (base 35B-A3B) | No disponible | 12/16 (75,0 %) en eval propia; 181,9 tok/s | Apache-2.0 | Repo no publicado aún (requiere aprobación) |
-| Nonian-1.0 Turbo | No disponible | No disponible | 11/16 (68,8 %) en eval propia; 154,5 tok/s | No disponible | Variante del mismo autor |
-| Qwen/Qwen4-35B-A3B (base) | 35B-A3B (etiqueta) | No disponible | No disponible | No disponible en la información | Hugging Face |
-| Nonian-1.0-Studio-MLX | No disponible | No disponible | No disponible | No disponible | Hugging Face (para idiomas distintos del inglés) |
-
-La comparativa se limita a variantes del mismo autor y al modelo base, ya que no se proporcionan datos de modelos externos de la misma categoría.
+| Nonian-1.0-oQ4h-8BitTrunk-Fovea-EN | Base 35B-A3B (no verificado); repo 35,5 GB | No disponible | ~182-200 tok/s en M5 Max con DFlash2 | Apache-2.0 | MLX, safetensors |
+| Nonian-1.0-Turbo-MLX | Base 35B-A3B (no verificado); repo 34,6 GB | No disponible | 228-257 tok/s en codigo | Apache-2.0 | MLX, safetensors |
+| Nonian-1.0-Studio-MLX | Base 35B-A3B (no verificado); repo 34,9 GB | No disponible | No disponible | Apache-2.0 | MLX, safetensors |
+| Qwen/Qwen4-35B-A3B (base) | 35B-A3B (segun nomenclatura) | No disponible | No disponible | No disponible en esta ficha | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El repositorio no está publicado: la model card indica que requiere verificación en vivo en M5 Max (Pass 2) y aprobación explícita del fundador antes de su publicación.
-- Solo inglés y código: la cabeza de salida está recortada a 129.657 tokens; para otros idiomas se debe usar Nonian-1.0-Studio-MLX.
-- Requiere runtime propietario: no es un checkpoint estándar de transformers/vLLM; depende de `omlx >= 0.8.6rc2`, overlay trellis `oQh v2` y `trust_remote_code=True`.
-- Dependencia de Apple Silicon: el formato MLX y las mediciones solo cubren Apple M5 Max; no hay datos de rendimiento en GPUs NVIDIA.
-- Riesgo de alucinación: no se documenta evaluación de fidelidad factual ni de seguridad; los benchmarks propios se limitan a 16 tareas de coding.
-- Sesgos: no se documentan análisis de sesgos; el recorte de vocabulario a inglés y código puede introducir sesgo lingüístico y de dominio.
-- Sin datos de entrenamiento ni de ajuste: al ser una requantización del modelo base, hereda las limitaciones y sesgos de Qwen/Qwen4-35B-A3B, que no se detallan.
-- Recuento de parámetros sin verificar: la información de Hugging Face advierte explícitamente de no inferir tamaño de pesos ni VRAM a partir del recuento de parámetros.
-- Licencia Apache-2.0: permite uso comercial, pero el runtime propietario y las dependencias (`omlx`, overlay trellis) pueden tener condiciones propias no detalladas.
+- Solo ingles: el vocabulario Fovea-EN de 129.664 filas recorta el soporte multilingue; para otros idiomas debe usarse la build Studio-MLX.
+- Dependencia de runtime propio: los expertos en trellis requieren `TrellisExperts` y `omlx >= 0.8.6rc2`; no es un checkpoint MLX estandar y no funciona con cargadores genericos.
+- No es un modelo nuevo: los pesos base no se reentrenan, por lo que hereda los sesgos y limitaciones de Qwen/Qwen4-35B-A3B.
+- Riesgo de alucinacion: no se documentan evaluaciones de factualidad ni de seguridad en la informacion disponible.
+- Recuento de parametros sin verificar: Hugging Face advierte que el conteo de parametros no esta verificado; no deben inferirse tamano de pesos ni VRAM a partir de el.
+- Licencia Apache-2.0: permite uso comercial, pero las builds derivadas deben conservar avisos de atribucion; los expertos enrutados provienen de otro repositorio Apache-2.0 (`Qwen4-35B-A3B-oQ4h-mtp`) y se copian byte a byte.
+- Sin benchmarks estandar publicados: no hay MMLU, HumanEval ni GSM8K en la informacion disponible, por lo que la comparacion de calidad con otras builds se limita a SQNR y tasas de aceptacion especulativa.
+- Comunidad reducida: 101 descargas y 0 likes en el momento de la consulta; el soporte y la validacion externa son limitados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/philipjohnbasile/Nonian-1.0-oQ4h-8BitTrunk-Fovea-EN
+- Modelo en Hugging Face: https://huggingface.co/philipjohnbasile/Nonian-1.0-oQ4h-8BitTrunk-Fovea-EN
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Release padre Nonian 1.0: https://huggingface.co/philipjohnbasile/Nonian-1.0
-- Modelo draft DFlash2: https://huggingface.co/philipjohnbasile/Nonian-1.0-DFlash2-4bit
-- Variante multilingüe: https://huggingface.co/philipjohnbasile/Nonian-1.0-Studio-MLX
-- Wisp Science Lab: https://wisp.science/
+- Repositorio de expertos en trellis citado: https://huggingface.co/Qwen/Qwen4-35B-A3B-oQ4h-mtp (referencia de nombre, no verificado como enlace)
+- Hub de la familia: https://huggingface.co/philipjohnbasile/Nonian-1.0
+- Coleccion Nonian 1.0: https://huggingface.co/collections/philipjohnbasile/nonian-10-6b1ea8660a6b14db7ff8f91f
+- Build Turbo-MLX: https://huggingface.co/philipjohnbasile/Nonian-1.0-Turbo-MLX
+- Build Studio-MLX: https://huggingface.co/philipjohnbasile/Nonian-1.0-Studio-MLX
+- Borrador DFlash2-4bit: https://huggingface.co/philipjohnbasile/Nonian-1.0-DFlash2-4bit
+- Laboratorio: https://wisp.science/

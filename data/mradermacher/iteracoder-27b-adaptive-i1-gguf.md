@@ -2,87 +2,103 @@
 
 ## Resumen
 
-IteraCoder-27B-Adaptive-i1-GGUF es una colección de cuantizaciones en formato GGUF del modelo base IteraCoder-27B-Adaptive, publicada por el usuario mradermacher. El modelo subyacente, desarrollado por IteraCompute, cuenta con 27.320.697.856 parámetros (aproximadamente 27,3 mil millones) y está orientado a tareas de generación de código y conversación, según las etiquetas del repositorio. Esta versión GGUF facilita la ejecución local del modelo mediante herramientas como llama.cpp, Ollama o LM Studio, sin necesidad de GPUs de datacenter.
+IteraCoder-27B-Adaptive-i1-GGUF es la distribucion en formato GGUF con cuantizacion ponderada mediante imatrix del modelo IteraCoder-27B-Adaptive, desarrollado por IteraCompute y cuantizado por mradermacher. Se trata de un modelo orientado a programacion, agentes de software (SWE-agent), uso de herramientas y function calling, con una arquitectura derivada de la familia Qwen 3.5 y capacidad multimodal declarada en sus etiquetas.
 
-La relevancia de esta publicación radica en que ofrece cuantizaciones con método imatrix (importance matrix), que preservan mejor la calidad del modelo original al reducir la precisión de los pesos, especialmente en rangos de baja cuantización (Q2, Q3, IQ1, IQ2). El repositorio ocupa 11,3 GB e incluye más de veinte variantes de cuantización, desde IQ1_S hasta Q6_K, lo que permite adaptar el consumo de memoria y la calidad a distintos entornos de hardware.
+El modelo parte de un ajuste fino sobre IteraCoder-27B-Adaptive mediante el dataset IteraCompute/IteraCoder-Adaptive-Agent-SFT-ORPO, que combina SFT con ORPO (optimizacion de preferencia sin modelo de recompensa) y tecnicas de LoRA. Incorpora "razonamiento adaptativo" (adaptive reasoning), lo que sugiere un modo de pensamiento configurable segun la tarea, y etiquetas de prediccion multi-token (MTP).
 
-No se dispone de información sobre la arquitectura interna, el proceso de entrenamiento ni los datos de evaluación del modelo base en la documentación proporcionada.
+Su relevancia practica radica en que ofrece una version cuantizada en GGUF ejecutable en hardware de consumo mediante llama.cpp, Ollama o motores compatibles, con un rango amplio de niveles de cuantizacion (desde 7,9 GB en IQ1_S hasta 22,6 GB en Q6_K) bajo licencia Apache 2.0, lo que facilita su adopcion comercial y su despliegue local en flujos de desarrollo asistido por IA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 27.320.697.856 (27,3 mil millones) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones con imatrix) |
+| Arquitectura | Transformer derivada de Qwen 3.5 (etiquetas qwen3.5, qwen3_5); detalles internos no disponibles |
+| Parametros totales | 27B (segun nombre del modelo); recuento exacto no verificado |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF: IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, Q3_K_S, IQ3_XS, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (variantes i1 con imatrix) |
+| Idiomas soportados | Ingles (en) y chino (zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (imatrix ponderada); version estatica disponible en repositorio separado |
+| Tamano del repositorio | 311,1 GB (incluye todas las cuantizaciones) |
+| Descargas / likes | 4757 descargas, 1 like |
+| Fecha de creacion | 2026-12-15 |
 
 ## Arquitectura y entrenamiento
 
-No se ha proporcionado información sobre la arquitectura del modelo base IteraCoder-27B-Adaptive. El repositorio únicamente indica que se trata de cuantizaciones con matriz de importancia (imatrix) generadas a partir de los pesos originales en formato Hugging Face del modelo IteraCompute/IteraCoder-27B-Adaptive. Los metadatos de la model card muestran etiquetas de conversión (`convert_type: hf`, `quantize_version: 2`, `output_tensor_quantised: 1`), lo que confirma que el proceso consistió en convertir los pesos originales a GGUF y aplicar cuantización ponderada.
+La arquitectura base corresponde a la familia Qwen 3.5, segun las etiquetas del repositorio (qwen3.5, qwen3_5), con un total de 27B parametros. La model card no detalla el numero de capas, dimensiones ocultas, mecanismo de atencion ni si emplea atencion lineal o hibrida. Las etiquetas indican soporte multimodal (multimodal) y prediccion multi-token (MTP), lo que sugiere una torre de vision integrada y una cabeza de prediccion multi-token para acelerar la decodificacion.
 
-No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni innovaciones técnicas como decodificación especulativa o atención lineal. La etiqueta `nicoboss` en los metadatos sugiere el uso de una herramienta de cuantización asociada a ese nombre, pero no se detalla su funcionamiento.
+El entrenamiento se realizo sobre el dataset IteraCompute/IteraCoder-Adaptive-Agent-SFT-ORPO, que combina ajuste supervisado (SFT) con ORPO, un metodo de optimizacion de preferencias que integra la alineacion directamente en el objetivo de entrenamiento sin necesidad de un modelo de recompensa separado. Se empleo LoRA en el proceso de ajuste. El modelo declara capacidades de "razonamiento adaptativo" (adaptive reasoning), es decir, un modo de pensamiento que se activa o desactiva segun la complejidad de la tarea, y esta especializado en tareas de codigo, agentes de software, tool use y function calling. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni detalles del pipeline de RLHF/DPO.
+
+La cuantizacion i1 de mradermacher utiliza una matriz de importancia (imatrix) generada especificamente para este modelo, lo que mejora la calidad de las cuantizaciones de baja precision (IQ1 a IQ3) respecto a las cuantizaciones estaticas equivalentes. El repositorio incluye el fichero imatrix para que los usuarios puedan generar sus propias cuantizaciones.
 
 ## Capacidades
 
-- Generación de texto conversacional, según la etiqueta `conversational` del repositorio.
-- Generación de código, inferida del nombre del modelo (IteraCoder) y de su orientación a tareas de programación, aunque no se documentan capacidades específicas.
-- Compatibilidad con endpoints, según la etiqueta `endpoints_compatible`.
-- Soporte de cuantizaciones con imatrix para preservar calidad en rangos bajos de precisión.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
-- Capacidades multilingües: no disponibles.
+- Generacion de codigo y asistencia de programacion en contexto de desarrollo.
+- Razonamiento adaptativo: modo de pensamiento configurable segun la tarea (etiquetas think gestionadas por el modelo).
+- Uso de herramientas y function calling, orientado a integracion con APIs externas.
+- Soporte de agentes de software (SWE-agent) y razonamiento multi-paso.
+- Capacidades multimodales declaradas en las etiquetas (vision); los ficheros mmproj, si existen, se encuentran en el repositorio estatico.
+- Prediccion multi-token (MTP) para acelerar la generacion.
+- Capacidades multilingues limitadas a ingles y chino.
+- Conversacional, compatible con endpoints y transformers.
 
 ## Casos de uso
 
-- Asistente de programación local: el modelo puede ejecutarse en un equipo con GPU de consumo mediante cuantizaciones Q4_K_M o Q5_K_M, ofreciendo generación de código sin depender de servicios en la nube. Es adecuado para desarrolladores que necesitan privacidad y baja latencia en entornos sin conexión.
-- Autocompletado de código en IDE: las variantes Q3_K_M o IQ4_XS permiten integrar el modelo en extensiones de editor con un consumo de VRAM moderado (aproximadamente 12-16 GB) para sugerencias en tiempo real.
-- Chat conversacional de propósito general: la etiqueta `conversational` indica que el modelo está ajustado para diálogo multi-turno, aunque se desconoce la longitud de contexto soportada.
-- Experimentación e investigación: las múltiples cuantizaciones permiten evaluar el impacto de la precisión en la calidad de salida, útil para estudios sobre compresión de modelos.
-- Despliegue en servidores con recursos limitados: las variantes IQ2_M o Q2_K reducen el tamaño a aproximadamente 8-10 GB, permitiendo inferencia en GPUs de 12 GB o incluso en CPU con llama.cpp.
-- Integración en pipelines de CI/CD para revisión de código: si el modelo base demuestra capacidad de generación de código, podría emplearse en tareas de análisis estático asistido o generación de pruebas unitarias, aunque no hay datos que confirmen su rendimiento en estas tareas.
+- Asistente de programacion local: el modelo puede generar y revisar codigo en un IDE o CLI ejecutandose en una estacion de trabajo con GPU de consumo, usando cuantizaciones Q4_K_M (17,1 GB) o Q5_K_M (19,8 GB) para equilibrar calidad y velocidad.
+- Agente de resolucion de incidencias (SWE-agent): su entrenamiento especifico en tareas de agente de software permite integrarlo en pipelines que leen un repositorio, localizan el fallo y proponen un parche, con soporte de tool calling para ejecutar tests.
+- Automatizacion de pipelines CI/CD: el modelo puede invocar herramientas de compilacion, analisis estatico o ejecucion de tests mediante function calling y razonamiento multi-paso para diagnosticar errores.
+- Atencion al cliente tecnica en ingles y chino: conversaciones multi-turno con soporte de herramientas para consultar sistemas internos, limitado a los dos idiomas declarados.
+- Asistencia multimodal en entornos de desarrollo: si se carga el fichero mmproj, el modelo puede analizar capturas de pantalla de errores o diagramas de arquitectura junto con el codigo.
+- Despliegue en entornos con privacidad de datos: al ejecutarse en local via GGUF, permite procesar codigo propietario sin enviar datos a servicios en la nube.
+- Prototipado de agentes de razonamiento adaptativo: permite experimentar con modos de pensamiento variable para evaluar el coste/calidad en tareas de distinta complejidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende de la cuantización. Para un modelo de 27,3 mil millones de parámetros, las estimaciones orientativas son:
-  - Q6_K: aproximadamente 22-24 GB de VRAM.
-  - Q5_K_M: aproximadamente 19-21 GB.
-  - Q4_K_M: aproximadamente 16-18 GB.
-  - Q3_K_M: aproximadamente 13-15 GB.
-  - IQ2_M / Q2_K: aproximadamente 9-11 GB.
-  - IQ1_S / IQ1_M: aproximadamente 6-8 GB (con pérdida notable de calidad).
-- GPU recomendadas: A100 40GB, H100, RTX 4090 (24 GB) para cuantizaciones Q5/Q6; RTX 3090 (24 GB) o RTX 4080 (16 GB) para Q4_K_M; GPUs de 12 GB (RTX 3060 12GB, RTX 4070) para Q3_K_M o IQ3.
-- Cabe en GPU de consumo: sí, en RTX 4090, RTX 3090, RTX 4080 y, con cuantizaciones bajas, en RTX 3060 12GB o RTX 4070.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, vLLM (con soporte GGUF limitado), TGI (no soporta GGUF nativamente).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia (segun tamano de cuantizacion GGUF):
+  - IQ1_S (7,9 GB) a IQ2_M (10,7 GB): apto para GPU de 12 GB con margen limitado.
+  - IQ3_M (13,1 GB) a Q3_K_L (15,1 GB): requiere 16 GB de VRAM.
+  - IQ4_XS (15,7 GB) a Q4_K_M (17,1 GB): requiere 20-24 GB de VRAM.
+  - Q5_K_M (19,8 GB) y Q6_K (22,6 GB): requiere 24 GB o mas.
+- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M/Q5_K_M; A100 40/80 GB o H100 para precisiones altas y mayor contexto; RTX 3090 (24 GB) como alternativa de consumo.
+- Cabe en GPU de consumo: si, en RTX 3090/4090 (24 GB) con cuantizaciones Q4_K_M o inferiores; en GPUs de 16 GB con IQ3_M o Q3_K_L; en GPUs de 12 GB solo con cuantizaciones IQ1/IQ2 de calidad reducida.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier motor compatible con GGUF; la version original (no cuantizada) se despliega con vLLM o TGI usando transformers.
+- Latencia y throughput estimados: no disponible (no se publican mediciones).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| IteraCoder-27B-Adaptive-i1-GGUF | 27,3B | no disponible | no disponible | GGUF | Hugging Face |
-| Modelos comparables de 27B en GGUF | no disponible | no disponible | no disponible | GGUF | no disponible |
+| IteraCoder-27B-Adaptive-i1-GGUF | 27B | No disponible | Apache 2.0 | GGUF (imatrix) | Especializado en codigo, agentes y tool use; multimodal declarado |
+| IteraCoder-27B-Adaptive (base) | 27B | No disponible | Apache 2.0 | safetensors (transformers) | Version original sin cuantizar |
+| Qwen 3.5 (familia base) | Variable | No disponible | No disponible | No disponible | Arquitectura de referencia segun etiquetas |
+| Modelos GGUF de ~27B de otros autores | ~27B | No disponible | Variable | GGUF | Alternativas genericas; no se dispone de datos comparativos concretos |
 
-No se dispone de información suficiente para establecer una comparativa rigurosa con alternativas concretas. El modelo base IteraCoder-27B-Adaptive no cuenta con documentación pública en la información proporcionada que permita compararlo con otros modelos de tamaño similar (por ejemplo, familias de 27B como Gemma o Qwen, cuyos datos no se incluyen aquí).
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles.
-- Riesgo de alucinación: no evaluado; al ser un modelo de 27B sin benchmarks publicados, se recomienda validación en producción.
-- Limitaciones de contexto o idioma: no documentadas; se desconoce la ventana de contexto y los idiomas soportados.
-- Restricciones de licencia: la licencia no está disponible, lo que impide confirmar si se permite uso comercial. Es imprescindible consultar la licencia del modelo base IteraCompute/IteraCoder-27B-Adaptive antes de cualquier uso productivo.
-- Las cuantizaciones de baja precisión (IQ1, IQ2, Q2) pueden degradar significativamente la calidad de las respuestas; se recomienda Q4_K_M o superior para uso en producción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
-- No se dispone de información sobre el proceso de cuantización más allá de las etiquetas de metadatos; no se garantiza la reproducibilidad de las cuantizaciones.
+- Sesgos conocidos: no se documentan en la model card; al entrenarse principalmente en ingles y chino, el rendimiento en castellano no esta garantizado.
+- Riesgo de alucinacion: no se publican evaluaciones de fidelidad; como modelo de codigo y agentes, puede generar APIs o llamadas a funciones inexistentes.
+- Limitaciones de contexto e idioma: solo se declaran ingles y chino; la longitud de contexto no esta especificada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base IteraCompute/IteraCoder-27B-Adaptive y de los datasets empleados.
+- Cuantizaciones de muy baja precision (IQ1, IQ2) degradan notablemente la calidad; el propio autor las etiqueta como "for the desperate" o "very low quality".
+- El recuento de parametros de 27B proviene del nombre del modelo y no ha sido verificado; no debe inferirse VRAM a partir de el sin comprobar los tamanos reales de los ficheros.
+- El repositorio ocupa 311,1 GB en total; descargar solo la cuantizacion necesaria.
+- Para capacidades de vision es necesario descargar los ficheros mmproj del repositorio estatico, no incluidos en este repositorio i1.
+- No se dispone de informacion sobre el contexto maximo efectivo ni sobre el comportamiento del modo de razonamiento adaptativo en produccion.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/IteraCoder-27B-Adaptive-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/IteraCoder-27B-Adaptive-i1-GGUF
 - Modelo base: https://huggingface.co/IteraCompute/IteraCoder-27B-Adaptive
+- Dataset de entrenamiento: https://huggingface.co/datasets/IteraCompute/IteraCoder-Adaptive-Agent-SFT-ORPO
+- Cuantizaciones estaticas (incluye mmproj): https://huggingface.co/mradermacher/IteraCoder-27B-Adaptive-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#IteraCoder-27B-Adaptive-i1-GGUF
+- Guia de uso de GGUF (referencia TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

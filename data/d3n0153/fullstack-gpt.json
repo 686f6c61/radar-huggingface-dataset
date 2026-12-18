@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "d3n0153/fullstack-gpt",
+  "slug": "d3n0153-fullstack-gpt",
+  "author": "d3n0153",
+  "url": "https://huggingface.co/d3n0153/fullstack-gpt",
+  "created_at": "2026-12-18T06:47:35.000Z",
+  "updated_at": "2026-12-18T07:17:44.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "ollama",
+    "text-generation",
+    "from-scratch",
+    "en",
+    "base_model:d3n0153/fullstack-gpt",
+    "base_model:quantized:d3n0153/fullstack-gpt",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 176106240,
+  "parameters_human": "176.1M",
+  "storage_bytes": 357971168,
+  "storage_human": "358 MB",
+  "context_length": 1024,
+  "base_model": "d3n0153/fullstack-gpt",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

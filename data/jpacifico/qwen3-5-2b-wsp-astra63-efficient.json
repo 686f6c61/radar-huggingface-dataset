@@ -5,7 +5,7 @@
   "author": "jpacifico",
   "url": "https://huggingface.co/jpacifico/Qwen3.5-2B-WSP-Astra63-Efficient",
   "created_at": "2026-12-12T23:57:15.000Z",
-  "updated_at": "2026-12-17T12:52:17.000Z",
+  "updated_at": "2026-12-18T11:55:16.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -39,7 +39,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 53,
   "trending_score": 0,
   "parameters": 2274069824,
   "parameters_human": "2.27B",

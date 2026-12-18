@@ -2,78 +2,72 @@
 
 ## Resumen
 
-ATOM es un checkpoint de pesos publicado por VictorWvv (Haodi Weng) asociado al artículo académico *Decomposing Language Priors and Visual Contributions in 3DQA: Where Do Answers Come From?*, aceptado en AAAI 2027. Se trata de un modelo entrenado para la tarea de *3D question answering* (3DQA), concretamente sobre el conjunto de datos SQA3D (Situated Question Answering in 3D Scenes), un benchmark que requiere razonar sobre escenas 3D y el estado de un agente situado en ellas.
+ATOM es un checkpoint de pesos entrenado para la tarea de respuesta a preguntas sobre escenas 3D (3D question answering, 3DQA), concretamente sobre el conjunto de datos SQA3D. Lo publica el autor VictorWvv (Haodi Weng y colaboradores, segun la cita del articulo) como material suplementario del paper *Decomposing Language Priors and Visual Contributions in 3DQA: Where Do Answers Come From?*, aceptado en AAAI 2027. El objetivo del trabajo es descomponer cuanto de la respuesta proviene de sesgos del lenguaje y cuanto de la informacion visual real de la escena 3D.
 
-El modelo no es un LLM generativo de propósito general, sino un componente especializado dentro de un pipeline de razonamiento multimodal sobre escenas 3D. El repositorio de Hugging Face contiene únicamente los pesos (`atom_sqa3d.pth`, formato PyTorch) y una instrucción mínima para ejecutarlos mediante el framework MMDetection3D del repositorio oficial de GitHub. No se proporciona información sobre arquitectura, número de parámetros, contexto ni idiomas en la model card.
+El repositorio contiene un unico fichero de pesos (`atom_sqa3d.pth`) de aproximadamente 1 GB, lo que sugiere un modelo de escala media (del orden de cientos de millones de parametros), aunque la model card no detalla la arquitectura ni el numero exacto de parametros. Se distribuye bajo licencia Apache 2.0 y esta pensado para evaluacion e investigacion en 3DQA, no como modelo de proposito general.
 
-La relevancia del checkpoint radica en su enfoque metodológico: el artículo analiza en qué medida las respuestas en 3DQA provienen de sesgos lingüísticos (priors del lenguaje) frente a la contribución visual real de la escena 3D, un problema conocido en benchmarks de VQA. El modelo está entrenado con una configuración "debiased" (según el nombre del fichero de configuración `atom_real3dqa_debiased_test.py`).
+Su relevancia radica en que aborda un problema metodologico del 3DQA: los modelos tienden a explotar priors del lenguaje en lugar de razonar sobre la geometria de la escena. El checkpoint se evalua con un protocolo "debiased" mediante el script `tools/test.py` y el config `atom_real3dqa_debiased_test.py`.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (integrado en MMDetection3D; presumiblemente transformer multimodal 3D-lenguaje) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica |
+| Arquitectura | no disponible (checkpoint de pesos para 3DQA; no se especifica en la model card) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos en `float32`/`float16` sin cuantizar publicados) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible (formato `.pth` de PyTorch, sin cuantizaciones publicadas) |
+| Idiomas soportados | no disponible (las respuestas de SQA3D son en ingles, pero no se declara en la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.pth` (PyTorch, formato MMDetection3D) |
+| Formato de pesos | PyTorch (`.pth`), fichero `atom_sqa3d.pth` |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo. Por el contexto del repositorio (MMDetection3D, configuraciones `atom_real3dqa_*`) y la tarea (3DQA sobre SQA3D), se trata de un modelo multimodal que combina representaciones de escenas 3D (nubes de puntos o características de escena) con embeddings de lenguaje para responder preguntas situadas. El nombre "ATOM" y el framework sugieren una arquitectura de tipo transformer con fusión multimodal, pero no hay confirmación explícita en la información disponible.
+La model card no describe la arquitectura interna del modelo: no indica si es un transformer multimodal, un backbone de vision-lenguaje o una arquitectura especifica para comprension de escenas 3D. Tampoco detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF, DPO u otro tipo de ajuste.
 
-El entrenamiento se realizó sobre SQA3D, un dataset de preguntas situadas en escenas 3D de interiores (derivado de ScanNet). La configuración indicada en la instrucción de uso (`atom_real3dqa_debiased_test.py`) sugiere que el modelo se entrenó o evaluó con una metodología "debiased", es decir, controlando el sesgo lingüístico para forzar al modelo a depender de la información visual 3D. No se especifican número de tokens, composición del dataset, ni si hubo RLHF/DPO (no procede en esta tarea).
+Lo que si se deduce de la informacion disponible es que el modelo se entrena sobre SQA3D (Situated Question Answering in 3D Scenes), un benchmark en el que un agente debe responder preguntas situadas en una escena 3D dada su posicion y orientacion. El enfoque del paper se centra en separar la contribucion de los priors del lenguaje de la contribucion visual, lo que implica un diseno de evaluacion debiased para medir cuanto responde el modelo por la escena y cuanto por el sesgo estadistico de las respuestas.
 
 ## Capacidades
 
-- Respuesta a preguntas situadas en escenas 3D (3D question answering) sobre el benchmark SQA3D.
-- Razonamiento conjunto sobre geometría de escena y enunciado lingüístico.
-- Capacidad de análisis de contribución visual frente a prior lingüístico (objeto del artículo).
-- No se documentan capacidades de generación de texto libre, código, matemáticas, tool calling, agentes, visión 2D general, audio ni multilingüismo.
-- No se documenta modo "thinking" ni etiquetas think.
+- Respuesta a preguntas situadas en escenas 3D (3DQA) sobre el benchmark SQA3D.
+- Evaluacion bajo protocolo debiased para medir la contribucion visual frente a los priors del lenguaje.
+- Inferencia mediante script de PyTorch (`tools/test.py`) con el config `atom_real3dqa_debiased_test.py`.
+- No se documentan capacidades de generacion de texto general, codigo, matematicas, tool calling, agentes, vision 2D, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Investigación en 3DQA: reproducción de los experimentos del artículo AAAI 2027 sobre descomposición de priors lingüísticos y contribución visual, usando los pesos publicados con la configuración `atom_real3dqa_debiased_test.py`.
-- Evaluación de sesgo lingüístico en benchmarks 3D: el checkpoint permite medir cuánto de la precisión en SQA3D proviene del lenguaje y cuánto de la escena, sirviendo como baseline "debiased" para comparaciones.
-- Robótica de asistencia en interiores: responder preguntas de un usuario sobre el estado de una escena (por ejemplo, "¿qué hay encima de la mesa?") a partir de una reconstrucción 3D, aunque requiere integrar el modelo en un pipeline propio de captura y preprocesado.
-- Navegación asistida: consultas situadas sobre la posición del agente en una escena 3D para sistemas de guiado en entornos conocidos.
-- Benchmarking de nuevos modelos 3DQA: usar ATOM como referencia entrenada en SQA3D para comparar arquitecturas alternativas bajo la misma configuración de evaluación.
-- Análisis de atribución visual: estudiar qué regiones de la escena 3D contribuyen a cada respuesta, aprovechando la metodología del artículo.
-- Docencia e investigación académica: material reproducible para cursos o trabajos sobre VQA 3D y sesgos en benchmarks multimodales.
+- Investigacion academica en 3DQA: reproducir los resultados del paper sobre SQA3D usando el checkpoint y el script de evaluacion proporcionados.
+- Analisis de sesgos de lenguaje en modelos 3D: emplear el protocolo debiased para cuantificar cuanto de la precision proviene de priors linguisticos y cuanto de la escena.
+- Benchmarking comparativo de modelos 3DQA: usar ATOM como linea base frente a otros metodos sobre SQA3D.
+- Desarrollo de asistentes embodied: integrar el modelo como componente de respuesta a preguntas situadas en entornos simulados 3D.
+- Estudio de robustez visual: evaluar el comportamiento del modelo cuando se perturban o eliminan elementos de la escena 3D.
+- Docencia y formacion: ilustrar en cursos de vision 3D y multimodalidad como se descompone la contribucion visual y linguistica en tareas de QA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye tablas de métricas (accuracy, EM, etc.) sobre SQA3D ni sobre otros conjuntos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al paper (arXiv:2612.11495) para los resultados, pero no incluye tablas de metricas en el repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; el repositorio ocupa 1,0 GB, lo que sugiere que los pesos caben holgadamente en GPUs de consumo (8-12 GB) junto con el resto del pipeline de MMDetection3D.
-- GPU recomendadas: no especificadas. Por el tamaño del checkpoint, una RTX 3090/4090 o A100 sería suficiente; una GPU consumer de gama media podría bastar para inferencia.
-- Cabe en GPU consumer: probablemente sí, dado el tamaño del repo (1,0 GB), aunque el pipeline completo de MMDetection3D puede requerir más memoria.
-- Opciones de despliegue: MMDetection3D (framework oficial), con el comando `python tools/test.py configs/real3dqa/atom_real3dqa_debiased_test.py atom_sqa3d.pth`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica a este tipo de modelo).
+- El fichero de pesos ocupa aproximadamente 1.0 GB, lo que corresponde a un modelo del orden de cientos de millones de parametros en precision de 32 bits (o mayor en precision reducida). La VRAM necesaria para inferencia no esta documentada.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por el tamano del checkpoint, es previsible que quepa en GPUs consumer de gama media-alta, pero no se confirma.
+- Opciones de despliegue: no se documentan vLLM, llama.cpp, Ollama ni TGI. El unico metodo indicado es la ejecucion directa con PyTorch mediante `tools/test.py`.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de 3DQA ni datos de rendimiento que permitan una comparación rigurosa con alternativas como LEO, 3D-VisTA u otros modelos de 3DQA sobre SQA3D.
+No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan establecer una comparativa con alternativas de la misma categoria (3DQA sobre SQA3D).
 
 ## Limitaciones y advertencias
 
-- Modelo altamente especializado: solo responde preguntas 3DQA en el dominio de SQA3D (escenas de interiores tipo ScanNet); no es un LLM de propósito general.
-- La model card no documenta arquitectura, parámetros, contexto ni idiomas, lo que dificulta su evaluación previa a producción.
-- Riesgo de sobreajuste al benchmark SQA3D y a la distribución de escenas de ScanNet.
-- El artículo aborda explícitamente el sesgo lingüístico; el checkpoint "debiased" puede tener menor precisión bruta que variantes no debiased, a cambio de mayor fidelidad visual.
-- Requiere el código y las dependencias de MMDetection3D del repositorio GitHub del autor; no es un modelo plug-and-play.
-- Licencia Apache 2.0 permite uso comercial, pero el dataset SQA3D y ScanNet tienen sus propias licencias que deben respetarse.
-- Sin datos de benchmarks publicados en la información disponible; no se puede validar su rendimiento sin ejecutar la evaluación.
-- Fecha de creación del repo (2026-12-07) y publicación del paper (AAAI 2027): verificar disponibilidad y estabilidad del código asociado.
+- La model card no documenta sesgos conocidos, pero el propio paper aborda explicitamente el sesgo de priors del lenguaje, por lo que el modelo puede explotar correlaciones estadisticas de las respuestas en lugar de razonar sobre la escena.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; en tareas de QA abierto puede producir respuestas plausibles no fundamentadas en la escena.
+- Limitaciones de contexto e idioma: no documentadas; las respuestas de SQA3D son en ingles.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo esta orientado a investigacion en 3DQA y no se ha validado para otros dominios.
+- Caveat para produccion: es un checkpoint de investigacion con 0 descargas y 0 likes en el momento de la consulta; no hay pipeline declarado ni documentacion de inferencia mas alla del script de evaluacion. No se recomienda su uso en produccion sin validacion adicional.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/VictorWvv/ATOM
-- Repositorio GitHub (código y uso): https://github.com/Victorvv-1024/ATOM
-- Paper: *Decomposing Language Priors and Visual Contributions in 3DQA: Where Do Answers Come From?* (AAAI 2027), autores Haodi Weng, Jingyao Zheng, Lik-Hang Lee. No se proporciona URL directa en la información disponible.
+- Paper: https://arxiv.org/abs/2612.11495
+- Codigo y uso: https://github.com/Victorvv-1024/ATOM

@@ -39,8 +39,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Profundal/VEG-Experiment",
+  "renamed_at": "2026-12-18T06:09:38.093Z",
   "benchmarks": [],
   "sources": []
 }

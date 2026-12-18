@@ -2,109 +2,109 @@
 
 ## Resumen
 
-gpt-alpha-bg-restorer es un modelo de lenguaje de tipo GPT entrenado desde cero (sin inicialización a partir de pesos preentrenados) por el desarrollador independiente glassbox. Su tarea no es la generación de texto libre, sino una transformación determinista y reversible con pérdida: convertir *shlyokavitsa* (texto búlgaro escrito con un teclado latino) de vuelta a cirílico correcto. El problema es real y no se resuelve con una tabla de búsqueda, porque el mapeo latino→cirílico es muchos-a-uno en la dirección inversa: la letra `a` puede corresponder a **а** o a **ъ**, `sh` suele ser **ш** pero a veces es **с**+**х** en un límite de morfema, y `sht`, `ch` o `ya` colapsan en letras cirílicas únicas. El modelo lee la cadena latina y emite cirílico carácter a carácter, resolviendo cada letra por contexto.
+`gpt-alpha-bg-restorer` es un modelo de lenguaje de tipo GPT entrenado desde cero por el autor glassbox para una tarea muy concreta: convertir *shlyokavitsa* (búlgaro escrito con teclado latino) de vuelta a cirílico. El problema no es trivial porque el mapeo es muchos-a-uno: la letra `a` puede corresponder a **а** o a **ъ**, `sh` suele ser **ш** pero a veces es **с**+**х** entre morfemas, y `sht` colapsa en **щ**. Un diccionario de búsqueda no puede deshacer esa pérdida de información; el modelo la reconstruye letra a letra usando el contexto.
 
-El repositorio contiene en realidad dos checkpoints con el mismo vocabulario de 60 caracteres y la misma pila estilo Llama: uno pequeño de 3,16 M de parámetros (256d, 4 capas, 8 cabezas, bloque de contexto 348, frontera de entrenamiento de unas 6 palabras) y uno grande de 4,73 M de parámetros (256d, 6 capas, 8 cabezas, bloque de contexto 688, entrenado hasta 20 palabras). El checkpoint grande es el que se distribuye como `model.safetensors` en la raíz del repo; el pequeño vive en `small/`.
+El repositorio contiene dos checkpoints de la misma familia: uno de 3,16 M de parámetros (4 capas, contexto de bloque 348, entrenado hasta unas 6 palabras) y otro de 4,73 M (6 capas, contexto de bloque 688, entrenado hasta frases de 20 palabras). Ambos usan un vocabulario de 60 caracteres, una pila estilo Llama (RoPE, RMSNorm, SwiGLU, weight tying) y se distribuyen además como WebAssembly, de modo que la inferencia puede ejecutarse por completo en CPU y sin salir del dispositivo.
 
-La relevancia actual del modelo no está en su escala, sino en su enfoque: es un corrector lingüístico ultraligero que corre íntegramente en CPU y se distribuye también como WebAssembly, de modo que el texto del usuario nunca abandona el dispositivo. Es un caso de estudio de modelos de juguete entrenados desde cero con objetivos acotados, útil para desarrolladores interesados en inferencia local, privacidad por diseño y análisis de interpretabilidad a nivel de carácter.
+Su relevancia práctica es acotada pero clara: es un modelo minúsculo, offline y con licencia MIT que resuelve un caso real de usuarios búlgaros que escriben en latín, y que además sirve como banco de pruebas de interpretabilidad (el checkpoint pequeño expone atención y probabilidades por carácter).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only estilo Llama (RoPE, RMSNorm, SwiGLU, weight tying), entrenado desde cero |
-| Parametros totales | 4.734.208 (checkpoint grande, `restore_big.pt` / `model.safetensors`); 3.160.000 en el checkpoint pequeño (`small/`) |
+| Arquitectura | Transformer decoder-only tipo GPT (estilo Llama: RoPE, RMSNorm, SwiGLU, weight tying) |
+| Parametros totales | 4.734.208 (checkpoint `restore_big.pt`); 3,16 M en `restore_ckpt.pt` |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Bloque de 688 tokens (checkpoint grande); bloque de 348 tokens (checkpoint pequeño) |
-| Tipos de cuantizacion | no disponible (solo se publican pesos en safetensors y PyTorch; no se documentan builds GGUF ni cuantizaciones) |
-| Idiomas soportados | búlgaro (`bg`); la entrada es transliteración latina de búlgaro y la salida es cirílico búlgaro |
+| Longitud de contexto | Bloque de 688 tokens en el modelo grande; 348 en el pequeño |
+| Tipos de cuantizacion | no disponible (se distribuyen pesos en safetensors y `.pt`; el build WebAssembly embebe los pesos) |
+| Idiomas soportados | Búlgaro (entrada en transliteración latina, salida en cirílico) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`model.safetensors`), PyTorch state dict (`restore_big.pt`, `restore_ckpt.pt`) y WebAssembly (`restore_big.wasm`, `restorer.wasm`) |
-
-Otras especificaciones del checkpoint grande: dimensión de modelo 256, 6 capas, 8 cabezas de atención, vocabulario de 60 caracteres (latino de entrada, cirílico de salida, separador `=` y terminador de nueva línea), cabeza de salida atada a la embedding de tokens y por tanto almacenada una sola vez. Tamaño del repo: 0,2 GB.
+| Formato de pesos | safetensors (`model.safetensors` y `small/`), PyTorch state dict (`.pt`) y WebAssembly (`.wasm`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de pila Llama con RoPE, RMSNorm, activación SwiGLU y *weight tying* entre la embedding de tokens y la cabeza de salida. Trabaja a nivel de carácter, no de subpalabra: el vocabulario completo son 60 símbolos que cubren el alfabeto latino de entrada, el cirílico de salida, un separador `=` y un terminador de nueva línea. La generación es autorregresiva carácter a carácter, de modo que cada letra cirílica se decide condicionada por la cadena latina completa y por las letras ya emitidas. El modelo se entrenó desde cero, sin inicialización a partir de pesos preentrenados.
+El modelo es un transformer decoder-only de escala muy reducida, con dimensión de modelo de 256, 8 cabezas de atención y 6 capas en el checkpoint grande (4 capas en el pequeño). Emplea las componentes habituales de la pila Llama: rotary position embeddings (RoPE), RMSNorm, activación SwiGLU y weight tying entre la cabeza de salida y la matriz de embeddings (la cabeza se almacena una sola vez, bajo el nombre del embedding). El vocabulario tiene 60 caracteres: entrada latina, salida cirílica, el separador `=` y un terminador de nueva línea.
 
-Los pares de entrenamiento se generan a partir de prosa búlgara de terceros que no tiene identificador en el Hub; la model card es explícita en que el conjunto `glassbox/shlyokavitsa-pairs` es el *benchmark* y no datos de entrenamiento, y que el modelo nunca lo vio. No se documenta en la información disponible el número de tokens de entrenamiento, la composición exacta del corpus ni si hubo fases de RLHF o DPO; el método de entrenamiento se describe únicamente como «el mismo» para ambos checkpoints. La innovación técnica destacable no está en el entrenamiento sino en el despliegue y la evaluación: compilación a WebAssembly con pesos embebidos y una función única expuesta, decodificación restringida (*constrained decoding*) para forzar salidas válidas, y en el checkpoint pequeño una lectura mediante autoencoder disperso y la exposición de pesos de atención y probabilidades por carácter para el laboratorio de interpretabilidad.
+El entrenamiento es from scratch, sin inicialización desde un modelo preentrenado, y el objetivo es generación carácter a carácter condicionada por la cadena latina. El checkpoint grande se entrenó hasta una frontera de longitud de unas 20 palabras (frases completas), mientras que el pequeño se queda en torno a 6 palabras. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. El dataset de evaluación, `glassbox/shlyokavitsa-pairs`, se construyó a partir de Wikipedia en búlgaro y el modelo no lo vio durante el entrenamiento.
+
+Una innovación operativa destacable es la decodificación restringida (constrained decoding), que es el modo por defecto: el modelo decide cada letra cirílica restringiendo el espacio de salida a caracteres válidos, lo que reduce el error de carácter sin coste apreciable. Además, el build pequeño expone `restoreTrace(text)`, que devuelve la restauración junto con los pesos de atención por paso y las cinco probabilidades de carácter más altas en JSON.
 
 ## Capacidades
 
-- Restauración de *shlyokavitsa* a cirílico búlgaro correcto, carácter a carácter, con resolución contextual de ambigüedades (`a` → **а** o **ъ**, `sh` → **ш** o **с**+**х**, `sht` → **щ**, `ch` → **ч**, `ya` → **я**).
-- Generación de texto a nivel de carácter con decodificación greedy y, opcionalmente, decodificación restringida al vocabulario cirílico de salida.
-- Ejecución offline en CPU, sin dependencias externas, mediante builds WebAssembly con pesos embebidos.
-- Ejecución en navegador y en Node.js a través de `wasm_exec.js` (glue estándar de Go), con una función global `restore()` y `restoreBig()` para el checkpoint grande.
-- Trazabilidad e interpretabilidad en el checkpoint pequeño: `restoreTrace(text)` devuelve la restauración junto con los pesos de atención por paso y las cinco probabilidades de carácter más altas en JSON.
-- Carga de pesos en PyTorch y en safetensors con `safetensors.torch.load_file`, sin necesidad del código de entrenamiento ni de pickle.
-- No soporta *tool calling*, *function calling*, agentes, razonamiento multi-paso, visión, audio ni modo *thinking*; no es un modelo de propósito general.
+- Restauración de texto búlgaro escrito en teclado latino (*shlyokavitsa*) a cirílico, carácter a carácter, con decisión dependiente del contexto.
+- Manejo de mapeos muchos-a-uno y no alineados uno a uno: `a` → **а**/**ъ**, `sh` → **ш** o **с**+**х**, `sht` → **щ**, `ch` → **ч**, `ya` → **я**.
+- Generación de frases completas de hasta 20 palabras con alta tasa de acierto exacto (ver benchmarks).
+- Decodificación restringida por defecto y decodificación voraz (greedy) documentada.
+- Ejecución offline en CPU mediante builds WebAssembly autocontenidos, invocables desde navegador o Node con `wasm_exec.js`.
+- Exposición de atención y probabilidades por carácter en el checkpoint pequeño (`restoreTrace`) para laboratorios de interpretabilidad.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento; es un modelo de una sola tarea.
 
 ## Casos de uso
 
-- Normalización de texto de usuario en aplicaciones búlgaras: un formulario, un chat o un campo de búsqueda puede recibir *shlyokavitsa* escrita en teclado latino y devolver cirílico correcto antes de almacenar o indexar, usando el checkpoint grande con decodificación restringida para frases de hasta 20 palabras.
-- Preprocesado de corpus y pipelines de NLP en búlgaro: limpiar comentarios, reseñas o mensajes de foros escritos en transliteración latina antes de pasarlos a un modelo mayor o a un indexador, con la ventaja de que el corrector corre en CPU y no requiere GPU.
-- Privacidad por diseño en el navegador: integrar `restore_big.wasm` en una aplicación web para que el texto del usuario se convierta en cirílico localmente, sin enviar la cadena original a ningún servidor, algo relevante para mensajería, salud o formularios con datos personales.
-- Herramienta de escritorio o extensión de teclado: empaquetar el `.wasm` en una extensión de navegador o en una app de escritorio para ofrecer corrección en línea mientras el usuario escribe en un teclado latino, con latencia de CPU y sin conexión de red.
-- Investigación en interpretabilidad de modelos de lenguaje: el checkpoint pequeño, con su lectura por autoencoder disperso y su traza de atención y probabilidades por carácter, sirve para estudiar cómo un transformer pequeño resuelve decisiones locales de desambiguación y para reproducir el laboratorio de interpretabilidad publicado por el autor.
-- Enseñanza y experimentación con modelos desde cero: al ser un GPT de 4,7 M de parámetros con arquitectura Llama completa y licencia MIT, es un banco de pruebas asequible para estudiar tokenización a nivel de carácter, decodificación restringida y despliegue en WebAssembly sin coste de GPU.
-- Evaluación comparativa de correctores: el conjunto `glassbox/shlyokavitsa-pairs` y el script `restore_eval.py` de `bg-eval` permiten medir *exact match* y tasa de error de carácter de alternativas basadas en reglas o en modelos mayores frente a este modelo.
+- Restauración en el navegador sin salida de datos: el build `.wasm` embebe los pesos y expone una función (`restore` / `restoreBig`), de modo que un usuario puede pegar texto en shlyokavitsa y obtener cirílico sin que el contenido abandone el dispositivo. Adecuado por su tamaño (0,2 GB de repo) y su ejecución en CPU.
+- Normalización de entrada en formularios y chats: integrar el modelo en un campo de texto búlgaro para convertir automáticamente lo que el usuario teclea en latín a cirílico antes de almacenarlo o enviarlo, aprovechando que el contexto de 688 tokens cubre frases completas.
+- Limpieza de corpus y datasets: procesar textos búlgaros históricos o informales escritos en transliteración latina para homogeneizarlos a cirílico antes de indexarlos o entrenar otros modelos, con la tasa de error de carácter documentada (0,0031 en frases de 20 palabras con decodificación restringida).
+- Búsqueda y recuperación de información: normalizar consultas de usuarios escritas en shlyokavitsa para que coincidan con índices en cirílico, reduciendo falsos negativos en motores de búsqueda internos.
+- Análisis de interpretabilidad: usar el checkpoint de 3,16 M y `restoreTrace` para estudiar cómo un transformer pequeño resuelve ambigüedades de mapeo carácter a carácter, con atención y top-5 de probabilidades por paso expuestos en el laboratorio público.
+- Evaluación y referencia en investigación: servir como caso de estudio reproducible de entrenamiento from scratch con vocabulario de 60 caracteres y decodificación restringida, con código de evaluación disponible en `bg-eval`.
+- Aplicaciones de accesibilidad o corrección en dispositivos de bajos recursos: al ejecutarse en CPU y en WebAssembly, puede incrustarse en extensiones de navegador o herramientas de escritorio sin GPU ni conexión.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (no verificados de forma independiente), sobre `glassbox/shlyokavitsa-pairs` (test construido a partir de Wikipedia búlgara, no visto en entrenamiento), con n = 200 frases por longitud y decodificación greedy:
+Resultados declarados por el autor en el `model-index` de la model card (no verificados):
 
-| Metrica | Valor |
-|---|---|
-| Exact match a 20 palabras (constrained) | 0,720 |
-| Character error rate a 20 palabras (constrained) | 0,0031 |
+| Metrica | Dataset | Valor |
+|---|---|---|
+| Exact match a 20 palabras (constrained) | glassbox/shlyokavitsa-pairs (test, 20-word phrases) | 0,72 |
+| Character error rate a 20 palabras (constrained) | glassbox/shlyokavitsa-pairs (test, 20-word phrases) | 0,0031 |
 
-Exact match por longitud de frase para el modelo de 4,73 M de parámetros:
+La model card amplía estos datos para el modelo de 4,73 M con n = 200 frases por longitud y decodificación voraz:
 
-| Longitud de frase | 3 | 5 | 10 | 15 | 20 | 25 |
+| Longitud (palabras) | 3 | 5 | 10 | 15 | 20 | 25 |
 |---|---|---|---|---|---|---|
 | Exact match, decodificación simple | 0,955 | 0,915 | 0,810 | 0,765 | 0,670 | 0,215 |
-| Exact match, decodificación restringida | 0,965 | 0,920 | 0,820 | 0,790 | 0,720 | 0,370 |
-
-No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) ni comparaciones numéricas con modelos alternativos.
+| Exact match, restringida | 0,965 | 0,920 | 0,820 | 0,790 | 0,720 | 0,370 |
+| CER, decodificación simple | 0,0052 | 0,0032 | 0,0047 | 0,0034 | 0,0106 | 0,1113 |
+| CER, restringida | 0,0021 | 0,0026 | 0,0036 | 0,0026 | 0,0031 | 0,0131 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: prácticamente nula. Con 4,73 M de parámetros, los pesos en fp32 ocupan aproximadamente 19 MB y en fp16 unos 9,5 MB; el checkpoint pequeño de 3,16 M ocupa aún menos.
-- GPU recomendadas: ninguna. El modelo está diseñado para CPU y para ejecución en navegador mediante WebAssembly; cualquier GPU moderna (RTX 4090, A100, H100) lo ejecutaría con una utilización insignificante, sin beneficio práctico frente a CPU.
-- Cabe holgadamente en cualquier GPU de consumo e incluso en dispositivos móviles y entornos sin acelerador.
-- Opciones de despliegue: builds WebAssembly (`restore_big.wasm`, `restorer.wasm`) en navegador o Node.js con `wasm_exec.js`; carga de pesos en PyTorch o safetensors desde Python; script de evaluación `restore_eval.py` del repositorio `bg-eval`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles de forma numérica en la información proporcionada. Por el tamaño del modelo y el carácter por carácter de la generación, la latencia esperada es de milisegundos en CPU para frases de hasta 20 palabras, pero no se aporta una medición concreta.
+- VRAM estimada para inferencia: prácticamente nula en GPU; con 4,73 M de parámetros en precisión completa los pesos ocupan del orden de decenas de MB (el repositorio completo pesa 0,2 GB).
+- GPU recomendadas: no requiere GPU; funciona en CPU. Cualquier GPU consumer (por ejemplo, RTX 4090) es sobredimensionada para este modelo.
+- Cabe en cualquier GPU consumer y en CPU de gama baja; el camino previsto es WebAssembly en navegador o Node.
+- Opciones de despliegue: builds `.wasm` con `wasm_exec.js` (navegador o Node 18+), checkpoints `.pt` cargados con PyTorch, safetensors con `safetensors.torch.load_file`, y el script `restore_eval.py` del repositorio `bg-eval`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de modelos comparables con datos verificables de parámetros, contexto o rendimiento. La comparación cualitativa con alternativas habituales para la misma tarea es la siguiente:
+No se han publicado comparativas con otros modelos en la información disponible. Como referencia interna de la misma familia, el repositorio incluye dos checkpoints:
 
-| Alternativa | Enfoque | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| gpt-alpha-bg-restorer (4,73 M) | GPT carácter a carácter entrenado desde cero | Bloque de 688 tokens | MIT | Pesos en safetensors, PyTorch y WebAssembly en Hugging Face |
-| Tabla de búsqueda latín→cirílico | Reglas deterministas | No aplica | No aplica | Trivial de implementar |
-| Modelo de lenguaje grande de propósito general | Generación de texto general | Miles de tokens | Variable | Requiere GPU o API externa |
+| Modelo | Parametros | Capas | Contexto (bloque) | Frontera de entrenamiento | Uso previsto |
+|---|---|---|---|---|---|
+| `restore_ckpt.pt` | 3,16 M | 4 | 348 | ~6 palabras | Frases cortas e interpretabilidad (read-out de autoencoder disperso) |
+| `restore_big.pt` | 4,73 M | 6 | 688 | 20 palabras (frases completas) | Restauración real |
 
-La tabla de búsqueda no puede resolver la ambigüedad muchos-a-uno del mapeo (`a` → **а**/**ъ**, `sh` → **ш**/**с**+**х**) y falla sistemáticamente en esos casos. Un modelo grande de propósito general puede restaurar el texto, pero con un coste de cómputo, latencia y exposición de datos incomparablemente mayor para una tarea de transformación acotada. No se dispone de cifras de rendimiento de estas alternativas en la información proporcionada.
+Existe además un modelo posterior del mismo autor, `glassbox/gpt-alpha-bg-restorer-multistyle`, que maneja varias grafías del mundo real (dígitos por letras, `q`, `j`) y conserva números y palabras en latín; el modelo descrito aquí sigue disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado exclusivamente en búlgaro escrito en transliteración latina; no es un modelo de propósito general y no debe usarse para generación de texto libre, razonamiento, código ni otras tareas.
-- El rendimiento cae con la longitud: el *exact match* con decodificación restringida baja de 0,965 a 3 palabras a 0,720 a 20 palabras y a 0,370 a 25 palabras; para frases largas la fiabilidad es limitada.
-- La frontera de entrenamiento del checkpoint grande es de 20 palabras; el pequeño solo está entrenado hasta unas 6 palabras y no debe usarse para restauración de frases completas.
-- Riesgo de alucinación a nivel de carácter: al decidir cada letra por contexto, puede producir una palabra cirílica plausible pero incorrecta, especialmente en nombres propios, préstamos y términos fuera del dominio de la prosa de Wikipedia usada para generar los pares.
-- Los resultados de benchmarks son declarados por el autor y están marcados como no verificados (`verified: false`); no se han confirmado de forma independiente.
-- Sesgos conocidos: no se documentan en la información disponible; el corpus de entrenamiento procede de prosa búlgara de terceros y puede arrastrar los sesgos de esa fuente.
-- La licencia MIT permite uso comercial sin restricciones, pero el modelo se distribuye sin garantías y el autor no ofrece soporte ni compromiso de mantenimiento.
-- El repositorio tiene un volumen de descargas muy bajo (11) y ningún *like*, por lo que la validación por parte de la comunidad es prácticamente inexistente; conviene evaluarlo con `bg-eval` sobre datos propios antes de usarlo en producción.
-- No se documentan cuantizaciones ni formatos GGUF, de modo que las opciones de despliegue se limitan a WebAssembly, PyTorch y safetensors.
+- Tarea única: solo restaura shlyokavitsa a cirílico; no es un modelo de propósito general y no debe usarse para generación libre, razonamiento ni código.
+- Riesgo de alucinación en el sentido de sustituciones incorrectas de caracteres, especialmente en frases largas: el exact match cae a 0,370 en frases de 25 palabras incluso con decodificación restringida, y el CER sube a 0,0131.
+- La información destruida por el teclado (por ejemplo, `a` para **а** o **ъ**) se reconstruye por contexto; en casos ambiguos la salida puede ser incorrecta.
+- El checkpoint pequeño está entrenado solo hasta unas 6 palabras; no debe emplearse para frases largas.
+- Sesgos conocidos: no disponibles en la información proporcionada; el entrenamiento se basa en pares construidos a partir de Wikipedia en búlgaro, lo que puede sesgar hacia ese registro.
+- Cobertura lingüística limitada al búlgaro; no se documenta soporte de otros idiomas.
+- Licencia MIT: permite uso comercial y modificación con atribución; no se documentan restricciones adicionales.
+- Los resultados de benchmarks están declarados por el autor y marcados como no verificados (`verified: false`).
+- La model card no detalla el volumen ni la composición exacta del dataset de entrenamiento, ni si hubo etapas de alineación.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/glassbox/gpt-alpha-bg-restorer
+- Dataset de evaluación: https://huggingface.co/datasets/glassbox/shlyokavitsa-pairs
 - Space de demostración (modelo de 3,16 M con decodificación restringida): https://huggingface.co/spaces/glassbox/shlyokavitsa-restorer
 - Laboratorio de interpretabilidad: https://restorer-interp-lab.iksnerd.workers.dev
-- Demostración del modelo de 4,73 M: https://restorer-interp-lab.iksnerd.workers.dev/restorer-scaling
-- Post-mortem de una ejecución fallida: https://restorer-interp-lab.iksnerd.workers.dev/trace/restorer-fail
-- Conjunto de evaluación: https://huggingface.co/datasets/glassbox/shlyokavitsa-pairs
+- Demo del modelo de 4,73 M: https://restorer-interp-lab.iksnerd.workers.dev/restorer-scaling
+- Post-mortem de un entrenamiento fallido: https://restorer-interp-lab.iksnerd.workers.dev/trace/restorer-fail
+- Modelo multistyle: https://huggingface.co/glassbox/gpt-alpha-bg-restorer-multistyle
 - Repositorio de evaluación `bg-eval`: https://github.com/iksnerd/bg-eval

@@ -5,7 +5,7 @@
   "author": "divinetribe",
   "url": "https://huggingface.co/divinetribe/AesCode-32B-MLX-4bit",
   "created_at": "2026-10-28T14:44:46.000Z",
-  "updated_at": "2026-12-16T16:21:16.000Z",
+  "updated_at": "2026-12-17T13:51:53.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 797,
+  "downloads_30d": 809,
   "trending_score": 0,
   "parameters": 33357390064,
   "parameters_human": "33.36B",

@@ -2,92 +2,91 @@
 
 ## Resumen
 
-Qwen3.8-27B-Pantheon-K80 es una redistribución del modelo Qwen3.8-27B de Qwen (equipo de Alibaba Cloud), empaquetado como GGUF en cuantización Q8_0 por el usuario TeamIDE para su uso en estaciones con GPUs NVIDIA Tesla K80. No se trata de un modelo nuevo ni de un ajuste fino: el archivo es el GGUF Q8_0 generado por unsloth a partir del modelo base original, redistribuido sin modificaciones. Su interés es operativo, no algorítmico: ofrece una ruta de despliegue verificada para hardware antiguo (K80, arquitectura Kepler) donde las opciones modernas de inferencia suelen fallar.
+TeamIDE/Qwen3.8-27B-Pantheon-K80 es un repositorio de redistribucion de cuantizaciones GGUF del modelo Qwen/Qwen3.8-27B, desarrollado por el equipo Qwen de Alibaba Cloud. El autor, TeamIDE, publica en este repositorio el archivo Q8_0 generado por unsloth sin modificaciones, orientado a despliegues en hardware legacy con GPUs NVIDIA Tesla K80 (dos placas, cuatro GPUs). El repositorio no introduce cambios en los pesos ni en la arquitectura del modelo base.
 
-El modelo base es un transformer denso de 27.320.697.856 parámetros (aproximadamente 27,3 mil millones), orientado a generación de texto conversacional. La model card del repositorio no documenta la longitud de contexto, los idiomas soportados ni los datos de entrenamiento; solo confirma que la variante es exclusivamente de texto, sin capacidades de visión.
+El modelo base Qwen3.8-27B cuenta con 27.320.697.856 parametros y esta distribuido bajo licencia Apache 2.0. La relevancia de esta ficha radica en que documenta un caso de uso especifico: ejecutar un modelo de 27B en cuantizacion Q8_0 sobre hardware antiguo, con metricas medidas de rendimiento (4,1 tokens por segundo en decodificacion con prompts cortos, decodificacion voraz y MTP desactivado).
 
-La relevancia de esta ficha es acotada: el repositorio tiene cero descargas y cero likes en el momento de la consulta, y su valor principal es servir como artefacto reproducible (con hash SHA-256 publicado) para quien necesite ejecutar un modelo de 27B en cuatro K80. Para cualquier otro escenario, es preferible acudir directamente al GGUF de unsloth o al modelo original de Qwen.
+El repositorio ocupa 29,0 GB y contiene un unico archivo GGUF de 29.047.086.048 bytes con hash sha256 `a680f44a06920e5d689774823782006aa3acc8db95750323373b24139b67e348`. Se trata de un modelo solo de texto, sin capacidades de vision.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (según modelo base Qwen3.8-27B; detalles no disponibles) |
-| Parámetros totales | 27.320.697.856 |
-| Parámetros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | Q8_0 (única incluida en el repo) |
-| Idiomas soportados | No disponibles |
+| Arquitectura | Transformer (derivada de Qwen3.8-27B; detalles internos no disponibles) |
+| Parametros totales | 27.320.697.856 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q8_0 (GGUF) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (archivo `Qwen3.8-27B-Q8_0.gguf`, 29.047.086.048 bytes) |
+| Formato de pesos | GGUF (archivo unico, 29.047.086.048 bytes) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base más allá de que se trata de un transformer denso de 27,3 mil millones de parámetros y que la variante publicada es solo de texto. La model card de este repositorio no describe la composición del dataset de entrenamiento, el número de tokens procesados ni si se aplicaron técnicas de alineación como RLHF o DPO; esos datos corresponderían a la documentación de Qwen/Qwen3.8-27B, que no se ha proporcionado.
+La arquitectura corresponde al modelo base Qwen/Qwen3.8-27B del equipo Qwen (Alibaba Cloud), del que no se proporcionan detalles internos en la informacion disponible: no se especifica si emplea atencion estandar, atencion lineal, arquitectura hibrida o mezcla de expertos. El repositorio de TeamIDE no modifica los pesos: redistribuye sin cambios la cuantizacion Q8_0 producida por unsloth a partir del modelo original.
 
-La única innovación técnica documentada en este repositorio es de naturaleza de despliegue: la build está validada en una configuración concreta de cuatro GPUs Tesla K80 repartidas en dos placas, con decodificación greedy y MTP (multi-token prediction) desactivado. El autor reporta 4,1 tokens por segundo en prompts cortos y contrasta el resultado con la referencia de llama.cpp en CPU para Q8_0. La cuantización Q8_0 es de 8 bits por peso, prácticamente sin pérdida apreciable de calidad frente a los pesos originales, y fue producida por unsloth, no por TeamIDE.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si el modelo base fue sometido a RLHF, DPO u otras tecnicas de alineacion. La model card menciona que el despliegue medido se realizo con MTP (multi-token prediction) desactivado, lo que sugiere que el modelo base soporta decodificacion especulativa mediante MTP, aunque no se detallan sus caracteristicas tecnicas.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato chat, según la etiqueta `conversational` del repositorio.
-- Compatibilidad declarada con endpoints (`endpoints_compatible` en los tags), lo que sugiere integración con servidores de inferencia compatibles con la API de OpenAI.
-- Inferencia solo de texto: la model card indica explícitamente "Text only (no vision)".
-- Uso de imatrix en el proceso de cuantización (etiqueta `imatrix`), lo que habitualmente mejora la fidelidad de la cuantización en capas sensibles.
-- Capacidades de tool calling, razonamiento multi-paso, matemáticas o código: no documentadas en la información disponible.
-- Cobertura multilingüe: no disponible.
+- Generacion de texto conversacional: el tag `conversational` indica que el modelo esta orientado a dialogos.
+- Modelo solo de texto: la model card indica explicitamente "Text only (no vision)".
+- Compatibilidad con endpoints: el tag `endpoints_compatible` sugiere compatibilidad con APIs de inferencia estandar.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible; no se listan idiomas soportados.
+- Modo de razonamiento (etiquetas think): no disponible en la informacion proporcionada.
+- Capacidades de codigo, matematicas o vision: no disponible (solo texto, sin vision).
 
 ## Casos de uso
 
-- Despliegue en hardware legacy: ejecutar un modelo de 27B en cuatro Tesla K80 (24 GB cada una, 96 GB agregados) usando llama.cpp con el GGUF Q8_0, aprovechando que el autor ya validó esta configuración concreta y publicó el hash del archivo para verificar la integridad de la descarga.
-- Laboratorios con presupuesto restringido: instituciones que ya poseen servidores con K80 pueden poner en marcha un asistente conversacional sin adquirir GPUs Ampere o Hopper, aceptando un throughput bajo de aproximadamente 4,1 tok/s.
-- Reproducibilidad de experimentos: el SHA-256 publicado permite verificar que el binario descargado coincide con el que el autor midió, lo que resulta útil en entornos de investigación donde la trazabilidad del artefacto importa.
-- Prototipado de asistentes conversacionales internos: al ser un modelo de texto con licencia Apache 2.0, puede integrarse en herramientas internas de documentación o soporte sin coste de licencia.
-- Servicio de inferencia compatible con API: gracias a la etiqueta `endpoints_compatible`, puede exponerse detrás de un servidor tipo llama.cpp server y consumirse desde clientes que hablan el protocolo de OpenAI.
-- Evaluación comparativa de cuantizaciones: usar este Q8_0 como referencia de alta fidelidad frente a cuantizaciones menores (Q4_K_M, Q5_K_M) del mismo modelo base para medir la degradación en tareas concretas.
+- Despliegue en hardware legacy con Tesla K80: el repositorio esta disenado especificamente para instalaciones de Moltra Local en equipos con dos placas K80 (cuatro GPUs). Permite ejecutar un modelo de 27B en cuantizacion Q8_0 con 4,1 tokens por segundo en decodificacion, adecuado para entornos donde no hay acceso a GPUs modernas.
+- Inferencia local de texto en entornos con memoria limitada: la cuantizacion Q8_0 reduce el peso a 29 GB, lo que permite cargar el modelo en configuraciones multi-GPU de gama antigua donde un modelo en FP16 (unos 54 GB) no cabria.
+- Prototipado de aplicaciones conversacionales offline: el tag `conversational` y la compatibilidad con endpoints permiten integrar el modelo en aplicaciones de chat locales sin dependencia de servicios en la nube.
+- Evaluacion comparativa de cuantizaciones: al ser una redistribucion sin modificar del Q8_0 de unsloth, sirve como referencia verificable (hash sha256 publico) para comparar el rendimiento de Q8_0 frente a otras cuantizaciones en el mismo hardware.
+- Reproduccion de experimentos en Moltra: el repositorio documenta la configuracion exacta (cuatro K80, un usuario, MTP desactivado, decodificacion voraz) y permite reproducir las mediciones de rendimiento.
+- Base para pipelines de generacion de texto por lotes en entornos academicos: con 4,1 tokens por segundo y un unico usuario, es viable para tareas de generacion no interactivas donde la latencia no es critica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento medido es el throughput de decodificación reportado por el autor:
-
-| Métrica | Valor | Condiciones |
-|---|---|---|
-| Decodificación (decode) | 4,1 tok/s | 4× Tesla K80 en 2 placas, 1 usuario, greedy, MTP off, prompts cortos |
-| Prefill | No disponible | — |
-| MMLU / HumanEval / GSM8K | No disponible | — |
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica proporcionada es de rendimiento de inferencia: 4,1 tokens por segundo en decodificacion con prompts cortos, medido en Pantheon con cuatro GPUs K80 en dos placas, un usuario, MTP desactivado y decodificacion voraz (greedy), verificado contra la referencia de CPU de llama.cpp (Q8_0).
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo Q8_0 ocupa 29,05 GB, por lo que se necesitan al menos ~30 GB de VRAM para cargarlo completamente en GPU, más overhead de contexto KV.
-- GPU recomendadas para esta build: 4× NVIDIA Tesla K80 (2 placas), la configuración validada por el autor. Cada K80 aporta 2 GPUs de 12 GB, es decir, 24 GB por placa y 48 GB en total por dos placas; el reparto entre GPUs requiere offloading por capas.
-- GPU consumer: una RTX 4090 (24 GB) no puede alojar el Q8_0 completo en VRAM; requeriría offloading parcial a RAM del sistema con la penalización de velocidad correspondiente. Una RTX 3090 o 4090 con 24 GB podría ejecutar cuantizaciones menores (Q4_K_M) del mismo modelo base, no este archivo.
-- Opciones de despliegue: llama.cpp es la ruta natural para GGUF; el repositorio referencia explícitamente la comparación con la referencia de llama.cpp en CPU. Ollama y servidores compatibles con la API de OpenAI son viables si aceptan GGUF. vLLM y TGI no soportan GGUF de forma nativa en configuraciones estándar.
-- Latencia y throughput: 4,1 tok/s en decodificación con la configuración K80 descrita. Para un texto de 500 tokens de salida, esto supone aproximadamente dos minutos de generación, lo que limita el uso a escenarios por lotes o asistentes no interactivos.
+- VRAM estimada para inferencia: el archivo Q8_0 ocupa 29.047.086.048 bytes (aproximadamente 27,1 GiB), por lo que se necesita al menos esa cantidad de memoria de GPU mas el overhead de contexto y buffers de inferencia.
+- GPU recomendadas: el caso de uso documentado es NVIDIA Tesla K80 (dos placas, cuatro GPUs), con 24 GB de VRAM por placa (12 GB por GPU), lo que requiere repartir el modelo entre las cuatro GPUs.
+- Cabe en consumer GPU: no en una unica GPU de consumo; un modelo Q8_0 de 27B requiere memoria distribuida o GPUs con mas de 24 GB. No se proporcionan datos para GPUs consumer especificas.
+- Opciones de despliegue: llama.cpp (referencia de CPU mencionada en la model card), Moltra Local (anteriormente Pantheon), y cualquier runtime compatible con GGUF. No se confirma compatibilidad con vLLM, TGI u Ollama en la informacion disponible.
+- Latencia y throughput: 4,1 tokens por segundo en decodificacion con prompts cortos en el hardware K80 documentado; no se proporcionan datos de prefill ni de otros hardware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| Qwen3.8-27B-Pantheon-K80 | 27,3 B | No disponible | GGUF Q8_0 | Apache 2.0 | Build para K80, 4,1 tok/s medidos |
-| unsloth/Qwen3.8-27B-GGUF | 27,3 B | No disponible | GGUF (varias cuantizaciones) | Apache 2.0 | Fuente original de este archivo; incluye Q4, Q5, Q6, Q8 |
-| Qwen/Qwen3.8-27B | 27,3 B | No disponible | Safetensors | Apache 2.0 | Modelo base sin cuantizar; requiere ~55 GB en BF16 |
+No se dispone de datos de benchmarks ni de especificaciones detalladas del modelo base Qwen3.8-27B en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa con alternativas. Se indica a continuacion lo que si es verificable:
 
-La comparación con modelos de otros fabricantes del mismo rango (por ejemplo, familias de 24-32B con licencia permisiva) no puede establecerse con rigor porque no se han proporcionado datos de benchmarks del modelo base en la información disponible.
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| TeamIDE/Qwen3.8-27B-Pantheon-K80 | 27.320.697.856 | no disponible | Apache 2.0 | GGUF Q8_0 | Hugging Face |
+| Qwen/Qwen3.8-27B (base) | 27.320.697.856 | no disponible | Apache 2.0 | no disponible | Hugging Face |
+| unsloth/Qwen3.8-27B-GGUF | 27.320.697.856 | no disponible | Apache 2.0 | GGUF (varias cuantizaciones) | Hugging Face |
+
+La diferencia entre este repositorio y el de unsloth es que TeamIDE redistribuye unicamente el archivo Q8_0 sin modificar, con una configuracion de despliegue documentada para K80.
 
 ## Limitaciones y advertencias
 
-- El repositorio no documenta sesgos conocidos, comportamiento en idiomas distintos del inglés o riesgos específicos de alucinación; se heredan los del modelo base Qwen3.8-27B, no descritos aquí.
-- Sin datos de benchmarks, no es posible verificar la calidad del modelo en tareas de razonamiento, código o matemáticas.
-- El throughput de 4,1 tok/s medido en K80 es muy bajo para uso interactivo; cualquier aplicación en tiempo real requerirá hardware más moderno.
-- La build está validada con MTP desactivado y decodificación greedy; otros modos de muestreo o la activación de MTP no han sido verificados por el autor.
-- Aunque la licencia es Apache 2.0 y permite uso comercial, el usuario debe verificar los términos del modelo base en el enlace de licencia de Qwen y las condiciones de la cuantización de unsloth.
-- El repositorio tiene cero descargas y cero likes, y fue creado y actualizado el mismo día (12 de noviembre de 2026), lo que indica que no ha pasado por validación de la comunidad.
-- El modelo es solo de texto; no debe esperarse soporte de imágenes, audio ni entrada multimodal.
-- La ausencia de información sobre la longitud de contexto impide planificar aplicaciones con ventanas largas sin consultar la documentación del modelo base.
+- Sesgos conocidos: no disponible; no se documentan sesgos del modelo base en la informacion proporcionada.
+- Riesgo de alucinacion: no disponible; no se proporcionan evaluaciones de fiabilidad del modelo base.
+- Limitaciones de contexto o idioma: no se especifica la longitud de contexto ni los idiomas soportados. El modelo es solo de texto, sin capacidades de vision.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion; el modelo base es copyright del equipo Qwen (Alibaba Cloud) y la cuantizacion es de unsloth, redistribuida sin cambios por TeamIDE.
+- Rendimiento muy bajo para uso interactivo: 4,1 tokens por segundo en el hardware documentado (cuatro K80) limita su uso a tareas no interactivas o de baja concurrencia.
+- Requisito de memoria elevado: 29 GB de archivo Q8_0 exige repartir el modelo entre varias GPUs en configuraciones legacy, lo que anade complejidad de despliegue.
+- MTP desactivado en las mediciones: no se documenta el rendimiento con MTP activado, que podria mejorar la decodificacion especulativa.
+- Repositorio con pocas descargas (234) y un unico like: la validacion comunitaria es limitada.
+- Fecha de creacion y actualizacion en 2026: verificar la vigencia y el mantenimiento del repositorio antes de usarlo en produccion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/TeamIDE/Qwen3.8-27B-Pantheon-K80
+- Repositorio en Hugging Face: https://huggingface.co/TeamIDE/Qwen3.8-27B-Pantheon-K80
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.8-27B/blob/main/LICENSE
-- GGUF de origen (unsloth): https://huggingface.co/unsloth/Qwen3.8-27B-GGUF
-- Proyecto Pantheon: https://git.teamide.dev/David/Pantheon
+- Cuantizacion de unsloth: https://huggingface.co/unsloth/Qwen3.8-27B-GGUF
+- Moltra (anteriormente Pantheon): https://github.com/dcherrera/Moltra

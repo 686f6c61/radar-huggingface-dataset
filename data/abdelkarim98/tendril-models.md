@@ -2,84 +2,90 @@
 
 ## Resumen
 
-TENDRIL es un sistema de recuperación aumentada por generación (RAG) multi-hop de bajo coste, compuesto por dos modelos pequeños entrenados: el Builder (184M parámetros, un cross-encoder DeBERTa-v3-base con cabeza lineal de puntuación) y el Decomposer (247M parámetros, un Flan-T5-base fine-tuned para descomposición de preguntas). Lo desarrolla abdelkarim98 (Abdelkarim Choukri) y se publica bajo licencia MIT. El repositorio de Hugging Face contiene los pesos de ambos modelos, que se usan para reranking de evidencia y descomposición de preguntas en pipelines RAG multi-hop.
+TENDRIL es un repositorio de Hugging Face que agrupa dos modelos pequenos entrenados como componentes de un sistema de razonamiento multi-salto para RAG (recuperacion aumentada por generacion), desarrollado por Abdelkarim Choukri como parte de su tesis de master titulada *Chain-Conditioned Evidence Assembly and Few-Call Reasoning for Multi-Hop Question Answering*. El repositorio no contiene un modelo generativo unico, sino dos roles especializados: un cross-encoder DeBERTa-v3-base de 184M parametros llamado Builder, que puntua y reordena fragmentos de evidencia, y un planificador flan-T5-base de 247M parametros llamado Decomposer, que descompone una pregunta multi-salto en sub-preguntas de un solo salto.
 
-El problema que resuelve es el coste de los sistemas RAG multi-hop: la investigación que acompaña a estos modelos sostiene que la brecha entre sistemas baratos y caros se puede cubrir con una mejor recuperación, no con más llamadas a modelos grandes. El Builder y el Decomposer son las piezas que realizan esa recuperación y planificación, permitiendo construir sistemas de bajo coste con solo cuatro llamadas a un LLM en lugar de muchas. Son relevantes ahora porque abordan un cuello de botella práctico en sistemas de QA multi-hop: la calidad de la recuperación a lo largo de la cadena de razonamiento.
+La tesis sostiene que, en las tres subtareas multi-salto de LongBench v1 (n = 200 cada una), la brecha entre sistemas baratos y caros es "comprable mediante recuperacion, no mediante llamadas al LLM": generar mas texto con un LLM apenas aporta, mientras que volver a recuperar evidencia dentro de la cadena de razonamiento cierra la mayor parte de la diferencia sin llamadas adicionales al modelo generativo. Estos dos modelos son precisamente los encargados de realizar esa recuperacion y planificacion.
 
-Contexto: ambos modelos base tienen una ventana de 512 tokens; el Builder se entrenó con max_len 352. No se proporcionan datos de cuantización en la información disponible.
+El repositorio ocupa 1,2 GB y esta pensado para investigacion en calidad de recuperacion para QA multi-salto (LongBench v1, HotpotQA, 2WikiMultihopQA y MuSiQue). Ninguno de los dos modelos responde preguntas ni verifica hechos: el Builder solo puntua relevancia y el Decomposer solo reescribe preguntas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cross-encoder DeBERTa-v3-base con cabeza lineal de puntuación (Builder) y encoder-decoder Flan-T5-base (Decomposer) |
-| Parametros totales | 431M combinados (184M Builder + 247M Decomposer) |
-| Longitud de contexto | 512 tokens (ventana nativa de los modelos base); max_len 352 en entrenamiento del Builder |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Inglés (en) |
-| Licencia | MIT |
-| Formato de pesos | safetensors (model.safetensors, head.pt) |
+| Arquitectura | Dos modelos: cross-encoder basado en DeBERTa-v3-base (Builder) y seq2seq encoder-decoder T5 (Decomposer) |
+| Parametros totales | 184M (Builder) + 247M (Decomposer) = 431M en total |
+| Parametros activos | No aplica (no son modelos MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en safetensors y head.pt) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Por carpeta (`per-folder-terms`): `rtrag_builder_v1/` deriva de un modelo CC BY 4.0 de deepset; `rtrag_decomposer_t5/` deriva de FLAN-T5 con Apache-2.0. El codigo del repositorio es MIT |
+| Formato de pesos | `safetensors` para ambos modelos; `head.pt` (cabeza lineal de puntuacion del Builder, obligatoria); tokenizadores SentencePiece (`spm.model`, `spiece.model`) y `tokenizer.json` |
 
 ## Arquitectura y entrenamiento
 
-El Builder es un cross-encoder basado en DeBERTa-v3-base-squad2, que puntúa pares (consulta, fragmento). No es un checkpoint SequenceClassification estándar: necesita el archivo head.pt, que contiene la cabeza lineal de puntuación. Se entrenó sin supervisión de LLM: 6.000 preguntas por dataset (HotpotQA, 2WikiMultihopQA, MuSiQue) de las divisiones públicas de entrenamiento, con párrafos agrupados en un corpus estilo RT-RAG y troceados con el chunker de RT-RAG. Un fragmento se considera gold si su documento fuente es uno de los párrafos de apoyo de la pregunta (identidad de documento, no coincidencia de título). Una segunda familia de pools reproduce la ronda 1 del bucle de despliegue para enseñar al modelo a puntuar consultas condicionadas. En total, 21.471 grupos listwise, entrenados con softmax por grupo. Hiperparámetros: lr 1e-05, batch_groups 2, max_len 352, seed 42, 2 épocas (se seleccionó la época 0).
+El Builder (`rtrag_builder_v1/`) parte de `deepset/deberta-v3-base-squad2`, un fine-tune de `microsoft/deberta-v3-base` (MIT) publicado por deepset bajo CC BY 4.0. Se descarta la cabeza extractiva de QA original, se reentrena el encoder como cross-encoder listwise y se entrena una nueva cabeza lineal de puntuacion que se distribuye por separado en `head.pt`; sin ese archivo el checkpoint no es cargable como `SequenceClassification` autonomo. La supervision no requiere ningun LLM: se toman 6.000 preguntas por dataset de los splits publicos de entrenamiento, se agrupan los parrafos en un corpus estilo RT-RAG y se trocean con el chunker de RT-RAG; un fragmento es positivo si y solo si su documento fuente es uno de los parrafos de soporte de la pregunta (identidad de documento, no coincidencia de titulo, para evitar falsos positivos en MuSiQue). Se construyen ademas pools que reproducen la ronda 1 del bucle de despliegue, lo que ensena al modelo a puntuar consultas condicionadas. En total, 21.471 grupos listwise entrenados con softmax por grupo, en dos etapas: primero sobre pools simples y despues sobre pools simples y condicionados combinados. Los hiperparametros que aparecen en el `report.json` indican `base_model = deberta-v3-base-squad2`, 2 epocas (seleccionada la epoca 0) y una tasa de aprendizaje cuyo valor queda truncado en la model card.
 
-El Decomposer es un Flan-T5-base fine-tuned para dividir una pregunta multi-hop en como máximo cuatro sub-preguntas de un solo salto, con placeholders #1–#3. Dos tercios de su supervisión son gratuitos y gold: MuSiQue publica descomposiciones de preguntas (~19.5k) y las triplas de evidencia de 2Wiki se convierten en sub-preguntas mediante plantillas (~12.0k). Para HotpotQA, que no publica descomposiciones, se destilan offline las salidas de planificación de un modelo 14B sobre ~9k preguntas. Es el único uso de un modelo grande en el entrenamiento. Todos los 200 ids de evaluación LongBench y los 400 ids de desarrollo están excluidos de todas las fuentes de entrenamiento.
+El Decomposer (`rtrag_decomposer_t5/`) es un fine-tune de `google/flan-t5-base` (Apache-2.0, 247M parametros) entrenado para dividir una pregunta multi-salto en como maximo cuatro sub-preguntas de un solo salto con marcadores `#1`–`#3`. Solo se usa en la configuracion TENDRIL-S, donde todos los componentes son pequenos; la configuracion insignia TENDRIL planifica con Qwen2.5-14B-Instruct. La recuperacion en si la realiza un `bge-base-en-v1.5` congelado, y el Builder actua como reranker tanto de los fragmentos recuperados en cada salto como de los candidatos re-puntuados en funcion de cadenas parciales.
 
 ## Capacidades
 
-- Reranking de pares (consulta, fragmento): el Builder puntúa la relevancia de un fragmento para una consulta, tanto en pools iniciales como en fragmentos recién recuperados o candidatos condicionados a cadenas parciales.
-- Re-retrieval por salto en inferencia: el Builder puede re-ejecutar la recuperación en cada salto de la cadena, lo que permite ensamblar evidencia de forma iterativa.
-- Descomposición de preguntas multi-hop: el Decomposer divide una pregunta compleja en sub-preguntas de un solo salto, con hasta cuatro sub-preguntas y placeholders.
-- No genera texto de respuesta: el Builder no responde preguntas ni verifica hechos; el Decomposer no responde preguntas, solo las planifica.
-- Capacidades multilingües: limitadas al inglés; ambos modelos fueron entrenados en corpus derivados de Wikipedia en inglés.
-- Soporte de tool calling: no disponible; no se menciona en la información.
+- Puntuacion de relevancia (query, chunk) mediante cross-encoder listwise (Builder), aplicada en tres momentos: scoring del pool inicial, scoring de fragmentos recien recuperados y re-scoring condicionado en cadenas parciales.
+- Reranking de fragmentos recuperados por salto, en combinacion con un retriever congelado (`bge-base-en-v1.5`).
+- Descomposicion de preguntas multi-salto en hasta cuatro sub-preguntas de un solo salto con marcadores `#1`–`#3` (Decomposer).
+- Soporte de razonamiento multi-salto por ensamblado de evidencia condicionado a la cadena (no mediante generacion libre).
+- Capacidades multilingues: no; solo ingles.
+- Tool calling / function calling: no disponible.
+- Modo de pensamiento explicito: no disponible.
+- Vision o audio: no disponible.
 
 ## Casos de uso
 
-- Reranking de evidencia en RAG multi-hop: el Builder se usa para puntuar los fragmentos recuperados en cada salto y seleccionar los más relevantes, mejorando la precisión de la cadena de razonamiento sin aumentar las llamadas al LLM.
-- Descomposición de preguntas para QA multi-hop: el Decomposer convierte una pregunta compleja en sub-preguntas simples, que luego se pueden recuperar y responder de forma independiente, reduciendo la carga de razonamiento del LLM.
-- Optimización de coste en pipelines RAG: el sistema TENDRIL completo permite construir un pipeline de bajo coste con solo cuatro llamadas al LLM, en lugar de las muchas que requieren los sistemas de razonamiento en árbol; los dos modelos son las piezas que hacen viable ese recorte.
-- Investigación en recuperación de información: el Builder sirve como cross-encoder de referencia para evaluar la calidad de reranking en benchmarks como HotpotQA, 2WikiMultihopQA y MuSiQue, donde se reportan métricas de full-chain@15 y anchor@15.
-- Ensamblaje de evidencia consciente de la cadena: el Builder puede rescorear candidatos condicionados a cadenas parciales, lo que permite construir evidencia paso a paso en sistemas de QA multi-hop.
-- Integración en pipelines de LongBench: los modelos están pensados para el entorno de evaluación LongBench v1, donde se pueden usar para medir el impacto de la recuperación en el rendimiento final de sistemas RAG.
+- Investigacion sobre calidad de recuperacion en QA multi-salto: usar el Builder como reranker de referencia en experimentos con LongBench v1, HotpotQA, 2WikiMultihopQA y MuSiQue, midiendo la contribucion de la re-recuperacion dentro de la cadena frente a llamadas adicionales al LLM generativo.
+- Sistemas RAG con presupuesto de llamadas al LLM: integrar el Decomposer para dividir la pregunta en sub-preguntas y el Builder para re-puntuar evidencia en cada salto, reduciendo el numero de invocaciones a un modelo generativo grande.
+- Pipeline de reranking en produccion: sustituir un reranker generico por el Builder en un pipeline de busqueda documental en ingles, aprovechando que puntua pares (query, chunk) con 184M parametros y que el score es una senal de relevancia calibrada para listwise softmax.
+- Ensamblado de evidencia condicionado a cadena: re-puntuar candidatos en funcion de una cadena parcial de razonamiento para decidir que fragmento recuperar en el siguiente salto, sin necesidad de un LLM adicional.
+- Evaluacion de la hipotesis "retrieval-buyable, not call-buyable": reproducir el protocolo de la tesis sobre los tres subconjuntos de LongBench v1 (n = 200 cada uno) para medir si la re-recuperacion cierra la brecha entre sistemas baratos y caros.
+- Analisis de geometria de scores: usar el Builder para estudiar si la completitud de la cadena es legible en la geometria de los scores; el autor documenta un resultado negativo con un gate de 22 caracteristicas que solo alcanza AUC 0,73–0,75 y 0,60 en MuSiQue.
 
 ## Benchmarks y rendimiento
 
-No se han publicado benchmarks del Decomposer en la información disponible. Para el Builder, la model card incluye una tabla de validación en pools del lado de entrenamiento. Estos números son de una sola pasada y no representan el rendimiento desplegado; las divisiones condicionadas tienen muestras pequeñas (n=37 en HotpotQA).
-
-| Split | Métrica | HotpotQA | 2Wiki | MuSiQue |
-|---|---|---|---|---|
-| plain (n=400 cada uno) | full-chain@15 | 0,835 | 0,465 | 0,4675 |
-| plain (n=400 cada uno) | anchor@15 | 1,000 | 1,000 | 0,990 |
-| conditioned | top-3 hit | 0,9459 | 0,9447 | 0,7802 |
-| conditioned | top-1 hit | 0,8108 | 0,8894 | 0,6154 |
-| conditioned | n | 37 | 199 | 91 |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona el marco experimental (tres subconjuntos multi-salto de LongBench v1, n = 200 cada uno) y un resultado negativo sobre la legibilidad de la completitud de cadena (gate de 22 caracteristicas con AUC 0,73–0,75 y 0,60 en MuSiQue), pero no incluye tablas de metricas comparativas para los modelos del repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el Builder (184M) en FP16 ocupa ~0,4 GB de pesos; con overhead y batch, se recomienda al menos 1–2 GB de VRAM. El Decomposer (247M) en FP16 ocupa ~0,5 GB; al menos 1–2 GB de VRAM. En conjunto, ambos caben en una GPU con 4 GB de VRAM.
-- GPU recomendadas: cualquier GPU con 4 GB o más, como RTX 3050, RTX 4060, A10, o incluso CPU; no se requieren GPUs de alta gama (A100/H100).
-- Despliegue en consumer GPU: sí, ambos modelos son pequeños y caben en GPUs de consumo.
-- Opciones de despliegue: transformers (PyTorch) y los scripts del repositorio TENDRIL-RAG (scripts/fetch_weights.sh, src/rtrag_decomp_probe.py, src/rtrag_probe2_rescore.py). No se menciona soporte para vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: alrededor de 0,7–1 GB en fp16 para el Builder (184M parametros) y 0,5–1 GB en fp16 para el Decomposer (247M parametros); ambos caben holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; no se requiere A100 ni H100. Una RTX 3060 o superior es suficiente para ejecutar ambos modelos en paralelo.
+- Cabe en GPU consumer: si, en practicamente todas las GPU consumer modernas.
+- Opciones de despliegue: `transformers` (libreria declarada en el repositorio); el Builder requiere cargar el encoder y anadir `head.pt` manualmente, por lo que no funciona como `SequenceClassification` estandar sin codigo adicional. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparativas publicadas en la información proporcionada. Los modelos base son deberta-v3-base-squad2 y flan-t5-base, pero no hay datos de comparación de rendimiento con otras alternativas de la misma categoría.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| TENDRIL Builder (`rtrag_builder_v1`) | 184M | No disponible | Cross-encoder reranking / scoring | CC BY 4.0 derivada (por carpeta) | Hugging Face, repo `abdelkarim98/tendril-models` |
+| TENDRIL Decomposer (`rtrag_decomposer_t5`) | 247M | No disponible | Descomposicion de preguntas | Apache-2.0 derivada (por carpeta) | Hugging Face, repo `abdelkarim98/tendril-models` |
+| `deepset/deberta-v3-base-squad2` | 184M | No disponible | QA extractivo | CC BY 4.0 | Hugging Face |
+| `google/flan-t5-base` | 247M | No disponible | Seq2seq instruccional | Apache-2.0 | Hugging Face |
+
+La comparativa se limita a los modelos base de los que derivan, ya que no se dispone de datos de rendimiento de TENDRIL frente a alternativas de la misma categoria (rerankers o planificadores de preguntas). No disponible informacion sobre comparaciones con otros rerankers como `bge-reranker-base` o `ms-marco-MiniLM`.
 
 ## Limitaciones y advertencias
 
-- El Builder puntúa relevancia, no corrección factual. La model card reporta un resultado negativo: la completitud de la cadena no es legible desde la geometría de puntuación (un gate de 22 características alcanza AUC 0,73–0,75, y 0,60 en MuSiQue, cerca del azar). No usar como filtro de fiabilidad.
-- El Decomposer no responde preguntas; solo las divide. No debe usarse como sistema de QA.
-- Ambos modelos están entrenados en inglés y en corpus derivados de Wikipedia en inglés, por lo que heredan los sesgos de esos corpus.
-- Los números de validación condicionados del Builder se basan en muestras pequeñas (n=37 en HotpotQA), por lo que no son estadísticamente robustos.
-- No hay benchmarks de despliegue publicados en la información disponible; los resultados de la model card son de validación en pools de entrenamiento, no del sistema desplegado.
-- El Builder requiere el archivo head.pt; no se puede cargar como un checkpoint SequenceClassification estándar sin ese archivo.
-- No se dispone de información sobre cuantización, lo que limita las opciones de despliegue en entornos con restricciones de memoria.
+- Ninguno de los dos modelos responde preguntas, verifica hechos ni juzga veracidad: el Builder solo produce una puntuacion de relevancia y el Decomposer solo reescribe preguntas.
+- El score del Builder no es una senal de correccion: el autor documenta que la completitud de la cadena no es legible desde la geometria de scores (AUC 0,73–0,75 con 22 caracteristicas; 0,60 en MuSiQue, cerca del azar). No debe usarse como filtro de fiabilidad factual.
+- Entrenados exclusivamente con corpus derivados de Wikipedia en ingles: solo soportan ingles y heredan los sesgos de esas fuentes.
+- Licencia por carpeta, no una licencia unica para todo el repositorio: `rtrag_builder_v1/` es una adaptacion de un modelo CC BY 4.0 de deepset y `rtrag_decomposer_t5/` es una modificacion de FLAN-T5 (Apache-2.0). Es obligatorio revisar `LICENSES.md` antes de cualquier uso comercial.
+- `head.pt` es obligatorio para el Builder: sin el, el checkpoint no carga como `SequenceClassification` autonomo.
+- El Decomposer solo se emplea en la configuracion TENDRIL-S; la configuracion insignia TENDRIL planifica con Qwen2.5-14B-Instruct, por lo que el Decomposer no representa el rendimiento del sistema completo.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion ni de validacion independiente.
+- Riesgo de alucinacion: no aplica directamente porque no generan texto, pero el pipeline completo del que forman parte si depende de un LLM generativo que puede alucinar.
+- Longitud de contexto y tipos de cuantizacion no disponibles; no se documentan pruebas de cuantizacion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/abdelkarim98/tendril-models
-- Código: https://github.com/abdelkarim-choukri/TENDRIL-RAG
-- Paper: enlace de arXiv pendiente (no disponible en la información proporcionada)
+- Repositorio en Hugging Face: https://huggingface.co/abdelkarim98/tendril-models
+- Codigo del proyecto: https://github.com/abdelkarim-choukri/TENDRIL-RAG
+- Licencias por carpeta: https://github.com/abdelkarim-choukri/TENDRIL-RAG/blob/main/hf/LICENSES.md
+- Modelo base del Builder: https://huggingface.co/deepset/deberta-v3-base-squad2
+- Modelo base del Decomposer: https://huggingface.co/google/flan-t5-base

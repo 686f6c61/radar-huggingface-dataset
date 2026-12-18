@@ -2,91 +2,87 @@
 
 ## Resumen
 
-CoralSCOP es un modelo fundacional de segmentación de imágenes especializado en arrecifes de coral, desarrollado por el equipo de CoralSCOP (HKUST Vision and Graphics Lab) y distribuido en Hugging Face por MariMap, una iniciativa centrada en conservación marina. Se construye sobre Segment Anything Model (SAM) con un backbone ViT-B y añade una rama semántica paralela que corrige la limitación agnóstica de SAM: en lugar de segmentar objetos sin conocer su clase, CoralSCOP distingue coral de no-coral, delimita colonias individuales y clasifica especies de coral.
+CoralSCOP es un modelo fundacional de segmentación de imágenes diseñado específicamente para arrecifes de coral. Lo desarrolla el equipo de CoralSCOP (HKUST Vision and Graphics Lab) y se distribuye a través de la organización Reef Support en Hugging Face, como parte de su aplicación MariMap para biología marina y conservación. El modelo parte de Segment Anything Model (SAM) y aborda su limitación principal en este dominio: SAM es semánticamente agnóstico y no distingue coral de no-coral ni separa especies o individuos.
 
-El modelo aborda un problema concreto de la biología marina: la anotación manual de transectos de arrecife es lenta y costosa, y los modelos genéricos de segmentación fallan en escenas submarinas por la turbidez, la pérdida de color y la variabilidad de iluminación. CoralSCOP incorpora entrenamiento con negativos para reducir falsos positivos en imágenes submarinas a gran escala y admite prompts de punto, caja o texto.
+La versión publicada en este repositorio emplea un backbone ViT-B y un checkpoint de aproximadamente 0,4 GB (`vit_b_coralscop.pth`). Incorpora una rama semántica paralela, entrenamiento con ejemplos negativos para reducir falsos positivos en imágenes subacuáticas a gran escala, y segmentación guiada por prompts (punto, caja o texto). Está entrenado con datos de CoralNet y se publica bajo licencia Apache 2.0.
 
-Es relevante porque se presenta como el primer modelo fundacional específico para segmentación de arrecifes, con licencia Apache 2.0 y un checkpoint de 0,4 GB (ViT-B), lo que lo hace desplegable en hardware moderado. La información pública disponible es escasa en cuanto a métricas y detalles de entrenamiento; esta ficha lo refleja explícitamente donde corresponde.
+Su relevancia radica en que cubre un nicho poco atendido: la segmentación semántica de escenas submarinas complejas, donde los modelos generalistas de segmentación rinden peor por la atenuación del color, la turbidez y la ausencia de texturas nítidas. Al ser un modelo fundacional promptable, puede reutilizarse en múltiples tareas de análisis de arrecifes sin reentrenamiento completo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer ViT-B (backbone de SAM) con rama semantica paralela |
-| Parametros totales | no disponible (checkpoint ViT-B, ~91 M en el backbone SAM estandar) |
+| Arquitectura | SAM (Segment Anything Model) con backbone ViT-B y rama semántica paralela |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision; resolucion de entrada no disponible) |
+| Longitud de contexto | no aplica (modelo de visión; resolución de entrada no especificada) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (vision); prompts de texto sin idiomas declarados |
+| Idiomas soportados | no aplica (modelo de imagen); prompts de texto no detallados |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.pth` (checkpoint `vit_b_coralscop.pth`) |
+| Formato de pesos | checkpoint PyTorch (`.pth`) |
 
 ## Arquitectura y entrenamiento
 
-CoralSCOP parte de SAM (Segment Anything Model) con backbone ViT-B y le añade una rama semántica paralela que aporta conciencia de clase a la segmentación. Según la model card, esta rama mejora la capacidad de diferenciar coral de no-coral, separar fronteras entre colonias individuales y distinguir especies de coral. El modelo es promptable: acepta puntos, cajas o prompts de texto para refinar o especificar las clases objetivo.
+CoralSCOP se construye sobre SAM, un modelo de segmentación promptable con encoder de imagen tipo ViT y decoders de máscara guiados por prompts. La innovación principal es una rama semántica paralela que añade capacidad de discriminación semántica (coral frente a no-coral, límites entre individuos y clases de coral), superando la naturaleza agnóstica de SAM. El entrenamiento incluye ejemplos negativos explícitos para reducir falsos positivos en imágenes subacuáticas de gran escala, un problema habitual cuando el fondo marino y los corales comparten tonos y texturas.
 
-El entrenamiento se realizó sobre el dataset CoralNet e incorpora una estrategia de entrenamiento con negativos orientada a reducir falsos positivos en imágenes submarinas a gran escala. No se especifican en la información disponible el número de tokens, la composición exacta del dataset, ni si hubo etapas de ajuste fino con RLHF/DPO (no aplicable en un modelo de segmentación). Tampoco se detallan innovaciones como decodificación especulativa o atención lineal.
+El modelo se entrenó con datos de CoralNet, un repositorio de anotaciones de arrecifes. No se detallan en la información disponible el número de tokens o imágenes de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de ajuste como RLHF o DPO (poco habituales en segmentación). La variante publicada usa el backbone ViT-B, el más pequeño de la familia SAM, lo que facilita su despliegue.
 
 ## Capacidades
 
-- Segmentación de imágenes submarinas de arrecifes de coral.
-- Discriminación semántica coral vs. no-coral, superando el comportamiento agnóstico de SAM.
-- Delimitación de colonias individuales de coral.
-- Clasificación de especies de coral (según la model card).
-- Segmentación promptable con puntos, cajas o texto.
-- Reducción de falsos positivos gracias al entrenamiento con negativos.
-- Integración prevista en la aplicación MariMap para análisis de arrecifes.
-- No se declaran capacidades de generación de texto, razonamiento, código, matemáticas, tool calling ni agentes.
+- Segmentación de imágenes de arrecifes de coral con prompts de punto, caja o texto.
+- Diferenciación semántica entre coral y no-coral, y separación de límites entre individuos.
+- Clasificación de especies de coral mediante la rama semántica (según la model card).
+- Segmentación promptable: el usuario puede refinar o especificar la clase objetivo mediante prompts.
+- Reducción de falsos positivos gracias al entrenamiento con ejemplos negativos.
+- Integración en la aplicación MariMap de Reef Support para análisis de arrecifes.
+- No se documentan capacidades de generación de texto, código, matemáticas, audio ni agentes multi-paso.
 
 ## Casos de uso
 
-- Monitorización de salud de arrecifes: procesar transectos fotográficos submarinos y obtener máscaras de cobertura de coral para calcular índices de cobertura viva frente a algas o sustrato desnudo, tarea para la que el modelo está entrenado específicamente.
-- Cartografía de especies: usar prompts de texto o cajas para aislar especies concretas y generar mapas de distribución espacial dentro de una imagen o mosaico de arrecife.
-- Seguimiento temporal de restauración: comparar segmentaciones de la misma zona antes y después de intervenciones de restauración, aprovechando la separación de colonias individuales para medir crecimiento.
-- Aceleración de la anotación científica: pre-segmentar imágenes de CoralNet para que biólogos marinos revisen y corrijan, reduciendo el esfuerzo manual de etiquetado.
-- Análisis a bordo de vehículos submarinos: el checkpoint ViT-B de 0,4 GB permite desplegar el modelo en hardware embarcado moderado para preprocesar imágenes durante misiones ROV/AUV.
-- Integración en aplicaciones de conservación: la aplicación MariMap lo utiliza para ofrecer análisis de arrecifes a biólogos y conservacionistas sin infraestructura propia de ML.
-- Investigación en visión subacuática: servir como baseline fundacional para experimentos de segmentación semántica en dominios marinos con condiciones de imagen adversas.
+- Monitorización de salud de arrecifes: el modelo segmenta corales en transectos fotográficos submarinos y permite calcular cobertura coralina por área, métrica clave para evaluar degradación o recuperación de arrecifes.
+- Cartografía de hábitats marinos: a partir de imágenes de ROV o buceo, se generan mapas de cobertura de coral y sustrato, útiles para planificación de áreas marinas protegidas.
+- Seguimiento de especies concretas: usando prompts de texto o punto, un biólogo puede aislar una especie de coral determinada en una imagen y medir su extensión o abundancia relativa.
+- Restauración de corales: en proyectos de jardinería de coral, el modelo permite cuantificar la supervivencia y el crecimiento de trasplantes comparando imágenes antes y después.
+- Automatización de anotación para CoralNet: el modelo puede presegmentar imágenes para acelerar el etiquetado manual de puntos y reducir el esfuerzo de anotadores expertos.
+- Análisis de vídeo submarino: al ser promptable y ligero (ViT-B), puede ejecutarse por fotograma en pipelines de procesamiento de vídeo para detectar cambios en el arrecife a lo largo del tiempo.
+- Integración en aplicaciones de ciencia ciudadana: MariMap puede ofrecer segmentación automática a usuarios no expertos que suben fotos de arrecifes, facilitando la recogida de datos a escala.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; un backbone ViT-B de SAM suele requerir del orden de 2-4 GB en FP32, pero es una estimación genérica no confirmada para este checkpoint.
-- GPU recomendadas: no disponible; por tamaño del checkpoint, GPUs de gama media o alta con al menos 8 GB de VRAM son un punto de partida razonable.
-- Cabe en GPU de consumo: probablemente sí en tarjetas con 8 GB o más (RTX 3060/4060 y superiores), aunque no está confirmado en la documentación.
-- Opciones de despliegue: el checkpoint se distribuye en formato `.pth`, por lo que requiere cargarlo con PyTorch y el código del repositorio de CoralSCOP; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo de visión de este tipo).
+- VRAM estimada para inferencia: no disponible de forma explícita; el checkpoint ocupa 0,4 GB, por lo que con el backbone ViT-B es probable que quepa en GPUs de consumo, aunque no se confirma en la documentación.
+- GPU recomendadas: no especificadas. Por el tamaño del backbone (ViT-B, el menor de SAM), es razonable esperar ejecución en GPUs consumer como RTX 3060 o superiores, pero es una estimación no confirmada.
+- Cabe en GPU consumer: probablemente sí, dado el tamaño del checkpoint, sin datos oficiales.
+- Opciones de despliegue: el repositorio distribuye un checkpoint `.pth` de PyTorch; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje, no aplicables directamente).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/entrada | Especializacion | Licencia | Disponibilidad |
+| Modelo | Tipo | Backbone | Contexto/entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CoralSCOP | ViT-B (~91 M en backbone) | imagen (resolucion no disponible) | Segmentacion semantica de corales | Apache 2.0 | Hugging Face + GitHub |
-| SAM (Meta) | ViT-B/L/H | imagen | Segmentacion generica agnostica | Apache 2.0 | GitHub, pesos publicos |
-| SAM 2 (Meta) | ViT variants | imagen y video | Segmentacion promptable generica | Apache 2.0 (segun version) | GitHub, pesos publicos |
-| Modelos de segmentacion marina especificos | no disponible | no disponible | Arrecifes | no disponible | no disponible |
+| CoralSCOP (ViT-B) | Segmentación semántica de corales | ViT-B (SAM) | Imagen (resolución no especificada) | Apache 2.0 | Hugging Face, GitHub |
+| SAM (Meta) | Segmentación promptable genérica | ViT-B/L/H | Imagen | Apache 2.0 | GitHub, Hugging Face |
+| SAM 2 (Meta) | Segmentación promptable en imagen y vídeo | ViT | Imagen/vídeo | Apache 2.0 | GitHub, Hugging Face |
+| Modelos de segmentación semántica generalistas (p. ej. SegFormer) | Segmentación semántica | ViT | Imagen | Varía | Hugging Face |
 
-La comparación cuantitativa de rendimiento frente a SAM u otras alternativas no está disponible en la información proporcionada.
+CoralSCOP se diferencia de SAM y SAM 2 en que aporta semántica específica de corales y entrenamiento con negativos para escenas subacuáticas, mientras que SAM es agnóstico y no distingue clases. Frente a segmentadores semánticos generalistas, CoralSCOP está especializado en el dominio marino. No se dispone de comparativas cuantitativas publicadas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La información pública es muy limitada: no hay métricas, detalles de dataset ni evaluación independiente, lo que dificulta validar las afirmaciones de la model card.
-- Riesgo de alucinación de máscaras: como todo modelo de segmentación, puede generar segmentaciones plausibles pero incorrectas en escenas con baja visibilidad, turbidez o iluminación atípica.
-- Sesgo de dominio: entrenado sobre CoralNet, su rendimiento puede degradarse en arrecifes, especies o regiones geográficas poco representadas en ese dataset.
-- No se declaran sesgos específicos ni evaluaciones de robustez; se recomienda validación local antes de uso científico.
-- La licencia Apache 2.0 permite uso comercial, pero no se especifican restricciones adicionales sobre los datos de entrenamiento (CoralNet) que puedan afectar a la redistribución.
-- El formato `.pth` requiere código propio para la inferencia; no hay pesos en safetensors ni GGUF, lo que complica el despliegue en entornos no PyTorch.
-- No es un modelo de lenguaje: no admite conversación, tool calling ni tareas de texto; los prompts de texto dependen de la implementación del repositorio.
+- Sesgos conocidos: no documentados; al entrenarse con CoralNet, puede heredar sesgos de ese dataset (distribución geográfica de arrecifes, condiciones de iluminación y especies representadas).
+- Riesgo de alucinación: en segmentación, el equivalente son falsos positivos o máscaras incorrectas; el entrenamiento con negativos busca mitigarlo, pero no se aportan métricas de error.
+- Limitaciones de contexto o idioma: no aplica idioma; la resolución de entrada y el comportamiento con imágenes de baja calidad o turbidez no están documentados.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones de los datasets base (CoralNet) y de los modelos preentrenados (SAM) por si imponen requisitos adicionales de atribución.
+- Caveats para producción: solo se publica la variante ViT-B; no hay datos de latencia, throughput ni precisión en benchmarks. El modelo se integra en MariMap, pero no se detalla la API de inferencia ni el formato de prompts de texto.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/marimap/CoralSCOP
 - GitHub: https://github.com/zhengziqiang/CoralSCOP
-- Pagina del proyecto: https://coralscop.hkustvgd.com/
+- Página del proyecto: https://coralscop.hkustvgd.com/
 - Paper: https://coralscop.hkustvgd.com/CoralSCOP_files/CoralSCOP__Segment_any_COral_Image_on_this_Planet.pdf
-- Aplicacion MariMap: https://marimap.reef.support
-- Segment Anything (SAM): https://github.com/facebookresearch/segment-anything
-- Dataset CoralNet: https://coralnet.ucsd.edu/
+- Aplicación MariMap: https://marimap.reef.support
+- SAM (modelo base): https://github.com/facebookresearch/segment-anything

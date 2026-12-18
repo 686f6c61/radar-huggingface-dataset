@@ -5,7 +5,7 @@
   "author": "Tentomushi",
   "url": "https://huggingface.co/Tentomushi/plainsight-reranker-v1",
   "created_at": "2026-12-11T13:35:23.000Z",
-  "updated_at": "2026-12-11T13:38:08.000Z",
+  "updated_at": "2026-12-17T13:54:15.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 29,
+  "downloads_30d": 30,
   "trending_score": 0,
   "parameters": 278044417,
   "parameters_human": "278.0M",

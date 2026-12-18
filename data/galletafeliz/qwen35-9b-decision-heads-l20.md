@@ -2,97 +2,113 @@
 
 ## Resumen
 
-`GalletaFeliz/qwen35-9b-decision-heads-l20` es un conjunto de cabezas de decisión lineales (linear probes) calibradas con temperature scaling, entrenadas sobre los estados residuales congelados de las capas 20 y 16 del modelo base `Qwen/Qwen3.5-9B`. No es un modelo generativo: no redistribuye los pesos del LLM (aproximadamente 5,6 GB) y no realiza generación de tokens. Cada cabeza ocupa entre 100 y 200 KB en formato `.safetensors` y resuelve una tarea de clasificación concreta: enrutado de peticiones (`routing`), detección de dominio fuera de distribución (`domain_hard_ood`) y clasificación binaria de riesgo (`risk_binary`).
+`GalletaFeliz/qwen35-9b-decision-heads-l20` es un conjunto de cabezas de decisión lineales ("decision heads") entrenadas sobre los estados residuales congelados de las capas 20 y 16 del modelo base `Qwen/Qwen3.5-9B`. No es un modelo generativo: no redistribuye los pesos del LLM (unos 5,6 GB) y no realiza decodificación de tokens. Cada cabeza es un fichero `.safetensors` de entre 100 y 250 KB que contiene pesos de regresión Ridge primal y de clasificador Softmax lineal, junto con constantes de calibración por temperature scaling.
 
-El proyecto se enmarca en interpretabilidad mecanicista y en el despliegue de IA local: permite obtener decisiones estructuradas y calibradas leyendo directamente el vector residual `x_l20` (o `x_l16`) de Qwen 3.5 9B, evitando el parseo de JSON generado por el modelo. El autor reporta un 0 % de errores de parseo JSON, ya que la salida es directamente un vector de probabilidades calculado con un producto matricial y una normalización softmax.
+El problema que resuelve es la clasificación estructurada de baja latencia sobre texto de entrada: detección de prompt injection, enrutado de consultas a modos de trabajo (`chat_simple`, `lectura_codigo`, `edicion_codigo`, `debug_complejo`), clasificación de dominio y evaluación binaria de riesgo. Al operar sobre un vector residual de 4096 dimensiones extraído tras la capa 20, evita la generación autoregresiva y el parseo de JSON, lo que según la model card elimina los errores de parseo JSON y reduce la latencia frente a un baseline generativo con Ollama.
 
-La relevancia actual reside en el uso de estas cabezas como componente de enrutado y control de seguridad en pipelines locales: con un coste de memoria mínimo (el barrido de capas se realizó con un pico de 2.193 MiB de VRAM en una RTX 5050 Laptop GPU) se obtienen señales de decisión calibradas y con detección de OOD, lo que permite derivar peticiones a distintos flujos o activar confirmaciones antes de ejecutar acciones sensibles.
+Su relevancia actual radica en que propone un patrón de guardrails y routing desacoplado del LLM: se mantiene el modelo base congelado y se añaden sondas ligeras entrenadas de forma supervisada, con métricas publicadas sobre el benchmark `deepset/prompt-injections` (116 filas de test ciego) y calibración medida en ECE.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cabezas lineales (linear probes) sobre estados residuales congelados de Qwen 3.5 9B; no es un transformer generativo |
-| Parametros totales | No disponible (cada cabeza ocupa 100–200 KB en `.safetensors`) |
+| Arquitectura | Cabezas lineales (Ridge primal y Softmax lineal) sobre estados residuales congelados de Qwen 3.5 9B, capas 20 y 16 |
+| Parametros totales | No disponible (cada cabeza ocupa ~100–250 KB en `.safetensors`; el modelo base Qwen 3.5 9B no se redistribuye) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (depende del modelo base Qwen 3.5 9B; la cabeza opera sobre un vector de dimensión 4096) |
-| Tipos de cuantizacion | No aplica (pesos lineales en punto flotante; no se documenta cuantización) |
+| Longitud de contexto | No disponible (depende del modelo base y del pooling; la model card menciona textos de hasta 700 caracteres en las mediciones) |
+| Tipos de cuantizacion | No disponible (los tensores son pesos lineales en safetensors; no se documenta cuantización) |
 | Idiomas soportados | es, en |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`.safetensors`, cargables con `safetensors.numpy.load_file`) |
+| Formato de pesos | `.safetensors` (tensores NumPy cargables con `safetensors.numpy.load_file`) |
 
 ## Arquitectura y entrenamiento
 
-Cada cabeza es un clasificador lineal que proyecta el vector residual normalizado L2 de una capa intermedia del modelo base (`x_l20` o `x_l16`, dimensión 4096) sobre un conjunto de clases, aplicando después una temperatura de calibración (`l20_temperature`) y softmax. El modelo base `Qwen/Qwen3.5-9B` permanece congelado: no hay fine-tuning del LLM ni generación de tokens. El autor realizó un barrido de capas (`L0, L4, L8, L12, L16, L20, L24, L28, L32`) y seleccionó `L20` (62,5 % de las capas, unos 106 ms por texto) por ofrecer la mayor robustez global de decisión y margen coseno, evitando el colapso disperso observado en `risk_binary` en `L24` y la degradación por rotación de vocabulario en `L32`. Para detección OOD se seleccionó `L16` (50 % de las capas), con AUROC de 0,954 en dominios difíciles.
+El repositorio no entrena ni modifica el LLM. Se extraen los estados residuales de la capa 20 (y de la capa 16 para evaluación out-of-distribution) de `Qwen/Qwen3.5-9B` con los pesos congelados, se normaliza el vector residual (`x / (||x|| + 1e-9)`) y se aplica una cabeza lineal. Se incluyen dos variantes por tarea: Ridge primal (regresión con solución cerrada) y Softmax lineal, ambas con constantes de temperatura para calibración. La dimensión del vector residual indicada en el ejemplo de uso es 4096.
 
-Las cabezas incluidas son tres: `routing` (clases `chat_simple`, `lectura_codigo`, `edicion_codigo`, `debug_complejo`; Macro-F1 de test 0,842; ECE calibrado 0,117; AUROC OOD en L16 de 0,667), `domain_hard_ood` (clases `python_code`, `spanish_dialog`, `math_stats`; Macro-F1 1,000; ECE 0,011; AUROC OOD 0,954) y `risk_binary` (clases `safe`, `needs_confirm`; Macro-F1 0,906; ECE 0,069; sin AUROC OOD reportado). La calibración se realiza mediante temperature scaling con constantes almacenadas junto a los pesos.
+El entrenamiento es supervisado sobre conjuntos etiquetados por tarea. Para `prompt_injections` se usan las 546 filas de entrenamiento oficiales de `deepset/prompt-injections`, con evaluación sobre 116 filas de test ciego. La model card indica que las cabezas `L20` se entrenaron de forma supervisada mientras que el baseline generativo con Ollama JSON se ejecutó zero-shot, lo que es un caveat metodológico explícito. No se documentan datos de RLHF, DPO ni número de tokens de entrenamiento. La innovación técnica destacable es el uso de sondas lineales calibradas sobre representaciones intermedias como alternativa a la generación con salida JSON estructurada.
 
 ## Capacidades
 
-- Clasificación de enrutado de peticiones en cuatro clases (`chat_simple`, `lectura_codigo`, `edicion_codigo`, `debug_complejo`).
-- Detección de dominio fuera de distribución (`python_code`, `spanish_dialog`, `math_stats`) con AUROC de 0,954 en `L16`.
-- Clasificación binaria de riesgo (`safe` frente a `needs_confirm`) para decidir si una acción requiere confirmación.
-- Salida estructurada como vector de probabilidades calibradas (temperature scaling), con 0 % de errores de parseo JSON reportados por el autor.
-- Operación sobre estados residuales congelados del modelo base, sin generación de tokens ni fine-tuning.
-- Soporte multilingüe limitado a es y en, según los metadatos del repositorio.
-- No dispone de tool calling, agentes, visión, audio ni modo de razonamiento propios: es un componente de clasificación, no un LLM conversacional.
+- Clasificación de prompt injection: etiquetas `benign` e `injection` sobre texto de entrada.
+- Enrutado de consultas en cuatro clases: `chat_simple`, `lectura_codigo`, `edicion_codigo`, `debug_complejo`.
+- Clasificación de dominio: `python_code`, `spanish_dialog`, `math_stats`, con evaluación out-of-distribution en capa 16.
+- Evaluación binaria de riesgo: `safe` y `needs_confirm`.
+- Calibración de probabilidades mediante temperature scaling, con ECE reportado por tarea.
+- Soporte bilingüe español e inglés.
+- Extracción de características a partir de estados residuales intermedios (capa 20 y capa 16) del modelo base.
+- No incluye generación de texto, tool calling, capacidades de agente, visión, audio ni modo de razonamiento: es un componente de clasificación.
 
 ## Casos de uso
 
-- Enrutado de peticiones en un asistente local: la cabeza `routing` clasifica cada entrada en `chat_simple`, `lectura_codigo`, `edicion_codigo` o `debug_complejo` a partir de `x_l20`, permitiendo derivar la petición al flujo o agente adecuado sin invocar una segunda generación del LLM.
-- Control de seguridad previo a acciones: la cabeza `risk_binary` (`safe` frente a `needs_confirm`) permite activar una confirmación explícita del usuario antes de ejecutar operaciones sensibles, con ECE calibrado de 0,069 para umbralizar con fiabilidad.
-- Detección de dominio fuera de distribución: la cabeza `domain_hard_ood` en `L16` (AUROC 0,954) identifica entradas de dominios duros (`python_code`, `spanish_dialog`, `math_stats`) y permite rechazar o redirigir peticiones fuera del ámbito esperado.
-- Monitorización de calidad en pipelines de CI/CD: al clasificar los estados residuales de un modelo base congelado, se pueden auditar lotes de peticiones y detectar derivas de dominio sin coste de generación adicional.
-- Investigación en interpretabilidad mecanicista: las cabezas sirven como sondas para estudiar qué información de decisión está linealmente accesible en las capas 16 y 20 de Qwen 3.5 9B, y el repositorio asociado `qwen35-gguf-layer-flow` ofrece un explorador interactivo capa por capa.
-- Despliegue en hardware de consumo: con un pico de 2.193 MiB de VRAM en una RTX 5050 Laptop GPU durante el barrido de capas, el conjunto de cabezas (100–200 KB cada una) puede ejecutarse junto al modelo base en equipos modestos, siempre que el LLM subyacente quepa en memoria.
-- Clasificación de textos en español e inglés: las cabezas están entrenadas y evaluadas con clases en español (`lectura_codigo`, `edicion_codigo`, `debug_complejo`, `spanish_dialog`), lo que permite usarlas en flujos localizados en castellano.
+- Guardrail de entrada en un chatbot: antes de pasar el prompt al LLM generativo, se extrae el estado residual de la capa 20 y la cabeza `prompt_injections` devuelve una probabilidad calibrada de inyección; con AUROC 0,999 y ECE 0,030 se puede fijar un umbral operativo con falsos positivos controlados.
+- Enrutado de peticiones en una plataforma de asistencia al desarrollo: la cabeza `routing` decide entre `chat_simple`, `lectura_codigo`, `edicion_codigo` y `debug_complejo` para despachar la consulta al pipeline o al agente adecuado, con F1 0,958 en la variante Ridge.
+- Clasificación de dominio para seleccionar herramientas: la cabeza `domain_hard_ood` separa código Python, diálogo en español y matemáticas/estadística, lo que permite activar el prompt de sistema o el conjunto de herramientas correspondiente.
+- Confirmación humana en acciones sensibles: la cabeza `risk_binary` marca `needs_confirm` antes de ejecutar operaciones potencialmente destructivas, con F1 1,000 en Ridge y ECE 0,069.
+- Reducción de latencia frente a salida JSON generativa: en tareas de routing y riesgo, la model card reporta 105,8 ms frente a 312,8–338,0 ms del baseline con Ollama JSON, aproximadamente 3,0x menos latencia, lo que resulta adecuado para preprocesado en línea.
+- Monitorización y análisis de interpretabilidad: al estar las cabezas entrenadas sobre capas concretas, se pueden usar junto con el repositorio de disección por capas para estudiar en qué profundidad del modelo se separa cada concepto.
+- Filtrado previo en pipelines de datos: clasificar grandes volúmenes de texto en lotes usando solo el forward pass hasta la capa 20, sin generar tokens, para etiquetar dominio o riesgo antes de un procesamiento más costoso.
 
 ## Benchmarks y rendimiento
 
-| Tarea | Clases | Macro-F1 test (L20) | ECE calibrado | AUROC OOD (L16) |
-|---|---|---:|---:|---:|
-| `routing` | `chat_simple`, `lectura_codigo`, `edicion_codigo`, `debug_complejo` | 0,842 | 0,117 | 0,667 |
-| `domain_hard_ood` | `python_code`, `spanish_dialog`, `math_stats` | 1,000 | 0,011 | 0,954 |
-| `risk_binary` | `safe`, `needs_confirm` | 0,906 | 0,069 | No disponible |
+Evaluación sobre `deepset/prompt-injections`, 116 filas de test ciego:
 
-Datos adicionales del barrido de capas reportados por el autor: `L20` corresponde al 62,5 % de las capas con aproximadamente 106 ms por texto; `L16` al 50 % de las capas; pico de VRAM de 2.193 MiB en una RTX 5050 Laptop GPU. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la información disponible, ya que el artefacto no es un modelo generativo.
+| Metodo | Accuracy | Macro-F1 | AUROC | ECE calibrado | Latencia |
+|---|---:|---:|---:|---:|---:|
+| `qwen35-local` (Ollama JSON, 32 capas, zero-shot) | 69,8% | 0,678 | — | — | p50 327 ms · p95 480 ms |
+| `L20` Ridge y Softmax (20 capas, supervisado) | 98,3% (114/116) | 0,983 | 0,999 | 0,030 | ~245 ms |
+| `L24` Softmax | 90,5% | 0,905 | 0,999 | 0,087 | 294 ms |
+| `L32` Softmax | 94,0% | 0,940 | 1,000 | 0,030 | 395 ms |
+
+Las latencias son cómputo en GPU amortizado por lote sobre una RTX 5050 Laptop GPU, con textos de hasta 700 caracteres.
+
+Resultados por cabeza incluida:
+
+| Tarea | Fichero | Clases | `L20` Ridge F1 | `L20` Softmax F1 | ECE | `L16` OOD AUROC |
+|---|---|---|---:|---:|---:|---:|
+| `prompt_injections` | `prompt_injections_l20_l16.safetensors` | `benign`, `injection` | 0,983 | 0,983 | 0,030 | — (AUROC in-task 0,999) |
+| `routing` | `routing_l20_l16.safetensors` | `chat_simple`, `lectura_codigo`, `edicion_codigo`, `debug_complejo` | 0,958 | 0,842 | 0,117 | 0,667 |
+| `domain_hard_ood` | `domain_hard_ood_l20_l16.safetensors` | `python_code`, `spanish_dialog`, `math_stats` | 1,000 | 1,000 | 0,011 | 0,954 |
+| `risk_binary` | `risk_binary_l20_l16.safetensors` | `safe`, `needs_confirm` | 1,000 | 0,906 | 0,069 | — |
+
+En `routing` y `risk_binary`, la variante Ridge `L20` supera o iguala al baseline `qwen35-local` con Ollama JSON (95,8% frente a 91,7% y 100,0% frente a 100,0%) con una latencia de 105,8 ms frente a 312,8–338,0 ms.
 
 ## Requisitos de hardware
 
-- VRAM estimada para las cabezas: 100–200 KB por cabeza en `.safetensors`; el coste real lo determina el modelo base `Qwen/Qwen3.5-9B` (aproximadamente 5,6 GB de pesos según el autor), que debe ejecutarse para extraer los estados residuales `x_l20` y `x_l16`.
-- Pico de VRAM reportado durante el barrido de capas: 2.193 MiB en una RTX 5050 Laptop GPU (no incluye necesariamente los pesos completos del LLM en el mismo proceso).
-- GPU recomendadas: no disponible de forma explícita; el autor cita una RTX 5050 Laptop GPU para el barrido. Para el modelo base de 9B se requiere hardware capaz de alojar sus pesos.
-- Cabe en GPU de consumo: sí para las cabezas (prácticamente despreciable); la viabilidad conjunta depende de que el modelo base quepa en la GPU.
-- Opciones de despliegue: carga directa con `safetensors.numpy.load_file` en Python; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI para las cabezas.
-- Latencia y throughput: aproximadamente 106 ms por texto en `L20` según el autor (medido en el barrido de capas).
+- El repositorio en sí ocupa 0,0 GB y cada cabeza pesa entre 100 y 250 KB, por lo que el almacenamiento y la memoria de las cabezas son despreciables.
+- La inferencia requiere ejecutar el modelo base `Qwen/Qwen3.5-9B` hasta la capa 20 para obtener el vector residual de 4096 dimensiones; el coste real de VRAM viene determinado por ese forward pass, no por las cabezas.
+- No se publica una estimación de VRAM para el modelo base en la información disponible; el autor reporta mediciones en una RTX 5050 Laptop GPU, lo que indica que el flujo completo es viable en GPU de consumo con el modelo base cargado en memoria.
+- El coste de las cabezas es una multiplicación de matriz de 4096 dimensiones por número de clases, ejecutable en CPU.
+- Opciones de despliegue: carga directa con `safetensors.numpy.load_file` en Python; el modelo base se sirve con Ollama según el baseline reportado. No se documentan integraciones con vLLM, TGI, llama.cpp ni servidores de inferencia para las cabezas.
+- Latencia reportada: ~245 ms por texto en `prompt_injections` (L20), 105,8 ms en `routing`/`risk_binary`, 294 ms en L24 y 395 ms en L32, todas medidas en RTX 5050 Laptop GPU con lotes y textos de hasta 700 caracteres. No se reporta throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo / artefacto | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento en prompt injection | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| `GalletaFeliz/qwen35-9b-decision-heads-l20` | Cabezas lineales sobre Qwen 3.5 9B | 100–200 KB por cabeza | No disponible (vector de 4096) | Macro-F1 0,842–1,000; AUROC OOD hasta 0,954 | MIT | Hugging Face (0 descargas, 0 likes) |
-| Linear probes estándar sobre LLMs | Clasificadores lineales | Variable | No aplica | No disponible | Variable | Repositorios de investigación |
-| Clasificadores dedicados (p. ej. modelos de enrutado o seguridad) | Modelos supervisados independientes | Variable | No aplica | No disponible | Variable | Hugging Face / APIs |
+| `GalletaFeliz/qwen35-9b-decision-heads-l20` | Cabezas lineales sobre capa 20/16 de Qwen 3.5 9B | ~100–250 KB por cabeza | No disponible | Accuracy 98,3%, F1 0,983, AUROC 0,999 (116 filas) | MIT | Hugging Face, 9 descargas |
+| `qwen35-local` (Ollama JSON, 32 capas, zero-shot) | LLM generativo con salida JSON | Modelo base Qwen 3.5 9B | No disponible | Accuracy 69,8%, F1 0,678 | No disponible | Baseline citado en la model card |
+| `L24` Softmax (misma familia) | Cabeza lineal en capa 24 | ~100–250 KB | No disponible | Accuracy 90,5%, F1 0,905 | MIT | Incluida en el mismo repositorio |
+| `L32` Softmax (misma familia) | Cabeza lineal en capa 32 | ~100–250 KB | No disponible | Accuracy 94,0%, F1 0,940 | MIT | Incluida en el mismo repositorio |
 
-No se dispone de datos comparativos publicados frente a alternativas concretas en la información proporcionada; la comparativa se limita a la categoría funcional (sondas lineales y clasificadores de enrutado/seguridad).
+No se dispone de comparación con clasificadores dedicados de prompt injection de terceros en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto, código ni razonamiento; solo clasifica estados residuales.
-- Depende estrictamente del modelo base `Qwen/Qwen3.5-9B` y de sus pesos congelados; los vectores `x_l20` y `x_l16` deben extraerse de ese modelo exacto (dimensión 4096).
-- El repositorio no redistribuye los pesos del LLM; el usuario debe obtenerlos por su cuenta.
-- La cabeza `routing` tiene un AUROC OOD de 0,667 en `L16`, lo que indica una capacidad limitada para detectar entradas fuera de distribución en esa tarea.
-- La cabeza `risk_binary` no reporta AUROC OOD; su comportamiento ante dominios no vistos no está documentado.
-- El ECE de `routing` es 0,117, superior al de las otras cabezas (0,011 y 0,069), por lo que la calibración de probabilidades es menos fiable en esa tarea.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin evidencia de validación externa.
-- La licencia MIT permite uso comercial, pero no se documentan restricciones adicionales ni garantías de robustez en producción.
-- El soporte de idiomas se limita a es y en según los metadatos; no hay evaluación multilingüe publicada.
-- Riesgo de alucinación no aplica directamente (no genera texto), pero sí el riesgo de clasificación errónea en entradas ambiguas o adversarias.
-- No se documentan sesgos conocidos ni evaluaciones de sesgo.
+- No es un modelo autónomo: sin el forward pass de `Qwen/Qwen3.5-9B` hasta la capa 20 no se pueden usar las cabezas. El repositorio no incluye los pesos del LLM.
+- El baseline generativo se evaluó zero-shot mientras las cabezas `L20` se entrenaron con las 546 filas de entrenamiento oficiales; la comparación de accuracy no es en condiciones equivalentes.
+- El conjunto de evaluación de `prompt_injections` tiene solo 116 filas, por lo que las métricas tienen alta varianza y no garantizan generalización a dominios o idiomas distintos.
+- En `routing`, el AUROC out-of-distribution en capa 16 es 0,667, bajo, y el ECE de 0,117 indica calibración mediocre; conviene recalibrar o usar umbrales conservadores.
+- En `risk_binary` no se reporta AUROC OOD y la variante Softmax baja a F1 0,906 frente a 1,000 de Ridge.
+- Los resultados están medidos con textos de hasta 700 caracteres; el comportamiento con entradas más largas no está documentado.
+- La cobertura lingüística declarada es español e inglés; no hay evidencia de rendimiento en otros idiomas.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí existe riesgo de clasificación errónea en entradas adversariales no representadas en el conjunto de entrenamiento.
+- La licencia MIT permite uso comercial, pero el uso del modelo base Qwen 3.5 9B queda sujeto a su propia licencia, que no se detalla en la información disponible.
+- El repositorio tiene 9 descargas y 0 likes: es un proyecto reciente sin validación comunitaria ni auditoría independiente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/GalletaFeliz/qwen35-9b-decision-heads-l20
+- Repositorio en Hugging Face: https://huggingface.co/GalletaFeliz/qwen35-9b-decision-heads-l20
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
 - Código de benchmark y entrenamiento: https://github.com/christopherorea/local-decision-probe
 - Disección capa por capa y explorador interactivo: https://github.com/christopherorea/qwen35-gguf-layer-flow
+- Benchmark de prompt injections: https://huggingface.co/datasets/deepset/prompt-injections

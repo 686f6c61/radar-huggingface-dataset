@@ -2,79 +2,84 @@
 
 ## Resumen
 
-Zerre Kurmancî es un modelo de síntesis de voz (text-to-speech) de una sola voz para kurdo septentrional (kurmanji), desarrollado por el usuario erkint. Se distribuye como grafo ONNX acompañado de un fichero de configuración JSON, e incorpora un frontend fonémico basado en eSpeak NG para convertir texto en fonemas antes de la inferencia con ONNX Runtime. El modelo genera audio a 24 kHz y deriva de un modelo base previo del mismo autor (erkint/zerre-tts), del que se han exportado los pesos de PyTorch correspondientes al paso de entrenamiento 25.000.
+Zerre Kurmancî es un modelo de síntesis de voz (text-to-speech) de una sola voz para kurmancî (kurdo septentrional), desarrollado por el usuario erkint como un ajuste fino del modelo base Zerre Turkish. Convierte texto en alfabeto latino a audio a 24 kHz mediante una arquitectura de dos etapas: primero transforma el texto en fonemas con eSpeak NG (voz `ku`) y después sintetiza la señal de audio con un grafo ONNX ejecutado por ONNX Runtime Web.
 
-El modelo resuelve la necesidad de síntesis de voz en una lengua de bajos recursos como el kurdo kurmanji, para la que existen pocas alternativas open source. Su relevancia es principalmente práctica: al estar empaquetado en ONNX, puede ejecutarse en entornos sin PyTorch y desplegarse en CPU o GPU con dependencias mínimas. El corpus de entrenamiento es reducido (3.463 clips de entrenamiento, 83 de validación y 90 de prueba) y procede de lectura de texto religioso, lo que condiciona su comportamiento.
+El modelo destaca por su despliegue en navegador: tanto la conversión a fonemas como la síntesis se ejecutan íntegramente en el dispositivo del usuario, sin servidor. El grafo ONNX ocupa 21,4 MB en FP32 e incorpora ajustes de temporización y entonación, mientras que los pesos de inferencia en PyTorch ocupan 18,2 MB (paso 25.000). El repositorio, sin embargo, muestra un tamaño de 0,0 GB y cero descargas en el momento de la consulta.
 
-El repositorio no incluye información sobre licencia, arquitectura interna ni número de parámetros. El tamaño del repositorio aparece como 0,0 GB en los metadatos de Hugging Face, aunque la model card indica que deben descargarse conjuntamente `model.onnx` y `model.json`.
+Su relevancia radica en cubrir una lengua con recursos limitados (kurmancî) con un modelo ligero y ejecutable en el cliente, aunque condicionado por un corpus de entrenamiento reducido (3.636 clips, 6 horas y 9 segundos) y de naturaleza religiosa, lo que limita su calidad fuera de ese dominio.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (se distribuye como grafo ONNX; el modelo base es de tipo TTS, sin detalle publicado) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (modelo TTS; no aplica ventana de contexto de texto) |
-| Tipos de cuantización | no disponible (se distribuye un único `model.onnx`; el tag `quantized` aparece asociado al modelo base) |
-| Idiomas soportados | kurdo (kurmanji, código `ku`) |
+| Arquitectura | TTS en dos etapas: eSpeak NG (texto a fonemas) + grafo ONNX de síntesis (base: Zerre Turkish) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS, no autoregresivo de texto) |
+| Tipos de cuantizacion | FP32 (grafo ONNX de 21,4 MB); pesos PyTorch de 18,2 MB |
+| Idiomas soportados | kurmancî (kurdo septentrional, código `ku`) |
 | Licencia | no disponible |
-| Formato de pesos | ONNX (`model.onnx`) más configuración `model.json`; pesos originales en PyTorch del modelo base |
+| Formato de pesos | ONNX (`model.onnx`), JSON de metadatos (`model.json`), PyTorch (`inference.pt`), sumas SHA-256 (`SHA256SUMS`) |
 
 ## Arquitectura y entrenamiento
 
-No se publica la arquitectura interna del modelo (tipo de red, capas, dimensión de embeddings ni mecanismo de atención). La model card describe únicamente el pipeline de inferencia: un frontend fonémico basado en eSpeak NG que convierte el texto kurmanji en fonemas, un grafo ONNX que genera la señal de audio a 24 kHz, y controles explícitos de excitación de consonantes sordas, temporización de frases y ajuste de tono. Los pesos exportados corresponden al paso de entrenamiento 25.000 del modelo base erkint/zerre-tts.
+El modelo sigue un pipeline TTS de dos etapas. La primera etapa, eSpeak NG con la voz `ku`, convierte el texto kurmancî en alfabeto latino a una secuencia de fonemas. La segunda etapa es un grafo ONNX (21,4 MB, FP32) que sintetiza audio a 24 kHz a partir de esos fonemas; el grafo incluye ajustes de temporización y entonación, reduce el zumbido periódico en consonantes sordas y modula pausas, duraciones vocálicas y tono durante la síntesis. El archivo `model.json` define el inventario de fonemas, el identificador de voz `KM01` y los metadatos de salida a 24 kHz.
 
-El entrenamiento se realizó sobre un corpus de 3.463 clips de entrenamiento, con 83 clips de validación y 90 de prueba. El material proviene de la lectura de una traducción del Corán al kurdo, con lectura atribuida a Mehmet Emin Yiğit y traducción a Abdullah Baykal, según la fuente enlazada (quranbikurdi.com). No se indica el número de tokens, la duración total de audio, la composición exacta del dataset ni si hubo etapas de ajuste fino con RLHF o DPO.
+El entrenamiento parte de Zerre Turkish (modelo base `erkint/zerre-tts`) y se prolonga durante 25.000 pasos. El corpus se filtró por calidad y se deduplicó, reteniendo 3.636 clips y 6 horas y 9 segundos de audio de 11.650 candidatos procedentes de 114 suras. Las particiones de entrenamiento, validación y test usan suras distintas: entrenamiento con 3.463 clips (5 h 43 m 44 s), validación con 83 clips (7 m 50 s) y test con 90 clips (8 m 35 s). No se documenta el uso de RLHF, DPO ni otras técnicas de alineación.
 
 ## Capacidades
 
-- Síntesis de voz de una sola voz en kurdo kurmanji a 24 kHz.
-- Conversión de texto a fonemas mediante frontend eSpeak NG, con el modelo consumiendo fonemas en lugar de texto crudo.
-- Control de excitación de consonantes sordas, orientado a una articulación más nítida de fonemas sin vibración vocal.
-- Ajuste de temporización de frases y de tono (pitch) a nivel de frase.
-- Inferencia mediante ONNX Runtime, sin necesidad de PyTorch en producción.
-- No se documentan capacidades de clonación de voz, multihablante, emoción explícita, tool calling ni razonamiento multi-paso; son capacidades ajenas al propósito del modelo.
+- Síntesis de voz (text-to-speech) de una sola voz (`KM01`) para kurmancî en alfabeto latino.
+- Conversión de texto a fonemas mediante eSpeak NG con la voz `ku`.
+- Salida de audio a 24 kHz con ajustes de pausas, duración vocálica y tono.
+- Ejecución local en navegador mediante ONNX Runtime Web, sin servidor.
+- Control de velocidad de habla en la demo de navegador.
+- Inferencia local en Python 3.10+ con eSpeak NG instalado.
+- No se documentan capacidades de visión, audio de entrada, tool calling, agentes ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Lectura de contenido en kurmanji para aplicaciones de accesibilidad: el modelo convierte texto en audio a 24 kHz, adecuado para lectores de pantalla y sistemas de audio para personas con discapacidad visual que consuman contenido en kurdo.
-- Locución de artículos y noticias en webs y aplicaciones: integrado mediante ONNX Runtime en un servicio backend, permite generar versiones en audio de textos periodísticos en kurmanji sin depender de APIs comerciales.
-- Asistentes de voz de dominio restringido: con el frontend eSpeak NG y el control de temporización de frases, puede emplearse para respuestas habladas en sistemas de información (horarios, trámites, consultas) en kurdo.
-- Aprendizaje de la lengua: generación de audio de apoyo para materiales didácticos de kurmanji, aprovechando el control de pitch y de articulación de consonantes sordas para una pronunciación más clara.
-- Investigación en TTS de bajos recursos: el modelo sirve como línea base reproducible (paso 25.000, corpus de 3.463 clips, particiones documentadas) para experimentos de síntesis en lenguas con pocos datos.
-- Despliegue en entornos con recursos limitados: al distribuirse en ONNX, puede ejecutarse en CPU o en GPUs modestas dentro de contenedores ligeros, sin pila de PyTorch, lo que simplifica el empaquetado en dispositivos o servicios edge.
+- Lectura de texto kurmancî en aplicaciones web: el modelo se integra con ONNX Runtime Web para leer en voz alta contenido en kurmancî directamente en el navegador del usuario, sin enviar texto a un servidor y con un grafo de 21,4 MB.
+- Accesibilidad para hablantes de kurmancî: permite convertir artículos, avisos o mensajes en audio para personas con discapacidad visual o dificultades de lectura, aprovechando la ejecución local en el cliente.
+- Aprendizaje de idioma: los estudiantes de kurmancî pueden escuchar pronunciaciones de frases de ejemplo (como las incluidas en la demo) con control de velocidad para practicar la cadencia.
+- Contenido educativo y cultural: narración de textos breves en kurmancî para materiales didácticos o páginas culturales, dado que el modelo se entrenó con narración de lectura.
+- Prototipado de asistentes de voz en kurmancî: sirve como base para experimentos de interfaz voz-texto en una lengua con pocos recursos, con despliegue ligero en el cliente.
+- Investigación en TTS de bajos recursos: el modelo y su pipeline (eSpeak NG + ONNX) ofrecen un punto de partida reproducible para ajustar síntesis de voz en lenguas minoritarias con corpus pequeños.
+- Generación de audio sin conectividad: al ejecutarse en el dispositivo, es adecuado para aplicaciones offline en las que no hay acceso a servicios en la nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas objetivas (MOS, WER, MCD ni comparaciones con otros sistemas) ni datos de latencia o throughput.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; al no publicarse el número de parámetros ni el tamaño del fichero ONNX, no puede estimarse con rigor.
-- GPU recomendadas: no disponibles. Al ser un modelo TTS de una sola voz y corpus pequeño, es probable que quepa en GPUs de consumo, pero no hay datos que lo confirmen.
-- Cabe en GPU de consumo: no confirmado; el despliegue en CPU mediante ONNX Runtime es una opción explícita en la documentación del autor.
-- Opciones de despliegue: ONNX Runtime con el frontend de fonemas eSpeak NG, según las instrucciones del repositorio de GitHub. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje, no a TTS).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; el grafo ONNX ocupa 21,4 MB en FP32 y los pesos PyTorch 18,2 MB, por lo que la huella de memoria es muy reducida.
+- GPU recomendadas: no disponible; al ser un modelo de 21,4 MB, la inferencia puede ejecutarse en CPU sin necesidad de GPU dedicada.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU de consumo e incluso en CPU, dado el tamaño del grafo; no se documentan requisitos mínimos concretos.
+- Opciones de despliegue: ONNX Runtime Web (navegador), ONNX Runtime en Python (script `say_onnx.py`), y pesos PyTorch (`inference.pt`); requiere eSpeak NG con la voz `ku` para la etapa de fonemas.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de TTS en kurmanji ni datos de rendimiento que permitan una comparación fundamentada. El único pariente documentado es el modelo base erkint/zerre-tts, del que este repositorio es una exportación ONNX especializada para kurmanji.
+No se dispone de datos de modelos comparables en la informacion proporcionada. El modelo base Zerre Turkish (`erkint/zerre-tts`) es el único referente directo citado, del que este modelo es un ajuste fino para kurmancî; no se aportan métricas comparativas de parámetros, contexto ni rendimiento.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no puede confirmarse el uso comercial ni la redistribución; debe contactarse con el autor antes de emplearlo en producción.
-- Corpus de entrenamiento reducido (3.463 clips) y de dominio único (lectura de texto religioso), lo que limita la cobertura fonética y de estilos.
-- La model card advierte de que el modelo puede conservar una cadencia de recitación incluso en entradas conversacionales, un sesgo de estilo derivado del corpus.
-- Riesgo de pronunciación incorrecta en palabras fuera del dominio, préstamos léxicos y nombres propios, habitual en modelos con datos escasos.
-- Una sola voz: no hay control de hablante ni de emoción más allá del pitch y la temporización de frase.
-- El modelo genera voz sintética; debe informarse a los oyentes y evitarse su uso para suplantación o desinformación.
-- Dependencia del frontend eSpeak NG: la calidad final depende de la corrección de la conversión texto-fonema en kurmanji.
-- No se documentan sesgos demográficos ni de género más allá de la voz única entrenada.
+- El modelo tiene una única voz (`KM01`); no soporta cambio de hablante.
+- El habla conversacional puede conservar la cadencia del material religioso leído usado en el entrenamiento (114 suras), lo que puede resultar inadecuado para dominios coloquiales.
+- La calidad de escucha entre dialectos y estilos de habla no se ha medido.
+- El corpus de entrenamiento es reducido (3.636 clips, 6 horas y 9 segundos), lo que limita la cobertura de vocabulario y estilos.
+- Solo acepta texto kurmancî en alfabeto latino; no se documenta soporte para otras variantes del kurdo ni otros alfabetos.
+- La licencia no está disponible, por lo que no se puede confirmar si se permite el uso comercial.
+- El repositorio figura con 0,0 GB de tamaño y cero descargas en la información consultada, lo que puede indicar disponibilidad limitada o reciente.
+- No se documentan sesgos específicos ni tasas de alucinación (no aplica en sentido estricto a un TTS, pero sí la fidelidad de la pronunciación, no medida).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/erkint/zerre-tts-kurmanci
+- Archivos del modelo: https://huggingface.co/erkint/zerre-tts-kurmanci/tree/main
 - Modelo base: https://huggingface.co/erkint/zerre-tts
-- Código e instrucciones de uso (rama kurmanci-v1): https://github.com/erkinemreta1/zerre-tts/blob/kurmanci-v1/docs/kurmanci.md
-- Fuente de las grabaciones: https://quranbikurdi.com/
+- Demo en navegador: https://erkinemreta1.github.io/zerre-tts-kurmanci/
+- Código fuente: https://github.com/erkinemreta1/zerre-tts-kurmanci
+- Guía de CLI: https://github.com/erkinemreta1/zerre-tts-kurmanci/blob/main/docs/cli.md
+- Fuente del corpus: https://quranbikurdi.com/

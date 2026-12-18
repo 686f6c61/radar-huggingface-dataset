@@ -20,7 +20,7 @@
     "qwen3.6",
     "sglang",
     "base_model:unsloth/Qwen3.6-35B-A3B-NVFP4",
-    "base_model:finetune:unsloth/Qwen3.6-35B-A3B-NVFP4",
+    "base_model:drafter:unsloth/Qwen3.6-35B-A3B-NVFP4",
     "license:apache-2.0",
     "region:us"
   ],

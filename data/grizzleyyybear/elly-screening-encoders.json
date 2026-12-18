@@ -5,30 +5,35 @@
   "author": "grizzleyyybear",
   "url": "https://huggingface.co/grizzleyyybear/elly-screening-encoders",
   "created_at": "2026-11-22T09:05:03.000Z",
-  "updated_at": "2026-11-22T09:06:26.000Z",
-  "license": "mit-and-apache-2.0",
-  "license_family": "oss",
+  "updated_at": "2026-12-12T20:47:51.000Z",
+  "license": "per-file",
+  "license_family": "unknown",
   "pipeline_tag": "feature-extraction",
   "library": "onnxruntime",
   "languages": [],
   "tags": [
     "onnxruntime",
+    "tflite",
     "onnx",
     "audio",
     "speech",
     "feature-extraction",
     "whisper",
     "wav2vec2",
+    "wavlm",
+    "speech-emotion-recognition",
+    "image-classification",
+    "fundus",
     "license:other",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 13,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 176993590,
-  "storage_human": "177 MB",
+  "storage_bytes": 322609635,
+  "storage_human": "323 MB",
   "context_length": null,
   "base_model": null,
   "formats": [
@@ -43,11 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "LINEARLY MAPPING FROM IMAGE TO TEXT SPACE - OpenReview",
-      "url": "https://openreview.net/pdf?id=8tYRqb05pVn",
-      "snippet": "on model architecture and image encoders used. On captioning, we see a ... grizzly+bear grizzly.n.01 killer+whale killer whale.n.01 beaver beaver.n.07."
-    }
-  ]
+  "sources": []
 }

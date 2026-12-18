@@ -2,92 +2,105 @@
 
 ## Resumen
 
-OpenSiOQ/Qwen4-35B-A3B es una publicacion de cuantizacion del modelo base Qwen/Qwen4-35B-A3B, distribuida por el usuario OpenSiOQ bajo el formato propietario SIOQ0001 v0.9.3. El modelo base es un Mixture-of-Experts (MoE) de 35.000 millones de parametros totales y aproximadamente 3.000 millones de parametros activos, segun se deduce del sufijo A3B del identificador. La publicacion no contiene pesos en formato estandar, sino contenedores canonicos "Universal Canonical" (layout_abi = 16) disenados para cargarse sin copia en GPUs Blackwell (sm_12x) y Volta (sm_70).
+OpenSiOQ/Qwen4-35B-A3B es una redistribucion cuantizada del modelo base Qwen/Qwen4-35B-A3B, publicada por OpenSiOQ bajo el formato propietario SIOQ0001 v0.9.6. No se trata de un modelo entrenado desde cero, sino de un paquete de pesos cuantizados directamente desde BF16 de referencia y organizados en packs alineados con el hardware, con carga zero-copy mediante mmap. El repositorio ocupa 256,2 GB e incluye siete subcarpetas con recetas de cuantizacion distintas dirigidas a Apple Silicon (Metal 4.1 NAX), NVIDIA Blackwell (sm_12x) y Volta (sm_70), y AMD Strix Halo (gfx1151 RDNA 3.5).
 
-El repositorio ocupa 0,8 GB e incluye tres paquetes: uno de 31,8 GiB en receta NVFP4 mixta (4/6 SoScale NVFP4 + FP6_E2M3), otro de 39,2 GiB en FP6_E2M3 con dense MXFP8 y lm_head en BF16 sin perdida, y un borrador especulativo DFlash2-L0 de 754 MiB. La relevancia de esta ficha es limitada: se trata de una publicacion de cuantizacion de un modelo de terceros, con 0 descargas y 0 likes en el momento de la consulta, y cuya ejecucion depende de un runtime externo (gilby/TensorFold) no estandar.
+La relevancia de esta publicacion radica en que ofrece una unica release con multiples recetas de cuantizacion (CPT-I8, ROW_U4_G128, HSQ4, NVFP4, FP6_E2M3, entre otras) y un drafter especulativo DFlash2 opcional, todo ello con manifiestos SHA256SUMS para verificacion offline y un runner asociado (gilby/TensorFold). El modelo base es un MoE de 35B parametros con 3B activos, segun se deduce del sufijo A3B del identificador, aunque los detalles de arquitectura del modelo original no se detallan en la informacion disponible.
 
-La licencia declarada es Apache 2.0, heredada del modelo base. No se dispone de informacion sobre arquitectura interna, datos de entrenamiento ni capacidades del modelo base mas alla del identificador.
+La licencia declarada es Apache 2.0 y el pipeline no esta disponible en la ficha de Hugging Face. El repositorio registra 112 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture-of-Experts), segun el sufijo A3B del identificador; detalles internos no disponibles |
-| Parametros totales | 35.000 millones (35B, segun nombre del modelo) |
-| Parametros activos | aproximadamente 3.000 millones (3B, segun sufijo A3B) |
+| Arquitectura | MoE (mixture of experts) del modelo base Qwen/Qwen4-35B-A3B; detalles internos no disponibles |
+| Parametros totales | 35B (segun identificador del modelo base) |
+| Parametros activos | 3B (segun sufijo A3B del identificador) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (4/6 SoScale), FP6_E2M3, MXFP8 (capa dense), BF16 (lm_head), BF16 (referencia ground-truth) |
+| Tipos de cuantizacion | SIOQ0001 v0.9.6 con recetas CPT-I8, ROW_U4_G128, ROT_H128, SHARED_MOE_SEED, HSQ4-Unif-G8, NVFP4 (4/6 SoScale), FP6_E2M3, MXFP8, g64 affine 4/6/8-bit |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Contenedores SIOQ0001 v0.9.3 (layout_abi = 16), no safetensors ni GGUF estandar; runtime gilby/TensorFold |
+| Formato de pesos | Packs SIOQ0001 v0.9.6 zero-copy mmap (no safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen/Qwen4-35B-A3B emplea una arquitectura Mixture-of-Experts con 35B parametros totales y aproximadamente 3B activos por token. Esta publicacion no reentrena el modelo: parte de los pesos BF16 originales (ground-truth) y aplica recetas de cuantizacion SIOQ0001 v0.9.3 con contenedores canonicos que almacenan las recetas una sola vez y permiten carga zero-copy en Blackwell (sm_12x) y Volta (sm_70).
+El modelo base Qwen/Qwen4-35B-A3B es un transformer con arquitectura de mezcla de expertos (MoE) de 35B parametros totales y 3B activos. Los detalles concretos de la arquitectura del modelo original (numero de capas, dimensiones, atencion, datos de entrenamiento, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada.
 
-La receta 7.6bpw-NVFP4 combina cuantizacion 4/6 SoScale NVFP4 con FP6_E2M3 optimizado en L2. La receta 9.1bpw-FP6 usa FP6_E2M3 para las capas MoE, MXFP8 para las capas dense y mantiene el lm_head en BF16 sin perdida. Se incluye ademas un borrador especulativo DFlash2-L0 de 754 MiB para decodificacion especulativa. No se ha publicado informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion (RLHF, DPO) del modelo base.
+La contribucion de OpenSiOQ es exclusivamente de cuantizacion y empaquetado. La release SIOQ0001 v0.9.6 cuantiza los pesos desde BF16 de referencia a packs alineados con hardware y con carga zero-copy mediante mmap. Cada pack emplea una receta distinta segun el destino: por ejemplo, `3.3bpw-nax` usa MCKP por tipo de capa con CPT-I8, ROW_U4_G128, ROT_H128 y SHARED_MOE_SEED, con un reparto de bits por proyeccion (`down 3.51b > gate 3.30b > up 3.09b`) y un drafter MTP W4 criptograficamente vinculado; `4.6bpw-nax` combina HSQ4-Unif-G8 en los expertos enrutados con BF16 literal en dense, HC, atencion y lm_head; `7.6bpw-NVFP4` usa NVFP4 con SoScale 4/6 y FP6_E2M3 optimizado en L2; `7.3bpw-gfx115x` y `9.0bpw-gfx115x` emplean recetas g64 affine de 4/6/8 bits con layout_abi=4; `9.1bpw-FP6` usa FP6_E2M3 en MoE, MXFP8 en dense y BF16 sin perdida en lm_head. Ademas se incluye `DFlash2-L0`, un drafter especulativo lossless de 754 MiB para sm_12x y sm_70.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento, segun se infiere del modelo base Qwen4-35B-A3B; no se detallan capacidades concretas en la informacion disponible.
-- Codigo: la model card reporta una puntuacion de 97,4 en la metrica "code" sobre el pack 7.6bpw-NVFP4 en V100, sin especificar el benchmark.
-- Matematicas: se reporta 144,9 en "math MTP" en GB10 y 99/100 en GSM8K para el pack 9.1bpw-FP6.
-- Decodificacion especulativa mediante el borrador DFlash2-L0 incluido en el repositorio.
-- Carga zero-copy en Blackwell y Volta con el runtime gilby/TensorFold.
-- Soporte de tool calling, agentes, vision o audio: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento: el modelo base Qwen4-35B-A3B es un LLM de proposito general; las capacidades especificas no se detallan en la informacion disponible.
+- Codigo y matematicas: los resultados del quality_suite incluyen GSM8K (92-99/100 segun pack) y una categoria LC (8/8), lo que indica competencia en razonamiento matematico y tareas de codigo o logica.
+- Instrucciones: todos los packs reportan 20/20 en la categoria Instr del quality_suite de 228 items.
+- Tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
+- Decodificacion especulativa: si, mediante drafter MTP W4 vinculado (packs nax) y DFlash2-L0 (packs sm_12x/sm_70), con paridad greedy de 0 bytes.
+- Capacidades especiales: ningun modo thinking, vision o audio documentado en la informacion disponible.
 
 ## Casos de uso
 
-- Evaluacion de recetas de cuantizacion NVFP4 y FP6_E2M3 sobre un MoE de 35B: el repositorio permite comparar dos recetas (7.6bpw y 9.1bpw) sobre el mismo modelo base con una suite de calidad de 228 items.
-- Despliegue en GPUs Blackwell (sm_12x) con carga zero-copy: los contenedores canonicos evitan duplicacion de pesos y reducen el coste de carga en entornos con multiples instancias del modelo.
-- Despliegue en GPUs Volta (sm_70) como V100: la model card reporta 196/228 (86,0%) en la suite de calidad y 146,5 tokens/s con concurrencia 4, lo que permite reutilizar hardware Volta para inferencia de un MoE de 35B.
-- Decodificacion especulativa con DFlash2-L0: el borrador de 754 MiB se puede acoplar al modelo principal para reducir latencia en generacion autoregresiva, siempre que el runtime TensorFold lo soporte.
-- Investigacion en formatos de cuantizacion: el repositorio documenta recetas SoScale NVFP4, FP6_E2M3 y MXFP8, util como referencia para estudiar efectos de cuantizacion en capas MoE frente a capas dense.
-- Reproduccion de benchmarks de calidad: la suite de 228 items y las puntuaciones reportadas (GB10: 202/228; V100: 196/228) permiten verificar el comportamiento del modelo tras la cuantizacion.
+- Inferencia local en Apple Silicon de gama alta: los packs `3.3bpw-nax` (31 GiB) y `4.6bpw-nax` (32 GiB) permiten ejecutar un MoE de 35B en equipos M5 Pro, Max y Ultra con carga zero-copy de 5,0 s y throughput de 28,7 tok/s a concurrencia 1 en M5 Pro, escalando a 908,2 tok/s en prefill de 4K.
+- Servicio de alta concurrencia en Apple Silicon: el pack `4.6bpw-nax` en M5 Ultra alcanza 744,7 tok/s a concurrencia 64 y 7.223 tok/s en prefill de 8K, adecuado para servir multiples sesiones simultaneas en un unico equipo.
+- Despliegue en NVIDIA Blackwell (DGX Spark GB10): el pack `7.6bpw-NVFP4` con `DFlash2-L0` ofrece 158,7 tok/s a concurrencia 1 (pico 174,1) y 219,2 tok/s a concurrencia 4, con quality_suite de 202/228 (88,6%), el mejor resultado de la release.
+- Despliegue en NVIDIA Volta (V100): el mismo pack `7.6bpw-NVFP4` reporta 196/228 (86,0%) y 146,5 tok/s a concurrencia 4, util para reutilizar hardware Volta en produccion.
+- Inferencia en AMD Strix Halo (Radeon 8060S): los packs `7.3bpw-gfx115x` y `9.0bpw-gfx115x` permiten ejecutar el modelo en APUs con 301,2 tok/s a concurrencia 32 y prefill de 8K a 2.016 tok/s, con paridad greedy del 100% entre concurrencias 1 y 32.
+- Evaluacion comparativa de recetas de cuantizacion: el quality_suite de 228 items y los manifiestos SHA256SUMS permiten reproducir y comparar recetas (CPT-I8, HSQ4, NVFP4, FP6_E2M3) sobre el mismo modelo base, util para investigacion en cuantizacion.
+- Verificacion offline en entornos aislados: cada subcarpeta incluye SHA256SUMS para comprobar integridad sin conexion, adecuado para despliegues en redes restringidas.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en la model card (suite de calidad de 228 items y metricas especificas):
+Resultados del quality_suite de 228 items reportados por el autor:
 
-| Pack | Hardware | Suite calidad (228 items) | Math MTP | Code | Concurrencia c=4 |
-|---|---|---|---|---|---|
-| 7.6bpw-NVFP4 | GB10 (Blackwell) | 202/228 (88,6%) | 144,9 | no disponible | 215,5 (4/4 parity) |
-| 7.6bpw-NVFP4 | V100 (Volta) | 196/228 (86,0%) | no disponible | 97,4 | 146,5 (4/4 parity) |
-| 9.1bpw-FP6 | GB10 (Blackwell) | 194/228 (85,1%) | 106,7 | no disponible | 161,8 (4/4 parity) |
+| Pack | quality_suite | GSM8K | MMLU | Instr | LC | Hardware y throughput |
+|---|---|---|---|---|---|---|
+| 3.3bpw-nax | 188/228 (82,5%) | 96/100 | 64/100 | 20/20 | 8/8 | M5 Pro (20 nucleos): 28,70 tok/s c=1, 87,23 tok/s c=16, pp4K 908,2 tok/s |
+| 4.6bpw-nax | 191/228 (83,8%) | 95/100 | 68/100 | 20/20 | 8/8 | M5 Ultra (80 nucleos): 164,5 tok/s MTP c=1, 744,7 tok/s c=64, pp8K 7.223 tok/s |
+| 7.6bpw-NVFP4 | 202/228 (88,6%) | no disponible | no disponible | no disponible | no disponible | DGX Spark GB10: 158,7 tok/s DFlash2 c=1, 219,2 tok/s c=4, pp8K 3.794 tok/s |
+| 7.6bpw-NVFP4 (V100) | 196/228 (86,0%) | no disponible | no disponible | no disponible | no disponible | V100: 146,5 tok/s c=4 |
+| 7.3bpw-gfx115x | 189-190/228 (82,9-83,3%) | 92/100 | 69-70/100 | 20/20 | 8/8 | Radeon 8060S: 95,6 tok/s MTP c=1, 301,2 tok/s c=32, pp8K 2.016 tok/s |
+| 9.0bpw-gfx115x | 189/228 (82,9%) | 97/100 | 64/100 | 20/20 | 8/8 | Radeon 8060S: 68,5 tok/s MTP c=1, 245,0 tok/s c=16, pp8K 1.966 tok/s |
+| 9.1bpw-FP6 | 194/228 (85,1%) | 99/100 | no disponible | no disponible | no disponible | DGX Spark GB10: 106,7 tok/s math MTP, 161,8 tok/s c=4 |
 
-La model card indica que el pack 7.6bpw-NVFP4 quedo primero en un "6-format shootout" y reporta 99/100 en GSM8K para el pack 9.1bpw-FP6 en GB10. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, etc.) en la informacion disponible.
+El autor afirma que el pack `3.3bpw-nax` iguala a TFQ-4.60 y supera a FITQ-5.00, EXL3-5.13 y NVFP4 vLLM en el quality_suite, aunque no se aportan los valores numericos de esos comparadores en la informacion disponible. El drafter `DFlash2-L0` reporta una aceleracion de 2,78x a concurrencia 1 en GB10 (158,7 frente a 57,1 tok/s) con paridad greedy de 0 bytes.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 31,8 GiB para el pack 7.6bpw-NVFP4 y 39,2 GiB para el pack 9.1bpw-FP6, mas overhead del runtime TensorFold y del contexto KV.
-- GPUs soportadas: Blackwell (sm_12x, por ejemplo GB10) y Volta (sm_70, por ejemplo V100). No se menciona soporte para Ampere, Ada ni Hopper.
-- Consumer GPU: no cabe en GPUs de consumo con 24 GB en los packs actuales; la model card anuncia packs futuros de 3,0bpw para GPUs de 24 GB (v0.9.5, no disponibles aun).
-- Opciones de despliegue: exclusivamente el runtime gilby/TensorFold (rama sioq), mediante `hf download` y carga zero-copy. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Throughput reportado: 215,5 tokens/s con c=4 en GB10 (7.6bpw-NVFP4) y 146,5 tokens/s con c=4 en V100 (7.6bpw-NVFP4). Latencia no disponible.
+- VRAM/almacenamiento por pack: 31 GiB (`3.3bpw-nax`), 32 GiB (`4.6bpw-nax`), 32 GiB (`7.6bpw-NVFP4`), 31 GiB (`7.3bpw-gfx115x`), 40 GiB (`9.0bpw-gfx115x`), 39 GiB (`9.1bpw-FP6`) y 754 MiB adicionales para `DFlash2-L0`.
+- Apple Silicon: M5 Pro, M5 Max y M5 Ultra con Metal 4.1 NAX; el pack `4.6bpw-nax` requiere M5 Pro o M5 Ultra.
+- NVIDIA: Blackwell sm_12x (DGX Spark GB10, sm_121a) y Volta sm_70 (V100) para los packs NVFP4 y FP6.
+- AMD: Strix Halo gfx1151 (Radeon 8060S) con ROCm/HIP para los packs gfx115x.
+- GPU consumer: no se documenta soporte para RTX 4090 ni otras GPU consumer en la informacion disponible; los packs estan dirigidos a los aceleradores citados.
+- Opciones de despliegue: servido zero-copy por gilby/TensorFold (rama sioq); no se mencionan vLLM, llama.cpp, Ollama ni TGI para estos packs.
+- Latencia y throughput: ver tabla de benchmarks; la carga zero-copy en M5 Pro es de 5,0 s para el pack `3.3bpw-nax`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OpenSiOQ/Qwen4-35B-A3B | 35B totales / ~3B activos | no disponible | SIOQ0001 v0.9.3 (no estandar) | Apache 2.0 | 0 descargas, runtime propietario |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / ~3B activos | no disponible | safetensors (presumible) | Apache 2.0 | modelo base oficial |
-| Otros MoE de ~30-40B (p. ej. Qwen3-30B-A3B) | ~30B totales / ~3B activos | no disponible en esta ficha | safetensors, GGUF | Apache 2.0 | ampliamente disponible |
+| OpenSiOQ/Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | quality_suite 82,5-88,6% segun pack | Apache 2.0 | Hugging Face, 112 descargas |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | no disponible en la informacion | no disponible en la informacion | Hugging Face (referenciado como base_model) |
+| TFQ-4.60 | no disponible | no disponible | igualado por 3.3bpw-nax segun el autor | no disponible | no disponible |
+| FITQ-5.00 | no disponible | no disponible | superado por 3.3bpw-nax segun el autor | no disponible | no disponible |
+| EXL3-5.13 | no disponible | no disponible | superado por 3.3bpw-nax segun el autor | no disponible | no disponible |
+| NVFP4 vLLM | no disponible | no disponible | superado por 3.3bpw-nax segun el autor | no disponible | no disponible |
 
-La comparativa se limita al modelo base y a la categoria generica de MoE de ~30-40B con ~3B activos. No se dispone de datos de benchmarks comparativos entre esta publicacion y alternativas en la informacion proporcionada.
+Los comparadores citados (TFQ-4.60, FITQ-5.00, EXL3-5.13, NVFP4 vLLM) aparecen solo como referencias cualitativas en la model card; no se dispone de sus especificaciones ni de sus valores numericos.
 
 ## Limitaciones y advertencias
 
-- Formato propietario: los pesos no estan en safetensors ni GGUF, sino en contenedores SIOQ0001 v0.9.3 que requieren el runtime gilby/TensorFold; no son utilizables con vLLM, llama.cpp, Ollama ni TGI.
-- Soporte de hardware restringido a Blackwell (sm_12x) y Volta (sm_70); no se documenta compatibilidad con Ampere, Ada ni Hopper.
-- Publicacion con 0 descargas y 0 likes en el momento de la consulta; sin validacion comunitaria.
-- Repositorio de 0,8 GB que no contiene los pesos completos (los packs de 31,8 y 39,2 GiB se descargan por separado con `--include`).
-- Los benchmarks reportados (suite de 228 items, "math MTP", "code") son metricas internas del autor, no benchmarks estandar verificables.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni limitaciones de contexto del modelo base.
-- La licencia Apache 2.0 se hereda del modelo base; conviene verificar los terminos del modelo Qwen original antes de uso comercial.
-- Los packs de 3,0bpw para GPUs de 24 GB estan anunciados como futuros (v0.9.5) y no estan disponibles.
+- El modelo base Qwen/Qwen4-35B-A3B no esta documentado en la informacion disponible: se desconocen contexto, idiomas, datos de entrenamiento y sesgos.
+- Riesgo de alucinacion: no evaluado en la informacion proporcionada; el quality_suite mide GSM8K, MMLU, instrucciones y LC, no fidelidad factual.
+- La cuantizacion introduce perdida de calidad medible: el quality_suite oscila entre 82,5% y 88,6% segun pack, frente al modelo BF16 de referencia cuyo resultado no se reporta.
+- Los packs estan atados a hardware concreto (Metal 4.1 NAX, sm_12x, sm_70, gfx1151); no hay soporte documentado para GPU consumer ni para CPU.
+- El formato SIOQ0001 v0.9.6 no es estandar: requiere el runner gilby/TensorFold y no es compatible con vLLM, llama.cpp, Ollama ni TGI segun la informacion disponible.
+- La licencia Apache 2.0 se declara en la ficha, pero la licencia del modelo base Qwen/Qwen4-35B-A3B no se detalla en la informacion proporcionada; conviene verificar compatibilidad antes de uso comercial.
+- El repositorio tiene 0 likes y 112 descargas, con fecha de creacion en diciembre de 2026; se trata de una publicacion reciente y poco validada por la comunidad.
+- Los resultados de rendimiento y calidad son autoinformados por el autor; no se aportan evaluaciones independientes.
+- El drafter DFlash2-L0 solo aplica a sm_12x y sm_70; en otros aceleradores no hay aceleracion especulativa documentada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/OpenSiOQ/Qwen4-35B-A3B
+- Hugging Face: https://huggingface.co/OpenSiOQ/Qwen4-35B-A3B
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Runtime TensorFold (rama sioq): https://github.com/gilby/TensorFold/tree/sioq
+- Runner TensorFold (rama sioq): https://github.com/gilby/TensorFold/tree/sioq

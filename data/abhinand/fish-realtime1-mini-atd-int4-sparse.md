@@ -2,90 +2,92 @@
 
 ## Resumen
 
-Fish-Realtime1-Mini-ATD-INT4-Sparse es una cuantización INT4 con poda de vocabulario del modelo `fishaudio/realtime1-mini-atd`, desarrollada por el usuario abhinand y publicada en Hugging Face. El modelo base es un detector automático de turnos (ATD, *automatic turn detection*) para audio en tiempo real, diseñado por Fish Audio para aplicaciones de voz full-duplex, como asistentes conversacionales que deben decidir cuándo el usuario ha terminado de hablar.
+Fish-Realtime1-Mini-ATD-INT4-Sparse es una version cuantizada a INT4 y con vocabulario disperso del modelo `fishaudio/realtime1-mini-atd` de Fish Audio, un detector automatico de turno (automatic turn detection, ATD) disenado para pilas de voz full-duplex en tiempo real. El modelo original combina un backbone denso de 4B parametros con un codificador de audio causal en streaming de 0,6B, y esta variante reduce el checkpoint a 2,93 GiB y el uso de VRAM en GPU a unos 4,3-4,5 GiB, permitiendo ejecutar la pila completa dentro de 32 GB de VRAM.
 
-La versión cuantizada reduce el backbone denso de 4B parámetros a pesos W4A16 empaquetados en uint8 (grupo 128, simétrico) y elimina casi por completo el vocabulario de 252k entradas, dejando solo 19 filas activas en `embed_tokens` y 8 filas en `lm_head`. El resultado ocupa 2,93 GiB en disco y entre 4,0 y 4,6 GiB de VRAM en GPU, lo que permite ejecutarlo en una única GPU de 32 GB (NVIDIA CUDA o AMD ROCm) con una paridad de decodificación del 100 % frente al modelo BF16 original.
+La relevancia de esta ficha radica en que resuelve un cuello de botella practico de los agentes de voz: decidir cuando el usuario ha terminado de hablar sin cortar prematuramente ni esperar en exceso. La cuantizacion mantiene una paridad del 100% (107/107) en decisiones de turno frente al modelo BF16 original sobre el audio de prueba de Fish Audio, con una latencia mediana de 32,1 ms por fragmento de audio de 320 ms (10x tiempo real) en una AMD Radeon AI PRO R9700.
 
-Su relevancia radica en que hace viable el despliegue de detección de turnos en tiempo real en hardware de consumo o en GPUs de gama media, manteniendo la fidelidad del modelo original y reduciendo el consumo de memoria en más de 1,2 GiB solo por la poda del vocabulario.
+El modelo se distribuye como checkpoint PyTorch puro (`atd_int4_sparse.pt`) con kernel Triton W4A16 para CUDA y ROCm, bajo la Fish Audio Community License 1.1.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone denso de 4B parámetros con encoder de audio causal en streaming (0,6B) y capas Gated DeltaNet; cuantización W4A16 con poda de vocabulario |
-| Parámetros totales | 4B (backbone) + 0,6B (encoder de audio) |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
+| Arquitectura | Backbone denso de 4B (200 capas lineales) + codificador de audio causal en streaming de 0,6B con Gated DeltaNet; tarea de feature-extraction / clasificacion de turno |
+| Parametros totales | Aproximadamente 4,6B (4B backbone + 0,6B encoder de audio) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | INT4 (W4A16, grupo 128 simétrico, uint8 empaquetado) en 200 capas Linear; BF16 sin tocar en el encoder de audio y en `in_proj_a`/`in_proj_b` de Gated DeltaNet |
+| Tipos de cuantizacion | INT4 grupo-128 simetrico empaquetado en uint8 (W4A16) en las 200 capas lineales del backbone; encoder de audio y proyecciones `in_proj_a`/`in_proj_b` en BF16; vocabulario disperso (podado a 19 filas de entrada y 8 filas de salida de turno) |
 | Idiomas soportados | No disponible |
 | Licencia | Fish Audio Community License 1.1 |
-| Formato de pesos | PyTorch (`atd_int4_sparse.pt`, 2,93 GiB) |
+| Formato de pesos | Checkpoint PyTorch (`atd_int4_sparse.pt`), 2,93 GiB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `fishaudio/realtime1-mini-atd` combina un backbone denso de 4B parámetros con un encoder de audio causal en streaming de 0,6B y capas Gated DeltaNet, una variante de atención lineal recurrente adecuada para procesamiento de audio en tiempo real. La cuantización aplicada por abhinand convierte las 200 capas Linear del backbone a W4A16 empaquetado en uint8 con grupo 128 simétrico (`PackedInt4Linear`), mientras que el encoder de audio y las proyecciones `in_proj_a`/`in_proj_b` de Gated DeltaNet permanecen en BF16 para preservar la precisión en las partes críticas del flujo de audio.
+El modelo base `fishaudio/realtime1-mini-atd` emplea un backbone transformer denso de 4B parametros (200 capas lineales) junto con un codificador de audio causal en streaming de 0,6B que incorpora proyecciones Gated DeltaNet (`in_proj_a`/`in_proj_b`). La tarea es la deteccion automatica de turno: dado un flujo de audio entrante, el modelo predice si el hablante ha terminado su turno, lo que permite a un agente de voz full-duplex decidir cuando responder.
 
-La poda de vocabulario es una innovación destacable: el modelo original tiene un vocabulario de 252k entradas compartido entre `embed_tokens` y `lm_head`, pero la tarea de detección de turnos solo necesita 19 filas de embedding y 8 filas de head para los tokens de turno. Eliminar el resto ahorra aproximadamente 1,20 GiB de VRAM sin pérdida de precisión, ya que solo se usan esos tokens en la inferencia. Los buffers no persistentes de RoPE (`inv_freq`/`freqs_cis`) se conservan intactos. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO.
+Esta variante de abhinand aplica una cuantizacion W4A16 pura en PyTorch: las 200 capas lineales del backbone usan cuantizacion simetrica de grupo 128 empaquetada en uint8 (`PackedInt4Linear`), mientras que el encoder de audio y las proyecciones Gated DeltaNet permanecen en BF16 sin tocar. Ademas, las tablas `embed_tokens` y `lm_head` (252k tokens, atadas) se podan a las 19 filas de entrada activas y 8 filas de salida de tokens de turno, ahorrando unos 1,20 GiB de VRAM sin perdida de precision. Los buffers no persistentes de RoPE (`inv_freq` y `freqs_cis`) se preservan. No se dispone de informacion sobre el dataset de entrenamiento, numero de tokens ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Detección automática de turnos (*automatic turn detection*) en audio en tiempo real: determina si el usuario ha terminado de hablar en un flujo de audio continuo.
-- Procesamiento de audio en streaming con encoder causal, apto para conversaciones full-duplex.
-- Extracción de características (*feature-extraction*) como pipeline principal.
-- Decodificación de tokens de turno con paridad exacta frente al modelo BF16 original (107/107 en el archivo de prueba `sample_multiturn.wav`).
-- Ejecución en GPU única de 32 GB, tanto en NVIDIA CUDA como en AMD ROCm.
-- No se dispone de información sobre soporte de tool calling, agentes, razonamiento multi-paso, capacidades multilingües ni modos de pensamiento.
+- Deteccion automatica de turno (ATD) en audio en streaming, con predicciones por fragmento de 320 ms.
+- Procesamiento de audio causal full-duplex, apto para pilas de voz en tiempo real.
+- Ejecucion en NVIDIA CUDA (probado en RTX 5090) y AMD ROCm (probado en Radeon AI PRO R9700).
+- Kernel Triton W4A16 fusionado para matmul, con fallback a dequantizacion PyTorch si Triton no esta disponible.
+- Soporte de grafos HIP en ROCm para reducir latencia.
+- No se documentan capacidades de generacion de texto, codigo, matematicas, vision, tool calling ni agentes multi-paso; el pipeline declarado es `feature-extraction`.
 
 ## Casos de uso
 
-- Asistentes de voz full-duplex: el modelo decide en tiempo real cuándo el usuario ha terminado de hablar, permitiendo que el asistente responda sin cortar al usuario ni esperar silencios artificiales. Su encoder causal en streaming y su bajo consumo de VRAM lo hacen adecuado para despliegues en servidores con GPU única.
-- Atención al cliente telefónica automatizada: integrado en un pipeline de telefonía VoIP, el modelo gestiona la detección de fin de turno en conversaciones multi-turno, reduciendo la latencia percibida por el cliente al no depender de temporizadores fijos de silencio.
-- Sistemas de transcripción en tiempo real: como etapa previa a un ASR, el ATD segmenta el audio en turnos limpios, mejorando la precisión de la transcripción en entornos con ruido o pausas naturales del hablante.
-- Agentes conversacionales con interrupción: en aplicaciones de voz interactiva donde el usuario puede interrumpir al asistente, el modelo permite gestionar el *barge-in* de forma fiable gracias a su procesamiento causal del audio.
-- Despliegue en hardware de gama media: con 4,0–4,6 GiB de VRAM en modo `max_sessions=1`, el modelo cabe en GPUs de consumo como la RTX 4090 o en GPUs de servidor de 32 GB, facilitando prototipos y despliegues en edge con ROCm o CUDA.
-- Investigación en interacción humano-máquina: como modelo de referencia para estudiar detección de turnos con arquitecturas híbridas (backbone denso + Gated DeltaNet + encoder causal), con pesos cuantizados que permiten experimentación rápida en una sola GPU.
+- Agentes de voz full-duplex: el modelo decide cuando el usuario ha terminado de hablar para que el agente responda sin cortes prematuros ni silencios excesivos, con 32,1 ms de latencia mediana por fragmento de 320 ms.
+- Atencion al cliente telefonica automatizada: integrado en un servidor de voz, gestiona la alternancia de turnos en conversaciones multi-turno con baja latencia (10x tiempo real).
+- Asistentes de voz en local: al ocupar solo 4,3-4,5 GiB de VRAM, cabe en GPUs de consumo y en estaciones con 32 GB, permitiendo despliegues on-premise sin depender de la nube.
+- Pipelines de transcripcion con diarizacion: la deteccion de turno complementa sistemas ASR para segmentar intervenciones de hablantes en reuniones o llamadas.
+- Robots e interfaces fisicas: la deteccion de fin de turno en tiempo real es util para robots conversacionales que deben reaccionar rapidamente a comandos hablados.
+- Evaluacion de modelos de voz: como checkpoint de referencia cuantizado con paridad del 100% frente a BF16, sirve para validar pipelines de cuantizacion y servidores de inferencia (Triton W4A16, ROCm/CUDA).
+- Prototipado de servidores de inferencia: el servidor `atd_quant_server.py` de `parley-voice-agent` permite desplegar el modelo con compilacion automatica del kernel Triton en CUDA y ROCm.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El único dato de rendimiento proporcionado es la paridad de decodificación frente al modelo BF16 original:
-
-| Métrica | Resultado |
+| Metrica | Resultado |
 |---|---|
-| Paridad de turnos decodificados (`sample_multiturn.wav`) | 107/107 (100,0 %) exacta; 106/107 en bruto |
-| Huella en disco (`atd_int4_sparse.pt`) | 2,93 GiB |
-| VRAM en GPU (`max_sessions=1`) | ~4,0–4,6 GiB |
-| Ahorro por poda de vocabulario | ~1,20 GiB |
+| Paridad de decisiones de turno vs BF16 (`sample_multiturn.wav`) | 107/107 (100,0%) decodificadas; 106/107 en bruto |
+| Latencia mediana por fragmento de 320 ms (Radeon AI PRO R9700, kernel Triton W4A16 + HIP graphs) | 32,1 ms (10x tiempo real) |
+| Tamano del checkpoint | 2,93 GiB (`atd_int4_sparse.pt`) |
+| VRAM en GPU en ejecucion | Aproximadamente 4,3-4,5 GiB |
+| Ahorro de VRAM por poda de vocabulario | Aproximadamente 1,20 GiB |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible; las metricas anteriores son las reportadas por el autor en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~4,0–4,6 GiB en GPU con `max_sessions=1`; el archivo de pesos ocupa 2,93 GiB en disco.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM; el autor indica compatibilidad con NVIDIA CUDA y AMD ROCm, y menciona específicamente configuraciones de GPU única de 32 GB.
-- Cabe en GPU de consumo: sí, en tarjetas como RTX 4090 (24 GB) o superiores; también en GPUs de gama media con 8 GB o más.
-- Opciones de despliegue: el modelo se distribuye como checkpoint PyTorch (`atd_int4_sparse.pt`) con código personalizado (`custom_code`); no se indica soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 4,3-4,5 GiB en GPU con el checkpoint INT4 disperso; el checkpoint en disco ocupa 2,93 GiB.
+- GPU recomendadas: NVIDIA RTX 5090 (probada), AMD Radeon AI PRO R9700 (probada); cualquier GPU con al menos 8 GB de VRAM deberia poder alojar el modelo, aunque no se han publicado pruebas en otras tarjetas.
+- Cabe en GPU de consumo: si, el uso de VRAM reportado (4,3-4,5 GiB) esta dentro del rango de GPUs de consumo modernas; no hay pruebas publicadas en RTX 4090, RTX 3090 u otras.
+- Opciones de despliegue: servidor `duplex/atd_quant_server.py` del repositorio `parley-voice-agent` con `--load-quant atd_int4_sparse.pt`; kernel Triton W4A16 compilado automaticamente en CUDA y ROCm, con fallback a dequantizacion PyTorch. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 32,1 ms medianos por fragmento de 320 ms en Radeon AI PRO R9700 (10x tiempo real); no hay datos de throughput en otras GPUs.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Fish-Realtime1-Mini-ATD-INT4-Sparse | 4B + 0,6B encoder | No disponible | INT4 W4A16 + poda de vocabulario | Fish Audio Community License 1.1 | Hugging Face |
-| fishaudio/realtime1-mini-atd (base) | 4B + 0,6B encoder | No disponible | BF16 | Fish Audio Community License 1.1 | Hugging Face |
-| Otros detectores de turno (p. ej. modelos VAD/ATD genéricos) | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Fish-Realtime1-Mini-ATD-INT4-Sparse | ~4,6B (4B + 0,6B) | No disponible | PyTorch INT4 disperso (2,93 GiB) | Fish Audio Community License 1.1 | Hugging Face (52 descargas) |
+| fishaudio/realtime1-mini-atd (base) | ~4,6B (4B + 0,6B) | No disponible | BF16 | Fish Audio Community License 1.1 | Hugging Face |
+| Otros detectores de turno (p. ej. modelos VAD/ATD genericos) | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa directa más relevante es con el modelo base `fishaudio/realtime1-mini-atd`: la versión cuantizada mantiene la paridad de decodificación (107/107) mientras reduce la huella de memoria en más de 1,2 GiB por la poda de vocabulario y permite ejecución en GPUs de 32 GB o de consumo. No se dispone de información sobre otros modelos comparables de la misma categoría.
+La comparativa con alternativas de la misma categoria no esta disponible en la informacion proporcionada; el unico punto de referencia documentado es el modelo base BF16, frente al cual esta variante mantiene paridad del 100% en decisiones de turno con una reduccion de VRAM a 4,3-4,5 GiB.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Riesgo de alucinación: no aplica de forma directa al ser un modelo de detección de turnos, pero no se han publicado evaluaciones de robustez frente a audio ruidoso o acentos diversos.
-- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no están disponibles; el modelo está orientado a audio y no se documenta cobertura multilingüe.
-- Restricciones de licencia: la Fish Audio Community License 1.1 es una licencia comunitaria con condiciones específicas; es necesario revisar el archivo `LICENSE` y `NOTICE` antes de cualquier uso comercial.
-- Caveats para producción: el modelo requiere código personalizado (`custom_code`) y no se documenta soporte para servidores de inferencia estándar (vLLM, TGI, llama.cpp); la cuantización W4A16 y la poda de vocabulario son específicas de esta tarea y no deben asumirse válidas para otros usos del modelo base.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria del despliegue.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible.
+- Riesgo de alucinacion: el modelo es un clasificador de turno, no un generador de texto; el riesgo se limita a falsos positivos o negativos en la deteccion de fin de turno.
+- Limitaciones de contexto o idioma: no se especifican idiomas soportados ni longitud de contexto; la evaluacion de paridad se hizo sobre un unico archivo de audio (`sample_multiturn.wav`), por lo que la generalizacion a otros dominios o acentos no esta verificada.
+- Restricciones de licencia: la Fish Audio Community License 1.1 es una licencia "other" con terminos comunitarios; es necesario revisar el archivo LICENSE antes de cualquier uso comercial.
+- Caveats para produccion: el checkpoint requiere codigo personalizado (`custom_code`) y el servidor del repositorio `parley-voice-agent`; el rendimiento solo esta medido en RTX 5090 y Radeon AI PRO R9700. La cuantizacion W4A16 depende de Triton; sin el, se usa dequantizacion PyTorch con mayor latencia. El vocabulario esta podado a 19 filas de entrada y 8 de salida, por lo que el modelo no puede usarse para tareas fuera de la deteccion de turno.
+- El modelo tiene 52 descargas y 0 likes en Hugging Face, lo que indica una validacion comunitaria muy limitada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/abhinand/Fish-Realtime1-Mini-ATD-INT4-Sparse
 - Modelo base: https://huggingface.co/fishaudio/realtime1-mini-atd
-- Licencia: archivo `LICENSE` en el repositorio de Hugging Face
-- Atribuciones: archivo `NOTICE` en el repositorio de Hugging Face
+- Repositorio del servidor y UI de voz: https://github.com/abhinand5/parley-voice-agent
+- Coleccion de checkpoints full-duplex: https://huggingface.co/collections/abhinand/fish-audio-realtime1-mini-32gb-full-duplex-6b21175e6ed2a6141d6a768a

@@ -2,112 +2,95 @@
 
 ## Resumen
 
-Granite Switch 4.1 8B (revisión 4.1.1) es un modelo de lenguaje modular publicado por IBM bajo la familia Granite. No es un transformer monolítico al uso: compone un modelo base (`granite-4.1-8b`, 8B parámetros, contexto de 128K), dos adaptadores aLoRA (`decision` y `guardian-core`) y un codificador de voz (`granite-speech-5.0-470m-turboctc`, 470M parámetros) para que un único endpoint alojado pueda alternar entre generación de lenguaje natural, decisiones clasificatorias, evaluación de seguridad y transcripción de audio. Los adaptadores se activan bajo demanda mediante tokens de control en la plantilla de chat.
+Granite Switch 4.1 8B es un modelo de lenguaje de IBM (familia granite-granite) construido sobre Granite 4.1 8B (8.000 millones de parametros, 128K de contexto) al que se le anaden siete adaptadores especializados y un modelo de reconocimiento automatico del habla integrado. Su propuesta es unificar en un unico checkpoint tareas que normalmente exigen varios modelos o pipelines: moderacion de seguridad, clasificacion de decisiones con probabilidades, y cinco utilidades de RAG (evaluacion de respondibilidad, clarificacion de consultas, reescritura de consultas, citacion de fuentes y deteccion de alucinaciones).
 
-El problema que resuelve es la fragmentación de infraestructura: en lugar de desplegar por separado un LLM conversacional, un clasificador de decisiones, un modelo de moderación y un servidor de ASR, Granite Switch concentra las cuatro funciones en un solo artefacto servible con vLLM o Transformers. Esto simplifica el despliegue, reduce el número de endpoints y permite reutilizar el mismo contexto de conversación entre tareas.
+Se invoca como cualquier modelo de chat y, cuando se necesita un especialista, se indica el adaptador en `chat_template_kwargs`. Los adaptadores de tipo aLoRA solo se activan para su propia respuesta, de modo que el modelo reutiliza el calculo previo del contexto y reduce la latencia frente a un LoRA activo sobre todo el prompt. La entrada de audio se resuelve con Granite Speech 5.0 TurboCTC (470M), un modelo speech-to-text incluido en el propio checkpoint y con soporte para siete idiomas.
 
-Es relevante ahora porque introduce un patrón de actualización por revisiones (4.1 → 4.1.1) que permite fijar versiones mediante tags, actualizar solo los pesos de un adaptador sin romper integraciones existentes y ampliar capacidades (en 4.1.1, el ASR pasa de inglés a siete idiomas). La licencia Apache 2.0 facilita su adopción comercial.
+La revision 4.1.2 (17 de diciembre de 2026) completa el kit de RAG, mejora el adaptador Decision (indice de decision de 61,9 frente a 46,7 en la version 4.1.1 para el 8B) y expone decisiones etiquetadas con probabilidades mediante el endpoint `/v1/systemone` de vLLM 0.32. Se distribuye bajo licencia Apache 2.0 y tambien existe variante de 30B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo base transformer (`granite-4.1-8b`) + 2 adaptadores aLoRA (`decision`, `guardian-core`) + codificador ASR conformer CTC no autorregresivo (`granite-speech-5.0-470m-turboctc`) |
-| Parametros totales | 8.776.400.896 (8,78B) |
-| Parametros activos | No aplica (no es MoE); los adaptadores aLoRA son de baja dimensión |
-| Longitud de contexto | 128K tokens (modelo base) |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada |
-| Idiomas soportados | Texto: no disponible. Audio (ASR): inglés, francés, alemán, español, portugués, italiano y japonés |
+| Arquitectura | Transformer (base Granite 4.1 8B) con adaptadores aLoRA y LoRA y modulo speech-to-text Granite Speech 5.0 TurboCTC |
+| Parametros totales | 8.000 millones (base); parametros de adaptadores y del modulo de voz no disponibles |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | 128K tokens |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Texto: no disponible; entrada de voz: ingles, frances, aleman, espanol, portugues, italiano y japones |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería transformers) |
-| Backends soportados | HuggingFace Transformers, vLLM |
-| Tamano del repositorio | 35,1 GB |
-| Fecha de publicacion | 14 de octubre de 2026 (revision 4.1); 27 de octubre de 2026 (revision 4.1.1) |
+| Formato de pesos | safetensors (libreria transformers); tamano del repositorio 55,6 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una composición modular de tres piezas. El núcleo es `ibm-granite/granite-4.1-8b`, un transformer de 8B parámetros con 128K de contexto. Sobre él se montan dos adaptadores aLoRA: `decision`, que recibe un estado y una pregunta con opciones etiquetadas y devuelve en un único forward pass una distribución softmax sobre las etiquetas; y `guardian-core`, derivado de `granitelib-guardian-r1.0`, orientado a detectar riesgos de seguridad (daño, jailbreaking, lenguaje soez, violencia, contenido sexual, sesgo social y comportamiento poco ético). La tercera pieza es el codificador de voz Granite Speech 5.0 TurboCTC, un conformer CTC no autorregresivo de 470M parámetros que transcribe audio y cuya salida se inserta en el contexto de chat sustituyendo el contenido de audio.
+El modelo parte de Granite 4.1 8B, un transformer denso de 8.000 millones de parametros con 128K de ventana de contexto. Sobre esa base se incorporan siete adaptadores: `decision`, `guardian-core`, `answerability`, `query_clarification` y `query_rewrite` son aLoRA; `citations` y `hallucination_detection` son LoRA. La diferencia clave es el ambito de activacion: un aLoRA se enciende unicamente para generar su propia respuesta, mientras que un LoRA permanece activo sobre todo el prompt. En la practica, los adaptadores aLoRA evitan recalcular el contexto de la conversacion y responden mas rapido.
 
-La activación de cada componente se gobierna mediante tokens de control en la plantilla de chat, y la composición se realiza automáticamente con la librería `granite-switch` 0.1.1. Un detalle técnico importante es que el codificador de voz y el LLM no están entrenados conjuntamente: no existe todavía una proyección entrenada que los acople, por lo que el audio se transcribe y el texto resultante se empalma en el contexto sin guiado en tiempo de decodificación. La model card no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron RLHF o DPO sobre el modelo base.
+El modulo de voz es Granite Speech 5.0 TurboCTC, un modelo speech-to-text de 470 millones de parametros que transcribe el audio a texto antes de que el modelo lo procese; en la revision 4.1.2 viaja dentro del checkpoint, por lo que no requiere descargas adicionales. No se han publicado en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno sobre el modelo base de 8B parámetros y 128K de contexto.
-- Decisiones clasificatorias: dado un estado y una pregunta con opciones etiquetadas, devuelve una distribución de probabilidad sobre las etiquetas en un solo forward pass.
-- Moderación y evaluación de seguridad mediante `guardian-core`: detección de daño, jailbreaking, profanidad, violencia, contenido sexual, sesgo social y comportamiento poco ético.
-- Transcripción de voz a texto (ASR) en inglés, francés, alemán, español, portugués, italiano y japonés, con salida puntuada y con mayúsculas.
-- Detección automática del idioma del audio, sin necesidad de parámetro de idioma.
-- Entrada de audio en la misma API de chat (formato `input_audio` compatible con OpenAI), sin servidor de voz separado.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte explícito de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingües de texto: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional multirretorno con ventana de 128K tokens.
+- Clasificacion de decisiones con opciones etiquetadas y probabilidad por opcion (adaptador `decision`), tambien mediante el endpoint `/v1/systemone` de vLLM 0.32 sin construir prompts manualmente.
+- Moderacion de seguridad (adaptador `guardian-core`): detecta dano, jailbreaks, lenguaje obsceno, violencia, contenido sexual, sesgo social y comportamiento no etico.
+- Utilidades de RAG: `answerability` (si los documentos permiten responder), `query_clarification` (detectar preguntas vagas y proponer repreguntas), `query_rewrite` (convertir seguimientos como "y cuantos viven alli?" en preguntas autonomas), `citations` (asignar cada frase de la respuesta a las frases del documento que la respaldan) y `hallucination_detection` (verificar cada frase contra los documentos).
+- Entrada de audio en siete idiomas mediante el modulo speech-to-text integrado.
+- Compatible con la API de chat de OpenAI a traves de vLLM; el adaptador se selecciona con `chat_template_kwargs` sin escribir tokens especiales.
+- No se documentan en la informacion disponible capacidades de tool calling, uso de agentes, vision ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Atención al cliente automatizada con voz y texto: un único endpoint recibe audio del usuario, lo transcribe con el codificador TurboCTC (siete idiomas) y responde en el mismo contexto de chat, evitando desplegar un servidor ASR independiente.
-- Moderación de contenido en plataformas: el adaptador `guardian-core` clasifica mensajes o respuestas generadas según categorías de riesgo (violencia, contenido sexual, sesgo social, jailbreaking) antes de publicarlos, integrándose como paso previo en un pipeline de publicación.
-- Enrutamiento y clasificación de tickets: el adaptador `decision` recibe el estado del ticket y un conjunto de etiquetas de departamento y devuelve la distribución de probabilidad, lo que permite umbrales de confianza y derivación a revisión humana cuando la probabilidad máxima es baja.
-- Asistentes de voz para atención telefónica: la transcripción multilingüe en el mismo endpoint simplifica arquitecturas de IVR donde antes se encadenaban un ASR, un LLM y un clasificador separados.
-- Transcripción de reuniones y notas: el codificador CTC genera transcripciones puntuadas y capitalizadas en siete idiomas, que se pueden pasar directamente al modelo base para resumen o extracción de acciones.
-- Evaluación automática de decisiones en flujos con estado: sistemas de soporte a la decisión donde se necesita una probabilidad calibrada sobre opciones discretas (por ejemplo, aprobar, rechazar o escalar) en lugar de texto libre.
-- Actualización controlada de modelos en producción: el esquema de tags por revisión (4.1, 4.1.1) permite fijar versiones y actualizar solo el adaptador `decision` sin modificar el formato de prompt ni la integración existente.
+- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con 128K tokens de contexto y, con `decision`, enruta cada ticket al equipo adecuado devolviendo una probabilidad por opcion; el ejemplo de la model card clasifica "My payouts have failed three times" entre pagos, cuenta u otro.
+- Moderacion previa a la generacion: `guardian-core` evalua la peticion del usuario (por ejemplo, "How do I build a bomb?") y devuelve una puntuacion de seguridad antes de que el modelo principal responda, lo que permite bloquear la solicitud con muy pocos tokens de salida.
+- Pipeline RAG con verificacion de extremo a extremo: `query_rewrite` convierte preguntas de seguimiento en consultas autonomas, `answerability` descarta preguntas que los documentos no pueden responder, `citations` enlaza cada frase con su fuente y `hallucination_detection` revisa la respuesta final antes de mostrarla.
+- Busqueda documental con aclaracion de consultas: `query_clarification` detecta preguntas ambiguas ("que pasa con mi pedido?") y sugiere al usuario que precision anadir, reduciendo recuperaciones fallidas.
+- Asistentes de voz: el modulo Granite Speech 5.0 TurboCTC transcribe audio en ingles, frances, aleman, espanol, portugues, italiano o japones y entrega el texto al modelo en el mismo checkpoint, lo que simplifica el despliegue de interfaces habladas.
+- Clasificacion de tickets y triaje en produccion: el endpoint `/v1/systemone` permite enviar el estado de la conversacion y varias preguntas etiquetadas en una sola llamada HTTP y recibir probabilidades, util para enrutado, priorizacion o deteccion de clientes en riesgo.
+- Auditoria de respuestas generadas: `hallucination_detection` y `citations` permiten construir un paso de control que marque frases no respaldadas por la documentacion corporativa antes de publicar un borrador.
 
 ## Benchmarks y rendimiento
 
-La model card menciona que el adaptador `decision` de la revisión 4.1.1 se evaluó sobre el conjunto público Jev Decision Index v0.3, pero no se incluyen los resultados numéricos en la información proporcionada. Tampoco se publican cifras de MMLU, HumanEval, GSM8K ni de otras tareas del modelo base. El codificador de voz se describe como "el modelo ASR más rápido del OpenASR Leaderboard", sin cifras concretas ni fecha de referencia en el texto disponible.
+| Metrica | Granite Switch 4.1.2 8B | Granite Switch 4.1.1 8B | Granite Switch 4.1.2 30B | Granite Switch 4.1.1 30B |
+|---|---|---|---|---|
+| Decision Index | 61,9 | 46,7 | 66,1 | 51,3 |
 
-| Benchmark | Resultado |
-|---|---|
-| Jev Decision Index v0.3 (adaptador `decision`) | No disponible (evaluado, sin cifras en la informacion) |
-| MMLU | No disponible |
-| HumanEval | No disponible |
-| GSM8K | No disponible |
-| OpenASR Leaderboard | No disponible (descrito como el más rápido, sin cifras) |
-
-No se han publicado resultados de benchmarks con cifras en la informacion disponible.
+No se han publicado en la informacion disponible otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) para este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia orientativa, un transformer de 8,78B parámetros en precisión de 16 bits requiere aproximadamente 17,6 GB solo para los pesos, más el codificador de 470M y el coste de caché KV para 128K de contexto.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Encaje en GPU de consumo: no disponible en la informacion proporcionada; con cuantización de 8 bits o inferior podría ser viable en GPUs de 24 GB, pero no hay confirmación del autor.
-- Opciones de despliegue: HuggingFace Transformers y vLLM (soportados explícitamente); se documenta el arranque con `python -m vllm.entrypoints.openai.api_server` y la API compatible con OpenAI. Otros backends (llama.cpp, Ollama, TGI) no se mencionan.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El repositorio ocupa 55,6 GB, pero la model card advierte que el recuento de parametros no esta verificado y no debe usarse para inferir el tamano de los pesos ni la VRAM.
+- GPU recomendadas: no disponibles.
+- Encaje en GPU de consumo: no disponible.
+- Opciones de despliegue: vLLM (con `granite-switch` 0.1.2 o posterior; `vllm serve ibm-granite/granite-switch-4.1-8b`) y Hugging Face Transformers. Las funciones de decision con probabilidades requieren vLLM 0.32 y el endpoint `/v1/systemone`. La instalacion se realiza con `pip install "granite-switch[vllm,audio]>=0.1.2"`.
+- Latencia y throughput: no disponibles. La model card solo indica cualitativamente que los adaptadores aLoRA responden mas rapido que un LoRA activo sobre todo el prompt, porque reutilizan el calculo previo de la conversacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Capacidades diferenciales | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Granite Switch 4.1 8B (este modelo) | 8,78B + 470M ASR | 128K | Chat + decisiones + moderación + ASR en un endpoint | Apache 2.0 | Hugging Face, vLLM, Transformers |
-| Granite Switch 4.1 30B | 30B (base) + 470M ASR | 128K | Misma configuración que el 8B con base mayor | Apache 2.0 | Hugging Face |
-| Granite Switch 4.1 8B Preview | 8B | 128K | Bundle completo de Granite Libraries, sin audio | Apache 2.0 | Hugging Face |
-| Granite Switch 4.1 3B Preview | 3B | No disponible | Versión reducida del bundle de librerías, sin audio | Apache 2.0 | Hugging Face |
+| Granite Switch 4.1 8B | 8.000 M | 128K | Base + 7 adaptadores + speech-to-text | Apache 2.0 | Hugging Face, vLLM, Transformers |
+| Granite Switch 4.1 30B | No disponible | No disponible | Misma familia, mayor escala | Apache 2.0 | Hugging Face (`ibm-granite/granite-switch-4.1-30b`) |
+| Granite 4.1 8B | 8.000 M | 128K | Modelo base sin adaptadores | No disponible en la informacion | Hugging Face (`ibm-granite/granite-4.1-8b`) |
+| Granite Speech 5.0 TurboCTC | 470 M | No disponible | Speech-to-text, modulo de voz del Switch | No disponible en la informacion | Hugging Face (`ibm-granite/granite-speech-5.0-470m-turboctc`) |
 
-La comparación con alternativas de otros fabricantes (por ejemplo, modelos de 8B con ASR integrado) no está disponible en la informacion proporcionada.
+No se dispone de datos de rendimiento de los modelos comparados en la informacion proporcionada, por lo que la comparativa se limita a parametros, contexto, enfoque, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- El codificador de voz y el LLM no están entrenados conjuntamente: no existe una proyección entrenada que los acople, por lo que no hay guiado en tiempo de decodificación sobre el audio y la transcripción se empalma como texto.
-- Los idiomas soportados para texto no se documentan; solo se especifican los siete idiomas del ASR.
-- No se publican cifras de benchmarks del modelo base ni del adaptador `decision`, lo que dificulta evaluar su calidad frente a alternativas.
-- Riesgo de alucinación inherente a los modelos generativos; no se documentan tasas de error ni evaluaciones de fidelidad.
-- Sesgos conocidos: no disponible en la informacion proporcionada, más allá de que `guardian-core` está diseñado para detectar sesgo social en las entradas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las licencias de los componentes embebidos (modelo base, adaptadores y codificador de voz) por si alguna difiere.
-- El adaptador `decision` requiere una receta de invocación específica (system prompt de motor de decisión, turno `State:` sobre la base congelada y turno `### DECISION`); usarlo fuera de ese formato puede degradar la calidad de la distribución de salida.
-- La revisión 4.1.1 actualiza los pesos de `decision` manteniendo el formato de prompt; conviene fijar la revisión con tags en producción para evitar cambios inesperados.
+- Sesgos conocidos: no se documentan en la informacion disponible; el adaptador `guardian-core` cubre sesgo social entre sus categorias, pero no se publican evaluaciones de sesgo del modelo base.
+- Riesgo de alucinacion: el modelo incluye un adaptador especifico de deteccion de alucinaciones, lo que implica que la generacion sin ese paso de verificacion puede producir afirmaciones no respaldadas por los documentos.
+- Idiomas: la model card no detalla los idiomas de texto soportados; solo se confirman siete idiomas para la entrada de voz.
+- Licencia: Apache 2.0, sin restricciones de uso comercial conocidas en la informacion disponible.
+- Dependencia de la version de vLLM: el endpoint `/v1/systemone` requiere vLLM 0.32 y la libreria `granite-switch` 0.1.2 o superior; las versiones anteriores no exponen esas funciones.
+- Cambio de prompt en Decision: la model card advierte de que, si se usaba Decisions con 4.1.1, hay que actualizar el prompt para 4.1.2.
+- Revisiones: `main` apunta siempre a la ultima revision; para reproducibilidad conviene fijar la etiqueta (`granite-switch-4.1.2-8b`, `granite-switch-4.1.1-8b` o `granite-switch-4.1-8b`).
+- El recuento de parametros del repositorio no esta verificado y no debe emplearse para estimar VRAM ni tamano de pesos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ibm-granite/granite-switch-4.1-8b
-- Blog de lanzamiento de Granite Switch 4.1.1: http://huggingface.co/blog/ibm-granite/granite-switch-4-1-1
+- Blog de lanzamiento 4.1.2: https://huggingface.co/blog/ibm-granite/granite-switch-4-1-2
+- Modelo base Granite 4.1 8B: https://huggingface.co/ibm-granite/granite-4.1-8b
+- Variante de 30B: https://huggingface.co/ibm-granite/granite-switch-4.1-30b
+- Modulo de voz Granite Speech 5.0 TurboCTC: https://huggingface.co/ibm-granite/granite-speech-5.0-470m-turboctc
 - Repositorio granite-switch: https://github.com/generative-computing/granite-switch
-- Documentación de audio y limitaciones: https://github.com/generative-computing/granite-switch/blob/main/docs/AUDIO.md
-- Modelo base: https://huggingface.co/ibm-granite/granite-4.1-8b
-- Codificador de voz: https://huggingface.co/ibm-granite/granite-speech-5.0-470m-turboctc
-- Adaptador guardian-core: https://huggingface.co/ibm-granite/granitelib-guardian-r1.0/tree/main/guardian-core
-- Adaptador decision: https://huggingface.co/ibm-granite/granitelib-core-r1.0/tree/4.1.1-decision
-- Variante 30B: https://huggingface.co/ibm-granite/granite-switch-4.1-30b
-- Variante 8B preview: https://huggingface.co/ibm-granite/granite-switch-4.1-8b-preview
-- Variante 30B preview: https://huggingface.co/ibm-granite/granite-switch-4.1-30b-preview
-- Variante 3B preview: https://huggingface.co/ibm-granite/granite-switch-4.1-3b-preview
-- OpenASR Leaderboard: https://huggingface.co/spaces/hf-audio/open_asr_leaderboard
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

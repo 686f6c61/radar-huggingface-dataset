@@ -2,56 +2,55 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-NVFP4 es una versión cuantizada en precisión mixta NVFP4 del modelo multimodal y MoE ukisai/Swift-Qwen4-35B-A3B, publicada por IteraCompute. El modelo base deriva de la familia Qwen4 y combina una arquitectura híbrida con capas Gated DeltaNet (atención lineal) y capas QSA de atención dispersa, junto con una tabla de embeddings por capa (PLE) de 20B parámetros y un codificador de visión. El objetivo de esta variante es reducir el peso residente en GPU de aproximadamente 67,69 GiB (BF16) a 24,57 GiB, permitiendo su ejecución en una única GPU de 32 GB como la RTX 5090.
+Swift-Qwen4-35B-A3B-NVFP4 es una cuantizacion de precision mixta del modelo multimodal ukisai/Swift-Qwen4-35B-A3B, publicada por IteraCompute. Se trata de un modelo de arquitectura MoE (Mezcla de Expertos) con un backbone de 35B parametros, una tabla de embeddings por capa (PLE) de 20B parametros, 2B para decodificacion especulativa (MTP) y un codificador visual, lo que suma 56,8B parametros totales. El pipeline declarado es image-text-to-text, por lo que soporta entrada de imagen y texto.
 
-La cuantización aplica NVFP4 (E2M1, group_size=16) únicamente a los 80 stacks FusedMoE enrutados (40 capas × 256 expertos), manteniendo en BF16 nativo todas las capas sensibles: atención lineal, atención dispersa, routers, expertos compartidos, codificador de visión, embeddings y las 31 tensores de decodificación especulativa MTP. La tabla PLE de 20B parámetros se comprime a FP8-E4M3 (19,07 GiB) y puede residir en RAM o SSD mediante configuración de offload en vLLM.
+La relevancia de esta version radica en su eficiencia: cuantiza los 60 GiB de expertos enrutados FusedMoE a NVFP4 (grupo de 16) y comprime la tabla PLE de 38,15 GiB en BF16 a FP8-E4M3 (19,07 GiB), reduciendo los pesos residentes en GPU a 24,57 GiB y el tamano total en disco a 43,64 GiB (frente a 105,84 GiB del modelo base en BF16). Esto permite ejecutar el modelo en una unica GPU de 32 GB (RTX 5090) o 40 GB (A100).
 
-Es relevante ahora porque demuestra que un modelo MoE multimodal de 56,8B parámetros totales con modo de razonamiento eficiente puede desplegarse en hardware de consumo de gama alta (RTX 5090) con fidelidad de pesos medida (SQNR medio de 20,476 dB), bajo licencia Apache-2.0 y con artefactos de verificación reproducibles.
+El modelo base incorpora un modo de razonamiento eficiente que reduce los tokens de pensamiento medianos en un 54,2% respecto a Qwen4-35B-A3B, manteniendo mejoras de +7,0 pp en Terminal-Bench 2.1 y +7,1 pp en LiveCodeBench. La licencia es Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen4MoeForConditionalGeneration (híbrida: 30 capas Gated DeltaNet + 10 capas QSA sparse attention, MoE con 256 expertos enrutados por capa y expertos compartidos) |
-| Parametros totales | 56,8B (35B backbone MoE + 20B tabla PLE + 2B MTP + codificador de visión) |
-| Parametros activos | 3B (indicado en el nombre A3B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 E2M1 (group_size=16) en FusedMoE enrutados; FP8-E4M3 en tabla PLE; BF16 nativo en el resto de subsistemas |
-| Idiomas soportados | en, zh, multilingüe |
+| Arquitectura | Transformer MoE con Gated DeltaNet (linear attention), QSA sparse attention, Hyper-Connections y decodificacion especulativa MTP |
+| Parametros totales | 56,8B (35B backbone MoE + 20B tabla PLE + 2B MTP + codificador visual) |
+| Parametros activos | 3B (segun el sufijo A3B del nombre) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | NVFP4 (E2M1, group_size=16) para expertos FusedMoE; FP8-E4M3 para tabla PLE; BF16 para el resto de subsistemas |
+| Idiomas soportados | Ingles (en), chino (zh), multilingue |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (compressed-tensors, w4a16) |
-| Tamano del repo | 46,9 GB en disco (43,64 GiB reportados en la model card) |
-| Libreria de inferencia | vLLM |
+| Formato de pesos | safetensors (compressed-tensors, library_name: vllm) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base ukisai/Swift-Qwen4-35B-A3B utiliza una arquitectura híbrida que alterna 30 capas Gated DeltaNet (atención lineal recurrente) con 10 capas de QSA sparse attention más un Indexer, lo que permite gestionar contexto largo con menor coste computacional. Sobre el backbone MoE de 35B parámetros (con 256 expertos enrutados por capa y expertos compartidos) se añade una tabla PLE de 20B parámetros para embeddings n-gram por capa, un codificador de visión de 333 tensores y 31 tensores MTP para decodificación especulativa.
+El modelo base combina 30 capas de Gated DeltaNet (atencion lineal con estado recurrente) y 10 capas de QSA sparse attention con indexer, mas 40 capas MoE con 256 expertos enrutados por capa y un experto compartido por capa. Incluye 334 mezcladores Hyper-Connection y un modulo MTP (Multi-Token Prediction) para decodificacion especulativa. La cuantizacion de IteraCompute actua solo sobre los expertos enrutados FusedMoE (80 pilas 3D, 20.480 slices de experto) en NVFP4 con escalas FP8-E4M3 por bloque y weight_global_scale FP32 por experto; el resto de subsistemas (atencion lineal, atencion dispersa, expertos compartidos, routers, mezcladores, codificador visual, embed_tokens, lm_head y MTP) se preserva en BF16 nativo.
 
-El modelo base incorpora un modo de razonamiento eficiente ("efficient-thinking") que reduce la mediana de tokens de pensamiento en un 54,2% (media -48,2%) respecto a Qwen4-35B-A3B, con mejoras de +7,0 pp en Terminal-Bench 2.1 y +7,1 pp en LiveCodeBench. La cuantización NVFP4 de IteraCompute se aplica exclusivamente a los 80 stacks FusedMoE 3D (40 capas × 256 expertos × gate_up_proj y down_proj = 20.480 slices de experto) con escalas por bloque FP8-E4M3 y weight_global_scale FP32 por experto. El resto del modelo permanece en BF16 byte a byte, incluyendo las etiquetas think del modo de razonamiento. No se dispone de datos sobre el dataset de entrenamiento ni sobre el proceso de alineación (RLHF/DPO) del modelo base en la información proporcionada.
+El modelo base fue entrenado con un modo de razonamiento eficiente que reduce los tokens de pensamiento en un 54,2% (mediana) y un 48,2% (media) respecto a Qwen4-35B-A3B. No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset ni si se aplico RLHF o DPO. La cuantizacion se realizo desde el commit fijado b4be5d497ee6c2ac6312aa32f88fdfead364422e con verificacion estructural y SHA256SUMS.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo de pensamiento eficiente (etiquetas think) que reduce el consumo de tokens intermedios.
-- Procesamiento multimodal de imagen y texto (pipeline image-text-to-text) mediante codificador de visión integrado.
-- Generación de código y tareas de ingeniería, con mejoras reportadas en LiveCodeBench y Terminal-Bench 2.1 sobre el modelo base Qwen4-35B-A3B.
-- Razonamiento multi-paso y uso en agentes, respaldado por decodificación especulativa MTP.
-- Soporte multilingüe con foco en inglés y chino, y cobertura multilingüe general.
-- Capacidad de ejecución en una sola GPU de 32 GB gracias a la cuantización NVFP4 y al offload de la tabla PLE a RAM/SSD.
-- Compatibilidad con vLLM y el formato compressed-tensors para despliegue en producción.
+- Generacion de texto y razonamiento con modo de pensamiento eficiente (etiquetas think).
+- Comprension de imagenes y texto (pipeline image-text-to-text) mediante codificador visual integrado.
+- Generacion de codigo, con mejoras reportadas en LiveCodeBench (+7,1 pp sobre Qwen4-35B-A3B).
+- Ejecucion de tareas de terminal y agentes (Terminal-Bench 2.1, +7,0 pp sobre Qwen4-35B-A3B).
+- Soporte multilingue: ingles, chino y otros idiomas.
+- Decodificacion especulativa nativa mediante modulo MTP (31 tensores preservados en BF16).
+- Atencion lineal (Gated DeltaNet) para eficiencia en contextos largos y atencion dispersa QSA.
+- No se menciona explicitamente soporte de tool calling o function calling en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente multimodal en estación de trabajo local: el modelo puede procesar imágenes y texto en una RTX 5090 de 32 GB, manteniendo la tabla PLE en RAM del sistema, lo que permite prototipar aplicaciones de visión y lenguaje sin infraestructura cloud.
-- Generación de código en pipelines de desarrollo: su rendimiento en LiveCodeBench y Terminal-Bench 2.1 lo hace adecuado para tareas de autocompletado, generación de tests y resolución de problemas de terminal en entornos de CI/CD.
-- Agentes autónomos con razonamiento eficiente: el modo de pensamiento reducido (-54,2% de tokens medianos) disminuye el coste por tarea en flujos multi-paso donde el presupuesto de tokens es crítico.
-- Atención al cliente multilingüe: el soporte de inglés, chino y otros idiomas permite desplegar un único modelo para interacciones multi-turno en mercados internacionales.
-- Análisis de documentos con imágenes: la combinación de codificador de visión y contexto gestionado por capas DeltaNet permite extraer información de capturas, diagramas y documentos escaneados.
-- Investigación en cuantización de precisión ultrabaja: el artefacto incluye SQNR medido, SHA256SUMS y scripts de verificación, lo que lo convierte en una referencia reproducible para estudiar la fidelidad de NVFP4 en MoE.
-- Despliegue en clústeres con A100 de 40 GB: la reducción a 24,57 GiB de pesos en GPU facilita servir el modelo en GPUs de gama数据中心 con menos memoria que la versión BF16.
+- Despliegue en una unica GPU de consumo: el modelo cabe en 24,57 GiB de VRAM con la tabla PLE en RAM o SSD, lo que permite ejecutarlo en una RTX 5090 de 32 GB para prototipado y desarrollo local.
+- Razonamiento eficiente en produccion: el modo de pensamiento reduce los tokens generados en un 54,2%, lo que abarata el coste por consulta en tareas de razonamiento multi-paso sin perder precision en benchmarks de codigo y terminal.
+- Analisis de imagenes y documentos: al ser multimodal image-text-to-text, puede procesar capturas, diagramas o documentos escaneados junto con instrucciones textuales.
+- Agentes de terminal y automatizacion: las mejoras en Terminal-Bench 2.1 lo hacen adecuado para agentes que ejecutan comandos y resuelven tareas de sistema.
+- Generacion de codigo asistida: con mejoras en LiveCodeBench, puede integrarse en pipelines de desarrollo para autocompletado, revision o generacion de pruebas.
+- Servicio multilingue en ingles y chino: atiende consultas en ambos idiomas con un unico checkpoint, util para productos con base de usuarios en Asia y mercados anglosajones.
+- Investigacion en cuantizacion: el artefacto incluye scripts de validacion, SHA256SUMS y telemetria SQNR, lo que lo convierte en referencia reproducible para estudiar cuantizacion NVFP4 en MoE.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks específicos de esta versión cuantizada en la información disponible. La model card reporta métricas del modelo base ukisai/Swift-Qwen4-35B-A3B frente a Qwen4-35B-A3B:
+Los unicos datos de rendimiento proporcionados son relativos al modelo base Qwen4-35B-A3B (no al checkpoint cuantizado):
 
 | Metrica | Swift-Qwen4-35B-A3B vs Qwen4-35B-A3B |
 |---|---|
@@ -59,46 +58,46 @@ No se han publicado resultados de benchmarks específicos de esta versión cuant
 | Tokens de pensamiento (media) | -48,2% |
 | Terminal-Bench 2.1 | +7,0 pp |
 | LiveCodeBench | +7,1 pp |
+| SQNR medio de pesos (cuantizacion NVFP4) | 20,476 dB (min 20,41 dB) |
+| RMSE de cuantizacion | ~9,47% |
 
-Para la cuantización se reporta una fidelidad de pesos medida: SQNR medio de 20,476 dB (mínimo 20,41 dB) y RMSE de aproximadamente 9,47% en los expertos FusedMoE.
+No se han publicado resultados de benchmarks absolutos (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
 - VRAM estimada para inferencia: 24,57 GiB de pesos residentes en GPU con la tabla PLE (19,07 GiB en FP8) descargada a RAM o SSD mediante `--engram-config '{"disk_offload":true}'` en vLLM.
-- GPU recomendadas: 1× RTX 5090 (32 GB) o 1× A100 (40 GB). Para la versión BF16 equivalente se requieren ~67,69 GiB en GPU (1× 96 GB o 2× 48/80 GB).
-- Cabe en GPU de consumo: sí, en RTX 5090 de 32 GB; no en GPUs de 24 GB sin offload adicional de la tabla PLE.
-- Opciones de despliegue: vLLM con soporte compressed-tensors y configuración de offload para PLE. No se mencionan otros motores (llama.cpp, Ollama, TGI) en la información disponible.
+- GPU recomendadas: RTX 5090 (32 GB) o A100 (40 GB) para una sola GPU; el modelo base en BF16 requeria ~67,69 GiB en GPU (96 GB o 2x48/80 GB).
+- Cabe en GPU de consumo: si, en RTX 5090 de 32 GB gracias a la cuantizacion NVFP4 y el offload de la tabla PLE.
+- Opciones de despliegue: vLLM (libreria declarada, con soporte compressed-tensors y NVFP4), con configuracion de offload de PLE.
 - Latencia y throughput: no disponibles.
-- Requisitos adicionales: RAM del sistema o NVMe SSD con al menos ~19 GiB libres para alojar la tabla PLE; el repo completo ocupa 43,64 GiB en disco.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Memoria GPU |
+| Modelo | Parametros | Contexto | Licencia | VRAM GPU | Formato |
 |---|---|---|---|---|---|
-| IteraCompute/Swift-Qwen4-35B-A3B-NVFP4 | 56,8B totales (3B activos) | no disponible | NVFP4 + FP8 PLE | Apache-2.0 | 24,57 GiB |
-| ukisai/Swift-Qwen4-35B-A3B (BF16) | 56,8B totales (3B activos) | no disponible | BF16 | Apache-2.0 | ~67,69 GiB |
-| Qwen4-35B-A3B | ~35B (3B activos) | no disponible | BF16 | no disponible | no disponible |
-| IteraCompute/Swift-Qwen4-35B-A3B-MXFP4 | 56,8B totales (3B activos) | no disponible | MXFP4 + FP8 PLE | Apache-2.0 | no disponible |
+| IteraCompute/Swift-Qwen4-35B-A3B-NVFP4 | 56,8B totales (3B activos) | No disponible | Apache-2.0 | 24,57 GiB | NVFP4 + FP8 PLE |
+| ukisai/Swift-Qwen4-35B-A3B (BF16) | 56,8B totales (3B activos) | No disponible | Apache-2.0 | ~67,69 GiB | BF16 |
+| IteraCompute/Swift-Qwen4-35B-A3B-MXFP4 | 56,8B totales (3B activos) | No disponible | Apache-2.0 | No disponible | MXFP4 |
 
-La ventaja diferencial de esta variante frente al modelo base BF16 es la reducción de memoria GPU (-63,7% en pesos residentes) con una fidelidad de cuantización medida. Frente a la variante MXFP4 hermana, NVFP4 está orientada a GPUs Blackwell (RTX 5090) con escalas FP8 por bloque, mientras que MXFP4 ofrece una alternativa para hardware que soporte ese formato.
+La diferencia principal entre NVFP4 y MXFP4 es el esquema de microescalado: NVFP4 usa group_size=16 con escalas FP8-E4M3, mientras que MXFP4 emplea otro formato de bloque. No se dispone de datos de rendimiento comparativo entre ambas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización NVFP4 introduce un error de cuantización medido (RMSE ≈ 9,47% en expertos MoE); aunque los subsistemas sensibles permanecen en BF16, el rendimiento en tareas que dependen de los expertos enrutados puede degradarse respecto al modelo BF16.
-- El modelo base es un derivado de Qwen4 con licencia Apache-2.0, pero no se detallan en la información disponible las condiciones de uso comercial más allá de la licencia declarada.
-- La longitud de contexto no está especificada; las capas DeltaNet y QSA están diseñadas para contexto largo, pero no hay cifra publicada.
-- El soporte multilingüe se centra en inglés y chino; el rendimiento en otros idiomas no está documentado.
-- Riesgo de alucinación inherente a modelos generativos; no se reportan evaluaciones de seguridad o sesgo en la información disponible.
-- El despliegue requiere vLLM con soporte específico de compressed-tensors y configuración de offload para la tabla PLE; no se garantiza compatibilidad con otros motores de inferencia.
-- El recuento de parámetros no está verificado por Hugging Face y no debe inferirse el tamaño de pesos o VRAM a partir de él.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria del artefacto.
+- La cuantizacion NVFP4 introduce un error de reconstruccion de pesos con SQNR medio de 20,476 dB y RMSE de ~9,47%, lo que puede degradar tareas sensibles a precision numerica.
+- Los subsistemas criticos (atencion lineal, atencion dispersa, routers, expertos compartidos, vision y MTP) se mantienen en BF16, pero los expertos enrutados si estan cuantizados.
+- Requiere vLLM con soporte de compressed-tensors y NVFP4; no es directamente compatible con llama.cpp, Ollama o TGI segun la informacion disponible.
+- El offload de la tabla PLE a RAM o SSD implica dependencia de ancho de banda de host y puede aumentar la latencia en comparacion con mantenerla en GPU.
+- No se dispone de datos sobre sesgos, tasas de alucinacion ni longitud de contexto maxima.
+- El soporte de tool calling y function calling no se menciona explicitamente; conviene verificarlo antes de usarlo en pipelines de agentes.
+- La licencia Apache-2.0 permite uso comercial, pero se recomienda revisar los terminos del modelo base ukisai/Swift-Qwen4-35B-A3B.
+- El recuento de parametros no esta verificado por la plataforma; no se deben inferir tamanos de pesos o VRAM a partir de el.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/IteraCompute/Swift-Qwen4-35B-A3B-NVFP4
 - Modelo base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
 - Variante MXFP4: https://huggingface.co/IteraCompute/Swift-Qwen4-35B-A3B-MXFP4
-- Colección de cuantizaciones FP4: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775
-- Repositorio de cuantización: https://github.com/IteraCompute/qwen4-35b-a3b-quant
+- Coleccion de cuantizaciones FP4: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775
+- Repositorio de cuantizacion: https://github.com/IteraCompute/qwen4-35b-a3b-quant
 - Sitio de IteraCompute: https://iteracompute.com/models/
 - IteraBot Desktop: https://iteracompute.com/harness/

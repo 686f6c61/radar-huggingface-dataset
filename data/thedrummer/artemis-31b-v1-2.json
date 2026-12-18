@@ -18,8 +18,8 @@
     "base_model:finetune:google/gemma-4-31B-it",
     "region:us"
   ],
-  "likes": 146,
-  "downloads_30d": 2229,
+  "likes": 147,
+  "downloads_30d": 2261,
   "trending_score": 12,
   "parameters": 31273088876,
   "parameters_human": "31.27B",

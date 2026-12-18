@@ -2,83 +2,88 @@
 
 ## Resumen
 
-Emo es un modelo de clasificación de texto desarrollado por Desert Ant Labs que sugiere emojis a partir de texto corto en 22 idiomas. El modelo está diseñado para ejecutarse en dispositivo (on-device), con un peso total de aproximadamente 11 MB entre pesos y tokenizador, lo que lo hace apto para iOS, macOS, tvOS, visionOS, Android, Linux, Windows, navegador y Node. Su caso de uso principal es la autocompletación de emojis en listas de tareas, entradas de calendario, notas y borradores de mensajes.
+Emo es un modelo de clasificacion de texto multilingue desarrollado por Desert Ant Labs que sugiere emojis a partir de texto corto. Dado un fragmento como "Dentist appointment" o "reservar un volo per Tokyo", devuelve una distribucion de probabilidad sobre un vocabulario de 812 emojis y expone las mejores sugerencias con su nivel de confianza. El modelo esta disenado para ejecutarse en dispositivo (on-device) en iOS, macOS, tvOS, visionOS, Android, Linux, Windows, navegador y Node.
 
-Técnicamente, Emo es un clasificador que asigna una probabilidad a cada uno de los 812 emojis de su vocabulario y devuelve las mejores sugerencias con su nivel de confianza. Se distribuye en formato Ant Kernels (int8) de 10,3 MB, que el SDK de Swift compila a Core ML y que las plataformas Android, Linux, Windows y Node ejecutan directamente sobre el runtime de Ant Kernels. La librería declarada es `litert`.
-
-El modelo es relevante por su enfoque de despliegue extremadamente ligero y multilingüe (incluye CJK, árabe, tailandés e hindi), con una licencia source-available que es gratuita para la mayoría de aplicaciones pero exige licencia comercial a escala. La versión de pesos publicada es v0.8.0.
+Su relevancia radica en el despliegue: los pesos en formato Ant Kernels (int8) ocupan 10,3 MB y, junto con el tokenizador Unigram (0,75 MB), suman aproximadamente 11 MB de descarga. Esto permite integrar sugerencia de emojis sin llamadas a servidor, con latencia baja y funcionamiento offline. Soporta 22 idiomas, incluidos CJK, arabe, tailandes e hindi, y esta afinado para entradas cortas de intencion como tareas pendientes, eventos de calendario, notas y borradores de mensajes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (clasificador de texto; runtime Ant Kernels / Core ML) |
-| Parametros totales | No disponible (pesos int8 de 10,3 MB) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
+| Arquitectura | no disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | int8 (formato Ant Kernels) |
 | Idiomas soportados | 22: ar, cs, da, de, en, es, fr, hi, id, it, ja, ko, nl, pl, pt, ru, sv, th, tr, uk, vi, zh |
-| Licencia | desert-ant-labs-source-available (gratuita para la mayoria de apps; licencia comercial a escala) |
-| Formato de pesos | Ant Kernels (`ant/emo.antk`, int8); tokenizador Unigram (`emo_tokenizer.bin`); metadatos JSON (`emo_meta.json`) |
+| Licencia | desert-ant-labs-source-available (source-available, con licencia comercial a escala) |
+| Formato de pesos | Ant Kernels (`ant/emo.antk`, int8); Core ML generado por el SDK de Swift en Apple; tokenizador Unigram (`emo_tokenizer.bin`) y metadatos JSON |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo más allá de que se trata de un clasificador de texto que produce una distribución de probabilidad sobre 812 emojis. El runtime declarado es `litert` en Hugging Face, y el SDK compila el archivo `ant/emo.antk` a un modelo Core ML en plataformas Apple, mientras que en Android, Linux, Windows y Node se ejecuta directamente sobre Ant Kernels. El tokenizador es de tipo Unigram con un tamaño de 0,75 MB.
+La model card no detalla la arquitectura interna del modelo (tipo de red, numero de capas, dimensiones ni regimen de entrenamiento). La informacion disponible indica que se distribuye como un artefacto int8 de 10,3 MB en formato Ant Kernels, que el SDK de Swift compila a Core ML para plataformas Apple y que Android, Linux, Windows y Node nativo ejecutan directamente sobre el runtime de Ant Kernels. El navegador utiliza una compilacion WebAssembly de dichos kernels. El tokenizador es de tipo Unigram y ocupa 0,75 MB.
 
-No se han publicado en la información disponible datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de ajuste como RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas más allá del formato de pesos int8 y el pipeline de compilación a Core ML. El modelo está afinado para texto corto que expresa una intención, como "Pay my bills" o "Dentist appointment".
+No se especifican en la informacion proporcionada el volumen de datos de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de ajuste como RLHF o DPO. Tampoco se documentan innovaciones tecnicas concretas mas alla del propio formato de pesos y del pipeline de despliegue multiplataforma.
 
 ## Capacidades
 
-- Clasificación de texto y sugerencia de emojis: asigna una probabilidad a cada uno de los 812 emojis del vocabulario y devuelve las mejores sugerencias con su confianza.
-- Soporte multilingüe en 22 idiomas, incluidos CJK (chino simplificado y tradicional, japonés, coreano), árabe, tailandés, hindi, vietnamita y ucraniano.
-- Ejecución on-device en iOS, macOS, tvOS, visionOS, Android, Linux, Windows, navegador (WebAssembly) y Node (builds nativos para linux-x64, linux-arm64 y darwin-arm64).
-- Soporte de tono de piel en las sugerencias mediante el parámetro `skinTone`.
-- Control del número de sugerencias devueltas mediante el parámetro `limit`.
-- Descarga y caché de pesos desde Hugging Face gestionada por el SDK, con opción de precarga y de uso offline desde un directorio local.
-- No se documenta soporte de tool calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
+- Clasificacion de texto en 812 clases (emojis), devolviendo probabilidad por clase y permitiendo recuperar las N mejores sugerencias.
+- Sugerencia de emojis a partir de texto corto que expresa una intencion ("Pay my bills", "reservar un volo", "犬の散歩").
+- Soporte multilingue en 22 idiomas, incluidos arabe, chino simplificado y tradicional, japones, coreano, hindi, tailandes, vietnamita y ucraniano.
+- Parametro de tono de piel en la API (`skinTone`), que adapta la sugerencia a variantes con modificador de tono.
+- Ejecucion on-device sin conexion, con descarga y cache de pesos gestionada por el SDK.
+- API nativa en Swift, Kotlin y JavaScript/TypeScript (navegador via WebAssembly y Node nativo para linux-x64, linux-arm64 y darwin-arm64).
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, vision, tool calling ni agentes; la tarea es exclusivamente de clasificacion.
 
 ## Casos de uso
 
-- Autocompletado de emojis en listas de tareas: al escribir "Pay my bills", el modelo devuelve 💰 como sugerencia principal; encaja en apps de productividad por su tamaño de 11 MB y su ejecución on-device sin llamadas de red.
-- Sugerencia de emojis en entradas de calendario: para "Dentist appointment" sugiere 🦷, útil en apps de calendario que quieren enriquecer eventos con iconografía sin salir del dispositivo.
-- Borradores de mensajes en apps de mensajería: el modelo propone emojis para frases cortas como "go for a run" (🏃) y admite tono de piel, integrándose en el flujo de composición de mensajes.
-- Localización multilingüe de interfaces: al soportar 22 idiomas, una misma app puede ofrecer sugerencias de emojis coherentes en mercados como Japón ("犬の散歩" → 🐕), Tailandia ("จองโรงแรม" → 🏨) o Francia ("réserver un vol pour Tokyo" → ✈️) sin modelos separados por idioma.
-- Aplicaciones de notas con modo offline: el SDK permite descargar los pesos durante el onboarding y ejecutar la inferencia sin conexión desde un directorio local, adecuado para apps que deben funcionar sin red.
-- Despliegue web y servidor: la build de navegador corre sobre WebAssembly y la build `/native` de Node permite usar el modelo en servicios backend para enriquecer texto con emojis en pipelines de procesamiento.
-- Clasificación ligera de intenciones en formularios: al estar afinado para texto corto que expresa una intención, puede usarse para etiquetar rápidamente entradas de usuario con un emoji representativo en encuestas o formularios.
+- Autocompletado de emojis en apps de mensajeria: al escribir un borrador corto, el SDK devuelve las mejores sugerencias con confianza y la interfaz las ofrece como botones rapidos. La ventana de 11 MB y la ejecucion local evitan latencia de red y problemas de privacidad.
+- Creacion de tareas y recordatorios: en apps de to-do o notas, al introducir "Dentist appointment" o "Pagar la factura" se sugiere el emoji adecuado para la lista, mejorando el reconocimiento visual de las entradas.
+- Calendario y planificacion: al crear un evento, el modelo propone un emoji representativo a partir del titulo, con soporte para 22 idiomas en una misma base de usuarios.
+- Teclados y barras de sugerencias en movil: integracion en teclados de terceros para ofrecer un emoji contextual antes de que el usuario abra el selector completo.
+- Procesamiento de notas en local: clasificacion de notas breves para etiquetarlas visualmente en aplicaciones de productividad que operan offline.
+- Normalizacion de etiquetas en sistemas de gestion: asignacion de un emoji canonico a categorias de tickets o registros introducidos por usuarios en distintos idiomas, facilitando la lectura rapida en paneles.
+- Filtrado y enriquecimiento de borradores en clientes de correo: sugerir un emoji para el asunto a partir del texto inicial, con la opcion de tono de piel configurable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el sentido habitual; los pesos ocupan 10,3 MB en int8 y el tokenizador 0,75 MB, con un total de descarga de aproximadamente 11 MB.
-- GPU recomendadas: no se requieren GPU dedicadas; el modelo está pensado para ejecución on-device en CPU y, en Apple, compilado a Core ML.
-- Cabe en cualquier dispositivo consumer: móviles iOS y Android, ordenadores de sobremesa, navegadores y entornos Node.
-- Opciones de despliegue: SDK de Swift (Core ML en Apple), SDK de Kotlin (Android), paquete npm `@desert-ant-labs/emo` para navegador (WebAssembly) y subruta `/native` para Node (linux-x64, linux-arm64, darwin-arm64). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Inferencia en dispositivo: el artefacto int8 ocupa 10,3 MB y el tokenizador 0,75 MB; el consumo de memoria es del orden de decenas de MB, adecuado para moviles y equipos de escritorio.
+- GPU dedicada: no aplica; el modelo esta pensado para CPU/NPU/GPU integrada mediante Core ML en Apple y Ant Kernels en el resto de plataformas.
+- Compatibilidad con GPU de consumo: no disponible como requisito; no se documenta uso de CUDA ni de aceleradores NVIDIA.
+- Plataformas de despliegue: iOS, macOS, tvOS, visionOS (Core ML via SDK Swift), Android (SDK Kotlin), Linux, Windows y Node nativo (Ant Kernels), y navegador via WebAssembly.
+- Frameworks de servidor tipo vLLM, llama.cpp, Ollama o TGI: no disponibles; el modelo no se distribuye en formatos GGUF ni safetensors y su runtime es el SDK propietario de Desert Ant Labs.
+- Latencia y throughput: no se publican cifras en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de modelos comparables de la misma categoría (sugerencia de emojis on-device y multilingüe) con datos verificables de parámetros, contexto, rendimiento o licencia. Por tanto, la comparativa se considera no disponible.
+No se dispone de datos de modelos comparables en la informacion proporcionada. Como referencia cualitativa de categoria, Emo se posiciona frente a soluciones de sugerencia de emojis basadas en reglas o en modelos de lenguaje de proposito general, pero no se han facilitado parametros, contextos ni resultados de benchmark de esas alternativas para establecer una comparacion numerica.
+
+| Modelo | Parametros | Contexto | Licencia | Despliegue on-device |
+|---|---|---|---|---|
+| Emo (desert-ant-labs) | no disponible | no disponible | source-available | si (Ant Kernels / Core ML) |
+| Alternativas | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo está afinado para texto corto que expresa una intención; con textos más largos las sugerencias se vuelven más ruidosas.
-- Los significados de los emojis son imprecisos y es habitual encontrar casi empates entre las sugerencias principales.
-- La calidad varía según el idioma: el propio autor advierte que el modelo es algo más débil en los idiomas de menores recursos del conjunto.
-- La licencia es source-available (desert-ant-labs-source-available): es gratuita para la mayoría de aplicaciones, pero se requiere una licencia comercial a escala. Los términos completos están en el enlace de licencia y el contacto es licensing@desertant.com.
-- Existen avisos de terceros para los pesos en `THIRD_PARTY_NOTICES.md`, que conviene revisar antes de uso comercial.
-- No se documentan sesgos específicos, riesgos de alucinación en el sentido de generación de texto (el modelo clasifica, no genera), ni límites de contexto numéricos.
-- El modelo no es un generador de texto ni un asistente conversacional; su salida se limita a etiquetas de emoji con probabilidad.
+- El modelo esta afinado para texto corto que expresa una intencion; con textos largos las sugerencias se vuelven mas ruidosas.
+- Los significados de los emojis son imprecisos y es habitual encontrar empates cercanos entre las primeras sugerencias, por lo que conviene presentar varias opciones al usuario.
+- La calidad varia por idioma: el propio autor advierte de un rendimiento algo inferior en los idiomas de menores recursos del conjunto.
+- La licencia es source-available, no open source: es gratuita para la mayoria de aplicaciones, pero exige licencia comercial a escala. Deben revisarse los terminos completos antes de un uso en produccion.
+- No se documentan sesgos especificos, pero al tratarse de un clasificador multilingue sobre significados culturalmente variables de emojis, es esperable variacion entre idiomas y regiones.
+- No se dispone de informacion sobre el regimen de entrenamiento ni sobre evaluaciones de robustez, por lo que no puede estimarse el riesgo de alucinacion o de clasificaciones erroneas mas alla de lo indicado en la model card.
+- El modelo no genera texto ni razona: cualquier expectativa de uso como asistente conversacional queda fuera de su alcance.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/desert-ant-labs/emo
-- Pesos v0.8.0: https://huggingface.co/desert-ant-labs/emo/tree/v0.8.0
+- Modelo en Hugging Face: https://huggingface.co/desert-ant-labs/emo
+- Pesos version v0.8.0: https://huggingface.co/desert-ant-labs/emo/tree/v0.8.0
 - Demo: https://desertant.com/models/emo/
 - Repositorio del SDK: https://github.com/Desert-Ant-Labs/desert-ant-core
 - Licencia: https://license.desertant.com/
 - Avisos de terceros: https://huggingface.co/desert-ant-labs/emo/blob/main/THIRD_PARTY_NOTICES.md
+- Contacto de licencias: licensing@desertant.com
 - Sitio del autor: https://desertant.com

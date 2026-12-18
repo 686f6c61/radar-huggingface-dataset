@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "mradermacher/CantoneseLLMChat-v1.0-72B-GGUF",
+  "slug": "mradermacher-cantonesellmchat-v1-0-72b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/CantoneseLLMChat-v1.0-72B-GGUF",
+  "created_at": "2025-04-13T08:41:49.000Z",
+  "updated_at": "2026-12-18T06:02:50.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "llama-factory",
+    "full",
+    "generated_from_trainer",
+    "en",
+    "base_model:hon9kon9ize/CantoneseLLMChat-v1.0-72B",
+    "base_model:quantized:hon9kon9ize/CantoneseLLMChat-v1.0-72B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 125,
+  "trending_score": 0,
+  "parameters": 72706203648,
+  "parameters_human": "72.71B",
+  "storage_bytes": 520404527680,
+  "storage_human": "520.4 GB",
+  "context_length": 131072,
+  "base_model": "hon9kon9ize/CantoneseLLMChat-v1.0-72B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

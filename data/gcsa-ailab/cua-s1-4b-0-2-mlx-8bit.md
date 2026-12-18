@@ -2,86 +2,93 @@
 
 ## Resumen
 
-`GCSA-AiLab/cua-s1-4b-0.2-MLX-8bit` es una cuantizacion en 8 bits para MLX de Cua-S1, un modelo vision-lenguaje de 4B orientado a computer use (interaccion con interfaces graficas mediante capturas de pantalla y texto). Lo publica la organizacion GCSA-AiLab y deriva de dos fuentes: el modelo base `Qwen/Qwen3.5-4B` y la version `cua-ai/cua-s1-4b-0.2`, sobre la que se aplico una fusion de LoRA multimodal.
+cua-s1-4b-0.2-MLX-8bit es una version cuantizada a 8 bits en formato MLX del modelo Cua-S1 4B 0.2, un modelo vision-lenguaje orientado a computer use desarrollado originalmente por cua-ai y redistribuido por GCSA-AiLab. El modelo resuelve una tarea muy concreta: dado un objetivo de tarea, una captura de pantalla actual y un conjunto de acciones o controles candidatos, selecciona cual es el siguiente control o accion a ejecutar. La aplicacion anfitriona numera los controles, realiza el clic y devuelve una captura nueva para el siguiente paso.
 
-El pipeline declarado es `image-text-to-text` y la libreria de ejecucion es MLX, el framework de Apple Silicon. La cuantizacion 8-bit reduce el peso en disco a unos 4,809 GiB en un unico archivo de pesos, manteniendo el componente de vision en BF16. La licencia es Apache-2.0.
+Se construye sobre Qwen3.5-4B, con un modelo de lenguaje de 4B parametros y 32 capas mas un codificador de vision de 24 capas, al que se le ha fusionado un adaptador LoRA multimodal de rango 16. Esta variante concreta aplica cuantizacion de 8 bits solo al componente de lenguaje, manteniendo el codificador de vision en BF16, y se distribuye en un unico archivo de pesos de aproximadamente 4,809 GiB.
 
-Es relevante para desarrolladores que quieran ejecutar un agente de computer use en hardware Apple (Mac con chip M) sin depender de GPU NVIDIA ni de APIs en la nube, con la contrapartida de que el ecosistema MLX limita el despliegue a ese entorno.
+Su relevancia radica en que ofrece un modelo pequeno y ejecutable en hardware Apple Silicon (via MLX) para agentes de automatizacion de interfaz grafica, sin necesidad de cargar un adaptador separado, y con licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-lenguaje basada en Qwen3.5-4B con LoRA multimodal fusionado (detalles de arquitectura no disponibles) |
-| Parametros totales | 4B nominales segun el nombre del modelo (recuento no verificado; no se infiere tamano de pesos) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit (MLX); componente de vision en BF16 |
+| Arquitectura | Transformer vision-lenguaje (Qwen3.5-4B: 32 capas de lenguaje, 24 capas de vision) con LoRA multimodal fusionado de rango 16 |
+| Parametros totales | 4B (modelo de lenguaje); parametros del codificador de vision no disponibles |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 262.144 tokens nativos en el modelo base; hasta 1.010.000 con YaRN. Cua no publica un limite probado propio |
+| Tipos de cuantizacion | 8 bits (MLX). Existen builds GGUF Q4_K_M, Q6_K y Q8_0 en el archivo de GCSA-AiLab |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (formato MLX), 1 archivo de pesos, ~4,809 GiB en disco |
+| Formato de pesos | safetensors (MLX), un unico archivo de pesos, ~4,809 GiB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen/Qwen3.5-4B`, un modelo vision-lenguaje, al que se le ha fusionado un LoRA multimodal de Cua-S1 (`cua-ai/cua-s1-4b-0.2`). La model card indica explicitamente que el componente de vision permanece en BF16 tras la fusion, mientras que el resto se cuantiza a 8 bits para MLX. No se detallan el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
+El modelo parte de Qwen3.5-4B, un transformer vision-lenguaje con 32 capas en el componente de lenguaje y un codificador de vision de 24 capas. Cua entrenó adaptadores LoRA separados para texto y para multimodal; GCSA-AiLab fusionó el adaptador multimodal (rango 16) directamente en el modelo base, de modo que la inferencia no requiere cargar un adaptador aparte. La cuantizacion a 8 bits se aplica al componente de lenguaje, mientras que el codificador de vision permanece en BF16.
 
-La innovacion practica de esta release es el empaquetado: una unica publicacion MLX 8-bit pensada para ejecutarse con un runtime que soporte imagenes de Qwen3.5 y conserve los archivos del procesador. La model card advierte que una descarga correcta no garantiza que oMLX u otro backend puedan ejecutar el modelo, y que el tamano en disco excluye la memoria en tiempo de ejecucion.
+La tarea de entrenamiento es de seleccion de accion: el modelo recibe la descripcion de la tarea, una captura de pantalla y una lista de acciones candidatas, y devuelve el indice del control o accion seleccionado. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto e inferencia multimodal imagen-texto (pipeline `image-text-to-text`).
-- Computer use: interpretacion de capturas de pantalla para decidir acciones sobre interfaces graficas, segun el tag `computer-use`.
-- Razonamiento multimodal orientado a agentes que operan entornos de escritorio.
-- Soporte de conversaciones multi-turno (tag `conversational`).
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Tool calling, function calling, modo thinking o soporte de audio: no disponibles en la informacion proporcionada.
+- Seleccion de siguiente accion o control en interfaces graficas a partir de una captura de pantalla y una lista de candidatos.
+- Comprension de imagen y texto (pipeline image-text-to-text) para interpretar el estado actual de la pantalla.
+- Razonamiento de un solo paso orientado a computer use: el bucle multi-paso lo gestiona la aplicacion anfitriona, que refresca los candidatos tras cada clic.
+- Capacidad conversacional segun los tags del repositorio.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles; el modelo base Qwen3.5-4B es multilingue, pero no se documenta el soporte especifico tras el ajuste.
+- Modo thinking, vision adicional o audio: no disponible mas alla del codificador de vision descrito.
 
 ## Casos de uso
 
-- Automatizacion de tareas de escritorio en macOS: el modelo puede recibir capturas de pantalla y decidir clics o entradas de texto, ejecutandose localmente en Apple Silicon gracias al formato MLX.
-- Agentes de computer use en entornos de prueba: util para prototipar agentes que navegan aplicaciones o paginas web en un Mac de desarrollo sin coste de API.
-- Asistentes de soporte que interpretan pantallas: dado su pipeline imagen-texto, puede analizar una captura del usuario y responder con instrucciones o acciones concretas.
-- Automatizacion de QA visual: comparar el estado esperado de una interfaz con la captura real y generar informes o pasos de correccion.
-- Prototipado de flujos RPA asistidos por IA: integrar el modelo en scripts que alternan captura de pantalla, inferencia y ejecucion de acciones.
-- Evaluacion local de modelos de computer use: al ser una release cuantizada y ligera, sirve para comparar calidad frente al modelo base Qwen3.5-4B en tareas de interfaz sin infraestructura GPU.
+- Automatizacion de tareas de escritorio: un agente recibe una captura, numera los controles y consulta al modelo que indice pulsar; el anfitrion ejecuta el clic y repite el ciclo hasta completar la tarea. El modelo es adecuado por su tamano reducido y su entrenamiento especifico en seleccion de acciones.
+- Testing de interfaces de usuario: integrar el modelo en un pipeline de pruebas que navegue menus y formularios leyendo capturas, validando que los flujos de la aplicacion funcionan tras cada cambio.
+- Asistentes de accesibilidad: traducir instrucciones en lenguaje natural a acciones concretas sobre la interfaz para usuarios con dificultades motoras, con el anfitrion controlando la ejecucion.
+- RPA ligera en macOS: al distribuirse en MLX, puede ejecutarse localmente en equipos Apple Silicon para automatizar tareas repetitivas sin enviar capturas a la nube.
+- Guiado interactivo paso a paso: mostrar al usuario que boton pulsar en una aplicacion compleja, dado un objetivo descrito en texto y el estado actual de la pantalla.
+- Agentes de navegador o aplicaciones internas: usar el modelo como selector de accion dentro de un bucle de agente mas amplio, donde otro componente planifica y este modelo resuelve el paso visual inmediato.
+- Evaluacion de politicas de interfaz: analizar capturas de forma masiva para comprobar que controles estan disponibles y si corresponden al estado esperado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. Las unicas comprobaciones documentadas son de caracter tecnico: los builds GGUF Q4_K_M, Q6_K y Q8_0 identificaron un rectangulo verde en CPU, y los tres builds MLX se recargaron correctamente en CPU. Estas comprobaciones no cubrieron inferencia en Apple Metal, benchmarks de computer use ni cambios de calidad tras la cuantizacion.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: no disponible de forma oficial; el repo ocupa ~4,809 GiB en disco y el componente de vision se mantiene en BF16, por lo que la memoria en ejecucion sera superior al tamano en disco.
-- GPU recomendadas: hardware Apple Silicon con soporte MLX (Mac con chip M); no se indican modelos concretos.
-- Cabe en GPU consumer: si, en equipos Apple Silicon con memoria unificada suficiente; no aplica a GPU NVIDIA porque el formato es MLX.
-- Opciones de despliegue: runtime MLX con soporte de imagenes de Qwen3.5 (la model card menciona oMLX como posible backend); no se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria estimada: el repositorio ocupa unos 4,809 GiB en disco; el uso de memoria depende del runtime y de la longitud de contexto, y no se publica una cifra concreta.
+- GPU recomendadas: al ser una build MLX, el entorno previsto es Apple Silicon (Metal). No se documentan requisitos para GPU NVIDIA.
+- Cabe en GPU consumer: si, en equipos Apple Silicon con memoria unificada suficiente para ~5 GiB de pesos mas el contexto; no se especifica el modelo minimo de chip.
+- Opciones de despliegue: runtime MLX con soporte de imagenes de Qwen3.5, conservando los archivos del procesador. Existen builds GGUF alternativos (Q4_K_M, Q6_K, Q8_0) para llama.cpp en el archivo de GCSA-AiLab.
+- Latencia y throughput: no disponibles. Las pruebas realizadas solo verificaron carga en CPU, no inferencia en Metal.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GCSA-AiLab/cua-s1-4b-0.2-MLX-8bit | 4B nominales | no disponible | MLX 8-bit | Apache-2.0 | Cuantizacion MLX de Cua-S1 para Apple Silicon |
-| cua-ai/cua-s1-4b-0.2 | 4B nominales | no disponible | no disponible | no disponible | Modelo fuente con LoRA multimodal |
-| Qwen/Qwen3.5-4B | 4B nominales | no disponible | no disponible | no disponible | Modelo base vision-lenguaje |
+| cua-s1-4b-0.2-MLX-8bit | 4B (lenguaje) | 262.144 nativos / 1.010.000 con YaRN (base) | Computer use, seleccion de accion | Apache-2.0 | MLX 8 bits; GGUF en archivo |
+| cua-ai/cua-s1-4b-0.2 | 4B (lenguaje) | Igual que el base | Computer use, con adaptador separado | No disponible en la informacion | Pesos originales y adaptador |
+| Qwen/Qwen3.5-4B | 4B (lenguaje) | 262.144 nativos / 1.010.000 con YaRN | Vision-lenguaje general | No disponible en la informacion | Pesos base |
 
-No se dispone de datos de rendimiento para establecer una comparativa cuantitativa.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card advierte que una descarga correcta no garantiza que el modelo se ejecute en oMLX u otro backend; es necesario un runtime con soporte de imagenes de Qwen3.5 y los archivos del procesador.
-- El formato MLX restringe el despliegue a entornos Apple Silicon; no es directamente portable a GPU NVIDIA ni a servidores Linux con CUDA.
-- El componente de vision permanece en BF16, lo que incrementa el consumo de memoria respecto a una cuantizacion completa a 8 bits.
-- No hay informacion sobre sesgos, idiomas soportados ni riesgos de alucinacion especificos de esta release.
-- Al ser un modelo de computer use, las acciones sugeridas sobre interfaces pueden ser erroneas; se recomienda supervision humana en produccion.
-- La licencia Apache-2.0 permite uso comercial, pero deben conservarse los avisos de licencia, copyright y atribucion al redistribuir, y respetarse los terminos de los modelos y software upstream.
-- El recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el.
+- El modelo solo selecciona entre acciones candidatas; no ejecuta clics ni planifica tareas de varios pasos por si mismo. El bucle y el refresco de candidatos recaen en la aplicacion anfitriona.
+- Los candidatos deben regenerarse cada vez que cambia la interfaz; si no se actualizan, la seleccion puede ser incorrecta.
+- No hay resultados publicados de rechazo (refusals) ni de benchmarks de computer use, por lo que el rendimiento real en produccion no esta validado.
+- La cuantizacion a 8 bits no ha sido evaluada en cuanto a cambios de calidad; el codificador de vision permanece en BF16 y requiere un runtime con soporte de imagenes de Qwen3.5 y los archivos del procesador.
+- Las pruebas documentadas se limitaron a carga en CPU; no se verifico inferencia en Apple Metal.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no documentado; al tratarse de seleccion entre opciones numeradas, el riesgo principal es elegir un indice incorrecto.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero deben conservarse los avisos de licencia, copyright y atribucion al redistribuir, y respetarse los terminos del software de runtime.
+- El numero de descargas (59) y likes (0) indica una adopcion muy limitada; conviene validar el modelo en el caso de uso concreto antes de llevarlo a produccion.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/GCSA-AiLab/cua-s1-4b-0.2-MLX-8bit
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Modelo fuente Cua-S1: https://huggingface.co/cua-ai/cua-s1-4b-0.2
-- Release GGUF-MLX original: https://huggingface.co/GCSA-AiLab/cua-s1-4b-0.2-GGUF-MLX
-- Repositorio Cua-S1 en GitHub: https://github.com/trycua/cua/tree/main/libs/cua-s1
+- Modelo original: https://huggingface.co/cua-ai/cua-s1-4b-0.2
+- Configuracion del adaptador original: https://huggingface.co/cua-ai/cua-s1-4b-0.2/blob/main/multimodal/adapter_config.json
+- Modelo base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
+- Configuracion de Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B/blob/main/config.json
+- Archivo GGUF/MLX de GCSA-AiLab: https://huggingface.co/GCSA-AiLab/cua-s1-4b-0.2-GGUF-MLX-Archive/blob/main/docs/en.md
+- Guia original: https://huggingface.co/GCSA-AiLab/cua-s1-4b-0.2-GGUF-MLX-Archive/blob/5fcc9764334ef077c2c6599a1a04ab4146cabf94/README.md
+- Repositorio Cua-S1: https://github.com/trycua/cua/tree/main/libs/cua-s1
 - Licencia Apache-2.0: https://huggingface.co/GCSA-AiLab/cua-s1-4b-0.2-MLX-8bit/blob/main/LICENSE

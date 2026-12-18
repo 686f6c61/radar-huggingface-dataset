@@ -2,103 +2,100 @@
 
 ## Resumen
 
-TimeLens2-9B-SFT es un modelo de lenguaje y vision especializado en *temporal grounding* de video: dado un vídeo y una consulta textual, devuelve los intervalos temporales (en segundos) en los que la consulta es relevante. Lo desarrolla ZhuYuhan (en el contexto del proyecto TimeLens2, con repositorio en MCG-NJU) y se construye como un fine-tuning supervisado (SFT) del modelo base Qwen/Qwen3.5-9B, lo que le confiere la arquitectura multimodal de Qwen3.5 y una ventana de contexto amplia heredada del modelo original.
+TimeLens2-9B-SFT es un modelo de grounding temporal de vídeo desarrollado por ZhuYuhan (perteneciente al grupo MCG-NJU, según los enlaces al repositorio y la colección) y construido mediante fine-tuning de Qwen/Qwen3.5-9B. Dado un vídeo y una consulta en lenguaje natural, predice los intervalos temporales relevantes expresados en segundos. Es la versión SFT (supervised fine-tuning) presentada en el paper TimeLens2, aceptado en ICLR 2027.
 
-El modelo resuelve un problema clásico de recuperación temporal en vídeo (moment retrieval / temporal grounding), pero lo aborda como una tarea generativa: en lugar de puntuar candidatos, produce directamente un array JSON de pares `[start, end]` en segundos. Es relevante ahora porque los benchmarks de grounding temporal (Charades-STA, ActivityNet Captions, QVHighlights, VUE-TR, Ego4D-NLQ) siguen siendo difíciles para los MLLM generalistas, y este modelo reporta un mIoU medio de 49,08 % sobre siete benchmarks, con resultados especialmente sólidos en QVHighlights (71,85 %).
+El modelo cuenta con 9.409.813.744 parámetros y se distribuye en formato safetensors con un tamaño de repositorio de 18,8 GB, lo que corresponde a pesos en precisión completa o bf16. La tarea principal es el video-text-to-text orientado a localización temporal, un problema clave para sistemas de búsqueda y recuperación de momentos concretos dentro de vídeos largos.
 
-Tiene 9.409.813.744 parámetros (≈9,4 B), formato safetensors, licencia Apache 2.0 y está pensado para inferencia con transformers y flash-attention 2. La variante SFT sugiere que existe (o existirá) una variante adicional, presumiblemente tras RL, aunque la información disponible solo documenta esta versión.
+Su relevancia actual radica en que aborda el grounding temporal sobre modelos base multimodales recientes (familia Qwen3.5) con licencia Apache 2.0, lo que facilita su integración en pipelines de análisis de vídeo y su uso comercial sin restricciones copyleft.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text / video-text-to-text), derivada de Qwen3.5-9B |
-| Parametros totales | 9.409.813.744 (≈9,4 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen3.5-9B) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan GGUF/AWQ/GPTQ) |
-| Idiomas soportados | no disponibles (la model card no los enumera) |
+| Arquitectura | Transformer multimodal (base Qwen/Qwen3.5-9B), fine-tuning supervisado |
+| Parámetros totales | 9.409.813.744 |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible (pesos publicados en safetensors, presumiblemente bf16) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers) |
-| Parametros de inferencia documentados | `fps=2.0`, `min_pixels=32*32`, `max_pixels=480*480`, `image_patch_size=16`, `max_new_tokens=4096`, `do_sample=False` |
-| Libreria / version | transformers==5.14.1, accelerate, qwen-vl-utils>=0.0.14, flash-attn |
-| Tamano del repositorio | 18,8 GB |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-9B, un MLLM de ~9,4 B parámetros, y se ajusta mediante SFT para la tarea de temporal grounding. La arquitectura es, por tanto, la del modelo base: un transformer multimodal que procesa tokens de texto y tokens visuales de vídeo (muestreados a 2 fps en la configuración de inferencia recomendada) y genera texto autorregresivamente. La salida esperada es un array JSON de intervalos `[start, end]` en segundos, lo que convierte el grounding en una tarea de generación estructurada en lugar de clasificación/regresión sobre candidatos.
+El modelo parte de Qwen/Qwen3.5-9B, un modelo multimodal de la familia Qwen3.5, y se somete a un fine-tuning supervisado (SFT) específico para la tarea de grounding temporal de vídeo. La entrada es un vídeo junto con una consulta textual y la salida son intervalos temporales en segundos. No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO.
 
-No se dispone en la información proporcionada del número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF/DPO. La model card solo indica que esta es la variante SFT y remite al paper (arXiv:2607.17423) para los detalles de entrenamiento. La innovación destacable, a nivel de uso, es la formulación generativa multi-span: el prompt exige "ALL time spans" y el modelo devuelve una lista JSON, lo que permite recuperar varios momentos relevantes en un mismo vídeo con una sola pasada. En inferencia se recomienda `enable_thinking=False`, es decir, se desactiva el modo de razonamiento extendido del modelo base para esta tarea.
+La innovación principal es la adaptación del modelo base a la predicción de marcas temporales precisas (temporal grounding) en lugar de la generación de descripciones libres. El paper asociado (arXiv:2607.17423) describe el método TimeLens2, y el repositorio oficial MCG-NJU/TimeLens2 proporciona el código de inferencia y evaluación.
 
 ## Capacidades
 
-- Localización temporal de eventos en vídeo a partir de una consulta en lenguaje natural, devolviendo intervalos en segundos.
-- Salida multi-span: puede devolver varios intervalos relevantes para una misma consulta en formato JSON.
-- Procesamiento conjunto de vídeo (muestreo de frames a fps configurable) y texto.
-- Generación estructurada: el formato de salida JSON es impuesto por prompt y respetado de forma consistente en la evaluación reportada.
-- Herencia de las capacidades del modelo base Qwen3.5-9B (comprensión visual y de texto general), aunque el fine-tuning está orientado a grounding.
-- Modo thinking del modelo base disponible pero recomendado desactivado (`enable_thinking=False`) para esta tarea.
-- No se documenta soporte explícito de tool calling, function calling ni comportamiento de agente multi-paso en la información disponible.
+- Grounding temporal de vídeo: localización de intervalos temporales (en segundos) relevantes para una consulta textual.
+- Procesamiento multimodal vídeo-texto (pipeline video-text-to-text).
+- Comprensión de consultas en lenguaje natural para recuperación de momentos concretos en vídeo.
+- Evaluación en múltiples benchmarks de grounding temporal (Charades-STA, ActivityNet Captions, QVHighlights, VUE-TR, MomentSeeker, Ego4D-NLQ-v2).
+- Capacidades heredadas de Qwen3.5-9B no detalladas explícitamente en la model card (tool calling, agentes, multilingüismo): no disponible.
+- Modo de razonamiento explícito: no disponible.
 
 ## Casos de uso
 
-- Búsqueda y recuperación de momentos en archivos audiovisuales: indexar una videoteca y, dada una consulta ("un hombre abre la nevera"), obtener los intervalos exactos para clipping o navegación. Adecuado por su salida multi-span y su mIoU de 60,73 % en Charades-STA.
-- Generación automática de clips para redes sociales o resúmenes: localizar los tramos relevantes de un vídeo largo y extraerlos con ffmpeg usando los timestamps devueltos en JSON.
-- Anotación asistida de datasets de vídeo: pre-anotar intervalos temporales para revisión humana, reduciendo el coste de etiquetado en tareas de moment retrieval.
-- Análisis de vídeo egocéntrico: localizar acciones en grabaciones en primera persona; el modelo reporta resultados en Ego4D-NLQ-v2 (22,04 % mIoU), útiles como primera pasada aunque con margen de mejora.
-- Monitorización de contenido audiovisual: detectar cuándo ocurre un evento concreto (p. ej., una acción de seguridad) en grabaciones largas y devolver los tramos para revisión.
-- Publicidad y análisis de marca: localizar apariciones de productos o acciones en material promocional y devolver los intervalos para métricas de exposición.
-- Integración en pipelines de vídeo bajo demanda: servicio que recibe vídeo + query y devuelve JSON de intervalos, desplegable con transformers + flash-attention 2.
+- Búsqueda de momentos en vídeo: dado un vídeo largo y una consulta como "el momento en que se presenta el producto", el modelo devuelve el intervalo temporal exacto, útil para indexación y recuperación en plataformas de vídeo.
+- Edición y postproducción asistida: localizar automáticamente escenas o eventos concretos para generar clips o cortes sin revisión manual completa del material.
+- Análisis de vídeo deportivo: identificar intervalos de jugadas o eventos a partir de descripciones textuales, aprovechando el mIoU de 62,43 en ActivityNet Captions.
+- Moderación y auditoría de contenido: señalar tramos temporales que coinciden con descripciones de eventos de interés para revisión humana.
+- Sistemas de vigilancia y análisis de egocentrismo: localización de acciones en vídeo en primera persona (Ego4D-NLQ-v2), aplicable a análisis de comportamiento o seguridad laboral.
+- Asistentes de vídeo interactivo: permitir preguntas del tipo "¿cuándo ocurre X?" en interfaces conversacionales sobre vídeo, integrando el modelo en un pipeline de video-text-to-text.
+- Generación de capítulos y resúmenes temporales: segmentar vídeos educativos o conferencias en capítulos localizando los tramos correspondientes a cada tema.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Consultas evaluadas | mIoU (%) |
-|---|---:|---:|
-| Charades-STA | 3363 | 60,73 |
-| ActivityNet Captions | 4500 | 62,43 |
-| QVHighlights | 1541 | 71,85 |
-| VUE-TR | 532/562 | 49,56 |
-| VUE-TR-v2 | 725/727 | 47,45 |
-| MomentSeeker | 1000 | 29,53 |
-| Ego4D-NLQ-v2 | 4552 | 22,04 |
-| **Media (no ponderada)** | — | **49,08** |
+Resultados publicados en la model card (mIoU en %):
 
-Las fracciones en VUE-TR y VUE-TR-v2 indican la cobertura de vídeo disponible. La media es la media no ponderada de los siete benchmarks. No se proporcionan comparaciones directas con otros modelos en la información disponible.
+| Benchmark | mIoU (%) |
+|---|---:|
+| Charades-STA | 60,73 |
+| ActivityNet Captions | 62,43 |
+| QVHighlights | 71,85 |
+| VUE-TR | 49,56 |
+| VUE-TR-v2 | 47,45 |
+| MomentSeeker | 29,53 |
+| Ego4D-NLQ-v2 | 22,04 |
+| **Promedio** | **49,08** |
+
+Los dos benchmarks VUE utilizan los subconjuntos de vídeo disponible. El promedio es la media no ponderada de los siete benchmarks. No se proporcionan comparativas con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Con 9,4 B parámetros en safetensors (≈18,8 GB en bf16/fp16), se necesita al menos ~19-20 GB de VRAM para pesos en precisión completa más overhead de activaciones y frames de vídeo; no se documentan cifras oficiales.
-- GPU recomendadas: no especificadas por el autor. Por tamaño, encaja en A100 40/80 GB, H100, L40S y RTX 4090 (24 GB) con precisión bf16 ajustada; en GPUs de 16 GB requeriría cuantización, no documentada.
-- ¿Cabe en GPU consumer? RTX 4090 (24 GB) es la candidata natural; GPUs de 12-16 GB no están cubiertas por la documentación disponible.
-- Opciones de despliegue: transformers (versión 5.14.1) con `AutoModelForImageTextToText` y `AutoProcessor`, flash-attention 2, accelerate para `device_map="auto"`, qwen-vl-utils con decord para lectura de vídeo. No se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. La configuración recomendada usa `do_sample=False` y `max_new_tokens=4096`, lo que sugiere generación determinista y respuestas acotadas.
+- VRAM estimada para inferencia: con 9.409 M de parámetros, en bf16 se requieren aproximadamente 18-19 GB solo para pesos, más memoria para activaciones y procesamiento de vídeo; en cuantización de 8 bits rondaría 9-10 GB y en 4 bits unos 5-6 GB (estimaciones, no publicadas).
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para bf16 con margen limitado; GPUs de 16 GB solo con cuantización.
+- Cabe en consumer GPU: sí, en RTX 4090 (24 GB) en bf16 con gestión cuidadosa de memoria, y en GPUs de 16 GB o inferiores mediante cuantización.
+- Opciones de despliegue: transformers (librería indicada), endpoints compatibles según los tags del Hub; vLLM, llama.cpp, Ollama o TGI no están confirmados en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| TimeLens2-9B-SFT | ≈9,4 B | no disponible | Temporal grounding de vídeo | Apache 2.0 | Hugging Face (ZhuYuhan/TimeLens2-9B-SFT) |
-| Qwen3.5-9B (base) | ≈9,4 B | no disponible | MLLM generalista | según modelo base (no detallada aquí) | Hugging Face (Qwen/Qwen3.5-9B) |
-| Alternativas especializadas en grounding | no disponible | no disponible | Temporal grounding | no disponible | no disponible |
+No se dispone de datos comparativos con modelos alternativos de grounding temporal en la información proporcionada. Como referencia estructural, el modelo se basa en Qwen/Qwen3.5-9B (9.409 M de parámetros, licencia Apache 2.0), pero no se han publicado cifras de otros modelos comparables en esta ficha.
 
-No se dispone en la información proporcionada de resultados comparativos con otros modelos de grounding temporal ni de alternativas de la misma categoría con especificaciones verificables.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| TimeLens2-9B-SFT | 9.409 M | no disponible | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3.5-9B (base) | 9.409 M | no disponible | Apache 2.0 | Hugging Face |
+| Alternativas de grounding temporal | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Resultados débiles en egocéntrico y consultas complejas: Ego4D-NLQ-v2 (22,04 %) y MomentSeeker (29,53 %) indican que el modelo falla con frecuencia en dominios alejados del entrenamiento y en consultas ambiguas.
-- Cobertura parcial de vídeo en algunos benchmarks (VUE-TR: 532/562; VUE-TR-v2: 725/727), lo que matiza la comparabilidad de esas cifras.
-- Riesgo de alucinación de timestamps: al ser generativo, puede producir intervalos plausibles pero incorrectos, especialmente en vídeos largos o con eventos sutiles.
-- Dependencia del muestreo de frames: fps=2.0 y max_pixels=480*480 en la configuración recomendada; bajar estos valores puede degradar la precisión temporal.
-- Idiomas no documentados: la model card no enumera idiomas soportados; el prompt de ejemplo está en inglés, por lo que el rendimiento en castellano no está verificado.
-- Contexto máximo no documentado en la información disponible; vídeos muy largos pueden exceder la ventana efectiva.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3.5-9B y del dataset de entrenamiento (no detalladas aquí).
-- Modelo muy reciente y con 0 descargas / 0 likes en el momento de la consulta: ecosistema y validación externa limitados.
-- No se documentan cuantizaciones ni formatos GGUF/Ollama, lo que limita el despliegue en entornos con poca VRAM.
+- Rendimiento notablemente inferior en benchmarks de vídeo egocéntrico y consultas complejas: Ego4D-NLQ-v2 (22,04) y MomentSeeker (29,53) frente a QVHighlights (71,85), lo que indica menor fiabilidad en dominios alejados del entrenamiento.
+- Riesgo de alucinación en la predicción de intervalos: el modelo puede devolver marcas temporales plausibles pero incorrectas, especialmente en vídeos largos o consultas ambiguas.
+- Idiomas soportados no especificados; no hay garantía de buen rendimiento fuera del inglés.
+- Longitud de contexto no disponible, lo que dificulta planificar el procesamiento de vídeos muy largos.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las obligaciones de atribución y las condiciones del modelo base Qwen3.5-9B.
+- Es una versión SFT; el paper menciona el método TimeLens2 completo, por lo que puede existir una variante posterior (p. ej. con RL) con mejor rendimiento.
+- El repositorio ocupa 18,8 GB, lo que exige almacenamiento y ancho de banda considerables para descarga y despliegue.
+- No se detallan requisitos de preprocesado de vídeo (muestreo de frames, resolución), que son críticos para reproducir los resultados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ZhuYuhan/TimeLens2-9B-SFT
+- Modelo en Hugging Face: https://huggingface.co/ZhuYuhan/TimeLens2-9B-SFT
+- Paper (arXiv:2607.17423): https://arxiv.org/abs/2607.17423
+- Repositorio de código y uso: https://github.com/MCG-NJU/TimeLens2
+- Colección TimeLens2: https://huggingface.co/collections/MCG-NJU/timelens2
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Paper: https://arxiv.org/abs/2607.17423
-- Código: https://github.com/MCG-NJU/TimeLens2
-- Colección: https://huggingface.co/collections/MCG-NJU/timelens2

@@ -2,83 +2,79 @@
 
 ## Resumen
 
-DROVER (Diffusion-Based Routing with Verbal Preferences) es un conjunto de checkpoints entrenados para resolver problemas de optimizacion combinatoria sobre grafos, concretamente el problema del viajante (TSP), el problema de rutas de vehiculos con capacidad (CVRP) y el conjunto independiente maximo (MIS). Lo desarrolla Jesse van Remmerden junto a Yaoxin Wu, Yingqian Zhang y Zaharah Bukhsh, y se publica en el marco de AAAI-27. El modelo aborda una limitacion clasica de los solvers neuronales de routing: la imposibilidad de expresar preferencias en lenguaje natural sobre la solucion, que aqui se incorporan mediante un encoder de texto congelado.
+DROVER (Diffusion-Based Routing with Verbal Preferences) es un conjunto de modelos de difusión condicionados por lenguaje para resolver problemas de optimización combinatoria sobre grafos, en concreto TSP (Traveling Salesman Problem), CVRP (Capacitated Vehicle Routing Problem) y MIS (Maximum Independent Set). Lo desarrolla Jesse van Remmerden junto con Yaoxin Wu, Yingqian Zhang y Zaharah Bukhsh, y se presenta en el paper AAAI-27 con identificador arXiv 2612.18348.
 
-Tecnicamente es un modelo generativo de difusion condicionado por lenguaje, no un transformer autoregresivo de proposito general. Cada fichero del repositorio contiene los pesos de un modelo especializado en un tamano y familia de problema concretos (TSP50, TSP100, TSP500, TSP1000, CVRP50 a CVRP500, MIS 200-300 y MIS 800-1200), con configuracion de arquitectura embebida en los metadatos del fichero. El repositorio pesa 3,7 GB en total y se distribuye bajo licencia MIT.
+El modelo aborda la optimización de rutas y selección de nodos en grafos permitiendo que las preferencias del usuario se expresen en lenguaje natural ("verbal preferences") en lugar de mediante restricciones numéricas rígidas. Las condiciones textuales se codifican con un encoder de texto congelado (`google/gemma-4-E2B-it`) y guían un proceso de difusión que genera soluciones sobre el grafo.
 
-Es relevante para investigadores en optimizacion combinatoria neuronil y para desarrolladores que quieran integrar un solver generativo sensible a instrucciones verbales en pipelines de planificacion de rutas. No es un modelo de lenguaje: no genera texto ni mantiene conversaciones, y su uso requiere el codigo del repositorio oficial.
+El repositorio publica diez checkpoints en formato `safetensors` (3,7 GB en total), cubriendo instancias de 50 a 1000 nodos para TSP, de 50 a 500 para CVRP y grafos aleatorios RB de 200-300 y 800-1200 nodos para MIS. Es relevante porque combina difusión, modelado de grafos y condicionamiento por lenguaje en un mismo pipeline, y libera pesos y código bajo licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion condicionado por lenguaje (encoder de texto congelado google/gemma-4-E2B-it) |
-| Parametros totales | no disponible (depende del checkpoint; el repo completo pesa 3,7 GB) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (condicionado por instruccion de texto, no por ventana de contexto conversacional) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors sin cuantizaciones publicadas) |
-| Idiomas soportados | no disponible (las instrucciones se procesan con el encoder de Gemma; el paper no detalla cobertura linguistica) |
+| Arquitectura | Modelo de difusion sobre grafos, condicionado por texto (encoder congelado) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (condicion textual via encoder de texto congelado) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors, sin variantes cuantizadas) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (con metadatos `config` en JSON embebidos) |
+| Formato de pesos | safetensors (un fichero por checkpoint; metadatos `config` en JSON) |
 
 ## Arquitectura y entrenamiento
 
-DROVER es un modelo de difusion que genera soluciones a problemas de routing y de seleccion sobre grafos, condicionado por una descripcion textual de preferencias. La condicion de lenguaje se inyecta a traves de un encoder de texto congelado, `google/gemma-4-E2B-it`, que no se incluye en el repositorio y que el codigo descarga por separado. Cada checkpoint contiene unicamente los pesos del modelo de difusion correspondiente a un problema y tamano, y su fichero incluye en los metadatos `config` los ajustes de arquitectura (validados al cargar) y de entrenamiento.
+DROVER es un modelo de difusión que opera sobre grafos y genera soluciones a problemas de optimización combinatoria. La condicion textual se introduce mediante un encoder de texto congelado, `google/gemma-4-E2B-it`, que no se incluye en el repositorio y se descarga desde el código de inferencia. Cada checkpoint almacena sus pesos y, en los metadatos `config`, la configuración de arquitectura (validada al cargar) y los ajustes de entrenamiento.
 
-El entrenamiento se realizo por etapas con inicializacion progresiva: los modelos de mayor tamano arrancan desde los pesos (crudos o EMA) de un modelo menor ya entrenado. Por ejemplo, `tsp_500` parte del run de `tsp_100` en la epoca 33 con pesos crudos, `tsp_1000` parte de `tsp_500` con pesos EMA, y `cvrp_100` en adelante encadenan desde el tamano anterior. Las configuraciones de GPU y batch varian por checkpoint: desde 1 GPU × 256 en MIS 200-300 hasta 4 GPU × 64 en CVRP500, con batches de 1024 en TSP50. El numero de epocas oscila entre 11 (CVRP500) y 83 (TSP500). No se detalla en la informacion disponible el volumen de datos de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO.
+El repositorio cubre tres familias de problemas con configuraciones de entrenamiento documentadas: TSP (50, 100, 500 y 1000 nodos), CVRP (50, 100, 200 y 500 nodos) y MIS sobre grafos aleatorios RB (200-300 y 800-1200 nodos). El número de GPUs y el tamaño de batch usados en entrenamiento varían por checkpoint, desde 1 GPU × 256 en MIS 200-300 hasta 4 GPUs × 64 en CVRP 500. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de soluciones para TSP en tamanos 50, 100, 500 y 1000 nodos.
-- Generacion de soluciones para CVRP en tamanos 50, 100, 200 y 500 nodos.
-- Generacion de soluciones para MIS en grafos RB de 200-300 y 800-1200 nodos.
-- Condicionamiento por preferencias expresadas en lenguaje natural mediante el encoder de texto congelado.
-- Inicializacion y entrenamiento incremental entre tamanos (transferencia de pesos crudos o EMA).
-- Carga directa de checkpoints individuales y reanudacion de entrenamiento con `--resume_weight_only`.
-- Verificacion de integridad mediante `MD5SUMS.txt`.
-- No soporta tool calling, agentes multi-paso, vision, audio ni generacion de texto libre.
+- Resolución de problemas de optimización combinatoria sobre grafos: TSP, CVRP y MIS.
+- Condicionamiento por preferencias expresadas en lenguaje natural mediante un encoder de texto congelado.
+- Generación de soluciones mediante un proceso de difusión sobre la estructura del grafo.
+- Escalado a instancias de hasta 1000 nodos en TSP y 800-1200 nodos en MIS.
+- Carga directa de checkpoints para evaluación o reanudación de entrenamiento (`--resume_weight_only`).
+- Verificación de integridad de los ficheros mediante `MD5SUMS.txt`.
+- No se documentan capacidades de generación de texto libre, tool calling, agentes ni visión.
 
 ## Casos de uso
 
-- Planificacion de rutas de reparto a escala media: cargar `cvrp_200.safetensors` o `cvrp_500.safetensors` para generar rutas con capacidad de vehiculo en instancias de hasta 500 clientes, condicionando la solucion con instrucciones verbales sobre prioridades de servicio.
-- Optimizacion de rutas de ultima milla con preferencias operativas: usar el condicionamiento por lenguaje para expresar restricciones cualitativas (por ejemplo, evitar ciertas zonas o priorizar entregas tempranas) sin reentrenar el modelo.
-- Seleccion de subconjuntos en grafos de gran escala: aplicar `mis_800_1200.safetensors` a problemas de seleccion de nodos en redes de hasta 1200 vertices, util en planificacion de infraestructura o seleccion de candidatos.
-- Investigacion en optimizacion combinatoria neuronil: reproducir los resultados del paper AAAI-27 con los scripts `test.sh` por checkpoint y comparar variantes de difusion condicionada.
-- Generacion de soluciones iniciales para solvers exactos: emplear las rutas generadas por el modelo como solucion de arranque (warm start) para un solver MIP o de programacion de restricciones en instancias TSP de hasta 1000 nodos.
-- Entrenamiento incremental de solvers a medida: partir de un checkpoint existente con `--resume_weight_only` para adaptar el modelo a una distribucion de instancias propia sin entrenar desde cero.
-- Benchmarking de metodos de difusion frente a heuristicas clasicas en routing, usando los checkpoints como linea base reproducible.
+- Planificación de rutas de reparto (CVRP): usar los checkpoints `cvrp_*.safetensors` para generar rutas de vehículos con capacidad limitada en instancias de 50 a 500 clientes, ajustando preferencias mediante texto.
+- Optimización de rutas de servicio técnico o logística ligera (TSP): emplear `tsp_50` o `tsp_100` para instancias pequeñas y medianas, con condicionamiento verbal sobre restricciones o prioridades.
+- Selección de subconjuntos en grafos (MIS): aplicar `mis_200_300` o `mis_800_1200` a problemas de selección de nodos no adyacentes en grafos aleatorios de tipo RB, útil en planificación de recursos o asignación.
+- Investigación en optimización con modelos generativos: reproducir los resultados del paper AAAI-27 ejecutando `scripts/test.sh` con cada checkpoint.
+- Ajuste fino sobre dominios propios: reanudar entrenamiento desde un checkpoint con `--resume_weight_only` para adaptar el modelo a distribuciones de instancias específicas.
+- Evaluación comparativa de métodos de difusión frente a solvers clásicos o modelos de routing, usando los checkpoints como línea base reproducible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma desglosada por checkpoint; el repositorio completo ocupa 3,7 GB en disco, por lo que cada checkpoint individual es sustancialmente menor y cabe en GPUs de consumo para inferencia.
-- GPU de entrenamiento empleadas en el paper: configuraciones de 1 a 4 GPU con batches entre 32 y 1024 segun checkpoint (por ejemplo, 2 × 1024 en TSP50 y 4 × 64 en CVRP500), sin especificar el modelo de GPU.
-- GPU recomendadas para inferencia: no disponible; por el tamano de los checkpoints, una RTX 4090 o superior es suficiente en la mayoria de casos, aunque no se confirma en la documentacion.
-- Despliegue: el codigo oficial del repositorio GitHub (scripts `test.sh` y `train.py`); no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio completo ocupa 3,7 GB y cada checkpoint es un fichero safetensors independiente, por lo que la huella por modelo es una fracción de ese total.
+- GPU recomendadas: no disponible; el entrenamiento documentado usó configuraciones de 1 a 4 GPUs con batches de 32 a 1024 según el checkpoint.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: el código oficial (`github.com/jesserem/DROVER`) carga los checkpoints con PyTorch; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (solvers neuronales de routing condicionados por lenguaje) ni sus metricas, por lo que no es posible establecer una comparativa fiable sin inventar datos.
+No disponible: la información proporcionada no incluye modelos comparables de la misma categoría (optimización combinatoria con difusión condicionada por lenguaje).
 
 ## Limitaciones y advertencias
 
-- Modelo especializado: solo resuelve TSP, CVRP y MIS en los tamanos cubiertos por los checkpoints; no generaliza a otros problemas de optimizacion sin reentrenamiento.
-- Dependencia externa: requiere descargar `google/gemma-4-E2B-it` como encoder de texto congelado, lo que anade una dependencia y posibles condiciones de uso adicionales ajenas a la licencia MIT del modelo.
-- Cobertura linguistica no documentada: no se especifica en que idiomas funcionan las instrucciones verbales; asumir solo ingles es la opcion conservadora.
-- Riesgo de soluciones suboptimas: al ser un modelo generativo, las rutas o selecciones producidas no garantizan optimalidad y deben validarse con un solver exacto o heuristicas de comprobacion.
-- Sin cuantizaciones publicadas: no hay versiones GGUF ni INT8/INT4, lo que limita el despliegue en entornos con restricciones de memoria estrictas.
-- Licencia MIT permisiva para uso comercial, pero conviene revisar la licencia del encoder de texto asociado antes de distribuir un producto.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema de validacion limitado fuera del paper.
-- Sin datos publicados de sesgos, alucinacion o robustez frente a instrucciones ambiguas; en produccion conviene definir plantillas de instruccion y validar la salida.
+- Los checkpoints están especializados por problema y tamaño de instancia; no hay un modelo único que cubra todos los casos.
+- El encoder de texto `google/gemma-4-E2B-it` no se incluye en el repositorio y debe descargarse aparte, lo que añade una dependencia externa y su propia licencia.
+- No se documentan sesgos, tasas de alucinación ni cobertura multilingüe del condicionamiento verbal.
+- La licencia MIT permite uso comercial, pero conviene revisar la licencia del encoder de texto asociado.
+- El proyecto se presenta como investigación académica (AAAI-27); no hay evidencia de uso en producción ni de soporte a largo plazo.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica una adopción aún muy limitada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jesserem/DROVER
-- Codigo: https://github.com/jesserem/DROVER
+- Hugging Face: https://huggingface.co/jesserem/DROVER
+- Paper (arXiv 2612.18348): https://huggingface.co/papers/2612.18348
+- Código: https://github.com/jesserem/DROVER
+- Dataset: https://huggingface.co/datasets/jesserem/DROVER
 - Encoder de texto: https://huggingface.co/google/gemma-4-E2B-it
-- Dataset: el autor referencia un repositorio de dataset en la model card sin URL resuelta (`<HF_DATASET_REPO>`); no disponible como enlace directo.
-- Paper: DROVER: Diffusion-Based Routing with Verbal Preferences, AAAI-27 (van Remmerden, Wu, Zhang, Bukhsh); sin URL de paper en la informacion disponible.

@@ -2,99 +2,99 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-CoreAI-ANE es un paquete de pesos híbridos publicado por anemll para ejecutar el modelo Qwen4-35B-A3B de Alibaba Cloud en hardware Apple de forma local, concretamente en el Apple A20 Pro (iPhone 18 Pro y Pro Max) y en el Apple M6. No es un modelo nuevo entrenado desde cero, sino un repackaging de pesos ya cuantizados (GGUF de ISTA-DASLab y unsloth) combinados con exportaciones CoreAI `.aimodelc` para la Neural Engine, junto con un runtime Metal 4 propio. El objetivo es permitir inferencia de un modelo de 56,4 mil millones de parámetros totales en un teléfono, algo que solo es viable gracias a la arquitectura MoE con activación dispersa y a técnicas de streaming desde SSD NVMe.
+`anemll/Qwen4-35B-A3B-CoreAI-ANE` es un paquete de pesos híbridos preparado por Anemll para ejecutar el modelo Qwen4-35B-A3B (Qwen Team, Alibaba Cloud) de forma local en hardware Apple: Apple A20 Pro (`h19p`, iPhone 18 Pro / Pro Max) y Apple M6 (`h18g`). El modelo base es un transformer híbrido de 56,4B parámetros totales que combina Gated DeltaNet, QSA Sparse Attention, MoE, Engram PLE (20,5B parámetros de tabla n-gram) y Multi-Token Prediction (MTP), con 35,9B parámetros en la parte MoE.
 
-El modelo base Qwen4-35B-A3B combina una arquitectura híbrida de Gated DeltaNet, atención dispersa QSA, mezcla de expertos (MoE) con 40 capas y 256 expertos por capa, y un mecanismo Engram PLE de 20,5 mil millones de parámetros que funciona como tabla de n-gramas. A esto se suma un cabezal de predicción multi-token (MTP) que actúa como drafter especulativo. El contexto soportado por la variante para Mac M6 alcanza los 96K tokens según la model card.
+El paquete no contiene un checkpoint monolítico, sino un conjunto de artefactos: chunks CoreAI ANE `.aimodelc` en INT8 (modo "bonded" Mode-2), pesos pequeños en `small_weights.bin`/`.json` (mHC, router, PLE y metadatos MTP), y varios GGUF cuantizados de terceros (ISTA-DASLab GSQ-RCO `IQ2_S` a 2,75 bpw para el MoE enrutado, Unsloth `IQ4_NL` para la tabla Engram y un drafter MTP `Q4_K`). El runtime combina ejecución en Apple Neural Engine con Metal 4 y streaming desde NVMe SSD, de modo que el modelo completo no necesita caber en RAM.
 
-La relevancia de este repositorio es fundamentalmente de ingeniería: demuestra que es posible servir un modelo de esta escala en dispositivos de consumo mediante una división del trabajo entre la Neural Engine (para las capas Gated DeltaNet en INT8) y la GPU (para el MoE enrutado), con el resto de pesos transmitidos desde el SSD. La licencia es Apache 2.0, heredada del modelo base.
+Su relevancia radica en que demuestra inferencia de un modelo MoE de más de 56B parámetros en un dispositivo móvil mediante cuantización agresiva sub-3-bit, descarga dinámica de expertos desde SSD y decodificación especulativa con MTP. La licencia del paquete es Apache-2.0, heredada del modelo base.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: Gated DeltaNet + QSA Sparse Attention + MoE + Engram PLE + Multi-Token Prediction (MTP) |
-| Parámetros totales | 56,4B (35,9B MoE + 20,5B Engram PLE) |
-| Parámetros activos | 3B (según el sufijo A3B del nombre) |
-| Longitud de contexto | 96K tokens (variante Mac M6); no disponible para la variante iPhone |
-| Tipos de cuantización | INT8 (ANE Mode-2), IQ2_S (2,75 bpw GSQ-RCO), IQ4_NL, Q4_K, Q5_K |
+| Arquitectura | Transformer híbrido: Gated DeltaNet + QSA Sparse Attention + MoE + Engram PLE + Multi-Token Prediction (MTP) |
+| Parametros totales | 56,4B (35,9B MoE + 20,5B Engram PLE) |
+| Parametros activos | 35B-A3B segun nomenclatura del modelo base (valor exacto de activos no disponible en la informacion) |
+| Longitud de contexto | 96K en el bundle para Mac M6 (`h18g`); no disponible para el bundle de iPhone |
+| Tipos de cuantizacion | INT8 (CoreAI ANE Mode-2), `IQ2_S` GSQ-RCO a 2,75 bpw, `IQ4_NL`, `Q4_K`, `Q5_K`, `Q4_0` |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.aimodelc` (CoreAI ANE), GGUF, `small_weights.bin` + manifiesto JSON |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `.aimodelc` (CoreAI ANE), `.bin` + manifiesto JSON, GGUF |
+| Tamano del repositorio | 34,4 GB |
+| Modelo base | Qwen/Qwen4-35B-A3B |
+| Hardware objetivo | Apple A20 Pro (`h19p`), Apple M6 (`h18g`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B, desarrollado por el equipo Qwen de Alibaba Cloud, emplea una arquitectura híbrida poco convencional. Combina capas de Gated DeltaNet (un tipo de atención lineal con estado recurrente) con atención dispersa QSA, y añade una capa MoE con 40 capas y 256 expertos enrutados por capa. El componente Engram PLE, de 20,5B parámetros, funciona como una tabla de n-gramas de gran tamaño que se consulta de forma dispersa. El modelo incorpora además un cabezal MTP (blk.40) que actúa como drafter para decodificación especulativa.
+El modelo base Qwen4-35B-A3B emplea una arquitectura híbrida que sustituye la atención completa por una combinación de Gated DeltaNet (atención lineal con estado recurrente) y QSA Sparse Attention, con una ventana de 96K en el bundle de Mac. Sobre esa columna vertebral se añade una capa MoE con 40 capas y 256 expertos por capa en la parte enrutada, más un componente Engram PLE de 20,5B parámetros que funciona como tabla de n-gramas y se descarga bajo demanda. El modelo incorpora además Multi-Token Prediction (`blk.40`, drafter MTP5) para decodificación especulativa.
 
-Este repositorio no entrena el modelo: redistribuye pesos ya cuantizados por ISTA-DASLab (cuantización GSQ-RCO mixta a 2,75 bits por peso para el MoE enrutado) y por unsloth (tabla Engram en IQ4_NL y drafter MTP en Q4_K). La innovación técnica del paquete reside en el motor de inferencia Anemll Forge: compilación de bundles CoreAI ANE en modo 2 (INT8) para las capas Gated DeltaNet, ejecución paralela del Shared Expert en la ANE mientras la GPU procesa el MoE enrutado, streaming de pesos desde SSD NVMe con caché de expertos, y un runtime Metal 4 independiente. No se dispone de información sobre el dataset de entrenamiento del modelo base ni sobre si se aplicaron RLHF o DPO.
+El paquete de Anemll no reentrena el modelo: redistribuye pesos ya cuantizados por ISTA-DASLab (GSQ-RCO `IQ2_S`, 5ad37d06) y Unsloth (`IQ4_NL` para Engram, `Q4_K` para el drafter MTP, 252c8a4e) y añade exportaciones propias a CoreAI ANE en INT8 con compilación "bonded" Mode-2. La innovación destacable es el motor híbrido: los chunks GDN, el shared expert (40/40 capas) y el `lm_head` se ejecutan en el Neural Engine en paralelo con el MoE enrutado en GPU (Metal 4 NAX), con streaming de expertos desde NVMe SSD y una caché SLRU de 216 MiB para el pool del drafter. No se dispone de datos sobre el dataset de entrenamiento, número de tokens ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de propósito general, heredados del modelo base Qwen4.
-- Generación de código y matemáticas, con fidelidad preservada según el autor gracias a la cuantización GSQ-RCO a 2,75 bpw.
-- Decodificación especulativa mediante el drafter MTP (blk.40) para acelerar la generación.
-- Ejecución local en dispositivo sin conexión a red, en iPhone 18 Pro/Pro Max y Mac M6.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Modo thinking: no disponible en la información proporcionada.
-- Visión y audio: no disponibles en la información proporcionada.
+- Generación de texto y razonamiento de propósito general, heredados de Qwen4-35B-A3B.
+- Razonamiento multi-paso y modo "thinking" (etiquetas think), según el modelo base; no confirmado explícitamente en esta ficha.
+- Capacidad de código y matemáticas preservada según el autor mediante la cuantización GSQ-RCO a 2,75 bpw.
+- Decodificación especulativa nativa con el drafter MTP `blk.40` (`Q4_K`).
+- Ejecución local en dispositivo con contexto de 96K en Mac M6.
+- Soporte multilingüe: no disponible en la información proporcionada.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Asistente personal offline en iPhone: el modelo se ejecuta íntegramente en el dispositivo con los pesos transmitidos desde el SSD, lo que permite conversaciones privadas sin enviar datos a la nube y sin depender de conectividad.
-- Desarrollo de aplicaciones iOS con IA embebida: los desarrolladores pueden integrar el runtime Anemll Forge y los bundles `.aimodelc` en sus apps para ofrecer generación de texto local, aprovechando la guía de compilación de cinco pasos del repositorio.
-- Prototipado de agentes en Mac M6: con 96K tokens de contexto, el modelo puede mantener conversaciones multi-turno largas y razonamiento de varios pasos en un portátil, útil para experimentación sin infraestructura de servidor.
-- Investigación en inferencia eficiente: el paquete sirve como referencia para estudiar la división de trabajo entre Neural Engine y GPU, el streaming de expertos MoE desde NVMe y la compilación de bundles CoreAI en modo 2.
-- Evaluación de cuantizaciones extremas: al combinar IQ2_S, IQ4_NL, Q4_K y Q5_K en un mismo pipeline, permite medir el impacto de cada nivel de compresión en la calidad de salida sobre hardware Apple.
-- Demostraciones y pruebas de concepto en ferias o entornos sin infraestructura: un iPhone 18 Pro puede ejecutar el modelo de forma autónoma, lo que facilita mostrar capacidades de IA generativa sin servidores.
+- Asistente de razonamiento en iPhone 18 Pro: la app Anemll Forge (TestFlight, iOS 27.0+) ejecuta el modelo completo con streaming SSD, permitiendo conversaciones largas sin conexión con contexto extenso.
+- Generación de código en Mac Apple Silicon: el bundle M6 con 96K de contexto permite asistencia de programación local en macOS 27.0+ sin enviar código a la nube.
+- Agente autónomo en dispositivo con decodificación especulativa: el drafter MTP acelera la generación de pasos intermedios en tareas multi-paso.
+- Procesamiento de documentos largos (hasta 96K tokens) en portátil: análisis y resumen de contratos o informes sin salida a red.
+- Investigación sobre inferencia MoE en móvil: el paquete sirve como referencia reproducible para estudiar cuantización sub-3-bit, partición ANE/GPU y streaming NVMe.
+- Prototipado de aplicaciones iOS/macOS con IA local: integración mediante el repositorio `anemll-forge` (rama `qwen4-35B`) y compilación desde fuente.
+- Evaluación de cuantización GSQ-RCO: comparación de fidelidad de código y razonamiento entre `IQ2_S` a 2,75 bpw y referencias BF16/Q4_K.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni comparaciones numéricas con otros modelos. El autor menciona verificación de paridad numérica frente al checkpoint de referencia BF16/Q4_K de antirez, pero sin cifras publicadas.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Dispositivo objetivo principal: Apple A20 Pro (`h19p`), presente en iPhone 18 Pro y iPhone 18 Pro Max.
-- Dispositivo objetivo secundario: Apple M6 (`h18g`), con soporte de contexto de 96K.
-- Repositorio completo: 34,4 GB de pesos y bundles.
-- Componentes por destino: 1,04 GB (ANE prefill p128) + 0,21 GB (ANE decode t6) + 0,13 GB (Shared Expert) + 2,51 GB (chunks legacy) para iPhone; 2,69 GB para Mac M6.
-- Pesos compartidos: 13,39 GB (MoE enrutado IQ2_S), 11,52 GB (Engram IQ4_NL) y 1,58 GB (drafter MTP Q4_K).
-- Almacenamiento: se requiere SSD NVMe con espacio suficiente para el streaming de pesos; el modelo no cabe íntegramente en RAM de un teléfono.
-- Opciones de despliegue: runtime propietario Anemll Forge (Metal 4 + CoreAI ANE), con app iOS distribuida vía TestFlight (aprobación pendiente) y compilación manual mediante Xcode.
+- VRAM/RAM: el bundle completo suma 34,4 GB en disco; los chunks ANE de iPhone ocupan 1,04 GB (`p128`), 0,21 GB (`t6`) y 0,13 GB (shared expert); el bundle de Mac M6 ocupa 2,69 GB. Los GGUF compartidos suman 13,39 GB (MoE `IQ2_S`), 11,52 GB (Engram `IQ4_NL`) y 1,58 GB (drafter MTP). El diseño de streaming NVMe evita cargar todo en memoria.
+- GPU/hardware recomendado: Apple A20 Pro (`h19p`, iPhone 18 Pro / Pro Max) y Apple M6 (`h18g`). No es compatible con GPUs NVIDIA ni AMD.
+- GPU de consumo: no aplica; el paquete está orientado exclusivamente a hardware Apple con Neural Engine y Metal 4.
+- Opciones de despliegue: app Anemll Forge (TestFlight para iOS y macOS) o compilación desde fuente (`Anemll/anemll-forge`, rama `qwen4-35B`). No se indica soporte para vLLM, llama.cpp estándar, Ollama o TGI con este bundle.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-CoreAI-ANE | 56,4B totales / 3B activos | 96K (Mac M6) | Apache 2.0 | Hugging Face, app iOS en TestFlight pendiente |
-| Qwen4-35B-A3B (base) | 56,4B totales / 3B activos | no disponible | Apache 2.0 | Hugging Face |
-| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | 56,4B totales / 3B activos | no disponible | Apache 2.0 | Hugging Face (GGUF) |
-| unsloth/Qwen4-35B-A3B-GGUF | 56,4B totales / 3B activos | no disponible | Apache 2.0 | Hugging Face (GGUF) |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| anemll/Qwen4-35B-A3B-CoreAI-ANE | 56,4B totales (35,9B MoE + 20,5B Engram) | 96K (Mac M6) | INT8 ANE, IQ2_S, IQ4_NL, Q4_K | Apache-2.0 | Hugging Face, TestFlight iOS/macOS |
+| Qwen/Qwen4-35B-A3B | 56,4B totales | no disponible | BF16 y otras | Apache-2.0 | Hugging Face |
+| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | 56,4B totales | no disponible | GSQ-RCO 2,75 bpw IQ2_S | Apache-2.0 | Hugging Face |
+| unsloth/Qwen4-35B-A3B-GGUF | 56,4B totales | no disponible | IQ4_NL, Q4_K | Apache-2.0 | Hugging Face |
 
-Las alternativas listadas son las fuentes upstream del propio paquete, no modelos independientes comparables en rendimiento. No se dispone de datos de benchmarks que permitan una comparación cuantitativa con otras familias de modelos.
+Los tres primeros son el mismo modelo base en distintos formatos; el paquete de Anemll es el único con exportaciones CoreAI ANE y runtime híbrido para Apple Silicon. No se dispone de datos de rendimiento comparativo.
 
 ## Limitaciones y advertencias
 
-- El paquete está diseñado exclusivamente para hardware Apple específico (A20 Pro y M6); no es portable a otras plataformas.
-- La app iOS aún no ha superado la revisión de Apple Beta App Review; hasta entonces es necesario compilar y ejecutar manualmente con Xcode.
-- El estado del proyecto es una vista previa de investigación (`v0.1.x-alpha`), sin garantías de estabilidad para producción.
-- La cuantización extrema a 2,75 bpw (IQ2_S) puede degradar la calidad en tareas sensibles, aunque el autor afirma preservar la fidelidad en código y razonamiento.
-- El modelo depende del streaming desde SSD NVMe, lo que puede afectar a la latencia y al consumo energético en uso prolongado.
-- No se dispone de información sobre sesgos, idiomas soportados ni tasas de alucinación del modelo base.
-- La licencia Apache 2.0 permite uso comercial, pero el runtime Anemll Forge y los bundles ANE son componentes propios del autor cuyo régimen de licencia no se detalla en la model card.
-- Los pesos Engram PLE se cargan mediante `mmap` limpio; un almacenamiento lento o fragmentado puede degradar el rendimiento.
+- Cuantización agresiva: el MoE enrutado usa `IQ2_S` a 2,75 bpw; aunque el autor afirma preservar fidelidad, es esperable degradación en tareas sensibles a precisión.
+- Dependencia de hardware: requiere Apple A20 Pro o M6 con iOS/macOS 27.0+; no funciona en equipos Apple Silicon anteriores ni en GPUs de otros fabricantes.
+- Versión alpha: el código y la guía de compilación se etiquetan como "v0.1.x-alpha Research Preview", sin garantías de estabilidad para producción.
+- Streaming SSD: el rendimiento depende de la velocidad de NVMe; discos lentos o con poca memoria libre pueden degradar la latencia.
+- Idiomas soportados no documentados en esta ficha; conviene verificar cobertura multilingüe en el modelo base.
+- Riesgo de alucinación inherente a modelos de lenguaje; no hay evaluación publicada en esta ficha.
+- Licencia Apache-2.0 permite uso comercial, pero los pesos de terceros (ISTA-DASLab, Unsloth, antirez) deben verificarse por separado.
+- No se especifican sesgos conocidos ni restricciones de contenido en la información proporcionada.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/anemll/Qwen4-35B-A3B-CoreAI-ANE
-- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantización GSQ-RCO de ISTA-DASLab: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
-- Cuantizaciones de unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Código y guía de compilación iOS (rama qwen4-35B): https://github.com/Anemll/anemll-forge/tree/qwen4-35B
-- TestFlight público: https://testflight.apple.com/join/Z9vasyqk
-- Runtime Flash-MoE sobre llama.cpp: https://github.com/Anemll/anemll-flash-llama.cpp
-- Repositorio Anemll: https://github.com/Anemll/anemll
-- Repositorio Anemll Forge: https://github.com/Anemll/anemll-forge
-- llama.cpp / ggml: https://github.com/ggml-org/llama.cpp
-- Referencia ds4 de antirez: https://github.com/antirez/ds4
-- Checkpoint de referencia de antirez: https://huggingface.co/antirez/qwen4-35b-a3b-gguf
+- Hugging Face: https://huggingface.co/anemll/Qwen4-35B-A3B-CoreAI-ANE
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Cuantización GSQ-RCO: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+- GGUF de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Repositorio Anemll Forge (rama qwen4-35B): https://github.com/Anemll/anemll-forge/tree/qwen4-35B
+- Anemll Flash llama.cpp: https://github.com/Anemll/anemll-flash-llama.cpp
+- Anemll: https://github.com/Anemll/anemll
+- TestFlight (iOS y macOS): https://testflight.apple.com/join/ThyEupev
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Referencia antirez ds4: https://github.com/antirez/ds4
+- Checkpoint de referencia antirez: https://huggingface.co/antirez/qwen4-35b-a3b-gguf

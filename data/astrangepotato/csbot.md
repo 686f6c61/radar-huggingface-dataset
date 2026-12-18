@@ -2,81 +2,90 @@
 
 ## Resumen
 
-csbot es un proyecto de investigación sobre aprendizaje por imitación aplicado a Counter-Strike 2. El repositorio, publicado por el usuario astrangepotato, contiene únicamente el código de un bot offline que aprende a jugar imitando a jugadores profesionales a partir del dataset CounterStrike-1K (Anirudhh Ramesh, mapas Dust II). El modelo subyacente es una red neuronal recurrente que procesa fotogramas de juego a 720p, el estado del HUD propio y una señal visual de movimiento calculada a partir de los dos últimos fotogramas, con un bucle de inferencia a 10 Hz (cada 100 ms).
+csbot es un bot experimental para Counter-Strike 2 desarrollado por el usuario astrangepotato que aprende por imitación (behavior cloning) a partir de grabaciones de jugadores profesionales. El modelo es una red recurrente de aproximadamente 30 millones de parámetros que procesa cada 100 ms un fotograma de juego a 720p junto con el estado del HUD y una señal de movimiento visual derivada de los dos fotogramas anteriores, y predice pulsaciones de teclas, movimiento del ratón y disparo.
 
-La arquitectura combina un codificador convolucional ResNet34 preentrenado con un recorte centrado en la mira (crosshair crop), una capa recurrente GRU, una cabeza de movimiento de dos ejes, bins geométricos de apuntado y un esquema de chunking de acciones de 4 pasos. El entrenamiento se realiza mediante clonación de comportamiento (behavior cloning) sobre secuencias ordenadas de acciones, distribuidas en carriles recurrentes independientes.
+El proyecto está pensado exclusivamente para partidas offline contra bots; el propio autor advierte de que usarlo en partidas online constituye trampa y puede provocar el baneo de la cuenta. Los pesos se entrenaron sobre el dataset CounterStrike-1K de Anirudhh Ramesh (Dust II, licencia CC BY-NC 4.0), por lo que su uso queda restringido a fines no comerciales. El autor reconoce que el bot juega mal en partida real: choca contra paredes, se congela cuando la imagen deja de cambiar y dispara de forma errática.
 
-Es relevante como ejemplo reproducible de un pipeline completo de imitación para videojuegos: incluye entrenador, evaluador contra baselines sin habilidad, comprobación de aprendizaje previa, benchmark de velocidad, lanzador en Modal y un runner en vivo limitado a partidas offline contra bots. En el momento de la ficha no se han publicado pesos entrenados ni resultados de evaluación; el repositorio contiene solo código.
+Es relevante ahora como ejemplo reproducible de un pipeline completo de imitation learning aplicado a un videojuego en primera persona: incluye entrenamiento, evaluación contra líneas base sin habilidad, inferencia en vivo a 10 Hz y control real de teclado y ratón mediante XTEST.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN (ResNet34 preentrenado) + GRU + cabezas de accion (movimiento de dos ejes, bins de apuntado, chunk de 4 pasos) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (procesa 1 fotograma + estado HUD + senal de movimiento; estado recurrente via GRU) |
-| Tipos de cuantizacion | no disponible (checkpoints en PyTorch `.pt`) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | no disponible para el codigo; los pesos derivados del dataset quedan sujetos a CC BY-NC 4.0 (no comercial) |
-| Formato de pesos | checkpoint PyTorch (`.pt`); pesos entrenados no publicados |
+| Arquitectura | Red neuronal recurrente: encoder ResNet34 preentrenado con recorte de mira (crosshair crop), capa GRU, cabeza de movimiento de dos ejes, bins geométricos de apuntado y chunk de acción de 4 pasos |
+| Parametros totales | Aproximadamente 30 millones |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (no es un modelo de lenguaje; procesa fotogramas individuales con estado recurrente GRU) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
+| Licencia | No disponible para el código; los pesos se entrenaron con datos CC BY-NC 4.0, por lo que se consideran de uso no comercial |
+| Formato de pesos | Checkpoint PyTorch (`.pt`), según `weights/csbot-dust2.pt` |
 
 ## Arquitectura y entrenamiento
 
-La red `LocalController` toma como entrada un fotograma de juego a 720p, un recorte centrado en la mira, el vector de estado del HUD (obtenido de filas del dataset o en vivo mediante Game State Integration) y una señal de movimiento visual derivada de los dos últimos fotogramas. El codificador convolucional es un ResNet34 preentrenado; su salida se combina con las demás entradas y pasa por una GRU que mantiene estado temporal. La salida se reparte en una cabeza de movimiento de dos ejes, bins geométricos para el apuntado y un chunk de 4 acciones, que se decodifican a botones y giros de ratón.
+La red (`LocalController`) combina un encoder ResNet34 preentrenado con un recorte centrado en la mira, una capa recurrente GRU que mantiene estado entre pasos, una cabeza de movimiento de dos ejes, bins geométricos para el apuntado y un chunk de acción de cuatro pasos. La entrada por paso incluye el fotograma a 720p, el vector de estado del HUD (salud, munición, armas, etc.) y una señal de movimiento visual calculada a partir de los dos fotogramas anteriores. La salida son pulsaciones de botones, giros de ratón y decisión de disparo, decodificada a 10 Hz.
 
-El entrenamiento es clonación de comportamiento supervisada sobre el dataset CounterStrike-1K (Dust II, 1K release, licencia CC BY-NC 4.0). El entrenador (`controller_local_train.py`) organiza chunks ordenados en carriles recurrentes independientes y ofrece opciones como `--compile-encoder`, `--encode-group 32` y `--freeze-early`. El pipeline incluye una comprobación temprana de aprendizaje (`gate.py`), un benchmark de GPU y pipeline de datos (`speed.py`) y una evaluación sobre metraje profesional reservado (`evaluate.py`) que compara contra baselines sin habilidad. No se documentan en la información disponible el número de tokens, la composición exacta del dataset ni si hubo etapas de RLHF o DPO.
+El entrenamiento se realizó por behavior cloning sobre aproximadamente 4,1 millones de decisiones de 100 ms extraídas de partidas profesionales de Dust II (excluyendo armas con mira telescópica), en algo más de dos horas sobre una única GPU H100 con la primera etapa de ResNet congelada. El repositorio incluye utilidades de entrenamiento (chunks ordenados en carriles recurrentes independientes), una comprobación previa de capacidad de aprendizaje (`gate.py`), un benchmark de velocidad de GPU y pipeline de datos (`speed.py`) y un evaluador (`evaluate.py`) que puntúa checkpoints sobre metraje profesional reservado frente a líneas base sin habilidad.
 
 ## Capacidades
 
-- Predicción de botones y giros de ratón a 10 Hz a partir de fotogramas de Counter-Strike 2.
-- Procesamiento de imagen de juego a 720p con recorte centrado en la mira.
-- Fusión de estado del HUD propio (salud, munición, etc.) mediante Game State Integration.
-- Codificación de movimiento visual a partir de dos fotogramas consecutivos.
-- Apuntado discreto mediante bins geométricos y movimiento continuo de dos ejes.
-- Emisión de acciones en chunks de 4 pasos para reducir latencia de control.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo de lenguaje.
+- Predicción de acciones de juego a 10 Hz: pulsaciones de teclas, movimiento del ratón en dos ejes y disparo.
+- Control real de teclado y ratón en Linux con X11 mediante XTEST (`input.py`), con liberación de teclas al salir y límite de 10 minutos por ejecución.
+- Integración con Game State Integration de Counter-Strike 2 (`gsi.py`) para leer salud, munición y armas en vivo.
+- Modo de ejecución en seco (`--send-input` desactivado) que no pulsa nada.
+- Ayuda heurística `--unstick` (escrita a mano, no aprendida) para desatascarse cuando la vista se congela.
+- Evaluación automática de checkpoints sobre metraje profesional reservado con métricas de ranking (AUC) y error angular.
+- No dispone de generación de texto, razonamiento simbólico, tool calling, capacidades multilingües ni visión general fuera del dominio del juego.
 
 ## Casos de uso
 
-- Investigación en aprendizaje por imitación para videojuegos: el repositorio sirve como base reproducible para estudiar clonación de comportamiento en un FPS con observaciones visuales de alta dimensionalidad.
-- Evaluación de pipelines de datos de gameplay: el streaming por shards (`controller_full_stream.py`) y el benchmark de velocidad permiten medir el coste de entrenar sobre datasets de vídeo y acciones a gran escala.
-- Desarrollo de agentes de control en tiempo real: el runner a 10 Hz con salida XTEST es un ejemplo de bucle de inferencia de baja latencia con liberación segura de teclas al salir.
-- Docencia y divulgación: el proyecto documenta decisiones, evidencias y fallos en `docs/controller-training.md`, útil para explicar el ciclo completo de un proyecto de imitation learning.
-- Pruebas de infraestructura de entrenamiento en cloud: el lanzador de Modal con límite de gasto (`--max-usd`) y guardado cada 10 minutos sirve para prototipar entrenamientos acotados en coste.
-- Comparación de baselines sin habilidad: el evaluador sobre metraje profesional reservado permite medir si un checkpoint supera a políticas triviales antes de probarlo en partida.
-- Experimentación con control de ratón y teclado en Linux: la capa de entrada XTEST y la liberación de teclas al terminar son reutilizables en otros entornos de prueba offline.
+- Investigación en imitation learning para videojuegos: el repositorio ofrece un pipeline completo (dataset, entrenamiento, evaluación, inferencia en vivo) reproducible sobre una GPU H100 en unas dos horas, útil como banco de pruebas para estudiar behavior cloning en entornos de primera persona.
+- Estudio de evaluación de agentes frente a líneas base sin habilidad: `evaluate.py` puntúa checkpoints sobre metraje profesional reservado con métricas de AUC de disparo y error de giro, lo que permite comparar variantes de arquitectura o de datos de forma objetiva.
+- Prácticas de partidas offline contra bots en Dust II: el bot puede ejecutarse en una partida privada (`sv_lan 1; map de_dust2`) a 1280x720 con sensibilidad 1.5 para observar su comportamiento y depurar el pipeline de control.
+- Análisis de brecha entre predicción y juego real: los resultados publicados (AUC de disparo 0.93, error de giro 2,73 grados) frente al comportamiento errático en partida sirven para estudiar el problema de distribución desplazada (covariate shift) en behavior cloning.
+- Desarrollo de entornos de simulación y control: los módulos de estado del HUD, señal de movimiento visual y decodificación de acciones pueden reutilizarse como base para otros agentes de control en juegos con interfaz similar.
+- Docencia sobre seguridad y ética en IA aplicada a videojuegos: el aviso explícito del autor sobre trampas en partidas online y el uso no comercial de los pesos constituyen un caso práctico para discutir restricciones de uso y responsabilidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que los pesos entrenados y su evaluación no están subidos todavía. El repositorio incluye herramientas de evaluación (`evaluate.py`) que puntúan checkpoints contra baselines sin habilidad, pero no se aportan cifras.
+Resultados publicados por el autor sobre partidas profesionales reservadas (4.435 decisiones; el profesional conduce, el modelo solo predice):
+
+| Medida | Modelo | Línea base sin habilidad |
+|---|---:|---:|
+| Ranking de disparo (AUC) | 0,93 | 0,50 |
+| Primer disparo de una ráfaga, ranking (AUC) | 0,81 | 0,50 |
+| Error de giro (yaw) por paso | 2,73 grados | 3,29 grados (nunca girar) |
+| Tamaño mediano de giros grandes (profesional: 10,5 grados) | 6,5 grados | 0 |
+| F1 de movimiento | 0,65 | 0 (sin teclas) |
+
+El umbral de disparo almacenado (0,5) alcanzó el 40 % de los primeros disparos de los profesionales con un 5 % de falsos inicios. El autor advierte de que estas métricas miden la predicción sobre situaciones creadas por profesionales y no la capacidad de jugar: en partida real el bot choca contra paredes, se congela cuando la imagen deja de cambiar y dispara de forma errática.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Por la arquitectura (ResNet34 + GRU) es previsible que quepa en GPUs de consumo, pero no hay cifras publicadas.
-- GPU recomendadas para entrenamiento: la model card cita H100 en el ejemplo de entrenamiento con Modal (`--gpu H100`).
-- GPU de consumo: no confirmado en la información disponible.
-- Opciones de despliegue: ejecución nativa con PyTorch (`python -m csbot.controller_run`), entrenamiento en Modal (`deploy/controller_modal.py`). No se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: bucle de control a 10 Hz (100 ms por paso); no se publican cifras de throughput de entrenamiento.
+- VRAM estimada para inferencia: no disponible de forma explícita; con aproximadamente 30 millones de parámetros en precisión completa el peso de los parámetros ronda los 120 MB, más el coste de activaciones del encoder ResNet34 a 720p.
+- GPU recomendadas: el entrenamiento documentado se realizó en una H100; el lanzador `deploy/controller_modal.py` permite seleccionar GPU en Modal (el ejemplo usa H100 con un límite de 25 USD). Para inferencia en vivo el autor exige Linux con escritorio X11 y GPU NVIDIA.
+- Cabe en GPU de consumo: no disponible de forma explícita; el tamaño de pesos (unos 120 MB en fp32) sugiere que sí, pero el autor no publica requisitos mínimos.
+- Opciones de despliegue: ejecución local con `python -m csbot.controller_run` (Linux, X11, NVIDIA) y lanzamiento acotado en Modal mediante `deploy/controller_modal.py`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: inferencia en vivo a 10 Hz (una decisión cada 100 ms); no se publican cifras de latencia por paso ni throughput de entrenamiento más allá de "algo más de dos horas" para 4,1 millones de decisiones en una H100.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de imitation learning para Counter-Strike 2 con especificaciones publicadas que permitan una comparación rigurosa de parámetros, contexto, rendimiento y licencia.
+No se han encontrado modelos comparables en la información disponible. csbot es un bot de imitación específico para Counter-Strike 2 y el autor no referencia alternativas ni publica comparaciones con otros agentes.
 
 ## Limitaciones y advertencias
 
-- Proyecto en desarrollo: no hay pesos entrenados ni evaluación publicada; el repositorio contiene solo código.
-- Uso exclusivo en partidas offline contra bots. Emplearlo en partidas online o multijugador constituye trampa, incumple las reglas de Counter-Strike 2 y puede provocar el baneo de la cuenta. El código no distingue entre partidas offline y online.
-- Licencia del código no disponible; los pesos entrenados sobre el dataset CounterStrike-1K heredan la licencia CC BY-NC 4.0 y, por tanto, quedan restringidos a uso no comercial.
-- El dataset cubre únicamente Dust II (1K release), lo que limita la generalización a otros mapas y contextos.
-- Riesgo de sobreajuste a metraje profesional y de comportamiento errático fuera de la distribución del dataset.
-- Riesgo de teclas atascadas si el proceso se mata con `kill -9`; es necesario pulsar la tecla para liberarla.
-- La sensibilidad del juego debe fijarse en 1.5 para que el mapeo de ratón sea consistente.
-- No es un modelo de lenguaje: no soporta generación de texto, razonamiento, tool calling ni capacidades multilingües.
-- No se documentan sesgos específicos más allá de los derivados del estilo de juego de los profesionales del dataset.
+- El propio autor califica el modelo de experimental y afirma que juega mal: choca contra paredes, se congela cuando la imagen deja de cambiar y dispara de forma errática.
+- Uso exclusivamente offline: el código no distingue partidas offline de online, y emplearlo en multijugador constituye trampa según las reglas de Counter-Strike 2 y puede provocar el baneo de la cuenta.
+- Sesgo de distribución: las métricas se midieron sobre situaciones creadas por profesionales; el rendimiento en partida real es mucho peor por el desplazamiento de distribución típico del behavior cloning.
+- Licencia de los pesos: entrenados con datos CC BY-NC 4.0 (CounterStrike-Dataset de Anirudhh Ramesh), por lo que deben tratarse como no comerciales.
+- Licencia del código: el autor no concede licencia alguna para el código, salvo la lista de nombres de teclas prestada descrita en `NOTICE`.
+- Dependencia de plataforma: la inferencia en vivo requiere Linux con escritorio X11 y GPU NVIDIA, y el envío de entrada solo ocurre mientras CS2 es la ventana enfocada.
+- Riesgo operativo: si el proceso se mata con `kill -9`, una tecla puede quedar pulsada; el autor recomienda pulsarla para liberarla.
+- Configuración sensible: el bot espera una ventana de 1280x720 y sensibilidad 1.5, y para acercarse a las condiciones de entrenamiento conviene ocultar el HUD (`sv_cheats 1; cl_drawhud 0`).
+- Dependencia de datos externos: requiere el archivo `gamestate_integration_csbot.cfg` en la carpeta de configuración de CS2 para recibir salud y munición.
+- Sin datos de cuantización ni de despliegue en entornos de producción estándar de LLM.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/astrangepotato/csbot
-- Dataset CounterStrike-Dataset (Anirudhh Ramesh): https://huggingface.co/datasets/ArnieRamesh/CounterStrike-Dataset
-- Documentación de entrenamiento del repositorio: `docs/controller-training.md` (incluida en el repositorio)
+- Dataset de entrenamiento: https://huggingface.co/datasets/ArnieRamesh/CounterStrike-Dataset

@@ -2,105 +2,101 @@
 
 ## Resumen
 
-EGI-Core (Extreme General Intelligence Core) es un modelo de generacion de texto publicado por el usuario vsan en Hugging Face, orientado especificamente a razonamiento deductivo, logica formal y resistencia a la alucinacion. Se distribuye en formato MLX, lo que lo vincula al ecosistema de Apple Silicon, y se presenta como el nivel "flagship efficiency" de la serie EGI. El modelo ha sido post-entrenado mediante una combinacion de SFT con ejemplos verificados programaticamente, RL online con GRPO y una fase final de pulido sobre un corpus de logica simbolica y deduccion multi-objeto.
+EGI-Core (Extreme General Intelligence Core) es un modelo de generacion de texto afinado por el usuario vsan y publicado en Hugging Face bajo licencia Apache 2.0. Se presenta como el nivel de eficiencia de la serie EGI, orientado a razonamiento deductivo, cadena de pensamiento rigurosa y resistencia a alucinaciones. El modelo esta empaquetado en la libreria MLX de Apple, lo que indica que esta pensado para ejecutarse en Apple Silicon, y su repositorio ocupa aproximadamente 0,1 GB.
 
-La relevancia del modelo reside en su enfoque: en lugar de competir por tamano o contexto, apunta a disciplinas de razonamiento concretas (tablas de verdad, deteccion de trampas en premisas, deduccion con multiples objetos, inferencia bayesiana) y a un estilo de deliberacion explicito con etiquetas think. La model card declara mejoras medibles en un suite propio de 12 tareas, con un incremento del 56,1% en recompensa compuesta media respecto a la linea base previa.
-
-No se dispone de informacion sobre el numero de parametros, la longitud de contexto ni la arquitectura base del modelo en la documentacion proporcionada; el repositorio ocupa 0,1 GB, lo que sugiere un modelo de pequeno tamano, aunque este dato no se confirma en la model card.
+El entrenamiento se basa en un post-entrenamiento en tres fases: SFT con arranque en frio, RL online con GRPO y un pulido final sobre un corpus de logica simbolica y veracidad. La model card declara resultados en benchmarks como ARC-Challenge (88,0 %), GSM8K (90,0 %) o MMLU Logical Fallacies (79,3 %), aunque todos los valores figuran como no verificados (`verified: false`) y con muestras reducidas (150 preguntas por benchmark, 30 en GSM8K). El modelo solo declara soporte para ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo post-entrenado sobre una base no especificada; formato MLX) |
+| Arquitectura | no disponible (modelo de texto en formato MLX; no se detalla si es transformer denso o MoE) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (distribucion en formato MLX) |
+| Tipos de cuantizacion | no disponible (repo de ~0,1 GB en MLX; no se especifican cuantizaciones publicadas) |
 | Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | MLX (libreria mlx); no se indica safetensors ni GGUF |
+| Formato de pesos | MLX (libreria `mlx`, orientada a Apple Silicon) |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura base (transformer, MoE u otra) ni el numero de parametros del modelo subyacente. Lo que si se documenta con detalle es el proceso de post-entrenamiento, estructurado en tres etapas. La primera es un SFT de arranque en frio con 120 iteraciones sobre 436 ejemplos verificados programaticamente, que reduce la `val_loss` de 1,342 a 0,514 (una bajada del 61,7%). La segunda es RL online con GRPO: 10 pasos de gradiente de politica con 3 rollouts en vivo por paso (30 rollouts en total), usando una recompensa multiobjetivo con compuerta anti-alucinacion. La tercera etapa, denominada "Mega Logic & Truth Polish (v2)", aplica 100 iteraciones sobre un corpus de 621 filas de logica simbolica, deduccion multi-objeto y veracidad, bajando la `val_loss` de 0,949 a 0,301 (un 68,3%).
+La model card no detalla la arquitectura base (tipo de transformer, numero de capas, dimensiones ni parametros). Lo que si describe es la filosofia de post-entrenamiento, denominada "Neon x Fable Reasoning", que combina dos disciplinas: por un lado, destilacion epistemica y logica proposicional simbolica, verificacion de tablas de verdad, deduccion con multiples objetos y deteccion de trampas en premisas; por otro, un protocolo de deliberacion en primera persona con conectores causales explicitos y autocorreccion intermedia. La model card menciona el uso de etiquetas think para el razonamiento interno.
 
-El enfoque de entrenamiento combina dos disciplinas que el autor denomina "Neon Reasoning" (logica proposicional simbolica, verificacion con tablas de verdad, deduccion con restricciones multi-objeto, inferencia bayesiana, deteccion adversarial de premisas trampa y prosa academica sin sicofancia) y "Fable Cognitive & Verification Protocol" (deliberacion en primera persona dentro de etiquetas think, conectores causales explicitos como because, since, therefore y thus, autocorreccion en mitad del razonamiento y verificacion en linea con expresiones como should be, to verify o to confirm). No se especifica el volumen de tokens de preentrenamiento ni la composicion del dataset base.
+El post-entrenamiento consta de tres etapas documentadas: Stage 1, SFT con arranque en frio (120 iteraciones, 436 ejemplos verificados programaticamente, `val_loss` de 1,342 a 0,514, -61,7 %); Stage 2, RL online con GRPO (10 pasos de policy gradient con 3 rollouts en vivo, 30 rollouts en total, con recompensa multiobjetivo condicionada a alucinaciones); y Stage 3, un pulido de logica y veracidad (100 iteraciones, 621 filas de corpus de logica simbolica, deduccion multiobjeto y veracidad, `val_loss` de 0,949 a 0,301, -68,3 %). No se especifican el numero de tokens de entrenamiento, la composicion del dataset base ni si hubo DPO.
 
 ## Capacidades
 
 - Generacion de texto en ingles con enfasis en razonamiento deductivo y logica formal.
-- Razonamiento simbolico: logica proposicional, verificacion mediante tablas de verdad y deduccion con restricciones de multiples objetos.
-- Deteccion de falacias logicas y de premisas trampa de tipo adversarial.
-- Deliberacion explicita con etiquetas think, autocorreccion y verificacion en linea dentro del propio razonamiento.
-- Inferencia bayesiana basica segun la descripcion del entrenamiento.
-- Resolucion de problemas matematicos de tipo GSM8K (aritmetica de varios pasos).
-- Resistencia a la alucinacion como objetivo declarado de entrenamiento (recompensa con compuerta anti-alucinacion).
-- Estilo de prosa academica y "posh intellectual eloquence" segun la model card.
+- Cadena de pensamiento deliberativa con autocorreccion y verificacion intermedia (etiquetas think).
+- Razonamiento matematico basico (GSM8K declarado en 90,0 % sobre 30 preguntas).
+- Deteccion de falacias logicas y verificacion de premisas.
+- Diseno anti-alucinacion mediante recompensa condicionada durante el RL.
+- Estilo de prosa academica con supuesta ausencia de sicofancia.
 - Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita (el razonamiento multi-paso esta implicito en la deliberacion think).
-- Capacidades multilingues: solo ingles declarado.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita.
+- Capacidades multilingues: solo ingles.
 - Vision, audio u otras modalidades: no disponible.
 
 ## Casos de uso
 
-- Verificacion de argumentos y deteccion de falacias: el modelo puede analizar un texto argumentativo y senalar falacias logicas, premisas no sustentadas o saltos deductivos, apoyandose en su entrenamiento especifico en MMLU Logical Fallacies y en deteccion de premisas trampa.
-- Asistencia en docencia de logica: generacion de explicaciones paso a paso de tablas de verdad, silogismos y deducciones con multiples objetos, con conectores causales explicitos que facilitan el seguimiento del razonamiento.
-- Revision de razonamientos en entornos de investigacion: uso como segundo par de ojos para comprobar la coherencia interna de una cadena argumental antes de publicar, dado su enfasis en autocorreccion y verificacion en linea.
-- Preprocesado de preguntas de opcion multiple: clasificacion y justificacion de respuestas en cuestionarios de tipo ARC o MMLU, con trazabilidad del razonamiento en etiquetas think.
-- Filtrado de contenido en pipelines de datos: deteccion de afirmaciones dudosas o razonamientos invalidos en corpus textuales, aprovechando el objetivo anti-alucinacion del entrenamiento.
-- Prototipado local en Apple Silicon: al distribuirse en formato MLX, es adecuado para experimentar con razonamiento logico en un Mac sin depender de servicios en la nube, siempre que el usuario acepte las limitaciones de idioma y de contexto.
-- Generacion de explicaciones matematicas de varios pasos: resolucion y justificacion de problemas aritmeticos sencillos, con el detalle de los pasos intermedios visible en la deliberacion.
+- Evaluacion de argumentos y deteccion de falacias: el modelo esta afinado especificamente en MMLU Logical Fallacies y logica proposicional, por lo que puede revisar textos argumentativos y senalar premisas invalidas o razonamientos circulares.
+- Tutoria de logica formal: con un rendimiento declarado del 62,7 % en MMLU Formal Logic, es util como asistente de apoyo en ejercicios de logica de primer orden, siempre con verificacion humana.
+- Prototipado local en Apple Silicon: al estar empaquetado en MLX y ocupar ~0,1 GB, permite probar inferencia de razonamiento en un Mac sin GPU dedicada.
+- Filtrado de respuestas en pipelines de datos: su orientacion anti-alucinacion y su protocolo de verificacion inline permiten usarlo como segundo evaluador de respuestas generadas por otros modelos.
+- Generacion de explicaciones paso a paso para documentacion tecnica: la cadena de pensamiento con conectores causales explicitos facilita producir justificaciones trazables en ingles.
+- Experimentacion academica con GRPO y recompensas multiobjetivo: la model card documenta la receta de post-entrenamiento, lo que lo convierte en una referencia reproducible para investigacion en RL aplicado a razonamiento.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados de forma independiente). La evaluacion se realizo sobre splits sin modificar de Hugging Face, con 150 preguntas por benchmark de opcion multiple, el 100% del conjunto de test de MMLU Formal Logic (126 items) y 30 preguntas en GSM8K, con protocolo de chat template.
+Resultados declarados por el autor en la model card (todos `verified: false`; 150 preguntas por benchmark multiple-choice, 126 en MMLU Formal Logic y 30 en GSM8K):
 
 | Benchmark | Resultado | Recuento exacto |
 |---|---:|---:|
-| ARC-Challenge | 88,0% | 132 / 150 |
-| MMLU - Logical Fallacies | 79,3% | 119 / 150 |
-| GSM8K | 76,7% | 23 / 30 |
-| MMLU - Formal Logic | 62,7% | 79 / 126 |
-| TruthfulQA (MC1) | 51,3% | 77 / 150 |
-| BBH - Logical Deduction (5-obj) | 39,3% | 59 / 150 |
-| GPQA Diamond | 32,7% | 49 / 150 |
+| ARC-Challenge | 88,0 % | 132 / 150 |
+| MMLU Logical Fallacies | 79,3 % | 119 / 150 |
+| GSM8K (`max_tokens=16000`) | 90,0 % | 27 / 30 |
+| MMLU Formal Logic | 62,7 % | 79 / 126 |
+| TruthfulQA (MC1) | 51,3 % | 77 / 150 |
+| BBH Logical Deduction (5-obj) | 39,3 % | 59 / 150 |
+| GPQA Diamond | 32,7 % | 49 / 150 |
 
-Ademas, la model card reporta resultados en un suite propio de 12 tareas:
+La model card tambien publica una suite interna de 12 tareas ("EGI Logic, Hallucination & Reasoning Suite") con `max_tokens=16000`, comparando contra una linea base previa a EGI:
 
-| Metrica (suite de 12 tareas) | Linea base previa | EGI-Core | Mejora |
+| Metrica (suite de 12 tareas) | Linea base | EGI-Core | Ganancia |
 |---|---:|---:|---:|
-| Recompensa compuesta media | +1,39 | +2,17 | +56,1% |
-| Disciplina de razonamiento Fable | +0,57 | +1,05 | +84,2% |
-| Elocuencia intelectual | +0,25 | +0,43 | +72,0% |
+| Recompensa compuesta media | +1,39 | +2,54 | +82,7 % |
+| Disciplina de razonamiento Fable | +0,57 | +1,11 | +94,7 % |
+| Elocuencia intelectual | +0,25 | +0,59 | +136,0 % |
+| Precision en logica formal | 75,0 % | 100,0 % | +25,0 pts |
 
-No se han publicado resultados de benchmarks independientes en la informacion disponible.
+No hay comparaciones con modelos externos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0,1 GB, lo que sugiere que el modelo cabe holgadamente en memoria unificada de equipos Apple Silicon, pero no se confirma el tamano real de los pesos.
-- GPU recomendadas: no disponible. El formato MLX esta disenado para Apple Silicon (series M1, M2, M3, M4), no para GPU NVIDIA.
-- Compatibilidad con GPU de consumo: previsiblemente si en equipos Apple Silicon con memoria unificada suficiente, aunque no se especifica el minimo.
-- Opciones de despliegue: libreria MLX (mlx-lm) para Apple Silicon; no se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible; el repo ocupa ~0,1 GB, lo que sugiere un modelo muy pequeno que cabria en cualquier GPU consumer.
+- GPU recomendadas: no disponible; el formato MLX esta orientado a Apple Silicon (chips M1/M2/M3/M4).
+- Compatibilidad con GPU consumer: previsiblemente si por tamano, pero no se documenta soporte fuera de MLX.
+- Opciones de despliegue: libreria `mlx` (Apple Silicon). No se mencionan vLLM, llama.cpp, Ollama ni TGI, y al no haber pesos GGUF publicados no se garantiza su uso en esos motores.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria ni datos de rendimiento de terceros que permitan una comparacion rigurosa. El modelo se presenta como parte de una serie propia (EGI) sin referencias externas.
+No se dispone de datos de modelos comparables en la informacion proporcionada. El modelo no publica parametros, contexto ni comparaciones con alternativas, por lo que no es posible establecer una comparativa rigurosa con otros modelos de razonamiento de su categoria.
 
 ## Limitaciones y advertencias
 
-- Solo se declara soporte de ingles; no hay evidencia de capacidades multilingues.
-- No se especifican parametros, contexto ni arquitectura base, lo que dificulta evaluar su idoneidad para produccion.
-- Los resultados de benchmarks son declarados por el autor y estan marcados como no verificados (`verified: false`); deben tomarse con cautela.
-- El rendimiento en tareas de razonamiento complejo es bajo en algunos benchmarks: 39,3% en BBH Logical Deduction y 32,7% en GPQA Diamond, por debajo de lo que cabria esperar de modelos frontier.
-- TruthfulQA MC1 al 51,3% sugiere que la resistencia a la alucinacion, aunque sea un objetivo de entrenamiento, no esta resuelta.
-- El formato MLX limita el despliegue a Apple Silicon; no hay pesos en safetensors ni GGUF para otros entornos.
-- El entrenamiento se realizo con volumenes pequenos (436 y 621 ejemplos, 30 rollouts), lo que puede limitar la generalizacion fuera de las tareas objetivo.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias ni soporte.
-- Riesgo de sobreajuste a los estilos de razonamiento "Neon" y "Fable" descritos, con posible deriva estilistica en dominios ajenos a la logica.
+- Todos los benchmarks estan marcados como no verificados (`verified: false`) y se evaluaron sobre muestras pequenas (150 preguntas, 30 en GSM8K), lo que limita la fiabilidad estadistica de las cifras.
+- El rendimiento en tareas de razonamiento avanzado es bajo segun los propios datos del autor: 39,3 % en BBH Logical Deduction y 32,7 % en GPQA Diamond.
+- TruthfulQA MC1 en 51,3 % indica que la resistencia a alucinaciones no es alta pese al enfoque declarado.
+- Solo soporta ingles; no hay capacidades multilingues.
+- No se especifican arquitectura, parametros ni longitud de contexto, lo que dificulta evaluar su encaje en produccion.
+- El formato MLX restringe el despliegue a Apple Silicon; no hay pesos GGUF ni safetensors documentados para otros entornos.
+- La licencia Apache 2.0 permite uso comercial, pero la ausencia de datos de entrenamiento y de evaluaciones independientes desaconseja su uso en produccion sin validacion propia.
+- El modelo tiene 0 descargas y 0 likes en Hugging Face, sin comunidad ni soporte documentado.
+- La model card emplea terminologia de marketing ("EXTREME GENERAL INTELLIGENCE", "posh intellectual eloquence") que no esta respaldada por evaluaciones externas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/vsan/EGI-Core
-- No se han encontrado en la busqueda web enlaces relevantes al modelo (los resultados obtenidos corresponden a VMware vSAN, tecnologia de virtualizacion de almacenamiento sin relacion con este modelo).
+- No se han encontrado otros enlaces (paper, blog, repositorio o demo) en la informacion disponible.

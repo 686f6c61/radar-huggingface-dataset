@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "tgorkemsas/turkish-smart-home-light-distilberturk",
+  "slug": "tgorkemsas-turkish-smart-home-light-distilberturk",
+  "author": "tgorkemsas",
+  "url": "https://huggingface.co/tgorkemsas/turkish-smart-home-light-distilberturk",
+  "created_at": "2026-12-17T20:00:11.000Z",
+  "updated_at": "2026-12-17T20:05:02.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "tr"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "distilbert",
+    "text-classification",
+    "tr",
+    "dataset:AmazonScience/massive",
+    "base_model:dbmdz/distilbert-base-turkish-cased",
+    "base_model:finetune:dbmdz/distilbert-base-turkish-cased",
+    "license:mit",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 68091652,
+  "parameters_human": "68.1M",
+  "storage_bytes": 272379136,
+  "storage_human": "272 MB",
+  "context_length": null,
+  "base_model": "dbmdz/distilbert-base-turkish-cased",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

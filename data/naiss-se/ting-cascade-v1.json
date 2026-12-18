@@ -47,16 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "How to get help in Windows | Microsoft Support",
-      "url": "https://support.microsoft.com/en-us/windows/experience/how-to-get-help-in-windows",
-      "snippet": "Search for help on the taskbar, use the Tips app, select the Get help link in the Settings app, or go to support.microsoft.com/windows."
-    },
-    {
-      "title": "How to Get Help in Windows 11 (11 Ways): Complete Guide",
-      "url": "https://kartikmehtablog.com/how-to-get-help-in-windows-11/",
-      "snippet": "Nov 30, 2024 · Discover all the ways to get help in Windows 11, from built-in support tools to troubleshooting options with step-by …"
-    }
-  ]
+  "sources": []
 }

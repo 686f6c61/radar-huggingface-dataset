@@ -2,106 +2,104 @@
 
 ## Resumen
 
-Indic-Parler-TTS-xrt es un empaquetado del modelo Indic Parler-TTS de AI4Bharat, adaptado por XformAI-india para el runtime on-device XRT. No se trata de un modelo nuevo entrenado desde cero, sino de una conversión del modelo base a un formato monolítico optimizado para inferencia en dispositivos móviles. El paquete incluye en un único fichero el tokenizador de texto, el decodificador de 24 capas, el decodificador del códec DAC a 44,1 kHz y dos voces predefinidas (femenina y masculina).
+Indic-Parler-TTS-xrt es un empaquetado del modelo text-to-speech Indic Parler-TTS de AI4Bharat, adaptado por XformAI-india para el runtime en dispositivo XRT. El paquete integra en un unico fichero el tokenizador de texto, el decodificador de 24 capas, el decodificador del codec DAC a 44,1 kHz y dos voces predefinidas (femenina y masculina), eliminando la necesidad de cargar el codificador de descripciones en tiempo de inferencia.
 
-La innovación principal de este empaquetado es la eliminación del codificador de descripciones en tiempo de inferencia: la descripción textual de la voz se procesa una sola vez durante la creación del paquete y el resultado se almacena embebido, de modo que el dispositivo final no necesita cargar ese componente. Esto reduce el peso y la complejidad del despliegue en teléfonos.
-
-El modelo cubre principalmente lenguas índicas con pocos recursos TTS: urdu (ur), konkani (kok), cachemir (ks), sindhi (sd) y santali (sat). Está publicado con licencia Apache-2.0 y un tamaño de repositorio de 3,3 GB, aunque el único paquete disponible actualmente (q4) ocupa 462 MB.
+El modelo aborda la sintesis de voz para cinco idiomas indios de bajos recursos: urdu, konkani, kashmiri, sindhi y santali. Su relevancia radica en que ofrece una alternativa ligera y cuantizada (desde 412 MB en 3 bits hasta 1,16 GB en 16 bits) para ejecucion en telefonos moviles, cubriendo idiomas que carecen de otras voces sinteticas disponibles. La arquitectura subyacente es Parler-TTS, un transformer autorregresivo de 24 capas acoplado a un codec DAC, con licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Parler-TTS (transformer decoder de 24 capas + codec DAC 44,1 kHz) |
+| Arquitectura | Parler-TTS (transformer autorregresivo de 24 capas + codec DAC 44,1 kHz) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits (unico paquete disponible); se anuncian 16, 8, 6, 5 y 3 bits como futuros |
-| Idiomas soportados | ur, kok, ks, sd, sat (el modelo base soporta 21 idiomas en total) |
+| Tipos de cuantizacion | 16, 8, 6, 5, 4 y 3 bits (formato XRT); capa de salida siempre en 16 bits |
+| Idiomas soportados | urdu (ur), konkani (kok), kashmiri (ks), sindhi (sd), santali (sat); el modelo base soporta 21 idiomas en total |
 | Licencia | Apache-2.0 |
-| Formato de pesos | .xrt (formato propietario del runtime XRT) |
+| Formato de pesos | XRT (runtime en dispositivo); tamano del repo 3,7 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Indic Parler-TTS de AI4Bharat es un sistema text-to-speech basado en la arquitectura Parler-TTS, que combina un decodificador autorregresivo tipo transformer con un codec de audio DAC que opera a 44,1 kHz. En la arquitectura original, un codificador de descripciones textuales condiciona la generación para controlar características de la voz (género, velocidad, tono, calidad de grabación). En este empaquetado para XRT, ese codificador se elimina del grafo de inferencia: las descripciones de las dos voces incluidas se procesan una sola vez durante la creación del paquete y sus representaciones latentes quedan fijas en el fichero.
+El modelo es un fine-tune de ai4bharat/indic-parler-tts empaquetado para el runtime XRT. La arquitectura Parler-TTS combina un transformer autorregresivo de 24 capas que genera tokens de audio a partir de texto y una descripcion de voz, con un codec DAC a 44,1 kHz que convierte esos tokens en forma de onda. En este empaquetado, la descripcion de voz se procesa una sola vez durante la creacion del paquete y su representacion codificada queda almacenada, por lo que el dispositivo no necesita cargar el codificador de descripciones.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base. La cuantización a 4 bits mantiene la capa de salida en 16 bits, decisión justificada por el autor: redondear esa capa a 4 bits degradaba la calidad hasta el punto de que la voz no llegaba a terminar las frases. Las diferencias relativas medidas frente a una implementación en PyTorch de la definición publicada son del 1,7 % en las puntuaciones y del 0,7 % en la señal de audio del codec para el paquete de 4 bits.
+Se almacenan dos voces: la voz 0 (`woman`) y la voz 1 (`man`), ambas descritas como hablantes con habla ligeramente expresiva y animada, velocidad y tono moderados, y grabacion de muy alta calidad con voz clara y cercana. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el fine-tune. La innovacion tecnica principal es la cuantizacion del modelo completo a 3-16 bits manteniendo la capa de salida en 16 bits, ya que redondear esa capa a 4 bits degradaba la salida hasta impedir que la voz terminase las frases.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en cinco lenguas índicas: urdu, konkani, cachemir, sindhi y santali.
-- Dos voces predefinidas: voz 0 (femenina) y voz 1 (masculina), con descripciones fijas de estilo (ligeramente expresiva, velocidad y tono moderados, alta calidad de grabación).
+- Sintesis de voz (text-to-speech) en cinco idiomas indios: urdu, konkani, kashmiri, sindhi y santali.
+- Dos voces predefinidas seleccionables por indice (0 para femenina, 1 para masculina).
 - Salida de audio a 44,1 kHz mediante el codec DAC.
-- Inferencia on-device: el paquete es autocontenido y no requiere el codificador de descripciones.
-- Soporte de escritura en distintos sistemas: devanagari (konkani, sindhi), ol chiki (santali) y alfabeto árabe (urdu, cachemir).
-- No se menciona soporte de tool calling, agentes, visión ni otras modalidades.
+- Ejecucion en dispositivo (on-device) en telefonos moviles mediante el runtime XRT.
+- Soporte de multiples niveles de cuantizacion para ajustar el equilibrio entre tamano y calidad.
+- No dispone de soporte de tool calling, agentes, vision, audio de entrada ni modo de razonamiento, al tratarse de un modelo especifico de TTS.
 
 ## Casos de uso
 
-- **Accesibilidad en lenguas minoritarias**: generar lectura en voz alta de contenido digital en konkani, santali o cachemir, lenguas para las que existen pocos sistemas TTS disponibles. El paquete de 462 MB cabe en un teléfono y funciona sin conexión.
-- **Aplicaciones móviles offline**: integrar síntesis de voz en apps Android o iOS que deban funcionar sin red, usando el runtime XRT con 4 hilos de ejecución.
-- **Lectura de notificaciones y mensajes**: convertir texto a voz en urdu o sindhi (en devanagari) para interfaces de asistencia personal en dispositivos de gama media.
-- **Sistemas de anuncios públicos**: generar avisos pregrabados en lenguas regionales de India para estaciones, aeropuertos o servicios públicos, donde la latencia no es crítica.
-- **Prototipado de asistentes conversacionales**: usar las dos voces disponibles como base para experimentar con diálogo voz a voz en lenguas índicas, aceptando la latencia actual (varios segundos por frase).
-- **Investigación en TTS multilingüe**: evaluar el comportamiento de un modelo Parler-TTS cuantizado a 4 bits en lenguas de bajos recursos, comparando con la implementación completa en PyTorch.
+- Accesibilidad en telefonos moviles para hablantes de konkani, sindhi, santali, urdu y kashmiri: el paquete de 4 bits (462 MB) cabe en un dispositivo movil y permite leer en voz alta notificaciones, mensajes o contenido de pantalla sin conexion.
+- Sistemas de navegacion y avisos por voz en vehiculos o aplicaciones de transporte para comunidades que hablan estos idiomas, usando la voz masculina o femenina segun preferencia del usuario.
+- Lectura de noticias y articulos en linea en idiomas indios de bajos recursos: el modelo convierte texto en audio a 44,1 kHz con calidad de grabacion cercana, adecuado para aplicaciones de periodismo hablado.
+- Asistentes de voz para personas con discapacidad visual en regiones donde estos idiomas son predominantes, aprovechando la ejecucion local sin depender de servicios en la nube.
+- Aplicaciones educativas de aprendizaje de idiomas: el modelo puede generar pronunciaciones de referencia en konkani, santali o sindhi para ejercicios de escucha.
+- Integracion en sistemas de megafonia o anuncios publicos en estaciones, aeropuertos o edificios publicos donde se requiera sintesis en estos idiomas sin infraestructura de servidor.
+- Prototipado de interfaces conversacionales en dispositivos de bajo consumo: el paquete de 8 bits (614 MB) ofrece un equilibrio entre calidad (0,5% de diferencia relativa frente a PyTorch) y huella de memoria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MOS, WER, MCD) en la información disponible. El autor proporciona las siguientes mediciones:
+Diferencias relativas frente a una implementacion en PyTorch de la definicion publicada, sobre la misma entrada sintetica:
 
-| Métrica | Resultado |
-|---|---|
-| Diferencia relativa en puntuaciones (4 bits vs. PyTorch) | 1,7 % |
-| Diferencia relativa en audio del codec (4 bits vs. PyTorch) | 0,7 % |
-| Diferencia relativa en puntuaciones (16 bits vs. PyTorch) | 0,006 % |
-| Diferencia relativa en audio del codec (16 bits vs. PyTorch) | 0,011 % |
-
-Prueba de inteligibilidad con el reconocedor IndicConformer (portátil, voz 0, una o dos frases por lengua):
-
-| Lengua | Escritura | Resultado de la transcripción |
+| Paquete | Diferencia relativa en scores | Diferencia relativa en audio del codec |
 |---|---|---|
-| Konkani | Devanagari | palabra por palabra |
-| Santali | Ol Chiki | una palabra con ortografía distinta |
-| Sindhi | Devanagari | una palabra distinta en una frase, dos en la otra |
-| Urdu | Alfabeto árabe | una o dos palabras distintas |
-| Cachemir | Alfabeto árabe | dos a cuatro palabras distintas |
+| 16 bits | 0,006% | 0,011% |
+| 8 bits | 0,5% | no disponible |
+| 6 bits | 0,6% | no disponible |
+| 5 bits | 1,0% | no disponible |
+| 4 bits | 1,7% | 0,7% |
+| 3 bits | 5,0% | no disponible |
 
-Rendimiento en dispositivo (paquete de 4 bits, 4 hilos, MediaTek Dimensity 1200): 4,0 s de audio generados en 9,5 s y 3,4 s en 8,3 s, es decir, entre 2,4 y 2,5 veces más lento que tiempo real.
+Prueba de intelligibilidad con el reconocedor IndicConformer del mismo idioma (portatil, voz 0, una o dos frases por idioma):
+
+| Idioma | Escritura | Resultado |
+|---|---|---|
+| Konkani | Devanagari | palabra por palabra correcta |
+| Santali | Ol Chiki | una palabra con ortografia distinta |
+| Sindhi | Devanagari | una palabra distinta en una frase, dos en la otra |
+| Urdu | letras arabes | una o dos palabras distintas |
+| Kashmiri | letras arabes | dos a cuatro palabras distintas (los creadores del modelo lo listan como no oficial) |
+
+Rendimiento en dispositivo: paquete de 4 bits, 4 hilos, telefono con Dimensity 1200: 4,0 s de habla generados en 9,5 s y 3,4 s en 8,3 s. Es varias veces mas lento que las voces pequenas de un solo idioma.
 
 ## Requisitos de hardware
 
-- **VRAM/RAM estimada**: el paquete de 4 bits ocupa 462 MB en disco; en memoria, el runtime XRT carga el decodificador y el codec, por lo que se estima un consumo de RAM del orden de 500 MB a 1 GB (no confirmado por el autor).
-- **GPU recomendadas**: no aplica; el modelo está diseñado para ejecución en CPU en dispositivos móviles. En escritorio puede ejecutarse en CPU sin GPU dedicada.
-- **Consumer GPU**: no requiere GPU. Funciona en CPU de teléfonos de gama media (probado en Dimensity 1200).
-- **Opciones de despliegue**: exclusivamente el runtime XRT mediante el comando `xrt indic-parler-tts-q4.xrt speak ...`. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI, dado que el formato .xrt es propietario y el modelo es TTS, no un LLM.
-- **Latencia y throughput**: aproximadamente 2,4-2,5× tiempo real en Dimensity 1200 con 4 hilos. El autor indica que es varias veces más lento que las voces pequeñas de un solo idioma.
+- VRAM/RAM estimada para inferencia segun el paquete: 16 bits 1,16 GB; 8 bits 614 MB; 6 bits 563 MB; 5 bits 512 MB; 4 bits 462 MB; 3 bits 412 MB.
+- Ejecucion en dispositivo movil verificada en telefono con SoC MediaTek Dimensity 1200, 4 hilos.
+- No se especifican GPU de escritorio recomendadas; el runtime XRT esta orientado a dispositivos.
+- No cabe en GPU consumer como formato nativo XRT; para PyTorch se requeriria el modelo base ai4bharat/indic-parler-tts, cuyo peso no se detalla en la informacion disponible.
+- Opciones de despliegue: runtime XRT (comando `xrt indic-parler-tts-q4.xrt speak "..." --speaker 0 --threads 4 --out out.wav`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 4,0 s de audio en 9,5 s y 3,4 s en 8,3 s con paquete de 4 bits y 4 hilos en Dimensity 1200 (factor de tiempo real aproximado de 2,4-2,5x).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas índicos | Licencia | Formato |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Indic-Parler-TTS-xrt | no disponible | no disponible | 5 (ur, kok, ks, sd, sat) | Apache-2.0 | .xrt (on-device) |
-| ai4bharat/indic-parler-tts | no disponible | no disponible | 21 | Apache-2.0 | safetensors (PyTorch) |
-| Parler-TTS (original, HuggingFace) | ~0,9B (variante mini) | no disponible | inglés principalmente | Apache-2.0 | safetensors |
-| Voces TTS comerciales (Google, Azure) | no disponible | no disponible | amplio | propietaria | API cloud |
+| Indic-Parler-TTS-xrt | no disponible | no disponible | 5 (ur, kok, ks, sd, sat) | Apache-2.0 | Hugging Face (XRT) |
+| ai4bharat/indic-parler-tts | no disponible | no disponible | 21 idiomas indios | Apache-2.0 | Hugging Face |
+| Voces pequenas de un solo idioma (mencionadas por el autor) | no disponible | no disponible | 1 | no disponible | no disponible |
 
-La comparación con voces comerciales no es directa: este paquete prioriza funcionamiento offline y lenguas sin cobertura comercial. Frente al modelo base de AI4Bharat, pierde flexibilidad (solo dos voces fijas, sin control por descripción) pero gana portabilidad y elimina la dependencia del codificador de descripciones.
+El modelo base Indic Parler-TTS cubre 21 idiomas indios, mientras que este empaquetado XRT se limita a los cinco idiomas probados con los paquetes. El autor indica que el modelo es varias veces mas lento que las voces pequenas de un solo idioma, pero se justifica para los idiomas que no tienen otra opcion. No se dispone de datos de benchmarks comparativos con otros sistemas TTS.
 
 ## Limitaciones y advertencias
 
-- **Sindhi en alfabeto árabe no se pronuncia correctamente**: el modelo fue entrenado con sindhi en devanagari; usar la escritura árabe produce errores de pronunciación.
-- **Cachemir es una lengua no oficial en el modelo base**: el propio autor de Indic Parler-TTS la clasifica como no oficial, y las pruebas de inteligibilidad muestran entre dos y cuatro palabras erróneas por frase.
-- **Solo dos voces fijas**: no es posible controlar el estilo, la velocidad o el tono mediante descripciones en tiempo de inferencia, a diferencia del modelo base.
-- **Latencia elevada**: entre 2,4 y 2,5 veces más lento que tiempo real en un Dimensity 1200; no apto para conversación en tiempo real sin optimizaciones adicionales.
-- **Cuantización agresiva**: el paquete de 4 bits introduce un 1,7 % de diferencia en puntuaciones frente a PyTorch; las versiones de 8, 6, 5 y 3 bits aún no están disponibles.
-- **Cobertura limitada**: solo se probaron cinco lenguas con estos paquetes, aunque el modelo base soporta 21; el resto no está validado en formato XRT.
-- **Riesgo de alucinación**: no se han publicado evaluaciones sistemáticas de errores de pronunciación o entonación más allá de las pruebas puntuales con IndicConformer.
-- **Licencia Apache-2.0**: permite uso comercial, pero el formato .xrt y el runtime XRT son específicos de XformAI; la portabilidad a otros entornos no está garantizada.
-- **Sin datos de sesgos**: no se dispone de información sobre sesgos de género, dialectales o de calidad entre las dos voces incluidas.
+- El paquete de 3 bits no produce habla inteligible: sus scores se alejan un 5% de la referencia y las frases de prueba se reconocieron como otras palabras en konkani, sindhi y urdu. Usar 4 bits o mas.
+- El sindhi escrito en letras arabes no se pronuncia correctamente; el modelo fue entrenado con sindhi en Devanagari.
+- El kashmiri esta listado como idioma no oficial por los creadores del modelo y presenta dos a cuatro palabras distintas por frase en las pruebas.
+- Solo se probaron los cinco idiomas indicados con estos paquetes; aunque el modelo base habla 16 idiomas mas, no se verifico su funcionamiento en este empaquetado.
+- La velocidad es varias veces inferior a la de voces pequenas de un solo idioma (factor de tiempo real de aproximadamente 2,4x en Dimensity 1200).
+- Las pruebas de intelligibilidad son preliminares: una o dos frases por idioma, no constituyen una tasa de error de palabras.
+- La capa de salida debe mantenerse en 16 bits; redondearla a 4 bits impide que la voz termine las frases.
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion (en un modelo TTS el riesgo se traduce en pronunciacion incorrecta) ni restricciones adicionales de uso comercial mas alla de la licencia Apache-2.0.
 
 ## Enlaces
 
-- [Hugging Face: XformAI-india/Indic-Parler-TTS-xrt](https://huggingface.co/XformAI-india/Indic-Parler-TTS-xrt)
-- [Modelo base: ai4bharat/indic-parler-tts](https://huggingface.co/ai4bharat/indic-parler-tts)
-- [Parler-TTS (repositorio original de HuggingFace)](https://github.com/huggingface/parler-tts)
-- [AI4Bharat](https://ai4bharat.org/)
+- Hugging Face: https://huggingface.co/XformAI-india/Indic-Parler-TTS-xrt
+- Modelo base: https://huggingface.co/ai4bharat/indic-parler-tts

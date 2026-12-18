@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "OpenLimi/phonon-31m-uzbek-v8",
+  "slug": "openlimi-phonon-31m-uzbek-v8",
+  "author": "OpenLimi",
+  "url": "https://huggingface.co/OpenLimi/phonon-31m-uzbek-v8",
+  "created_at": "2026-12-18T11:51:13.000Z",
+  "updated_at": "2026-12-18T11:51:19.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "pocket-tts",
+  "languages": [
+    "uz"
+  ],
+  "tags": [
+    "pocket-tts",
+    "safetensors",
+    "gradium_phonon_tts",
+    "tts",
+    "uzbek",
+    "phonon",
+    "uz",
+    "base_model:gradium/phonon-31m-en",
+    "base_model:finetune:gradium/phonon-31m-en",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 30788674,
+  "parameters_human": "30.8M",
+  "storage_bytes": 123826240,
+  "storage_human": "124 MB",
+  "context_length": null,
+  "base_model": "gradium/phonon-31m-en",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

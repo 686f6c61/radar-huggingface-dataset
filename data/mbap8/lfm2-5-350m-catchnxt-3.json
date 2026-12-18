@@ -5,7 +5,7 @@
   "author": "MBap8",
   "url": "https://huggingface.co/MBap8/LFM2.5-350M-CatchNxt-3",
   "created_at": "2026-12-17T10:00:59.000Z",
-  "updated_at": "2026-12-17T21:45:51.000Z",
+  "updated_at": "2026-12-17T22:28:08.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -49,8 +49,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "MBap8/LFM2.5-350M-Melbourne-Trip-Parser",
+  "renamed_at": "2026-12-18T05:42:37.729Z",
   "benchmarks": [],
   "sources": []
 }

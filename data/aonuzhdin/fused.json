@@ -5,10 +5,10 @@
   "author": "aonuzhdin",
   "url": "https://huggingface.co/aonuzhdin/FUSED",
   "created_at": "2026-08-29T21:23:40.000Z",
-  "updated_at": "2026-08-29T21:24:08.000Z",
+  "updated_at": "2026-12-15T12:32:38.000Z",
   "license": "mit",
   "license_family": "oss",
-  "pipeline_tag": null,
+  "pipeline_tag": "image-segmentation",
   "library": "pytorch",
   "languages": [],
   "tags": [
@@ -18,6 +18,8 @@
     "localization",
     "convnext",
     "moe",
+    "image-segmentation",
+    "arxiv:2608.28302",
     "license:mit",
     "region:us"
   ],

@@ -2,104 +2,112 @@
 
 ## Resumen
 
-Tillsammans es una release de reconocimiento automatico del habla (ASR) para sueco, publicada por NAISS (National Academic Infrastructure for Supercomputing in Sweden) y acompanada de un informe tecnico. No se trata de un unico modelo entrenado desde cero, sino de un sistema en cascada que combina varios artefactos: una exportacion CTranslate2 de `KBLab/kb-whisper-large` (variante "strict"), un adaptador LoRA de 82 MB sobre `Qwen/Qwen3.5-4B` para reordenacion (reranking), un modelo de embeddings semanticos (`naiss-se/sv-embed-saga-v2`) usado como puerta de escalado, y el ASR ligero `KlangAI/pianissimo-sv` como primer nivel de la cascada rapida.
+Tillsammans ("juntos" en sueco) es una receta de inferencia, un sistema de cascada con gating y un informe tecnico para reconocimiento automatico del habla (ASR) en sueco, publicado por NAISS (National Academic Infrastructure for Supercomputing in Sweden) y evaluado sobre el superordenador Berzelius con GPU NVIDIA H100. No es un modelo entrenado desde cero: combina una exportacion sin entrenamiento a CTranslate2 (`int8_float16`, `beam=5`) de `KBLab/kb-whisper-large` en su revision `strict`, un mecanismo de gating por acuerdo entre arquitecturas con `KlangAI/pianissimo-sv` y `naiss-se/sv-embed-saga-v2`, y un re-ranking opcional mediante ROVER a nivel de palabra y un LoRA de `Qwen/Qwen3.5-4B`.
 
-El objetivo es doble: por un lado, ofrecer la mejor precision posible en sueco combinando modelos heterogeneos con ROVER a nivel de palabra y rescoring con un LLM; por otro, ofrecer un modo rapido que solo escala los fragmentos inciertos. La release esta pensada para reproducibilidad estricta, con licencias abiertas (Apache 2.0 y CC-BY 4.0) y resultados congelados medidos sobre hardware Berzelius (NVIDIA H100).
+El objetivo es reducir el WER de ASR en sueco sin reentrenar un modelo acustico de 50.000 horas, manteniendo una licencia estrictamente abierta (Apache 2.0 / CC-BY 4.0). El artefacto principal, la exportacion CTranslate2 de `kb-whisper-large@strict`, alcanza un 4,815 % de WER en FLEURS `sv_se` con la mitad de VRAM que el modelo en PyTorch, y la cascada completa baja el WER medio de cinco benchmarks a 5,181 %.
 
-La relevancia actual reside en que demuestra que una cascada bien disenada con modelos abiertos puede superar al modelo base sin reentrenarlo, evitando el "olvido catastrofico" del fine-tuning directo, y manteniendo un coste de VRAM reducido gracias a la cuantizacion `int8_float16`.
+El repositorio (5,0 GB) incluye la exportacion lista para `faster-whisper`, un LoRA de 82 MB (r=16, 21,2 M de parametros) entrenado sobre 8.988 pares de desacuerdo de ASR en sueco, el paquete Python y CLI `tillsammans` (`tillsammans transcribe audio.wav --mode sota|fast`) y el PDF del informe tecnico con su fuente LaTeX.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cascada multi-modelo: Whisper (encoder-decoder transformer) exportado a CTranslate2 + FastConformer-TDT (Pianissimo) + LoRA sobre Qwen3.5-4B + embeddings semanticos |
-| Parametros totales | No disponible como cifra unica (componentes: kb-whisper-large ~1.55B, pianissimo-sv 0.6B, Qwen3.5-4B, LoRA 21.2M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (Whisper procesa ventanas de 30 s por segmento) |
-| Tipos de cuantizacion | `int8_float16` (CTranslate2), `fp16` |
-| Idiomas soportados | Sueco (sv) |
-| Licencia | Apache 2.0 (release); componentes CC-BY 4.0 (Pianissimo) |
-| Formato de pesos | CTranslate2 (faster-whisper), safetensors (LoRA), paquete Python |
+| Arquitectura | Cascada de modelos: Whisper large (encoder-decoder transformer) exportado a CTranslate2 + FastConformer-TDT (Pianissimo) + embeddings semánticos (SagaV2) + LoRA sobre Qwen3.5-4B para re-ranking |
+| Parametros totales | No disponible de forma agregada; el componente principal es `kb-whisper-large` (Whisper large, ~1.550 M), `pianissimo-sv` 0,6 B, LoRA de 21,2 M sobre Qwen3.5-4B |
+| Parametros activos | No aplica (no es un MoE en el sentido estricto; el titulo menciona "System-Level MoE" como metafora de cascada) |
+| Longitud de contexto | No disponible (ventana de audio tipica de Whisper large: 30 s por segmento) |
+| Tipos de cuantizacion | `int8_float16` (CTranslate2), `fp16` (PyTorch) |
+| Idiomas soportados | Sueco (`sv`) |
+| Licencia | Apache 2.0 (componentes CC-BY 4.0 segun la model card) |
+| Formato de pesos | CTranslate2 (`ct2_kb_whisper_strict_fp16/`), safetensors, ONNX, LoRA (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El sistema es una cascada de varios niveles. El nivel base es una exportacion CTranslate2 de `KBLab/kb-whisper-large` en revision "strict", ejecutable con faster-whisper en `int8_float16` y `beam=5`. Sobre esa salida se anaden dos mecanismos: un ROVER a nivel de palabra que fusiona hipotesis de Whisper y de `KlangAI/pianissimo-sv` (FastConformer-TDT de 0.6B), y un rescoring con un LLM (ILME + Qwen3.5-4B) apoyado en un adaptador LoRA de rango 16 (21.2M parametros) entrenado sobre 8.988 pares de desacuerdo de ASR en sueco. La puerta de escalado usa `naiss-se/sv-embed-saga-v2` para decidir que fragmentos merecen pasar al nivel caro, con un coste de 0.34-1.11 ms por clip y una tasa de escalado de en torno al 9-11 %.
+Tillsammans no entrena un modelo acustico nuevo. Su componente base es una exportacion a CTranslate2 de `KBLab/kb-whisper-large` (revision `strict`), un Whisper large ajustado para sueco por KBLab, convertido a `int8_float16` con `beam=5` para `faster-whisper`. Sobre esa salida se aplica un gating por acuerdo entre arquitecturas: se compara la transcripcion de Whisper con la de `KlangAI/pianissimo-sv` (FastConformer-TDT de 0,6 B) usando similitud semantica con `naiss-se/sv-embed-saga-v2` (0,34-1,11 ms por clip), y cuando hay desacuerdo se aplica ROVER a nivel de palabra o re-ranking con un LoRA de Qwen3.5-4B.
 
-El enfoque evita el fine-tuning directo del modelo base (que provocaria deriva u olvido) y en su lugar compone modelos congelados. Los datos de evaluacion y entrenamiento citados incluyen `google/fleurs`, `KlangAI/klang-dialects`, `KBLab/rixvox-v2` y `KTH/nst`. El autor reporta resultados congelados sobre Berzelius H100; no se detalla el volumen total de tokens de entrenamiento del LoRA mas alla de los 8.988 pares de desacuerdo.
+El unico componente entrenado es el LoRA de re-ranking: r=16, 21,2 M de parametros, 82 MB, ajustado sobre `Qwen/Qwen3.5-4B` con 8.988 pares de desacuerdo de ASR en sueco. El resto es una receta de inferencia determinista. Los datos de evaluacion y ajuste provienen de `google/fleurs`, `KlangAI/klang-dialects`, `KBLab/rixvox-v2` y `KTH/nst`. No se documenta en la informacion disponible el numero de tokens de entrenamiento del LoRA ni detalles de RLHF/DPO.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en sueco, con salida por segmentos y marcas de tiempo.
-- Modo "sota" (precision primero): cascada completa con ROVER, puerta semantica y reranking LLM.
-- Modo "fast" (velocidad primero): cascada conformal que arranca con Pianissimo (~15 ms) y escala solo los clips inciertos.
-- Fusion de hipotesis a nivel de palabra (ROVER) entre arquitecturas distintas (Whisper y FastConformer).
-- Rescoring con LLM (Qwen3.5-4B + LoRA) sobre pares de desacuerdo.
-- Puerta semantica de bajo coste para decidir el escalado por clip.
-- CLI (`tillsammans transcribe audio.wav --mode sota|fast`) y paquete Python instalable.
-- Salida en JSON opcional para integracion en pipelines.
-- No soporta vision, audio mas alla de ASR, ni tool calling; el LLM se usa solo como reranker.
+- Reconocimiento automatico del habla en sueco con normalizacion especifica (`jiwer`).
+- Transcripcion por lotes y por segmentos de hasta 30 s (ventana estandar de Whisper).
+- Gating por acuerdo entre modelos para detectar y corregir desacuerdos.
+- Fusion de hipotesis mediante ROVER a nivel de palabra (hasta tres sistemas).
+- Re-ranking de transcripciones con un LoRA sobre Qwen3.5-4B.
+- Re-scoring con ILME (modelo de lenguaje interno de Whisper).
+- Modos de ejecucion `sota` y `fast` mediante CLI.
+- Integracion con `faster-whisper` y CTranslate2 para despliegue en produccion.
+- No soporta vision, audio mas alla de ASR, ni tool calling.
 
 ## Casos de uso
 
-- Subtitulado y transcripcion de archivos audiovisuales en sueco: la exportacion CT2 en `int8_float16` permite procesar lotes con `beam=5` a la mitad de VRAM, adecuada para pipelines de postproduccion.
-- Transcripcion de reuniones y actas: la cascada "sota" con ROVER y reranking reduce errores en nombres propios y terminologia, util para generar actas automaticas.
-- Investigacion linguistica sobre dialectos suecos: el benchmark sobre `KlangAI/klang-dialects` (2.288 % WER en cascada) lo hace apto para corpus dialectales.
-- Atencion al cliente con voz: el modo "fast" arranca con Pianissimo (~15 ms) y solo escala clips dudosos, lo que permite latencia baja en conversaciones en tiempo real.
-- Generacion de datos de entrenamiento ASR: usar la salida de la cascada como pseudo-etiquetas de alta calidad para otros modelos suecos.
-- Evaluacion y reproducibilidad academica: los artefactos y el informe tecnico permiten reproducir los numeros congelados en H100, util para comparativas de investigacion.
-- Transcripcion de audio de baja calidad o con ruido: la combinacion de dos arquitecturas distintas (Whisper y FastConformer) aporta robustez mediante la fusion ROVER.
+- Transcripcion de reuniones y actas en sueco: la cascada con ROVER reduce el WER en dominios con ruido y dialectos (Klang Dialects 2,288 %), adecuada para generar actas automaticas con revision humana posterior.
+- Subtitulado y accesibilidad para medios publicos suecos: la exportacion CTranslate2 `int8_float16` permite procesar horas de audio con la mitad de VRAM que PyTorch, con WER de 3,886 % en Common Voice 22.
+- Documentacion clinica asistida: el probe SweMedASR muestra 89,58 % de recall de hechos criticos (43/48) en seis encuentros medico-paciente, util como borrador para el profesional sanitario, nunca como sustituto.
+- Investigacion linguistica y corpus parlamentarios: el modelo se evaluo sobre EuroSpeech-SV (1.500 clips, 6,29 h) y NST, por lo que es util para transcripcion masiva de archivos historicos y parlamentarios suecos.
+- Sistemas de atencion al cliente con voz en sueco: la CLI y el paquete Python permiten integrar la transcripcion en pipelines de atencion telefonica con `faster-whisper`.
+- Benchmarking y evaluacion reproducible de ASR en sueco: el repositorio incluye el informe tecnico, el codigo de evaluacion y los resultados con bootstrap pareado, util para comparar modelos propios frente a la referencia.
+- Deteccion de desacuerdos en pipelines de calidad: el gating semantico con SagaV2 marca segmentos dudosos para revision humana en lugar de transcribir a ciegas.
 
 ## Benchmarks y rendimiento
 
-Resultados congelados reportados por el autor sobre Berzelius H100:
+Evaluacion sobre Berzelius H100 con normalizacion sueca (`jiwer`):
 
-| Sistema | FLEURS sv WER (CER) | Klang Dialects WER (CER) | Notas |
-|---|---|---|---|
-| Tillsammans CT2 (`int8_float16`, `beam=5`) | 4.815 % (1.625 %) | 2.347 % (0.913 %) | Mejor FLEURS, media VRAM |
-| Tillsammans Cascade (`b5` + SagaV2 + ILME) | 4.945 % (1.708 %) | 2.288 % (0.891 %) | Mejor en dialectos |
-| Tillsammans LoRA Cascade (`gate=0.96`) | 4.815 % (1.625 %) | 2.374 % (0.909 %) | Escala ~10 % de clips |
-| KBLab/kb-whisper-large (greedy) | 5.166 % (1.652 %) | 2.492 % (0.985 %) | Baseline |
-| KlangAI/pianissimo-sv (0.6B) | 6.498 % (2.303 %) | 4.892 % (1.737 %) | 710-737x RTFx |
-| Qwen/Qwen3-ASR-1.7B (zero-shot) | 19.467 % (6.473 %) | 26.040 % (10.420 %) | Zero-shot |
-| Oracle de 2 modelos (Whisper CT2 union Pianissimo) | 4.042 % | 1.622 % | Techo teorico |
+| Sistema | FLEURS `sv_se` WER (CER) | Klang Dialects WER (CER) | Common Voice 22 (5.441 clips) | NST (2.000) | EuroSpeech-SV (1.500 clips) | Media 5 benchmarks |
+|---|---|---|---|---|---|---|
+| Tillsammans CT2 (`int8_float16`, `b=5`) | 4,815 % (1,625 %) | 2,347 % (0,913 %) | 3,886 % (1,357 %) | 4,875 % (4,021 %) | 10,012 % (6,739 %) | 5,187 % |
+| Tillsammans Cascade (SagaV2 + ROVER/ILME) | 4,945 % (1,708 %) | 2,288 % (0,891 %) | 3,847 % (1,336 %) | 4,856 % (3,982 %) | 9,970 % (6,718 %) | 5,181 % |
+| `kb-whisper-large` `strict` PyTorch `b=5` | 4,990 % (1,725 %) | 2,293 % (0,903 %) | no disponible | no disponible | no disponible | no disponible |
+| `kb-whisper-large` `default` greedy | 5,166 % (1,652 %) | 2,492 % (0,985 %) | 4,053 % (1,443 %) | 5,479 % (4,760 %) | 10,206 % (6,925 %) | 5,479 % |
+| `KlangAI/pianissimo-sv` (0,6 B) | 6,498 % (2,303 %) | 4,892 % (1,737 %) | 4,511 % (1,440 %) | 9,208 % (5,137 %) | 12,385 % (8,500 %) | 7,499 % |
+| `Qwen/Qwen3-ASR-1.7B` zero-shot | 19,467 % (6,473 %) | 26,040 % (10,420 %) | no disponible | no disponible | no disponible | no disponible |
+| Techo oraculo 2 modelos | 4,042 % | 1,622 % | 2,529 % | 3,188 % | 8,714 % | 4,019 % |
 
-El autor reporta ademas una aceleracion de ~28-40x por clip individual y 400x+ en modo batched para la exportacion CT2.
+Significancia estadistica (bootstrap pareado de 10.000 remuestreos a nivel de enunciado):
+- FLEURS (n=759): `strict@b5` (4,98 ± 0,47 %) supera a `default@b5` (5,17 ± 0,49 %, p=0,022) y a `pianissimo-sv` (6,50 ± 0,55 %, p<0,0001).
+- Klang Dialects (n=1.804): ROVER de 3 vias (2,32 ± 0,32 %) supera a `strict@b5` (2,43 ± 0,32 %, p=0,0012).
+- Common Voice 22 (n=5.441): CT2 (3,89 ± 0,25 %) supera a `default` (4,05 ± 0,26 %, p=0,0152).
+- NST (n=2.000): CT2 (4,88 ± 0,64 %) supera a `default` (5,48 ± 0,69 %, p<0,0001).
+
+Probe clinico SweMedASR (n=6, 48 hechos criticos): Tillsammans 11,207 % WER, 10,437 % CER, 89,58 % recall (43/48); `kb-whisper-large` default 11,782 % WER, 87,50 % recall; `pianissimo-sv` 11,925 % WER, 83,33 % recall. Muestra demasiado pequena para significancia.
 
 ## Requisitos de hardware
 
-- VRAM estimada: la exportacion CT2 en `int8_float16` ocupa aproximadamente la mitad que el modelo en fp16 (kb-whisper-large ronda los 1.5 GB en int8 frente a ~3 GB en fp16). La cascada completa anade Pianissimo (0.6B) y Qwen3.5-4B para reranking, por lo que el modo "sota" requiere bastante mas memoria que el modo rapido.
-- GPU recomendadas: H100 (entorno de referencia, Berzelius); A100 y RTX 4090 son adecuadas para el modo CT2 y para la cascada si se dispone de VRAM suficiente para el LLM.
-- Cabe en GPU de consumo: el modo CT2 solo si; la cascada completa con Qwen3.5-4B depende de la VRAM disponible y de la cuantizacion del LLM.
-- Despliegue: faster-whisper / CTranslate2 para el ASR; el paquete `tillsammans` con CLI para la cascada; no se documenta integracion con vLLM, TGI, llama.cpp u Ollama para el reranker.
-- Latencia y throughput: Pianissimo a 710-737x RTFx; CT2 ~28-40x por clip y 400x+ en batched; puerta semantica de 0.34-1.11 ms por clip.
+- VRAM: la exportacion `int8_float16` de `kb-whisper-large` requiere aproximadamente la mitad de VRAM que la version PyTorch en fp16 (la model card indica "half VRAM" sin cifra exacta; en la practica, del orden de 1,5-2 GB para Whisper large en `int8_float16`).
+- GPU recomendadas: el benchmark se ejecuto en NVIDIA H100 (Berzelius). Cualquier GPU con soporte CTranslate2 (Ampere o superior) es suficiente para el componente base.
+- GPU de consumo: cabe en RTX 3090/4090 y en GPUs con 8 GB o mas; el LoRA de Qwen3.5-4B suma unos 8 GB adicionales en fp16 si se usa el re-ranking.
+- Despliegue: CTranslate2 / `faster-whisper`, paquete Python `tillsammans`, CLI `tillsammans transcribe`. No se menciona soporte para vLLM, Ollama ni TGI.
+- Latencia y throughput: el gating semantico con SagaV2 tarda 0,34-1,11 ms por clip. No se publican cifras de throughput global ni de latencia por hora de audio en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | FLEURS sv WER | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / audio | WER FLEURS `sv_se` | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Tillsammans CT2 | ~1.55B (Whisper) | 30 s/segmento | 4.815 % | Apache 2.0 | Hugging Face |
-| KBLab/kb-whisper-large | ~1.55B | 30 s/segmento | 5.166 % | Apache 2.0 | Hugging Face |
-| KlangAI/pianissimo-sv | 0.6B | No disponible | 6.498 % | CC-BY 4.0 | Hugging Face |
-| Qwen/Qwen3-ASR-1.7B | 1.7B | No disponible | 19.467 % | Apache 2.0 | Hugging Face |
+| Tillsammans (CT2, `int8_float16`, `b=5`) | ~1,55 B (Whisper large) + 0,6 B Pianissimo + LoRA 21,2 M | 30 s por segmento | 4,815 % | Apache 2.0 | Hugging Face, repo 5,0 GB |
+| `KBLab/kb-whisper-large` (`strict`, PyTorch) | ~1,55 B | 30 s por segmento | 4,990 % | Apache 2.0 | Hugging Face |
+| `KlangAI/pianissimo-sv` | 0,6 B (FastConformer-TDT) | No disponible | 6,498 % | No disponible en la informacion | Hugging Face |
+| `Qwen/Qwen3-ASR-1.7B` (zero-shot) | 1,7 B | No disponible | 19,467 % | No disponible en la informacion | Hugging Face |
+
+Tillsammans mejora a `kb-whisper-large` en FLEURS y Common Voice con la mitad de VRAM, y a `pianissimo-sv` en todos los benchmarks salvo en el techo oraculo combinado. Frente a Qwen3-ASR-1.7B en zero-shot, la diferencia es de mas de 14 puntos de WER en FLEURS, aunque Qwen no esta especializado en sueco.
 
 ## Limitaciones y advertencias
 
-- Solo sueco: no se ha validado para otros idiomas.
-- El modo "sota" depende de varios componentes (Whisper, Pianissimo, embeddings, Qwen3.5-4B) y es sensible a la configuracion de la puerta y del reranker.
-- Los numeros congelados se midieron en H100; el rendimiento puede variar en otras GPU o con otras cuantizaciones.
-- Riesgo de alucinacion del LLM reranker en pasajes ambiguos; conviene validar la salida en produccion.
-- Sesgos: no se documenta analisis de sesgos por acento, edad o genero.
-- La licencia Apache 2.0 permite uso comercial, pero Pianissimo es CC-BY 4.0 y exige atribucion; revisar la cadena de licencias de todos los componentes.
-- El "oracle ceiling" de 4.042 % FLEURS indica margen de mejora; los resultados actuales no son el limite teorico.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema y soporte comunitario limitados.
+- Solo sueco (`sv`); no hay soporte multilingue documentado.
+- El modelo base `kb-whisper-large` se preentreno con mas de 50.000 horas de sueco que incluyen NST y RixVox, por lo que los resultados en `KTH/nst` y EuroSpeech-SV pueden estar inflados por solapamiento de dominio o hablantes.
+- El probe clinico SweMedASR tiene n=6; la diferencia de un solo hecho (43/48 frente a 42/48) no es estadisticamente significativa y no debe extrapolarse a produccion clinica.
+- Riesgo de alucinacion propio de Whisper en segmentos con silencio o ruido; el gating por acuerdo mitiga pero no elimina el problema.
+- El LoRA de re-ranking sobre Qwen3.5-4B anade coste de VRAM y latencia; no se documenta su impacto aislado en el WER.
+- La licencia Apache 2.0 cubre el repositorio, pero los modelos base (`kb-whisper-large`, `pianissimo-sv`, `Qwen3.5-4B`, `sv-embed-saga-v2`) tienen sus propias condiciones que deben verificarse antes de uso comercial.
+- El titulo menciona "System-Level MoE", pero no es un modelo MoE real: es una cascada de modelos independientes.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta; ecosistema de soporte limitado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/naiss-se/tillsammans
-- Informe tecnico (PDF): https://huggingface.co/naiss-se/tillsammans/blob/main/paper/tillsammans_neurips2026.pdf
-- Modelo base ASR: https://huggingface.co/KBLab/kb-whisper-large
-- Modelo ligero: https://huggingface.co/KlangAI/pianissimo-sv
-- Embeddings semanticos: https://huggingface.co/naiss-se/sv-embed-saga-v2
-- LLM reranker: https://huggingface.co/Qwen/Qwen3.5-4B
-- Investigacion previa KTH: https://www.diva-portal.org/smash/get/diva2:1701482/FULLTEXT01.pdf
-- faster-whisper: https://github.com/SYSTRAN/faster-whisper
+- Modelo base principal: https://huggingface.co/KBLab/kb-whisper-large
+- Modelo de gating: https://huggingface.co/KlangAI/pianissimo-sv
+- Modelo de re-ranking: https://huggingface.co/Qwen/Qwen3.5-4B
+- Modelo de embeddings: https://huggingface.co/naiss-se/sv-embed-saga-v2
+- Benchmark clinico SweMedASR: https://github.com/BirgerMoell/swedish-medical-transcription-benchmark
+- Datasets citados: https://huggingface.co/datasets/google/fleurs, https://huggingface.co/datasets/KlangAI/klang-dialects, https://huggingface.co/datasets/KBLab/rixvox-v2, https://huggingface.co/datasets/KTH/nst
+- Informe tecnico: `paper/tillsammans_paper.pdf` dentro del repositorio de Hugging Face (no se proporciona URL directa en la informacion disponible)

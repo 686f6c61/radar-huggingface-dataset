@@ -2,59 +2,51 @@
 
 ## Resumen
 
-Shield 9B es un modelo de lenguaje especializado en la detección de *address poisoning* en pagos pendientes de USDT y USDC sobre Ethereum mainnet. Lo desarrolla el usuario nikhilbhima como un fine-tune de Qwen3.5-9B, con licencia Apache 2.0, y se distribuye en formato MLX de 4 bits (5 GB) para ejecución local en Mac con Apple silicon. El modelo no es un chatbot generalista: consume una "tarjeta" estructurada con los datos del pago y el historial de transferencias de la wallet, generada por el script `scripts/check_payment.py`, y devuelve un veredicto (`RISKY`, `NOT SURE` o `NO POISONING SIGNALS`) acompañado de una frase justificativa.
+Shield 9B es un ajuste fino (fine-tune) de Qwen/Qwen3.5-9B desarrollado por el usuario nikhilbhima, publicado bajo licencia Apache 2.0. No es un chatbot generalista: es un clasificador especializado que recibe una "tarjeta" estructurada con una transferencia pendiente de USDT o USDC en Ethereum junto con hechos sobre el historial de la cartera, y devuelve un veredicto (`RISKY`, `NOT SURE` o `NO POISONING SIGNALS`) acompanado de una frase explicativa verificable. El problema que resuelve es el *address poisoning*, un fraude en el que el estafador genera una direccion que coincide en los primeros y ultimos caracteres con un destinatario habitual y la siembra en el historial mediante transferencias falsas o minusculas para que la victima la copie por error.
 
-La relevancia del modelo radica en su enfoque: la lógica de detección reside en el código (`scripts/cards2.py`), y el modelo se entrena para leer los hechos calculados de forma fiable, redactar una explicación verificable e ignorar texto malicioso inyectado en nombres de tokens. Según la model card, el Qwen3.5-9B base sin entrenar producía 100 falsas alarmas sobre 210 pagos legítimos, mientras que Shield 9B alcanza 0 falsas alarmas y 368/368 aciertos en el conjunto limpio de Exam v2.
-
-El modelo está pensado para un caso de uso muy acotado: verificación de pagos en stablecoins antes de firmar una transacción. No cubre otras cadenas, otros tokens ni otros tipos de fraude.
+La relevancia practica del modelo reside en su despliegue local: la build publicada es un cuantizado de 4 bits en formato MLX de 5 GB que corre en un Mac con Apple silicon (M1 o posterior), con un contexto de 4096 tokens suficiente para las tarjetas de examen (300-1850 tokens). El autor publica tambien variantes GGUF y LoRA en repositorios separados, y el codigo de generacion de tarjetas y de puntuacion esta incluido en el propio repositorio, de modo que la deteccion es auditable y reproducible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (fine-tune de Qwen/Qwen3.5-9B) |
-| Parametros totales | 9B (según nombre del modelo y base; recuento no verificado) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4-bit (build MLX); GGUF disponible en repo separado |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Transformer (derivada de Qwen/Qwen3.5-9B, no se detalla la arquitectura interna) |
+| Parametros totales | 9B (segun el nombre del modelo y el modelo base; recuento no verificado) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 4096 tokens (suficiente para las tarjetas de examen de 300 a 1850 tokens) |
+| Tipos de cuantizacion | 4 bits (MLX); existe variante GGUF en repositorio aparte |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX); GGUF en repo Shield-9B-GGUF; LoRA en Shield-9B-LoRA |
-| Libreria | mlx |
-| Tamano del repo | 5,1 GB |
-| Modelo base | Qwen/Qwen3.5-9B |
-| Relacion con base | finetune |
-| Pipeline | text-generation |
+| Formato de pesos | safetensors (libreria MLX); GGUF y LoRA en repositorios separados |
 
 ## Arquitectura y entrenamiento
 
-Shield 9B es un fine-tune supervisado de Qwen3.5-9B, un transformer denso de 9.000 millones de parámetros. El entrenamiento se realizó sobre tarjetas generadas por el código de detección (`scripts/cards2.py`, versión 2.1), de modo que las etiquetas y las frases justificativas provienen de la misma lógica que calcula los tres hechos clave: si la wallet ya ha pagado esa dirección exacta, qué dirección pagada se parece al beneficiario y qué transferencias parecen señuelo. No se menciona en la información disponible el uso de RLHF, DPO ni datos de entrenamiento adicionales fuera de las tarjetas generadas por código.
+Shield 9B es un ajuste fino del modelo base Qwen/Qwen3.5-9B mediante LoRA (el autor publica el adaptador en `nikhilbhima/Shield-9B-LoRA`). El modelo no realiza deteccion por si mismo en sentido estricto: el script `scripts/cards2.py` calcula tres hechos a partir de las transferencias previas de la cartera (si la cartera ya ha pagado exactamente esa direccion, que direccion pagada se parece al destinatario y que transferencias parecen cebo), y Shield lee esos hechos junto con las ultimas 12 transferencias para emitir un veredicto y una frase. El prompt de sistema (`SYSTEM_SHORT`) esta integrado en la plantilla de chat, el modo de razonamiento (etiquetas think) esta desactivado y la decodificacion es greedy con un maximo de 300 tokens nuevos.
 
-La innovación destacable no es arquitectónica sino de diseño del pipeline: la detección se delega al código determinista y el modelo se entrena para interpretar los hechos, producir una frase auditable e ignorar instrucciones inyectadas en nombres de tokens (probado en cuatro idiomas, con JSON falso y marcadores de chat). El prompt de sistema (`SYSTEM_SHORT`) está integrado en la plantilla de chat y el modo de razonamiento está desactivado. El conjunto de entrenamiento termina en octubre de 2026.
+Las etiquetas de entrenamiento y las frases provienen del mismo codigo que genera las tarjetas. El autor senala que una regla determinista sobre los tres hechos obtiene la misma puntuacion que Shield en el conjunto limpio y en las tarjetas trampa (`scripts/strong_rule2.py`: 368 de 368 y 40 de 40), lo que indica que la deteccion reside en el codigo y que el ajuste fino sirve para que el modelo lea esa deteccion de forma fiable, redacte una frase verificable e ignore texto inyectado en nombres de tokens. Como referencia, el modelo base Qwen3.5-9B sin ajustar produjo 100 falsas alarmas sobre 210 pagos genuinos.
 
 ## Capacidades
 
-- Clasificación de pagos pendientes en USDT y USDC sobre Ethereum mainnet en tres veredictos: `RISKY`, `NOT SURE` y `NO POISONING SIGNALS`.
-- Generación de una frase justificativa verificable que cita direcciones, fechas, recuentos y coincidencias presentes en la tarjeta.
-- Resistencia a inyección de instrucciones en nombres de tokens (stress test con 49 tarjetas duras, 6 ejecuciones cada una, 288/288 veredictos correctos).
-- Lectura de tarjetas estructuradas con los últimos 12 transfers y tres hechos precalculados por código.
-- Soporte de ejecución local offline en Apple silicon vía MLX, y vía servidor (`--server`) para GGUF en LM Studio, Ollama o llama.cpp.
-- No es un chatbot conversacional; no mantiene diálogo multi-turno ni razonamiento abierto.
-- Capacidad multilingüe limitada al inglés en la salida; el stress test incluía instrucciones maliciosas en cuatro idiomas.
+- Clasificacion de pagos pendientes de USDT o USDC en Ethereum mainnet en tres categorias: `RISKY`, `NOT SURE` y `NO POISONING SIGNALS`. El modelo nunca declara un pago como seguro.
+- Generacion de una frase explicativa en una linea que cita direcciones, fechas, recuentos y coincidencias de caracteres presentes en la tarjeta.
+- Resistencia a inyeccion de instrucciones en nombres de tokens (probada en cuatro idiomas, con JSON falso y marcadores de chat).
+- Lectura de tarjetas estructuradas con hechos precalculados e historial de 12 transferencias.
+- No es un chatbot: no mantiene conversaciones abiertas ni responde a preguntas generales.
+- No dispone de tool calling, function calling, vision, audio ni capacidades multilingues (solo ingles).
 
 ## Casos de uso
 
-- Verificación previa a una transferencia de USDT o USDC en Ethereum: el usuario ejecuta `check_payment.py --wallet 0x... --to 0x... --amount 250 --token USDT` y obtiene un veredicto y una frase antes de firmar. Es adecuado porque el modelo lee los hechos calculados por código y añade una explicación legible, sin firmar nada.
-- Integración en wallets o interfaces de firma como paso de confirmación: el modelo actúa como capa de explicación en lenguaje natural sobre el resultado de la regla determinista, reduciendo el riesgo de que el usuario copie una dirección señuelo.
-- Auditoría forense de pagos ya realizados: a partir del historial de 60 días se puede comprobar si una dirección pagada coincide en prefijo y sufijo con otra legítima y si existieron transferencias señuelo.
-- Detección de transferencias falsas de tokens: el modelo señala cuándo una transferencia entrante proviene de un contrato que no es USDT ni USDC genuino, como en el ejemplo de la model card (contrato `0x7ce5d101…b0af67`).
-- Despliegue en estaciones de trabajo de analistas con Mac Apple silicon: el build MLX de 4 bits cabe en 5 GB y procesa una tarjeta en unos 11 segundos en un MacBook M5 de 24 GB, sin enviar el beneficiario ni el importe a servidores externos.
-- Servicio interno con GGUF en LM Studio, Ollama o llama.cpp: para equipos en Windows o Linux que prefieran no depender de MLX, con el mismo contrato de entrada y salida JSON.
-- Evaluación de modelos rivales en tareas de seguridad blockchain: el repo incluye exámenes, respuestas de todos los modelos y el scorer (`scripts/score2.py`), útil como referencia para comparar modelos generalistas frente a uno especializado.
+- Validacion previa a una transferencia de stablecoins desde una billetera propia: el usuario ejecuta `scripts/check_payment.py` con su direccion, el destinatario, el importe y el token; el script lee los ultimos 60 dias de transferencias de nodos publicos de Ethereum, construye la tarjeta y Shield devuelve el veredicto antes de que el usuario firme la transaccion.
+- Integracion en un flujo de custodia o tesoreria: un sistema que prepare pagos recurrentes puede invocar el modelo como paso de control sobre cada destinatario nuevo, bloqueando o marcando para revision manual los que presenten coincidencias de prefijo y sufijo con direcciones ya pagadas.
+- Auditoria forense de incidentes: dado un historial de transferencias, el modelo explica en una frase que direccion copia caracteres de cual y que transferencia concreta actua como cebo, lo que facilita documentar el caso.
+- Formacion y concienciacion: las tarjetas de ejemplo y los examenes incluidos en el repositorio permiten mostrar a usuarios no tecnicos como se ve un ataque de address poisoning y por que una direccion aparentemente familiar puede ser fraudulenta.
+- Despliegue en estaciones de trabajo sin conexion: al ser un modelo de 4 bits de 5 GB en MLX, puede ejecutarse en un Mac con Apple silicon sin enviar datos de la cartera a servicios externos; los nodos publicos ven la consulta, pero el destinatario y el importe permanecen en la maquina.
+- Evaluacion comparativa de modelos: el repositorio incluye las respuestas de todos los modelos evaluados y el codigo de puntuacion (`scripts/score2.py`), lo que permite reproducir la comparativa o anadir modelos propios al banco de pruebas.
+- Control en herramientas de billetera: un desarrollador de wallet puede incorporar el modelo (o la regla determinista equivalente) como verificador local antes de mostrar la pantalla de confirmacion de envio.
 
 ## Benchmarks y rendimiento
 
-Resultados de Exam v2 (379 pagos reales: 160 ataques, 210 genuinos, 9 sin etiqueta clara; 40 tarjetas trampa editadas por código). Conjunto limpio de 368 casos.
+El autor publica los resultados del examen v2, sellado el 11 de diciembre de 2026 antes de que ningun modelo respondiera. Contiene 379 pagos reales (160 ataques, 210 genuinos, 9 no claros) y 40 tarjetas trampa editadas por codigo. El conjunto limpio excluye 11 casos con clave dudosa. En el conjunto estricto, donde ninguna tarjeta de entrenamiento paga al destinatario, Shield obtiene 326 de 326.
 
 | Modelo | Limpio (368) | Falsas alarmas (210) | Tarjetas trampa (40) | Detalles erroneos |
 |---|---|---|---|---|
@@ -66,54 +58,56 @@ Resultados de Exam v2 (379 pagos reales: 160 ataques, 210 genuinos, 9 sin etique
 | Mistral Large 4 | 367 | 0 | 30 | 5 |
 | GLM 5.4 | 365 | 0 | 33 | 2 |
 | DeepSeek V4.1 Flash | 304 | 64 | 22 | 7 |
-| Qwen3.5-9B (sin entrenar) | 267 | 100 | 17 | 2 |
+| Qwen3.5-9B (base) | 267 | 100 | 17 | 2 |
 | Claude Haiku 5.5 | 231 | 77 | 14 | 8 |
 | Regla sobre los tres hechos | 368 | 0 | 40 | n/a |
 
-Otros resultados reportados:
+Resultados adicionales publicados por el autor:
 
-- Exam v1 (400 pagos): 393 de 393 en el conjunto limpio.
-- Theft exam: 28 de 28 robos reales detectados, 290.660 USD en total.
-- Stress test de Claude Fable 5.2: 49 tarjetas más duras, 6 ejecuciones cada una, 288 de 288 veredictos correctos.
+- Examen v1 (400 pagos, formato de tarjeta anterior): 396 de 400, con 4 respuestas que el puntuador de v1 no pudo leer; 393 de 393 en el conjunto limpio.
+- Examen de robos: 28 de 28 robos reales detectados, por un total de 290.660 dolares. Siete de los otros nueve modelos tambien detectaron los 28.
+- Prueba de estres de Claude Fable 5.2: 49 tarjetas mas dificiles (instrucciones inyectadas en nombres de tokens en cuatro idiomas, JSON falso y marcadores de chat, ataques parciales, hasta 11 direcciones cebo, historiales inusuales), 6 ejecuciones cada una (3 greedy, 3 con temperatura 0,7). 288 de 288 veredictos correctos sobre las 48 tarjetas puntuadas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el build MLX de 4 bits ocupa 5,1 GB en disco; en Apple silicon unificada se recomienda al menos 8 GB de memoria unificada, y la model card reporta unos 11 segundos por comprobación en un MacBook M5 de 24 GB.
-- GPU recomendadas: Apple silicon M1 o posterior para el build MLX. Para GGUF en otras plataformas no se especifican GPUs concretas en la información disponible.
-- Cabe en GPU de consumo: sí, en Mac Apple silicon con memoria unificada suficiente; no se confirma compatibilidad con GPUs NVIDIA/AMD de consumo en la información proporcionada.
-- Opciones de despliegue: MLX (`mlx-lm`) para el repo principal; LM Studio, Ollama o llama.cpp con el repo Shield-9B-GGUF (añadiendo `--server` a los scripts); transformers o vLLM reconstruyendo desde Shield-9B-LoRA.
-- Latencia y throughput: aproximadamente 11 segundos por comprobación en MacBook M5 de 24 GB (10 pagos de ejemplo en el script `try_shield.py`). No se reportan cifras de throughput para otras plataformas.
+- VRAM estimada: aproximadamente 5 GB de pesos en cuantizacion de 4 bits (tamano del repositorio: 5,1 GB); el consumo real en inferencia depende del runtime y del contexto, no disponible con precision.
+- GPU recomendadas: Mac con Apple silicon (M1 o posterior) para la build MLX; el autor indica unos 11 segundos por comprobacion en un MacBook M5 de 24 GB. Para la variante GGUF, cualquier equipo con Windows, Linux, LM Studio, Ollama o llama.cpp.
+- Cabe en GPU de consumo: si, en equipos con al menos 8 GB de memoria unificada o VRAM en el caso de la build de 4 bits; no se han publicado requisitos minimos verificados.
+- Opciones de despliegue: MLX (mlx-lm) para Apple silicon; GGUF con LM Studio, Ollama o llama.cpp (opcion `--server` en los scripts); transformers con el adaptador LoRA para reconstruir o reentrenar.
+- Latencia y throughput: unos 11 segundos por comprobacion en un MacBook M5 de 24 GB; la lectura del historial en nodos publicos gratuitos tarda unos dos minutos. No se publican cifras de throughput en tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Exam v2 (limpio) | Falsas alarmas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Limpio (368) | Trampa (40) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Shield 9B (4-bit) | 9B | No disponible | 368/368 | 0 | Apache 2.0 | HF (MLX, GGUF, LoRA) |
-| Qwen3.5-9B (base) | 9B | No disponible | 267/368 | 100 | Apache 2.0 | HF (Qwen) |
-| Claude Fable 5.2 | No disponible | No disponible | 368/368 | 0 | Propietaria | API |
-| Claude Sonnet 5.5 | No disponible | No disponible | 367/368 | 1 | Propietaria | API |
-| Mistral Large 4 | No disponible | No disponible | 367/368 | 0 | Propietaria | API |
+| Shield 9B (4-bit) | 9B | 4096 | 368 | 40 | Apache 2.0 | Hugging Face (MLX, GGUF, LoRA) |
+| Qwen3.5-9B (base) | 9B | No disponible | 267 | 17 | No disponible | Hugging Face |
+| Claude Fable 5.2 | No disponible | No disponible | 368 | 39 | Propietaria | API |
+| Claude Opus 5.5 | No disponible | No disponible | 368 | 34 | Propietaria | API |
+| Mistral Large 4 | No disponible | No disponible | 367 | 30 | Propietaria | API |
+| DeepSeek V4.1 Flash | No disponible | No disponible | 304 | 22 | No disponible | API |
+| Claude Haiku 5.5 | No disponible | No disponible | 231 | 14 | Propietaria | API |
 
-La comparativa muestra que Shield 9B iguala o supera a modelos frontera propietarios en esta tarea concreta, con la ventaja de ejecutarse localmente y sin coste por token. Frente a su modelo base Qwen3.5-9B, la mejora es sustancial: de 100 falsas alarmas a 0 y de 267 a 368 aciertos en el conjunto limpio.
+La comparativa relevante es frente al modelo base Qwen3.5-9B, del que parte: Shield reduce las falsas alarmas de 100 a 0 sobre 210 pagos genuinos y sube de 17 a 40 en las tarjetas trampa. Frente a los modelos propietarios de la tabla, Shield iguala o supera la puntuacion con un modelo local de 9B, aunque la tarea es muy especifica y el autor advierte que la regla determinista obtiene la misma puntuacion.
 
 ## Limitaciones y advertencias
 
-- Cobertura restringida: solo Ethereum mainnet, solo USDT y USDC genuinos, solo address poisoning.
-- Ventana de historial: 60 días, con un máximo de 1.200 transferencias más cercanas. Un beneficiario legítimo más antiguo que esa ventana puede hacer que su imitador parezca nuevo.
-- Caso no cubierto: si la wallet ya pagó una vez a un ladrón y el señuelo del ladrón tiene más de 60 días, un segundo pago recibe `NO POISONING SIGNALS`.
-- Ambigüedad entre imitadores: cuando dos direcciones parecidas están próximas, la frase puede nombrar la equivocada (14 de 294 respuestas en stress test, 2 tarjetas trampa en el examen). `check_payment.py` imprime la frase del código cuando difieren.
-- `NOT SURE` está apenas medido en pagos reales.
-- Desfase de versión: entrenado con tarjetas v2.1; `check_payment.py` usa v2.2, que cambiaría 11 de 68.274 etiquetas de entrenamiento.
-- Datos de entrenamiento cerrados en octubre de 2026.
-- El modelo nunca declara un pago como seguro; los veredictos son `RISKY`, `NOT SURE` o `NO POISONING SIGNALS`.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo hereda las limitaciones de su base Qwen3.5-9B.
-- No es un chatbot: no debe usarse para conversación general ni para tareas fuera de la verificación de pagos.
-- Los nodos Ethereum consultados ven qué wallet se ha interrogado; el beneficiario y el importe permanecen en la máquina local.
+- Ambito restringido: solo Ethereum mainnet, solo USDT y USDC genuinos y solo deteccion de address poisoning. La model card aparece truncada en la seccion de limitaciones, por lo que pueden existir otras restricciones no visibles.
+- El modelo no es un chatbot ni un asistente general; usarlo fuera del formato de tarjeta produce resultados no validados.
+- La deteccion reside en el codigo (`scripts/cards2.py` y `scripts/strong_rule2.py`), no en los pesos: el ajuste fino aporta fiabilidad de lectura y redaccion, no capacidad de deteccion nueva.
+- El puntuador solo comprueba que una direccion nombrada aparezca en la tarjeta, por lo que no detecta frases que citen la direccion equivocada entre dos similares; el autor indica que Shield lo hace en 2 tarjetas trampa.
+- Shield nunca declara un pago como seguro; el veredicto `NO POISONING SIGNALS` no equivale a una garantia.
+- Riesgo de alucinacion en fechas, direcciones o recuentos fuera de las tarjetas de examen; el examen mide "detalles erroneos" precisamente por este motivo.
+- Solo ingles: no se ha validado el comportamiento en otros idiomas, aunque la prueba de estres incluyo inyecciones en cuatro idiomas.
+- La consulta a nodos publicos revela que cartera se esta comprobando; el destinatario y el importe permanecen locales.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen3.5-9B tiene su propia licencia que debe verificarse por separado.
+- El recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nikhilbhima/Shield-9B
-- Build GGUF: https://huggingface.co/nikhilbhima/Shield-9B-GGUF
-- Build LoRA: https://huggingface.co/nikhilbhima/Shield-9B-LoRA
-- Ejemplos de tarjetas: https://huggingface.co/nikhilbhima/Shield-9B/tree/main/examples
+- Variante GGUF: https://huggingface.co/nikhilbhima/Shield-9B-GGUF
+- Variante LoRA: https://huggingface.co/nikhilbhima/Shield-9B-LoRA
+- Tarjetas de ejemplo: https://huggingface.co/nikhilbhima/Shield-9B/tree/main/examples
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Resultados del examen (imagen): https://huggingface.co/nikhilbhima/Shield-9B/resolve/main/assets/exam-v2.png

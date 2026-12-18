@@ -5,10 +5,10 @@
   "author": "charcot-ai",
   "url": "https://huggingface.co/charcot-ai/marimba-quant-awq",
   "created_at": "2026-11-23T17:06:22.000Z",
-  "updated_at": "2026-11-23T18:03:30.000Z",
+  "updated_at": "2026-12-16T18:11:22.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
-  "pipeline_tag": "voice-activity-detection",
+  "pipeline_tag": "feature-extraction",
   "library": "marimba",
   "languages": [
     "en"
@@ -16,14 +16,13 @@
   "tags": [
     "marimba",
     "audio",
+    "speech",
     "quantization",
     "awq",
-    "voice-activity-detection",
-    "turn-taking",
-    "en",
+    "feature-extraction",
     "arxiv:2306.00978",
     "base_model:charcot-ai/marimba",
-    "base_model:finetune:charcot-ai/marimba",
+    "base_model:quantized:charcot-ai/marimba",
     "license:apache-2.0",
     "region:us"
   ],

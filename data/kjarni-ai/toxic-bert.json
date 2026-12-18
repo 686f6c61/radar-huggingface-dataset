@@ -5,7 +5,7 @@
   "author": "kjarni-ai",
   "url": "https://huggingface.co/kjarni-ai/toxic-bert",
   "created_at": "2026-01-19T21:33:25.000Z",
-  "updated_at": "2026-12-07T10:10:32.000Z",
+  "updated_at": "2026-12-18T11:51:01.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 1252,
+  "downloads_30d": 1256,
   "trending_score": 0,
   "parameters": 109486854,
   "parameters_human": "109.5M",
@@ -47,5 +47,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "manger - Définitions, significations, synonymes | Le Robert",
+      "url": "https://dictionnaire.lerobert.com/definition/manger",
+      "snippet": "manger : définition, synonymes, orthographe et exemples. Avaler pour se nourrir (un aliment solide ou consistant) après avoir mâché…"
+    }
+  ]
 }

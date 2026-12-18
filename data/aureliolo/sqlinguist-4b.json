@@ -78,61 +78,49 @@
       "task": null,
       "dataset": "Spider dev en",
       "metric": "execution accuracy",
-      "value": 81.4
+      "value": 84
     },
     {
       "task": null,
       "dataset": "Spider dev de",
       "metric": "execution accuracy",
-      "value": 80.4
+      "value": 81
     },
     {
       "task": null,
       "dataset": "Spider dev fr",
       "metric": "execution accuracy",
-      "value": 78.6
-    },
-    {
-      "task": null,
-      "dataset": "Spider dev ja",
-      "metric": "execution accuracy",
-      "value": 71.8
-    },
-    {
-      "task": null,
-      "dataset": "Spider dev zh",
-      "metric": "execution accuracy",
-      "value": 75.8
+      "value": 80.5
     },
     {
       "task": null,
       "dataset": "Spider dev es",
       "metric": "execution accuracy",
-      "value": 79.9
+      "value": 78.9
+    },
+    {
+      "task": null,
+      "dataset": "Spider dev ja",
+      "metric": "execution accuracy",
+      "value": 73.5
+    },
+    {
+      "task": null,
+      "dataset": "Spider dev zh",
+      "metric": "execution accuracy",
+      "value": 79.1
     },
     {
       "task": null,
       "dataset": "Spider dev vi",
       "metric": "execution accuracy",
-      "value": 69.9
+      "value": 77
     },
     {
       "task": null,
       "dataset": "Spider dev pt",
       "metric": "execution accuracy",
-      "value": 76.4
-    },
-    {
-      "task": null,
-      "dataset": "Spider dev it (machine-translated)",
-      "metric": "execution accuracy",
-      "value": 78.3
-    },
-    {
-      "task": null,
-      "dataset": "Spider dev hi (machine-translated)",
-      "metric": "execution accuracy",
-      "value": 77.2
+      "value": 79
     }
   ],
   "sources": []

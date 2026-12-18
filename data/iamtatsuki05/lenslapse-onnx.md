@@ -2,91 +2,89 @@
 
 ## Resumen
 
-LensLapse ONNX es una colección de checkpoints convertidos a formato ONNX para su ejecución en navegador, diseñada como infraestructura de la herramienta de interpretabilidad LensLapse. No es un modelo de lenguaje generativo al uso, sino un paquete de artefactos que permite visualizar la evolución de las representaciones internas (logit-lens) a lo largo del entrenamiento de distintos transformers. El autor, iamtatsuki05, lo publica bajo licencia Apache-2.0 y lo asocia a un artículo en AACL 2026 (demo).
+LensLapse ONNX es un repositorio de checkpoints en formato ONNX diseñado para alimentar LensLapse, un visor interactivo de logit-lens que muestra cómo cambian las predicciones de siguiente token de un modelo de lenguaje a lo largo de sus capas y de sus pasos de entrenamiento. Lo desarrolla el usuario iamtatsuki05 y su propósito no es la inferencia generativa en producción, sino la interpretabilidad y el estudio de la dinámica de entrenamiento: cada checkpoint expone el backbone y la lente de proyección por separado.
 
-El núcleo del repositorio son 20 checkpoints espaciados logarítmicamente de las tres variantes Pythia (14M, 70M y 160M) de EleutherAI, que cubren los pasos de entrenamiento 0 a 143.000. A ello se suman conjuntos de checkpoints intermedios de otros modelos (MAP-Neo 250M, Aquila-135M, BLOOM-560M) y conversiones de solo pesos finales de GPT-2, SmolLM2-135M, Qwen3-0.6B, OPT-125M y Gemma 3 270M, pensadas como ejemplos de cobertura arquitectónica.
+El repositorio agrupa 11 familias de modelos decoder-only de distintos tamaños y arquitecturas: Pythia 14M, 70M y 160M con 20 checkpoints log-espaciados cada una, tres suites multilingües con checkpoints intermedios (MAP-Neo 250M, Aquila 135M y BLOOM 560M) y cinco directorios de checkpoint único con los pesos finales de GPT-2, SmolLM2 135M, Qwen3 0.6B, OPT 125M y Gemma 3 270M. El tamaño total del repositorio es de 32,2 GB.
 
-Su relevancia es metodológica: demuestra una receta de conversión ONNX genérica entre familias de decoder (GPT-NeoX, Llama, GPT-2, OPT, Gemma) y expone casos donde la heurística de resolución de atributos falló y hubo que corregirla. El tamaño del repositorio (32,2 GB) refleja la acumulación de backbone y lens por cada checkpoint.
+Su relevancia radica en que empaqueta en fp16 ONNX una interfaz uniforme para aplicar la logit lens a cualquier capa intermedia, cubriendo arquitecturas con RMSNorm estilo Llama, LayerNorm estilo GPT-2 y el RMSNorm con pesos más uno de Gemma 3, lo que permite ejecutar el análisis directamente en navegador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (múltiples familias: GPT-NeoX, Llama-style, GPT-2-style, OPT, Gemma) |
-| Parametros totales | Variable por submodelo: 14M, 70M, 160M (Pythia); 250M (MAP-Neo); 135M (Aquila, SmolLM2); 560M (BLOOM); 125M (OPT); 270M (Gemma 3); 0.6B (Qwen3); ~124M (GPT-2) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Decoder-only transformer; GPT-NeoX (Pythia), Llama-style RMSNorm (MAP-Neo, Aquila, SmolLM2, Qwen3), GPT-2-style LayerNorm (GPT-2, BLOOM, OPT), Gemma-style RMSNorm (Gemma 3) |
+| Parametros totales | Variable por suite: 14M, 70M, 125M, 135M, 160M, 250M, 270M, 560M y 0.6B |
+| Parametros activos | No disponible (no son modelos MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | FP16 (backbone y lens exportados en `.f16.onnx`); referencia FP32 para validación de paridad |
-| Idiomas soportados | No disponible (los tags indican "multilingual" pero no se detalla) |
-| Licencia | Apache-2.0 (excepto OPT-125M, con licencia no permisiva y no comercial) |
-| Formato de pesos | ONNX (`.f16.onnx` para backbone y lens) + `manifest.json` por directorio |
+| Tipos de cuantizacion | fp16 (ONNX); no se documentan otras cuantizaciones |
+| Idiomas soportados | Multilingue (etiqueta del repositorio); no se detallan idiomas concretos |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (fp16), dos grafos por checkpoint: `backbone.f16.onnx` y `lens.f16.onnx` |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena modelos, sino que convierte checkpoints existentes a ONNX para inferencia en navegador. Cada checkpoint se descompone en dos artefactos: un `backbone.f16.onnx` que recibe `input_ids` y `attention_mask` y devuelve los estados ocultos de todas las capas `[L+1, B, T, H]`, y un `lens.f16.onnx` que aplica la normalización final y el unembedding para producir logits `[N, V]`. Esta separación permite al frontend de LensLapse interrogar por capa y por paso de entrenamiento.
+Cada subdirectorio `step{N}/` contiene dos grafos ONNX. El backbone recibe `input_ids` y `attention_mask` y devuelve el flujo residual previo a la normalización final con forma `[L+1, B, T, H]`, es decir, la salida del embedding y de cada bloque transformer. La lente recibe `hidden [N, H]` y produce `logits [N, V]` aplicando la normalización final y el unembedding. Aplicar la lente a una capa intermedia calcula la logit lens; aplicarla a la capa final reproduce la distribución de salida del modelo.
 
-La receta de conversión es genérica entre arquitecturas y resuelve la pila de decodificadores mediante heurísticas de atributos (GPT-NeoX, Llama-style, GPT-2). El proceso de exportación incluye una comprobación de paridad contra la referencia FP32 en PyTorch (`assert fp32_diff < 0.05`). Dos casos revelaron carencias reales: OPT, cuyo stack está en `model.model.decoder` (dos saltos de atributo, no uno), lo que obligó a soportar rutas punteadas multi-salto en `src/lenslapse/arch.py`; y Gemma 3, cuya RMSNorm calcula `normalized(x) * (1 + weight)` en lugar de `normalized(x) * weight`, lo que producía una desviación máxima de logits de 23,2 frente a la referencia FP32 y fue detectada por la propia aserción de paridad.
+El exportador (`src/lenslapse/arch.py`) inspecciona de forma genérica la pila de decodificadores, la normalización final y el unembedding, sin asumir el layout GPT-NeoX de Pythia, y verifica una aserción de paridad por checkpoint. Los ejes de pasos de entrenamiento son: Pythia con 20 pasos en `{0, 1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1000, 2000, 4000, 8000, 16000, 32000, 64000, 128000, 143000}`; MAP-Neo 250M con 8 checkpoints expresados en millones de tokens acumulados; Aquila 135M con 6 checkpoints de la fase de pretrain; BLOOM 560M con 8 pasos `global_step`; y un único `step0` con pesos finales para GPT-2, SmolLM2, Qwen3, OPT y Gemma 3. No se documentan datos de entrenamiento propios ni fases de RLHF o DPO: los pesos provienen de los modelos base publicados.
 
 ## Capacidades
 
-- Conversión de checkpoints de transformers decoder-only a ONNX ejecutable en navegador.
-- Interfaz de logit-lens por capa: proyección de estados ocultos intermedios al espacio de vocabulario.
-- Soporte de múltiples pasos de entrenamiento por modelo (hasta 20 en Pythia), permitiendo visualizar dinámicas de entrenamiento.
-- Cobertura arquitectónica de cinco familias: GPT-NeoX (Pythia, GPT-2), Llama-style (SmolLM2, Qwen3), OPT, Gemma 3 y Aquila.
-- Soporte de checkpoints intermedios publicados por terceros (MAP-Neo, Aquila, BLOOM).
-- Salida de estados ocultos completos `[L+1, B, T, H]` para análisis de representaciones internas.
-- No es un modelo generativo: no realiza tool calling, agentes ni razonamiento autónomo.
+- Visualización de logit lens capa a capa sobre la distribución de siguiente token.
+- Seguimiento de la evolución de predicciones a lo largo de pasos de entrenamiento en las suites con checkpoints intermedios.
+- Exportación ONNX ejecutable en navegador mediante el visor LensLapse.
+- Cobertura de múltiples familias de decodificadores: GPT-NeoX, Llama-style RMSNorm, GPT-2-style LayerNorm y Gemma-style RMSNorm.
+- Soporte multilingüe en las suites MAP-Neo, Aquila y BLOOM (según la etiqueta del repositorio).
+- No es un modelo para generación de texto en producción, tool calling ni razonamiento de agentes; su función es de análisis e interpretabilidad.
 
 ## Casos de uso
 
-- Visualización de dinámicas de entrenamiento: el conjunto de 20 checkpoints de Pythia (pasos 0-143.000) permite observar cómo evoluciona la predicción por capa a lo largo del entrenamiento, útil para investigación en interpretabilidad.
-- Análisis de logit-lens en navegador: el par backbone+lens permite proyectar estados ocultos intermedios al vocabulario sin infraestructura de GPU, facilitando demos docentes y reproducibilidad.
-- Estudio comparado entre arquitecturas: las conversiones de GPT-2, SmolLM2, Qwen3, OPT y Gemma 3 permiten contrastar cómo distintas normalizaciones (LayerNorm, RMSNorm, RMSNorm con offset de Gemma) afectan a las representaciones.
-- Docencia de mecánica interna de transformers: la separación backbone/lens y la interfaz de pasos hace tangible el concepto de representación por capa para estudiantes.
-- Validación de recetas de exportación ONNX: el repositorio documenta fallos reales (OPT, Gemma 3) y sus correcciones, sirviendo como referencia para pipelines de conversión de otros modelos.
-- Investigación en scaling laws a pequeña escala: los checkpoints de MAP-Neo 250M (etiquetados por millones de tokens) permiten estudiar la evolución por volumen de datos, no solo por pasos de optimizador.
+- Investigación en interpretabilidad: aplicar la lente a capas intermedias para estudiar en qué profundidad emerge una predicción concreta, usando los grafos separados de backbone y lente.
+- Estudio de la dinámica de entrenamiento: comparar la misma consulta en los 20 checkpoints de Pythia para observar cómo evoluciona la distribución de siguiente token desde el paso 0 hasta 143000.
+- Análisis multilingüe comparado: usar las suites MAP-Neo, Aquila y BLOOM para contrastar la formación de representaciones en modelos entrenados con vocabularios y datos no ingleses.
+- Docencia y divulgación: el visor en navegador permite mostrar de forma interactiva cómo un transformer construye su predicción, sin necesidad de infraestructura GPU.
+- Validación de pipelines de exportación: los directorios de checkpoint único (GPT-2, SmolLM2, Qwen3, OPT, Gemma 3) sirven para probar el conversor ONNX frente a nuevas familias de decodificadores.
+- Auditoría de modelos base pequeños: inspeccionar la paridad entre la lente aplicada a la capa final y la distribución real del modelo, usando las métricas de paridad registradas en `manifest.json`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye métricas de paridad de exportación (desviación máxima de logits FP16 frente a FP32) en cada `manifest.json`, pero no resultados de evaluación de tareas.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio solo documenta métricas de paridad de exportación por checkpoint en los ficheros `manifest.json`, sin valores concretos en la información proporcionada.
 
 ## Requisitos de hardware
 
-- Al ser artefactos ONNX para navegador, el despliegue típico es en cliente (WebAssembly/WebGPU) o en servidor ligero, no en GPU de datacenter.
-- VRAM estimada: los backbones van de ~16 MB (Pythia-14M) a ~1197 MB (Qwen3-0.6B); los lens de ~13 MB a ~514 MB (BLOOM-560M). Cabe en cualquier GPU consumer e incluso en CPU para los modelos pequeños.
-- GPU recomendadas: ninguna específica; para ejecución en servidor, una RTX 4090 o superior es sobrada para cualquier submodelo individual.
-- Cabe en GPU consumer: sí, todos los submodelos por separado.
-- Opciones de despliegue: ONNX Runtime (web o nativo); el frontend oficial es LensLapse.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: variable según la suite. Los backbones van de ~16 MB (Pythia 14M) a ~1197 MB (Qwen3 0.6B) en fp16; las lentes de ~13 MB a ~514 MB (BLOOM 560M).
+- Al ser grafos ONNX en fp16, la inferencia puede ejecutarse en CPU y en navegador mediante ONNX Runtime Web.
+- GPU recomendadas: no se especifican; por tamaño, cualquier GPU consumer moderna (RTX 3060 o superior) es suficiente para las suites pequeñas, y las suites de 560M y 0.6B caben holgadamente en 8 GB de VRAM.
+- Opciones de despliegue: ONNX Runtime (incluido ONNX Runtime Web para navegador) y el propio visor LensLapse; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Proposito |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LensLapse ONNX (este repo) | 14M-0.6B (por submodelo) | No disponible | ONNX | Apache-2.0 (excepto OPT) | Interpretabilidad / logit-lens |
-| Pythia (EleutherAI) | 14M-12B | 2048 | safetensors | Apache-2.0 | Modelos base con checkpoints públicos |
-| GPT-2 (OpenAI) | ~124M-1.5B | 1024 | safetensors/PyTorch | MIT | Modelo base |
-| SmolLM2 (HuggingFace) | 135M-1.7B | 8192 | safetensors | Apache-2.0 | Modelos pequeños de propósito general |
+| LensLapse ONNX (este repo) | 14M a 0.6B (multi-suites) | No disponible | Checkpoints ONNX para logit lens | Apache 2.0 | Hugging Face, 32,2 GB |
+| Pythia (EleutherAI) | 14M a 12B | 2048 | Modelos base con checkpoints de entrenamiento | Apache 2.0 | Hugging Face |
+| SmolLM2 135M | 135M | No disponible en esta ficha | Modelo base pequeno | Apache 2.0 | Hugging Face |
+| Qwen3 0.6B | 0.6B | No disponible en esta ficha | Modelo base pequeno | Apache 2.0 | Hugging Face |
 
-La comparativa es aproximada: LensLapse no compite como modelo generativo, sino como infraestructura de interpretabilidad construida sobre esos modelos base.
+La diferencia clave frente a los modelos base es que LensLapse ONNX no busca rendimiento generativo, sino exponer la lente de proyección y los checkpoints intermedios en un formato uniforme y ejecutable en navegador.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje utilizable para generación, razonamiento ni agentes; es un paquete de artefactos de interpretabilidad.
-- La licencia Apache-2.0 del repositorio no cubre necesariamente los pesos subyacentes: OPT-125M tiene licencia no permisiva y no comercial, y debe revisarse antes de cualquier uso.
-- Los checkpoints de solo pesos finales (GPT-2, SmolLM2, Qwen3, OPT, Gemma 3) no permiten estudiar dinámicas de entrenamiento, a diferencia de los conjuntos Pythia, MAP-Neo, Aquila y BLOOM.
-- Los datos de idiomas no están detallados pese al tag "multilingual"; la cobertura lingüística real no está documentada.
-- La paridad FP16 frente a FP32 está validada con umbral de 0,05 en logits, pero no se documentan desviaciones agregadas por modelo en esta ficha.
-- El tamaño del repositorio (32,2 GB) exige descarga selectiva por subdirectorio; no es práctico clonarlo completo para un caso puntual.
-- Sin datos de benchmarks de tareas, no es posible comparar calidad de representaciones entre submodelos a partir de esta información.
+- No es un modelo para generación en producción: la interfaz está pensada para logit lens, no para chat ni agentes.
+- Los datos de contexto, idiomas concretos y benchmarks no están disponibles en la información proporcionada.
+- El repositorio ocupa 32,2 GB, lo que puede ser un obstáculo para descargas en entornos con ancho de banda limitado.
+- Solo cinco de las once suites incluyen checkpoints intermedios; el resto únicamente trae los pesos finales, por lo que no permiten estudiar la evolución temporal.
+- La suite de Aquila omite la fase de annealing para mantener monótono el eje de pasos, lo que limita el análisis de esa fase.
+- La licencia Apache 2.0 permite uso comercial, pero los modelos base subyacentes pueden tener condiciones propias que conviene revisar.
+- Al ser checkpoints de modelos pequeños (14M a 0.6B), su calidad predictiva es limitada y no representa el comportamiento de modelos de mayor escala.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/iamtatsuki05/lenslapse-onnx
-- Paper (AACL 2026 demo): https://aclanthology.org/2026.aacl-demo.9/
-- Código: https://github.com/iamtatsuki05/lenslapse
+- Paper (AACL 2026 Demo): https://aclanthology.org/2026.aacl-demo.9/
+- Codigo (GitHub): https://github.com/iamtatsuki05/lenslapse
 - PyPI: https://pypi.org/project/lenslapse/
-- Documentación: https://lenslapse.iamtatsuki05.com/docs/
-- Página del proyecto: https://lenslapse.iamtatsuki05.com/about/
-- Demo en vídeo: https://www.youtube.com/watch?v=OBnvG9Ru3j8
-- Demo en navegador: https://lenslapse.iamtatsuki05.com/
+- Documentacion: https://lenslapse.iamtatsuki05.com/docs/
+- Pagina del proyecto: https://lenslapse.iamtatsuki05.com/about/
+- Demo en video (YouTube): https://www.youtube.com/watch?v=OBnvG9Ru3j8
+- Visor LensLapse: https://lenslapse.iamtatsuki05.com/

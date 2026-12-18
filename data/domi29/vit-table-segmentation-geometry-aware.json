@@ -5,7 +5,7 @@
   "author": "domi29",
   "url": "https://huggingface.co/domi29/vit-table-segmentation-geometry-aware",
   "created_at": "2026-12-17T10:04:58.000Z",
-  "updated_at": "2026-12-17T10:11:08.000Z",
+  "updated_at": "2026-12-17T10:46:12.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-segmentation",
@@ -13,6 +13,7 @@
   "languages": [],
   "tags": [
     "pytorch",
+    "onnx",
     "safetensors",
     "vision-transformer",
     "vit",
@@ -32,16 +33,17 @@
     "model-index",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 87571456,
   "parameters_human": "87.6M",
-  "storage_bytes": 352610256,
-  "storage_human": "353 MB",
+  "storage_bytes": 971960854,
+  "storage_human": "972 MB",
   "context_length": null,
   "base_model": null,
   "formats": [
+    "onnx",
     "safetensors"
   ],
   "is_conversational": false,

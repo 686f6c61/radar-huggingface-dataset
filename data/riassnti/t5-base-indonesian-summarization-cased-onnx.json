@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "riassnti/t5-base-indonesian-summarization-cased-ONNX",
+  "slug": "riassnti-t5-base-indonesian-summarization-cased-onnx",
+  "author": "riassnti",
+  "url": "https://huggingface.co/riassnti/t5-base-indonesian-summarization-cased-ONNX",
+  "created_at": "2026-12-18T11:20:09.000Z",
+  "updated_at": "2026-12-18T11:20:39.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "summarization",
+  "library": "transformers.js",
+  "languages": [
+    "id"
+  ],
+  "tags": [
+    "transformers.js",
+    "onnx",
+    "t5",
+    "text2text-generation",
+    "pipeline:summarization",
+    "summarization",
+    "id",
+    "dataset:id_liputan6",
+    "base_model:cahya/t5-base-indonesian-summarization-cased",
+    "base_model:quantized:cahya/t5-base-indonesian-summarization-cased",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 6841270700,
+  "storage_human": "6.8 GB",
+  "context_length": null,
+  "base_model": "cahya/t5-base-indonesian-summarization-cased",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

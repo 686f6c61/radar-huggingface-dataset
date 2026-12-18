@@ -5,7 +5,7 @@
   "author": "bubba-fit",
   "url": "https://huggingface.co/bubba-fit/kinedet",
   "created_at": "2026-12-17T01:50:44.000Z",
-  "updated_at": "2026-12-17T01:50:50.000Z",
+  "updated_at": "2026-12-17T16:29:45.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "object-detection",
@@ -14,9 +14,6 @@
   "tags": [
     "onnx",
     "object-detection",
-    "coreml",
-    "tflite",
-    "litert",
     "yolox",
     "edge-ai",
     "mobile",
@@ -25,6 +22,7 @@
     "gym",
     "biomechanics",
     "kinedet",
+    "en",
     "license:apache-2.0",
     "model-index",
     "region:us"
@@ -34,8 +32,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 40513254,
-  "storage_human": "41 MB",
+  "storage_bytes": 45227176,
+  "storage_human": "45 MB",
   "context_length": null,
   "base_model": null,
   "formats": [

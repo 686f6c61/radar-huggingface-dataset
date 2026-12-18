@@ -2,99 +2,96 @@
 
 ## Resumen
 
-clef-2-MXFP4 es una cuantización de precisión mixta en formato OCP MXFP4 de Cloudflare/clef-2, un modelo multimodal de decisión de tipo MoE desarrollado por Cloudflare bajo la familia SystemOne y publicado con licencia Apache-2.0. La build corre a cargo de IteraCompute y se distribuye a través de Hugging Face con el pipeline image-text-to-text, orientada a su despliegue con vLLM.
+clef-2-MXFP4 es una cuantización de precisión mixta en formato OCP MXFP4 del modelo multimodal Cloudflare/clef-2 (SystemOne), un modelo de decisión con arquitectura MoE desarrollada por Cloudflare. La build la publica IteraCompute y combina pesos MXFP4 (W4A16) en las capas FusedMoE con una tabla PLE comprimida a FP8-E4M3, manteniendo en BF16 nativo todas las capas sensibles (Gated DeltaNet, atención dispersa QSA, routers, expertos compartidos, codificador visual y la cabeza de esquema conjunta). El resultado reduce el backbone en disco de 105,84 GiB a 42,70 GiB (-59,6%) y los pesos residentes en GPU a 23,63 GiB, lo que permite ejecutar el modelo en una única GPU de 32 GB.
 
-El modelo base combina capas de atención dispersa QSA, capas Gated DeltaNet, Hyper-Connections y un router MoE con 40 capas y 80 stacks FusedMoE (20.480 slices de expertos). Esta cuantización comprime esos stacks a MXFP4 con group_size=32 y búsqueda de exponente E8M0 por MSE, y reduce la tabla PLE de 20B parámetros de BF16 (38,15 GiB) a FP8-E4M3 (19,07 GiB), dejando el backbone en 23,63 GiB en GPU y 42,70 GiB en disco.
-
-Su relevancia radica en que permite ejecutar un modelo multimodal MoE de gran tamaño en una sola GPU de 32 GB (Blackwell, Marlin o AMD ROCm) manteniendo intactos en BF16 el joint schema head, las capas sensibles (Gated DeltaNet, QSA, routers, expertos compartidos, encoder de visión, embeddings y lm_head) y los tensores mtp, con una SQNR media de 18,907 dB.
+La relevancia de esta ficha es práctica: es una de las primeras builds públicas con formato OCP MXFP4 cross-GPU para un MoE multimodal, con soporte para NVIDIA Blackwell, Marlin (Hopper/Ampere) y AMD ROCm mediante vLLM y compressed-tensors. Está pensada para despliegues de decisión estructurada con salida JSON calibrada y para entornos donde el presupuesto de VRAM es limitado pero se necesita mantener la fidelidad de la cabeza de decisión.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE multimodal con capas Gated DeltaNet y QSA (atención dispersa), Hyper-Connections y router MoE; backbone tipo qwen4_moe |
-| Parametros totales | no disponible (el recuento de parámetros no está verificado; se menciona una tabla PLE de 20B y 40 capas MoE con 80 stacks FusedMoE y 20.480 slices de expertos) |
+| Arquitectura | MoE multimodal (Qwen4 MoE) con capas Gated DeltaNet, atención dispersa QSA y 334 Hyper-Connections |
+| Parametros totales | no disponible (el autor advierte de que el recuento no está verificado) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | OCP MXFP4 (group_size=32, E8M0 MSE, W4A16) en stacks FusedMoE; FP8-E4M3 en tabla PLE; BF16 nativo en subsistemas sensibles; formato compressed-tensors; compatible con Marlin |
-| Idiomas soportados | en, zh, multilingüe |
+| Tipos de cuantizacion | OCP MXFP4 (W4A16, group_size=32, E8M0 MSE) en 80 stacks FusedMoE; FP8-E4M3 en la tabla PLE de 20B; BF16 nativo en el resto |
+| Idiomas soportados | en, zh, multilingual |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (compressed-tensors), más joint_head.safetensors en BF16 nativo |
+| Formato de pesos | safetensors (compressed-tensors), librería vllm |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Cloudflare/clef-2 es un modelo de decisión multimodal con arquitectura MoE que integra 40 capas MoE con 80 stacks FusedMoE (20.480 slices de expertos), 40 expertos compartidos, 40 routers MoE, 30 capas Gated DeltaNet, 10 capas QSA de atención dispersa, 334 Hyper-Connections y un encoder de visión con 333 tensores (model.visual.*). Incluye además 248K embed_tokens, lm_head y 31 tensores mtp.*. La build de IteraCompute se generó desde el commit fijado 0fe0dd34811ce7402715d7f37ea48ae3147394df del modelo base.
+El modelo base es Cloudflare/clef-2, un modelo de decisión multimodal de la familia SystemOne construido sobre una arquitectura Qwen4 MoE. Incluye 40 capas MoE con 80 stacks FusedMoE (20.480 slices de expertos), 30 capas Gated DeltaNet, 10 capas de atención dispersa QSA, 40 expertos compartidos, 40 routers y 334 Hyper-Connections. El componente multimodal es un codificador de visión con 333 tensores (`model.visual.*`). Dispone además de una tabla PLE de 20B parámetros (38,15 GiB en BF16) y de una cabeza de esquema conjunta (`joint_head.safetensors`, 208,25 MiB) que produce probabilidades de decisión calibradas.
 
-La cuantización aplica OCP MXFP4 con búsqueda de escala E8M0 por MSE sobre los bloques de expertos (group_size=32), logrando una SQNR media de 18,907 dB y mínima de 17,76 dB (RMSE aproximado del 11,34 %) en las 40 capas MoE. La tabla PLE de 20B se comprime a FP8-E4M3 (19,07 GiB) y puede residir en RAM del host o en SSD mediante `--engram-config '{"disk_offload":true}'` en vLLM. Todos los subsistemas sensibles permanecen en BF16 nativo, incluido el joint schema head (208,25 MiB) con su joint_head_config.json y joint_schema_model.py sin modificar. No se dispone de información sobre el dataset de entrenamiento, número de tokens ni si hubo RLHF o DPO.
+Esta build no es un reentrenamiento, sino una cuantización post-entrenamiento: los 80 stacks FusedMoE pasan a OCP MXFP4 con búsqueda de escala E8M0 por bloque (group_size=32, minimizando distorsión MSE sobre {e-1, e, e+1}), logrando un SQNR medio de 18,907 dB (mínimo 17,76 dB, RMSE aproximado del 11,34%). La tabla PLE se comprime a FP8-E4M3 (19,07 GiB). Todas las capas sensibles —Gated DeltaNet, QSA, Hyper-Connections, routers, expertos compartidos, visión, embeddings, `lm_head` y los 31 tensores `mtp.*`— permanecen en BF16 nativo sin tocar. La construcción se hizo desde el commit fijado `0fe0dd34811ce7402715d7f37ea48ae3147394df`, con verificación estructural (`scripts/validate_artifact.py`), `SHA256SUMS` y `quantization-run.json`. No se han publicado detalles sobre el dataset de entrenamiento original ni sobre el uso de RLHF o DPO en esta ficha.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal (image-text-to-text) con entrada de imagen y texto.
-- Modelo de decisión con salida estructurada (structured-output) mediante el joint schema head nativo en BF16 para probabilidades calibradas.
-- Soporte de arquitectura MoE con enrutamiento por expertos y expertos compartidos.
-- Capacidades multilingües con soporte declarado de inglés, chino y otros idiomas.
-- Compatible con vLLM para despliegue de alto rendimiento y con cuantización compressed-tensors.
-- Backbone con capas Gated DeltaNet y atención dispersa QSA, orientado a procesamiento de secuencias largas (longitud de contexto no disponible).
-- Tensores mtp.* presentes (posible decodificación especulativa multi-token; no confirmado en la información disponible).
-- No se menciona soporte explícito de tool calling, function calling ni modo thinking en la información proporcionada.
+- Generación de texto y razonamiento multimodal (entrada image-text-to-text).
+- Salida estructurada (structured-output) con cabeza de esquema conjunta calibrada en BF16 nativo, apta para decisiones con probabilidades.
+- Razonamiento multi-paso orientado a decisión (decision-model), con soporte de modo thinking mediante etiquetas think.
+- Comprensión de imágenes a través del codificador visual.
+- Capacidades multilingües (inglés, chino y multilingüe declarado).
+- Soporte de decodificación especulativa mediante los tensores `mtp.*` (multi-token prediction) conservados en BF16.
+- Compatible con vLLM y con el ecosistema compressed-tensors.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo multimodal permite gestionar conversaciones multi-turno con entradas de texto e imagen; su naturaleza de modelo de decisión con salida estructurada lo hace adecuado para clasificar intenciones y generar respuestas calibradas.
-- Sistemas de decisión con salida estructurada: el joint schema head en BF16 nativo permite obtener probabilidades calibradas para tareas de enrutamiento, clasificación o scoring en producción.
-- Procesamiento de documentos con imágenes: el encoder de visión (333 tensores) permite extraer información de capturas, formularios o documentos escaneados combinados con texto.
-- Despliegue en una sola GPU de 32 GB: gracias a los 23,63 GiB de backbone en GPU más 0,20 GiB del joint head, es viable en RTX 5090, A100/L40S de 40-48 GB o GPUs AMD ROCm, con la tabla PLE offloadada a RAM o SSD.
-- Inferencia de alto rendimiento con vLLM: la build está preparada para vLLM con compressed-tensors y Marlin, adecuada para servicios que requieran throughput elevado en hardware Blackwell, Hopper/Ampere o ROCm.
-- Aplicaciones multilingües en inglés y chino: el soporte declarado de en, zh y multilingüe permite desplegar el modelo en escenarios bilingües o multilingües.
-- Evaluación y reproducción de cuantizaciones: al incluir SHA256SUMS, quantization-run.json y el toolkit abierto IteraCompute/qwen4-35b-a3b-quant, sirve como referencia verificable para estudios de compresión MXFP4.
+- Sistemas de decisión con salida JSON: la cabeza `joint_head.safetensors` en BF16 nativo permite obtener probabilidades calibradas por clase, útil en clasificación de tickets, enrutamiento de peticiones o scoring de riesgo.
+- Atención al cliente multimodal: el modelo acepta imágenes junto con texto, por lo que puede gestionar conversaciones con capturas de pantalla, documentos escaneados o fotos de producto.
+- Enrutamiento y moderación de contenido: el modo decision-model permite etiquetar contenido con umbrales de confianza ajustables, y la cuantización MXFP4 mantiene el coste por inferencia bajo en una única GPU de 32 GB.
+- Procesamiento documental con visión: extracción de campos estructurados desde documentos mixtos (texto e imagen) con salida en esquema fijo.
+- Despliegue en clúster heterogéneo: la build es compatible con NVIDIA Blackwell, Marlin (Hopper/Ampere) y AMD ROCm, lo que permite reutilizar GPUs existentes sin recompilar.
+- Investigación en cuantización: el repositorio publica SQNR, `quantization-run.json` y el toolkit `IteraCompute/qwen4-35b-a3b-quant`, lo que lo convierte en referencia reproducible para comparar MXFP4 frente a NVFP4 en un MoE multimodal.
+- Razonamiento asistido con decodificación especulativa: los tensores MTP permiten acelerar la generación en vLLM en entornos de baja latencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Los únicos datos de rendimiento proporcionados son métricas de fidelidad de cuantización:
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor solo reporta métricas de fidelidad de cuantización:
 
 | Metrica | Valor |
 |---|---|
-| SQNR media (lineal) | 18,907 dB |
-| SQNR mínima | 17,76 dB |
-| RMSE aproximado | 11,34 % |
-| Backbone en disco | 42,70 GiB (-59,6 % frente a 105,84 GiB BF16) |
-| Backbone residente en GPU | 23,63 GiB |
-| Joint head (BF16 nativo) | 0,20 GiB (208,25 MiB) |
-| Tabla PLE (FP8-E4M3) | 19,07 GiB (frente a 38,15 GiB en BF16) |
+| SQNR lineal medio | 18,907 dB |
+| SQNR lineal mínimo | 17,76 dB |
+| RMSE aproximado | 11,34% |
+| Backbone en disco | 42,70 GiB (frente a 105,84 GiB en BF16, -59,6%) |
+| Pesos residentes en GPU | 23,63 GiB + 0,20 GiB de cabeza BF16 |
+| Tabla PLE (RAM/SSD) | 19,07 GiB en FP8-E4M3 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 23,63 GiB de backbone en GPU más 0,20 GiB del joint head, con la tabla PLE de 19,07 GiB en RAM del host o SSD mediante `--engram-config '{"disk_offload":true}'` en vLLM.
-- GPU recomendadas: una sola GPU de 32 GB (RTX 5090 Blackwell), A100/L40S de 40-48 GB, o GPUs AMD ROCm; el modelo base BF16 requiere aproximadamente 67,69 GiB en GPU (1× 96 GB o 2× 48/80 GB).
-- Cabe en GPU consumer: sí, en RTX 5090 de 32 GB con la configuración de offload de PLE.
-- Opciones de despliegue: vLLM (librería declarada), con soporte de compressed-tensors, Marlin y kernels para Blackwell y ROCm. No se mencionan llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: 23,63 GiB de backbone + 0,20 GiB de cabeza BF16 residentes en GPU; la tabla PLE de 19,07 GiB puede quedar en RAM de host o SSD con `--engram-config '{"disk_offload":true}'`.
+- GPU recomendadas: 1× 32 GB (RTX 5090, Blackwell), 1× 40–48 GB (A100, L40S) o 1× 96 GB si se quiere mantener todo en GPU sin offload del PLE.
+- Cabe en consumer GPU: sí, en una RTX 5090 de 32 GB con offload del PLE; no cabe en GPUs de 24 GB sin offload adicional.
+- Opciones de despliegue: vLLM (librería declarada), con kernels Marlin para Hopper/Ampere, rutas Blackwell y ROCm; no se documentan opciones para llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Backbone en disco | Backbone en GPU | PLE | SQNR media | Licencia | Tier de GPU |
-|---|---|---|---|---|---|---|
-| Cloudflare/clef-2 (BF16) | 105,84 GiB | ~67,69 GiB (+0,20 GiB head) | 38,15 GiB BF16 | Referencia | Apache-2.0 | 1× 96 GB o 2× 48/80 GB |
-| IteraCompute/clef-2-NVFP4 | 43,64 GiB | 24,57 GiB (+0,20 GiB head) | 19,07 GiB FP8-E4M3 | 20,476 dB | Apache-2.0 | 1× 32 GB RTX 5090, 1× 40-48 GB A100/L40S |
-| IteraCompute/clef-2-MXFP4 (este) | 42,70 GiB | 23,63 GiB (+0,20 GiB head) | 19,07 GiB FP8-E4M3 | 18,907 dB | Apache-2.0 | 1× 32 GB (Blackwell, Marlin, AMD ROCm) |
+| Modelo | Backbone en disco | Backbone en GPU | PLE (RAM/SSD) | SQNR medio | Licencia | Tier de GPU |
+|---|---:|---:|---:|---:|---|---|
+| Cloudflare/clef-2 (BF16) | 105,84 GiB | ~67,69 GiB (+0,20 GiB) | 38,15 GiB (BF16) | Referencia | Apache-2.0 | 1× 96 GB o 2× 48/80 GB |
+| IteraCompute/clef-2-NVFP4 | 43,64 GiB | 24,57 GiB (+0,20 GiB) | 19,07 GiB (FP8-E4M3) | 20,476 dB | Apache-2.0 | 1× 32 GB RTX 5090 · 1× 40–48 GB |
+| IteraCompute/clef-2-MXFP4 | 42,70 GiB | 23,63 GiB (+0,20 GiB) | 19,07 GiB (FP8-E4M3) | 18,907 dB | Apache-2.0 | 1× 32 GB (Blackwell · Marlin · ROCm) |
 
-La variante NVFP4 ofrece mayor SQNR (20,476 dB frente a 18,907 dB) a cambio de un backbone ligeramente mayor (24,57 GiB frente a 23,63 GiB). La variante MXFP4 es un estándar abierto OCP y añade compatibilidad con AMD ROCm y Marlin. No se dispone de comparativas con otros modelos de la misma categoría fuera de la familia clef-2.
+Frente a la versión NVFP4 hermana, MXFP4 ocupa ligeramente menos disco y VRAM (unos 0,94 GiB menos en GPU) a cambio de un SQNR ~1,57 dB inferior, y ofrece compatibilidad con el estándar abierto OCP MXFP4, lo que amplía el soporte a AMD ROCm además de Blackwell y Marlin.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al ser un modelo entrenado principalmente en inglés y chino, el rendimiento en otros idiomas puede ser inferior.
-- Riesgo de alucinación: no se proporcionan datos específicos; como modelo generativo multimodal, existe riesgo inherente de alucinación, especialmente en tareas de visión.
-- Limitaciones de contexto o idioma: la longitud de contexto no está disponible; el soporte multilingüe se declara para en, zh y multilingüe sin detalle de cobertura.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Cloudflare/clef-2.
-- Caveats para producción: la cuantización MXFP4 introduce una pérdida de fidelidad (SQNR media 18,907 dB, RMSE ~11,34 %); el joint schema head debe mantenerse en BF16 para probabilidades calibradas; la tabla PLE requiere offload a RAM/SSD para caber en 32 GB de VRAM; el modelo está orientado a vLLM y no se documentan alternativas de despliegue.
-- El recuento de parámetros no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
+- El SQNR medio de 18,907 dB y el mínimo de 17,76 dB implican una pérdida de fidelidad no trivial en las capas MoE cuantizadas; conviene validar tareas sensibles con la versión NVFP4 o BF16.
+- El recuento de parámetros no está verificado por el autor; no debe inferirse el tamaño del modelo a partir de las etiquetas del repositorio.
+- La tabla PLE de 19,07 GiB debe residir en RAM o SSD; sin offload, el requisito de VRAM crece hasta ~43 GiB, lo que descarta GPUs de 32 GB.
+- No se han publicado benchmarks de tareas ni evaluación de sesgos; el riesgo de alucinación no está cuantificado.
+- El modelo está orientado a decisión estructurada y salida con esquema; usos generativos abiertos fuera de ese marco no están validados por el autor.
+- La licencia Apache-2.0 permite uso comercial, pero la cuantización es una build de terceros sobre Cloudflare/clef-2; conviene revisar la model card original para condiciones adicionales.
+- La información sobre longitud de contexto y parámetros activos no está disponible, lo que limita la planificación de cargas con ventanas largas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/IteraCompute/clef-2-MXFP4
+- Repositorio Hugging Face: https://huggingface.co/IteraCompute/clef-2-MXFP4
 - Modelo base: https://huggingface.co/Cloudflare/clef-2
-- Variante NVFP4: https://huggingface.co/IteraCompute/clef-2-NVFP4
-- Colección HF de cuantizaciones FP4: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775
+- Build hermana NVFP4: https://huggingface.co/IteraCompute/clef-2-NVFP4
+- Colección de cuantizaciones FP4 de IteraCompute: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775
 - Toolkit de cuantización: https://github.com/IteraCompute/qwen4-35b-a3b-quant
 - Web de IteraCompute: https://iteracompute.com/models/
 - IteraBot Desktop: https://iteracompute.com/harness/

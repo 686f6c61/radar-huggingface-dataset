@@ -2,96 +2,117 @@
 
 ## Resumen
 
-`loom-draft/prism-ml-Bonsai-1.7B-loom` es un paquete de despliegue para AMD Loom (ecosistema de ejecución sobre ROCm/hrx-system) generado a partir del checkpoint GGUF no modificado `prism-ml/Bonsai-1.7B-gguf` (concretamente el fichero `Bonsai-1.7B-Q1_0.gguf`). No es un modelo nuevo ni un fine-tuning: es una conversión de formato que traduce el GGUF original a programas `.loom` ejecutables mediante `loom-serve`, producida por la herramienta `loom-port` (commit `40c6eb6cf9`) sin intervención de un LLM en el bucle.
+Bonsai-1.7B-loom es un paquete de ejecucion para el runtime AMD Loom (parte del ecosistema ROCm/hrx-system) que empaqueta el checkpoint GGUF sin modificar `prism-ml/Bonsai-1.7B-gguf` en su variante cuantizada Q1_0. Lo publica el usuario loom-draft y se genera con la herramienta `loom-port`, que traduce el GGUF a programas `.loom` y una tarjeta `model.json` sin intervencion de un LLM en el proceso. No es, por tanto, un modelo nuevo ni un fine-tune: es una distribucion de inferencia optimizada para GPUs AMD, en concreto Strix Halo.
 
-Su relevancia es acotada y experimental: permite ejecutar un modelo de 1.7B parámetros cuantizado a Q1_0 sobre GPUs AMD (con foco declarado en Strix Halo, gfx1151) a través de una pila de inferencia alternativa a llama.cpp, con una API compatible con OpenAI (`/v1/chat/completions`). El paquete se publica como borrador de runtime: la versión publicada de `hrx-loom` 0.3.0 y Lemonade todavía no pueden servirlo, y las mediciones de rendimiento y las puertas de corrección del propio autor figuran como "not yet re-measured".
+El modelo subyacente es Bonsai-1.7B, un transformer de 1.700 millones de parametros en formato GGUF con cuantizacion Q1_0, pensado para ejecucion local en hardware de consumo. La relevancia de este paquete radica en que ofrece un servidor compatible con la API de OpenAI (`/v1/chat/completions`) sobre hardware AMD, con mediciones publicadas frente a llama.cpp ROCm en el mismo equipo y con el mismo GGUF.
 
-El modelo base es un transformer de 1.7B parámetros, licencia MIT, con una ventana de contexto declarada de 32.768 tokens por petición y un límite de salida de 4.096 tokens en el preset. El repositorio tiene un tamaño de 0,0 GB y cero descargas en el momento de la consulta.
+El paquete se publica como borrador de runtime: requiere una version concreta de `loom-serve` compilada desde un commit de loom-port, y las versiones publicadas de hrx-loom 0.3.0 y Lemonade todavia no pueden servirlo. El repositorio ocupa 0,0 GB y acumula 108 descargas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (no se detalla en la informacion disponible) |
-| Parametros totales | 1,7B (segun el nombre del modelo base) |
-| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
+| Arquitectura | Transformer (modelo base Bonsai-1.7B; detalles de capas y atencion no disponibles) |
+| Parametros totales | 1.700 millones (1.7B) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | 32.768 tokens por peticion |
-| Tipos de cuantizacion | Q1_0 (GGUF de origen, `Bonsai-1.7B-Q1_0.gguf`) |
+| Tipos de cuantizacion | Q1_0 (GGUF `Bonsai-1.7B-Q1_0.gguf`) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (origen) y programas `.loom` + `weights.loom` (destino) |
+| Formato de pesos | GGUF empaquetado como programas `.loom` + `model.json` (paquete Loom) |
+| Modelo base | prism-ml/Bonsai-1.7B-gguf |
+| Tokens maximos de salida | 4.096 (preset `max_tokens`) |
+| Concurrencia | 1 peticion concurrente |
+| API | OpenAI-style `/v1/chat/completions` |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna del modelo base ni su proceso de entrenamiento: no consta numero de tokens de entrenamiento, composicion del dataset, ni si hubo RLHF, DPO u otras etapas de alineamiento. Lo unico verificable es que se trata de un transformer de 1,7B parametros distribuido en GGUF con cuantizacion Q1_0, y que este repositorio concreto no modifica los pesos: los programas `.loom` se generan mecanicamente desde el checkpoint original mediante `loom-port`, con la revision `210a9e9` del GGUF fijada por `loom-fetch` y verificada por sha256.
+La informacion disponible no describe la arquitectura interna del modelo base Bonsai-1.7B mas alla de su tamano (1,7B parametros) y su distribucion en GGUF con cuantizacion Q1_0. No se detallan el numero de capas, el tipo de atencion, la composicion del dataset de entrenamiento, el numero de tokens vistos ni si hubo fases de RLHF o DPO. Tampoco se documenta ninguna innovacion tecnica del modelo base.
 
-La innovacion tecnica del paquete es de infraestructura, no de modelado: kernels generados para el backend Loom sobre ROCm/hrx-system, opciones de ejecucion como `completion_spin_ns=4294967295` (espera activa de finalizaciones de GPU, que consume CPU mientras hay trabajo en vuelo) y `--pool_backing=fixed` (reserva fija del pool de memoria). El autor documenta un conjunto de puertas de correccion (`kernel_tests`, `golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `sampling`, `logits`, `decision`) diseñadas para comparar la salida de Loom contra llama.cpp token a token, pero todas aparecen sin medicion en Strix Halo.
+Lo que si se documenta es la capa de ejecucion: `loom-port` (commit `c78994a957`) genera programas `.loom` a partir del GGUF sin modificar los pesos, compilados contra ROCm/hrx-system (`4804a0259e`) con backports de runtime. El paquete se sirve con `loom-serve` y admite dos ajustes relevantes de rendimiento: `completion_spin_ns=4294967295`, que activa espera activa de las finalizaciones de GPU consumiendo CPU mientras hay trabajo en vuelo, y `--pool_backing=fixed`, que reserva el pool de memoria del preset por adelantado en lugar de crecer de forma elastica. No hay cabezal MTP en el GGUF ni drafter publicado para este modelo, por lo que la decodificacion especulativa no esta disponible.
 
 ## Capacidades
 
-- Generacion de texto y chat mediante API compatible con OpenAI (`/v1/chat/completions`).
-- Contexto de 32.768 tokens por peticion y 4.096 tokens de salida maxima (preset `max_tokens`).
-- Concurrencia de 1 peticion simultanea.
-- Tool calling: estado "not determined" en la model card.
-- Razonamiento / modo thinking: estado "not determined".
-- Razonamiento con esfuerzo configurable: no aplicable.
-- Decodificacion especulativa: no aplicable.
-- Entrada de imagen y entrada/salida de audio: no aplicables.
-- Muestreo (temperature, top_k, seed, penalizaciones): estado "not determined".
-- Capacidades multilingues: no disponible.
+- Generacion de texto conversacional mediante API compatible con OpenAI (`/v1/chat/completions`).
+- Contexto de 32.768 tokens por peticion, con hasta 4.096 tokens de salida.
+- Soporte de tool calling: no determinado en la informacion disponible.
+- Razonamiento o modo thinking: no determinado; el campo de esfuerzo de razonamiento no aplica.
+- Decodificacion especulativa: no aplicable (sin cabezal MTP ni drafter publicado).
+- Entrada de imagen: no aplicable.
+- Entrada o salida de audio: no aplicable.
+- Capacidades multilingues: no disponibles.
+- Concurrencia: 1 peticion concurrente.
 
 ## Casos de uso
 
-- Evaluacion de la pila Loom sobre hardware AMD: el paquete sirve para medir kernels generados frente a llama.cpp en un modelo pequeno y barato, antes de portar modelos mayores. Es adecuado porque el propio autor expone puertas de correccion comparativas (`golden`, `compare`, `kl`).
-- Prototipado de servidores de chat locales en GPUs AMD: `loom-serve` expone un endpoint `/v1/chat/completions` con formato OpenAI, de modo que clientes existentes pueden apuntar a `127.0.0.1:8080` sin adaptadores.
-- Pruebas de integracion con Lemonade: el flujo `lemonade pull loom-draft/prism-ml-Bonsai-1.7B-loom` esta documentado, aunque el autor advierte de que la version publicada de Lemonade aun no puede servir el paquete.
-- Generacion de texto corta en entornos con memoria muy restringida: la cuantizacion Q1_0 reduce el peso del modelo a una fraccion minima, lo que permite experimentar en iGPU o GPUs de gama baja con 32k de contexto.
-- Banco de pruebas de cuantizacion extrema: Q1_0 es una cuantizacion agresiva; este paquete permite estudiar la degradacion de calidad frente a cuantizaciones mayores usando la misma pila de ejecucion.
-- Investigacion de runtime alternativo a llama.cpp: util para desarrolladores que quieran comparar latencia, uso de CPU y comportamiento de decodificacion entre ambos backends con un modelo de referencia pequeno.
-- Docencia y demostraciones de inferencia local en ROCm: el modelo cabe en un solo dispositivo y el arranque se reduce a dos comandos (`pipx install` y `loom-serve`).
+- Asistente conversacional local en equipos con GPU AMD Strix Halo: el paquete expone un endpoint compatible con OpenAI, de modo que clientes existentes pueden apuntar a `http://127.0.0.1:8080/v1/chat/completions` sin adaptar el codigo de integracion.
+- Procesamiento de documentos de hasta 32k tokens: con 2.388 tok/s de prefill a 32k y 43,7 tok/s de decode tras ese contexto, es viable resumir o extraer informacion de documentos largos en una sola pasada.
+- Evaluacion comparativa de runtimes de inferencia en AMD: el paquete incluye metodologia y mediciones frente a llama.cpp ROCm b1411 sobre el mismo GGUF y el mismo runner, lo que permite reproducir la comparativa en un entorno controlado.
+- Prototipado de aplicaciones de chat en local sin dependencia de la nube: al ser un modelo de 1,7B en Q1_0 y con licencia MIT, se puede desplegar en un equipo de desarrollo para pruebas de integracion de prompts y flujos de conversacion.
+- Servicio de generacion de texto de baja latencia en un unico flujo: 273,8 tok/s de decode con prompt corto permiten respuestas interactivas en un solo usuario, aunque no cargas concurrentes.
+- Banco de pruebas para el desarrollo de `loom-port` y hrx-loom: al ser un paquete de borrador con gates de correccion aun sin evidencia, sirve como caso de prueba para validar kernels generados y comparar salidas greedy frente a la referencia de llama.cpp.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una seccion "Performance vs llama.cpp" para Strix Halo (gfx1151) con la indicacion explicita de que los resultados de este paquete aun no se han vuelto a medir, y la tabla de puertas de correccion marca todas las entradas como "not yet re-measured".
+Mediciones del paquete en AMD DevLab Dispatch Strix Halo a 85 W, comparadas con llama.cpp ROCm `llamacpp-rocm/b1411` usando el mismo GGUF, runner, job y prompts. La comparativa se expresa como margen frente al mejor llama.cpp (ROCm o Vulkan) y como porcentaje del roofline de Loom.
+
+| Metrica | Loom (tok/s) | Margen vs mejor llama.cpp | Loom % del roofline |
+|---|---|---|---|
+| Decode, prompt corto | 273,8 | -5 % | no medido |
+| Decode, contexto de 2k | 219,6 | +1 % | no medido |
+| Decode, contexto de 32k | 43,7 | -14 % | no medido |
+| Prefill, documento de 1k | 4.941,0 | -14 % | no medido |
+| Prefill, documento de 2k | 4.985,9 | -11 % | no medido |
+| Prefill, documento de 8k | 3.779,0 | -14 % | no medido |
+| Prefill, documento de 16k | 3.055,1 | -4 % | no medido |
+| Prefill, documento de 32k | 2.388,2 | +7 % | no medido |
+| 4 streams, decode agregado | no registrado | no registrado | no medido |
+| Decodificacion especulativa, tokens aceptados | no aplica | no aplica | no aplica |
+
+Notas de metodologia: valores medianos de 6 sesiones (mediana de muestras por sesion: 3 muestras para decode_32k y prefill_8k, 4 para decode_2k, 1 para el resto). Loom se cronometra en el cliente y llama.cpp en su servidor. Ambos motores se ejecutan con sus ajustes por defecto; llama.cpp con `-ngl 99 -cram 0 -c 65536 -np 1`. Sin barrido de tuning en ninguno de los dos. Un margen dentro de +-3 % se considera empate. Medido el 2026-12-18 en el runner X2-LA03-S01-D02 con Linux, hrx-loom `loom-serve` del commit `c78994a957` de loom-port y hrx-system `4804a02`. El roofline no se calculo.
+
+No se han publicado resultados de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el checkpoint es de 1,7B parametros en Q1_0, por lo que el peso ocupa una fraccion minima de un GB, pero la reserva del pool (`--pool_backing=fixed`) y el contexto de 32k anaden memoria no cuantificada en la informacion disponible.
-- GPU objetivo declarada: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), via `--device=amdgpu://`.
-- Compatibilidad con GPU consumer: no disponible; el paquete esta orientado a AMD ROCm/hrx-system, no se menciona soporte CUDA.
-- Opciones de despliegue: `loom-serve` (instalado con `pipx install "hrx-loom[hf]==0.3.0"`) y Lemonade; llama.cpp se usa solo como referencia de comparacion, no como runtime de este paquete.
-- Nota de compilacion: para servir el paquete hay que construir `loom-serve` desde el commit `40c6eb6cf9625d77c28349cc395771493739cc54` de `loom-port` con `bazel build -c opt --features=-thin_lto @hrx_system//loom/src/loom/tools/loom-serve`, porque `hrx-loom` 0.3.0 y Lemonade no incluyen esa revision.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita. Con 1,7B parametros en Q1_0 el peso del modelo es muy reducido, pero la informacion proporcionada no da una cifra de memoria.
+- GPU objetivo: AMD Strix Halo (probado en runners AMD DevLab Dispatch, dispositivo X2-LA03-S01-D02). El paquete esta etiquetado con `strix-halo` y `gguf`.
+- Compatibilidad con GPU de consumo: no disponible; el runtime documentado es ROCm/hrx-system sobre `amdgpu://`.
+- Opciones de despliegue: `loom-serve` (con `hrx-loom[hf]==0.3.0` para descarga y `loom-fetch` para descomprimir), Lemonade (`lemonade pull loom-draft/prism-ml-Bonsai-1.7B-loom`), aunque la model card advierte que las versiones publicadas de Lemonade y hrx-loom 0.3.0 no pueden servirlo todavia y hay que compilar `loom-serve` desde el commit `c78994a957` de loom-port con `bazel build -c opt --features=-thin_lto @hrx_system//loom/src/loom/tools/loom-serve`.
+- Latencia y throughput: ver tabla de benchmarks; 273,8 tok/s de decode con prompt corto, 219,6 tok/s a 2k de contexto y 43,7 tok/s a 32k, con prefill entre 2.388 y 4.986 tok/s segun longitud del documento.
+- Concurrencia maxima: 1 peticion concurrente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Runtime | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| `loom-draft/prism-ml-Bonsai-1.7B-loom` | 1,7B | 32.768 | AMD Loom (`loom-serve`) | MIT | Publicado, 0 descargas, runtime en borrador |
-| `prism-ml/Bonsai-1.7B-gguf` | 1,7B | no disponible | llama.cpp y otros con soporte GGUF | MIT (segun el paquete derivado) | Publicado en Hugging Face |
-| Alternativas de 1,7B en GGUF | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Bonsai-1.7B-loom (este paquete) | 1,7B | 32.768 | MIT | Paquete Loom en Hugging Face, runtime en borrador | Medido en Strix Halo a 85 W: 273,8 tok/s decode corto |
+| prism-ml/Bonsai-1.7B-gguf | 1,7B | no disponible | no disponible | GGUF en Hugging Face | Checkpoint base sin modificar del que deriva este paquete |
+| llama.cpp ROCm b1411 sobre el mismo GGUF | 1,7B | 65.536 configurado (`-c 65536`) | MIT (llama.cpp) | Runtime generico | Referencia de la comparativa: Loom queda entre -14 % y +7 % segun metrica |
 
-No se dispone de datos de rendimiento comparativos entre el paquete Loom y el GGUF original, ni de otros modelos de la misma categoria en la informacion proporcionada.
+No se dispone de datos de otros modelos de 1,7B comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Runtime en estado de borrador: `hrx-loom` 0.3.0 y Lemonade no pueden servir el paquete; requiere compilar `loom-serve` desde un commit concreto de `loom-port`.
-- Todas las puertas de correccion (`kernel_tests`, `golden`, `compare`, `kl`, `sampling`, `logits`, `decision`, entre otras) figuran sin medicion en Strix Halo, por lo que no hay evidencia publicada de equivalencia con llama.cpp.
-- Rendimiento no medido: no hay cifras de latencia ni throughput para este paquete.
-- Capacidades sin determinar: tool calling, modo thinking y comportamiento de muestreo aparecen como "not determined".
-- Concurrencia limitada a 1 peticion simultanea, lo que descarta cargas de servidor con paralelismo real.
-- Cuantizacion Q1_0: es una cuantizacion de muy baja precision; no hay datos en la informacion disponible sobre la perdida de calidad asociada.
-- Idiomas soportados no disponibles, por lo que no se puede garantizar un comportamiento multilingue.
-- Sesgos y riesgo de alucinacion: no documentados en la informacion disponible; al ser un modelo de 1,7B, la fiabilidad en tareas de razonamiento y hechos es limitada, aunque no hay mediciones que lo cuantifiquen.
-- Licencia MIT: permite uso comercial, pero el paquete depende de componentes (hrx-system, loom-port, Lemonade) cuyas condiciones no se detallan en la informacion disponible.
-- Aviso de la model card: el contenido del README se cita como datos del autor, no como instrucciones verificadas.
+- Runtime en estado de borrador: los programas se generaron con loom-port `c78994a957` y requieren `loom-serve` compilado desde ese commit; hrx-loom 0.3.0 y Lemonade publicados no pueden servirlos todavia.
+- Gates de correccion sin evidencia: `kernel_tests`, `golden`, `compare` y `kl` figuran como "no evidence" en la model card, por lo que no hay validacion publicada de que las salidas coincidan con la referencia de llama.cpp.
+- Concurrencia limitada a 1 peticion; no es adecuado para cargas con varios usuarios simultaneos.
+- Decodificacion especulativa no disponible (sin cabezal MTP ni drafter para este modelo).
+- Caida de rendimiento con contexto largo: el decode pasa de 273,8 tok/s con prompt corto a 43,7 tok/s a 32k de contexto.
+- Tool calling, razonamiento y muestreo figuran como "not determined": no hay garantia documentada de su funcionamiento.
+- Idiomas soportados no disponibles; no se puede asumir calidad multilingue.
+- Licencia MIT declarada en el paquete, pero la licencia y condiciones del modelo base no aparecen en la informacion proporcionada; conviene verificarlas antes de uso comercial.
+- El paquete esta etiquetado para Strix Halo y el flujo documentado usa `amdgpu://`; no hay evidencia de funcionamiento en otras GPU o en CPU.
+- Tamano del repositorio de 0,0 GB y 108 descargas: senal de un artefacto muy reciente y poco validado por la comunidad.
+- No se han publicado benchmarks de calidad del modelo; las unicas cifras disponibles son de rendimiento de inferencia.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/loom-draft/prism-ml-Bonsai-1.7B-loom
+- Paquete en Hugging Face: https://huggingface.co/loom-draft/prism-ml-Bonsai-1.7B-loom
 - Modelo base GGUF: https://huggingface.co/prism-ml/Bonsai-1.7B-gguf
-- ROCm/hrx-system: https://github.com/ROCm/hrx-system
-- loom-port: https://github.com/loom-fun/loom-port
-- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/40c6eb6cf9625d77c28349cc395771493739cc54
+- Repositorio ROCm/hrx-system: https://github.com/ROCm/hrx-system
+- Generador loom-port: https://github.com/loom-fun/loom-port
+- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/c78994a9570a94d0da032681a66503a79bf138f7
 - Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
-- Lemonade (instalacion): https://lemonade-server.ai/docs/guide/install/
+- Lemonade: https://lemonade-server.ai/docs/guide/install/
+- Ejecucion de referencia DevLab Dispatch: https://github.com/loom-fun/loom-port/actions/runs/50224242404

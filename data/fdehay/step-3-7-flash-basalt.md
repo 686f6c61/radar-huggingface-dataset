@@ -2,106 +2,100 @@
 
 ## Resumen
 
-Step-3.7-Flash-Basalt es un paquete de cuantizaciones en formato Basalt del modelo Step-3.7-Flash de StepFun, preparado por el usuario independiente fdehay. No se trata de un modelo entrenado desde cero, sino de una conversión y empaquetado de los GGUF oficiales de StepFun y de las mezclas UD de Unsloth a un contenedor propietario denominado Basalt, pensado para el motor de inferencia homónimo. El modelo base es un transformer de mezcla de expertos (MoE) con 45 capas, 288 expertos enrutados (8 activos por token más un experto compartido) y una longitud de contexto entrenada de 262.144 tokens.
+Step-3.7-Flash-Basalt es un empaquetado en formato Basalt del modelo Step-3.7-Flash de StepFun, una arquitectura de mezcla de expertos (MoE) orientada a razonamiento y llamada a herramientas. El paquete no realiza una recuantizacion propia: convierte sin recuantizar los GGUF oficiales de StepFun, los GGUF de Unsloth y los GGUF APEX originales de mudler, reempaquetandolos en ficheros `.basalt` con checksums publicados. El autor del empaquetado es fdehay, y el modelo base y las recetas de cuantizacion pertenecen a StepFun y mudler respectivamente.
 
-La relevancia de este repositorio es fundamentalmente práctica: ofrece alternativas cuantizadas (Q3_K_M, Q4_K_S, UD-Q4_K_XL y UD-Q2_K_XL) con evaluaciones de calidad frente al modelo BF16 de referencia, lo que permite a desarrolladores decidir qué nivel de compresión usar en función del equilibrio calidad/velocidad. El autor documenta métricas de divergencia KL, perplejidad y throughput en hardware consumer (RTX 5070 Ti y RTX 5060 Ti), algo poco habitual en repositorios de cuantización.
+La relevancia de esta publicacion radica en que ofrece una via de despliegue alternativa para un MoE de gran tamano en un servidor Basalt propio (fork de fdehay, rama `step35`), con soporte para una GPU NVIDIA Blackwell o reparto en dos tarjetas por capas. El repositorio ocupa 610,5 GB e incluye seis packs de cuantizacion que van de 68,63 GiB (UD-Q2_K_XL) a 121,18 GiB (UD-Q4_K_XL), con metricas de fidelidad frente a BF16 (ratio de perplejidad, KLD medio y acuerdo Top-1) para cada uno.
 
-El proyecto es un trabajo en curso: el motor Basalt, el conversor y el soporte del modelo viven en una rama (`step35`) del fork personal del autor, y varias capacidades del modelo base (decodificación especulativa MTP, entrada de imagen vía Step3VL) están presentes en los paquetes pero no se ejecutan todavía.
+La informacion publicada no detalla el numero de parametros totales ni activos del modelo base, la longitud de contexto nativa ni los idiomas soportados; estos datos deben consultarse en la ficha del modelo base `stepfun-ai/Step-3.7-Flash`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (45 capas: 12 de atención completa y 33 de ventana deslizante) |
-| Parametros totales | no disponible (repo de 431,5 GB; el modelo base no publica el dato en esta ficha) |
-| Parametros activos | 8 expertos enrutados de 288 más 1 experto compartido por token |
-| Longitud de contexto | 262.144 tokens entrenados; el autor valida 131.072 y 196.608 en prefill |
-| Tipos de cuantizacion | Q3_K_M, Q4_K_S, UD-Q4_K_XL, UD-Q2_K_XL (blobs K-quant nativos) |
+| Arquitectura | Mezcla de expertos (MoE), segun etiquetas del repo |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible en la ficha; el ejemplo de servicio usa `--max-context 8192` |
+| Tipos de cuantizacion | UD-Q2_K_XL, APEX-I-Mini, APEX-I-Compact, Q3_K_M, Q4_K_S, UD-Q4_K_XL |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Basalt (contenedor propio con secciones GGUF; no es safetensors ni GGUF estándar) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Basalt (`.basalt`), convertido desde GGUF sin recuantizar |
+| Tamano del repositorio | 610,5 GB |
+| Modelo base | stepfun-ai/Step-3.7-Flash |
+| Libreria | basalt |
+| Descargas / likes | 518 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Step-3.7-Flash es un transformer MoE con 45 capas, de las cuales 12 usan atención completa y 33 usan atención de ventana deslizante (sliding-window attention). El componente MoE consta de 288 expertos enrutados, de los que se activan 8 por token, más un experto compartido. La ventana de contexto entrenada es de 262.144 tokens. El repositorio incluye además dos sidecars del modelo original: MTP/NextN (para decodificación especulativa) y Step3VL (codificador visual), empaquetados como secciones GGUF completas pero no ejecutadas por el motor Basalt en su estado actual.
+El modelo base Step-3.7-Flash es una arquitectura de mezcla de expertos (MoE) segun las etiquetas del repositorio, con capacidades declaradas de razonamiento y llamada a herramientas. La model card de este empaquetado no aporta detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO; esa informacion corresponde al modelo base y no esta incluida aqui.
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO, ya que la model card del repositorio se centra en el proceso de cuantización y no en el entrenamiento del modelo base. La innovación técnica destacable de este repositorio es el propio formato Basalt y el motor asociado: mantiene los blobs K-quant nativos de los expertos enrutados en RAM del host con una política LRU de VRAM, permite calcular los fallos de decodificación en el pool de CPU en lugar de copiarlos por PCIe, y usa prefill troceado/agrupado en bloques de 6.144 tokens para amortizar la entrega de expertos.
+La innovacion tecnica de este repositorio es el propio formato Basalt: un empaquetado que conserva los pesos cuantizados de los GGUF de origen (oficiales de StepFun, de Unsloth y APEX de mudler) sin volver a cuantizar, y que anade un servidor con prefill adaptativo (`--prefill auto`), llamadas a herramientas en streaming, preservacion del razonamiento devuelto junto a las llamadas a herramientas en el turno activo y vision opcional mediante `--vision dynamic`. El soporte de MTP (multi-token prediction) es experimental en una rama separada `step35-mtp` y no forma parte de la rama `step35` anunciada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento, con controles de razonamiento en el renderizador ChatML de Basalt.
-- Tool calling con streaming (llamadas a funciones en flujo).
-- Modo de razonamiento (reasoning) configurable mediante el renderizador ChatML.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Visión: el paquete incluye el sidecar Step3VL, pero el motor no ejecuta entrada de imagen actualmente.
-- Decodificación especulativa MTP/NextN: presente en el paquete, no ejecutada (parser hecho, falta el forward del draft y la verificación con rollback).
-- Razonamiento multi-paso y uso como agente: soportado a través del tool calling y el modo de razonamiento, aunque sin garantías documentadas de comportamiento agéntico.
+- Generacion de texto y razonamiento, segun las etiquetas `reasoning` del repositorio.
+- Llamada a herramientas (tool calling / function calling) con soporte de streaming en el servidor Basalt.
+- Preservacion del razonamiento asociado a llamadas a herramientas dentro del turno activo.
+- Vision opcional mediante `--vision dynamic` en los packs compatibles (Step3VL), con proyecciones transitorias en GPU; el test de servicio con imagenes anchas se realizo con Q4_K_S y los packs APEX incluyen el proyector pero no se han probado de extremo a extremo con vision.
+- Capacidades multilingues: no disponible.
+- Modo de pensamiento explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue en hardware consumer de gama alta: el pack Q3_K_M (101,7 GB) está diseñado para ejecutarse en una única tarjeta Blackwell (sm_120) o en un split de dos tarjetas, lo que permite servir un MoE de gran tamaño en estaciones de trabajo con RTX 5070 Ti y RTX 5060 Ti.
-- Evaluación de compromiso calidad/velocidad: los datos de bake-off (PPL ratio 1,050 para Q4_K_S frente a 1,217 para Q3_K_M) permiten elegir el pack adecuado según si prima la fidelidad al BF16 o el throughput (24,9 frente a 32,4 tok/s en decodificación).
-- Procesamiento de documentos largos: con contexto validado de 131.072 a 196.608 tokens en prefill (72,0 y 57,2 tok/s respectivamente), el modelo puede ingerir libros completos, expedientes o bases de código extensas en una sola pasada.
-- Asistentes con tool calling en producción: el renderizador ChatML con streaming de llamadas a funciones permite integrar el modelo en pipelines que consultan APIs externas, bases de datos o servicios internos.
-- Investigación sobre cuantización: el repositorio incluye el script `ppl_gate.py`, el fichero de referencia KLD (`step35-bf16-base.kld`) y los intervalos de bootstrap, lo que facilita reproducir la puerta de calidad y comparar nuevas cuantizaciones.
-- Servicio de razonamiento por lotes: el prefill troceado en bloques de 6.144 tokens y el pool de CPU para expertos permiten procesar lotes grandes en configuraciones con VRAM limitada, calculando los expertos ausentes en CPU en lugar de moverlos por PCIe.
-- Experimentación con decodificación especulativa: el sidecar MTP está empaquetado y el parser implementado, por lo que sirve de base para probar decodificación especulativa cuando el autor complete el draft forward.
+- Servicio de agentes con llamada a herramientas: el servidor Basalt soporta tool calls en streaming y conserva el razonamiento del turno activo, lo que permite integrar el modelo en flujos de agente multi-paso con contexto de hasta 8192 tokens en la configuracion de ejemplo.
+- Despliegue en una unica GPU Blackwell: la rama `step35` del fork de Basalt soporta ejecucion en una GPU NVIDIA Blackwell, adecuada para entornos con una sola tarjeta de gran memoria y suficiente RAM de host para los pesos de expertos enrutados.
+- Despliegue en dos tarjetas con reparto por capas: el servidor admite `--gpu 0,1 --gpu-mode split`, util para equipos con dos GPU de memoria moderada que no alcanzan el pack completo en una sola.
+- Evaluacion de cuantizaciones para produccion: los packs publicados incluyen metricas de fidelidad frente a BF16 (ratio de perplejidad, KLD medio, acuerdo Top-1), lo que permite elegir el compromiso entre tamano (68,63 GiB en UD-Q2_K_XL frente a 121,18 GiB en UD-Q4_K_XL) y calidad antes de desplegar.
+- Vision en documentos o imagenes anchas: con `--vision dynamic` y un pack compatible (Q4_K_S probado), el modelo puede procesar entradas visuales en el mismo servidor que atiende texto y herramientas.
+- Razonamiento y generacion de codigo en pipelines internos: aunque las metricas publicadas miden acuerdo con BF16 y no exito en codigo o tool-use, el modelo base esta etiquetado para razonamiento y tool calling, por lo que es candidato para tareas de generacion asistida y automatizacion con herramientas.
+- Reproducibilidad y auditoria de pesos: el repositorio publica `SHA256SUMS` y un informe de referencia de Q3_K_M en `quality/`, lo que facilita verificar la integridad de los packs en entornos regulados.
 
 ## Benchmarks y rendimiento
 
-Puerta de calidad sobre wikitext (20 chunks de 512 tokens, KLD frente al BF16 base, decodificación):
+La model card publica metricas de fidelidad de cada pack frente a BF16 (no de tareas como MMLU o HumanEval). Las filas de 20 chunks usan la misma porcion de referencia WikiText BF16 (5.100 filas puntuadas); Q3_K_M y UD-Q2_K_XL son mediciones publicadas anteriormente y no estan emparejadas.
 
-| Pack | PPL ratio | KLD medio | Top-1 | Decode (tok/s) | Prefill pp16384 (tok/s) |
-|---|---:|---:|---:|---:|---:|
-| Q4_K_S (oficial) | 1,050 | 0,062 | 95,2% | 24,9 | 99,6 |
-| Q3_K_M (oficial) | 1,217 | 0,229 | 87,1% | 32,4 | 124,3 |
-| UD-Q2_K_XL (Unsloth) | 1,777 | 0,587 | 78,4% | 33,0 | 170,8 |
+| Pack | Tamano (GiB) | Ratio PPL vs BF16 (menor mejor) | KLD medio (menor mejor) | Acuerdo Top-1 (mayor mejor) | Puerta de calidad |
+|---|---:|---:|---:|---:|---|
+| UD-Q2_K_XL | 68,63 | 1,777x | 0,587 | 78,40% | Ejecucion publicada anteriormente |
+| APEX-I-Mini | 75,27 | 1,718x | 0,5310 | 80,88% | 20 chunks |
+| APEX-I-Compact | 91,48 | 1,173x | 0,1728 | 91,04% | 20 chunks |
+| Q3_K_M | 94,73 | 1,217x | 0,229 | 87,10% | 100 chunks |
+| Q4_K_S | 111,20 | 1,049x | 0,0629 | 95,08% | 20 chunks |
+| UD-Q4_K_XL | 121,18 | 1,020x | 0,0358 | 96,24% | 20 chunks |
 
-Calidad detallada de Q3_K_M frente a BF16 (wikitext-2, 100 chunks de 512 tokens, 25.500 filas puntuadas, RTX 5070 Ti a 300 W):
-
-| Métrica | Valor |
-|---|---:|
-| PPL | 2,0004 +/- 0,0184 |
-| PPL base BF16 | 1,6432 +/- 0,0129 |
-| PPL ratio | 1,2174, IC 95% bootstrap [1,1974; 1,2387] |
-| KLD medio (base a pack) | 0,22872, IC 95% [0,21224; 0,24523] |
-| KLD mediana / p99 / máx | 0,02205 / 2,4961 / 10,4256 |
-| Mismo top-1 | 87,10%, IC 95% [86,16%; 88,02%] |
-| Cambio absoluto medio del log-prob del top-1 base | 0,28826 |
-
-Rendimiento de contexto: prefill de 131.072 tokens a 72,0 tok/s y de 196.608 tokens a 57,2 tok/s con KV en fp16; las 12 capas de atención completa ocupan unos 48 KB/token de KV y las capas SWA mantienen un anillo de 512.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La propia model card advierte de que estas metricas miden acuerdo con BF16, no exito en codigo o uso de herramientas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los packs ocupan entre 73,7 GB (UD-Q2_K_XL) y 130,1 GB (UD-Q4_K_XL) en disco; el motor mantiene en VRAM los pesos densos, la caché KV y una ventana LRU de expertos, con la sección de expertos enrutados (84 GiB en Q3_K_M) en RAM del host.
-- GPU recomendadas: una tarjeta Blackwell (sm_120), como RTX 5070 Ti o RTX 5060 Ti, o un split de dos tarjetas con `--gpu 0,1 --gpu-mode split`. No hay modo peer/tensor para este modelo.
-- Cabe en GPU consumer: sí, en configuraciones de una o dos tarjetas Blackwell con suficiente RAM de sistema para alojar los expertos.
-- Opciones de despliegue: motor Basalt (`basalt serve`), con descarga vía `hf download`. El autor menciona también un fork de llama.cpp (`step3.7`, commit `8f34864`) usado para generar la referencia BF16. No se documentan vLLM, TGI, Ollama ni llama.cpp estándar para este formato.
-- Latencia y throughput: 24,9 a 33,0 tok/s en decodificación y 99,6 a 170,8 tok/s en prefill pp16384, medidos en RTX 5070 Ti a 300 W más RTX 5060 Ti a 180 W con reparto `--gpu-share 2,1`.
+- VRAM estimada: no disponible de forma explicita; el tamano de cada pack va de 68,63 GiB a 121,18 GiB, por lo que la memoria necesaria para los pesos es del orden del tamano del pack mas la cache KV y el estado de ejecucion.
+- GPU recomendadas: una GPU NVIDIA Blackwell unica o dos tarjetas con reparto por capas (`--gpu 0,1 --gpu-mode split`).
+- Cabe en GPU de consumo: no disponible; los packs mas pequenos (68,63 GiB) superan la VRAM de las GPU de consumo habituales, por lo que no se confirma compatibilidad.
+- RAM de host: la model card indica que hay que reservar suficiente RAM de host para los pesos de los expertos enrutados.
+- Opciones de despliegue: servidor Basalt del fork de fdehay, rama `step35` (`basalt serve <pack>.basalt --max-context 8192`), con `--prefill auto` por defecto y `--vision dynamic` opcional.
+- Latencia y throughput: no disponibles; la model card solo senala que la prueba de MTP con el pack Mini fue mas lenta y no coincidio con la salida greedy estandar.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Step-3.7-Flash-Basalt (Q3_K_M) | MoE, 288 expertos (8 activos) | 262.144 | Apache 2.0 | Basalt | Hugging Face, motor en fork de GitHub |
-| Step-3.7-Flash (base, BF16) | MoE, 288 expertos (8 activos) | 262.144 | Apache 2.0 | GGUF (9 shards) | Hugging Face (stepfun-ai) |
-| Step-3.7-Flash Q3_K_M oficial | MoE, 288 expertos (8 activos) | 262.144 | Apache 2.0 | GGUF | Hugging Face (StepFun) |
-| Step-3.7-Flash UD-Q2_K_XL (Unsloth) | MoE, 288 expertos (8 activos) | 262.144 | Apache 2.0 | GGUF | Hugging Face (Unsloth) |
+No disponible: la informacion proporcionada no incluye datos de modelos comparables en la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El motor Basalt es un trabajo en curso alojado en una rama personal (`step35`) del fork del autor; no hay compromiso de que se integre en un PR ni de estabilidad de API.
-- La decodificación especulativa MTP/NextN y la entrada de imagen (Step3VL) están empaquetadas pero no se ejecutan: no hay ganancia de velocidad por draft ni capacidades de visión reales.
-- La calidad de Q3_K_M se desvía del BF16 (PPL ratio 1,217, top-1 del 87,1%); el pack UD-Q2_K_XL está explícitamente rechazado por colapso de calidad (PPL ratio 1,777).
-- No hay modo peer/tensor para este modelo: el despliegue multi-GPU se limita a split por capas, lo que puede limitar el escalado.
-- Los expertos enrutados residen en RAM del host con LRU de VRAM, por lo que el rendimiento depende fuertemente del ancho de banda de memoria y del tamaño de la RAM del sistema.
-- No se dispone de información sobre sesgos, tasas de alucinación ni cobertura idiomática del modelo base en la documentación proporcionada.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base StepFun antes de un uso comercial a gran escala.
-- El repositorio pesa 431,5 GB y las descargas son parciales por pack; hay que prever espacio en disco y ancho de banda considerables.
+- Las metricas publicadas miden fidelidad frente a BF16 (perplejidad, KLD, acuerdo Top-1) y no rendimiento en codigo, razonamiento o uso de herramientas; no deben interpretarse como calidad de tarea.
+- Q3_K_M y UD-Q2_K_XL son mediciones publicadas anteriormente y no estan emparejadas con las filas de 20 chunks, por lo que la comparacion entre ellas es menos estricta.
+- Vision: el proyector esta incluido en los packs APEX pero no se ha probado de extremo a extremo con vision; el unico test de servicio con imagenes anchas se hizo con Q4_K_S.
+- MTP es experimental en la rama `step35-mtp` y no se ejecuta en la rama `step35` anunciada; la prueba con Mini fue mas lenta y no coincidio con la salida greedy.
+- El despliegue requiere compilar la rama `step35` del fork de Basalt de fdehay; no se mencionan otros motores de inferencia compatibles.
+- La longitud de contexto, los parametros totales y activos y los idiomas soportados no estan documentados en esta ficha; deben consultarse en el modelo base.
+- Licencia Apache-2.0 segun el repositorio, heredada del modelo base y de los repositorios de cuantizacion enlazados; conviene verificar los terminos del modelo base antes de uso comercial.
+- Sesgos conocidos y riesgo de alucinacion: no documentados en la informacion disponible.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/fdehay/Step-3.7-Flash-Basalt
 - Modelo base: https://huggingface.co/stepfun-ai/Step-3.7-Flash
-- Fork del motor Basalt (rama step35): https://github.com/fdehay/basalt/tree/step35
-- Rama de trabajo MTP: https://github.com/fdehay/basalt/tree/step35-mtp
+- GGUF oficiales de StepFun: https://huggingface.co/stepfun-ai/Step-3.7-Flash-GGUF
+- GGUF de Unsloth: https://huggingface.co/unsloth/Step-3.7-Flash-GGUF
+- GGUF APEX de mudler: https://huggingface.co/mudler/Step-3.7-Flash-APEX-GGUF
+- Fork de Basalt (rama step35): https://github.com/fdehay/basalt/tree/step35
+- Checksums: https://huggingface.co/fdehay/Step-3.7-Flash-Basalt/blob/main/SHA256SUMS
+- Informe de calidad Q3_K_M: https://huggingface.co/fdehay/Step-3.7-Flash-Basalt/tree/main/quality

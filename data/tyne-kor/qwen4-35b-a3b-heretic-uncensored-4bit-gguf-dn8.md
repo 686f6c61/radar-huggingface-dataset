@@ -2,104 +2,103 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Heretic-Uncensored-4bit-GGUF-Dn8 es una versión cuantizada en 4 bits (Q4_K_M) del modelo Qwen/Qwen4-35B-A3B, una arquitectura MoE (Mixture of Experts) de Qwen con 35 mil millones de parámetros totales y aproximadamente 3 mil millones activos por token. El modelo ha sido modificado mediante Heretic 2.1.0 (ARA), una técnica de abliteración que reduce drásticamente las negativas (refusals) del modelo original manteniendo la distribución de salida lo más cercana posible a la del modelo base.
+Qwen4-35B-A3B-Heretic-Uncensored-4bit-GGUF-Dn8 es una cuantizacion GGUF de 4 bits (Q4_K_M) del modelo Qwen4-35B-A3B de Qwen, modificado mediante la herramienta Heretic 2.1.0 (ARA) para reducir drásticamente las negativas del modelo original. Lo publica el usuario Tyne-kor en Hugging Face, y deriva del checkpoint BF16 modificado Tyne-kor/Qwen4-35B-A3B-Heretic-Uncensored-BF16-Dn8, que a su vez parte de Qwen/Qwen4-35B-A3B.
 
-El autor, Tyne-kor, aplicó la modificación sobre los pesos BF16 originales, la fusionó y posteriormente cuantizó el resultado a GGUF Q4_K_M, con un tamaño aproximado de 35,18 GB en los archivos principales. El objetivo es ofrecer un modelo de visión-lenguaje con capacidad de razonamiento y generación de código, pero sin las restricciones de seguridad del modelo original, destinado a despliegue en GPU con apoyo de RAM del sistema.
+Se trata de un modelo de arquitectura MoE (mixture of experts) de tipo vision-language, con 56.376.690.560 parametros totales en los metadatos del Hub y una designacion nominal de 35B-A3B (35.000 millones de parametros totales con aproximadamente 3.000 millones activos por token). El pipeline declarado es image-text-to-text, por lo que acepta imagenes y texto como entrada. La modificacion Heretic reduce las frases de negativa en 100 prompts daninos de 88 a 8, con una divergencia KL media respecto al modelo original de 0,029 / 0,022 / 0,023 en tres posiciones de la respuesta.
 
-Es relevante porque combina tres tendencias actuales: modelos MoE eficientes, cuantización agresiva para consumo en hardware local y técnicas de abliteración que buscan eliminar sesgos de rechazo sin degradar significativamente el rendimiento. La licencia Apache 2.0 permite uso comercial, aunque la naturaleza "uncensored" implica responsabilidad total del usuario sobre el contenido generado.
+Su relevancia actual reside en que ofrece una variante sin censura (abliterated/uncensored) de un modelo MoE multimodal grande, empaquetada en GGUF de 4 bits (35,18 GB de archivos principales) para ejecucion con llama.cpp en configuraciones de GPU mas RAM del sistema, con licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), transformer, vision-language (image-text-to-text) |
-| Parametros totales | 35B (aproximado, segun nombre del modelo) |
-| Parametros activos | ~3B (aproximado, segun nombre A3B) |
+| Arquitectura | MoE (mixture of experts) vision-language, transformer; detalles internos no disponibles |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); designacion nominal 35B-A3B |
+| Parametros activos | aproximadamente 3.000 millones (segun la designacion A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit GGUF (Q4_K_M); el autor menciona tambien 2-bit GGUF, Basalt NVFP4 y Basalt MXFP8 en el mismo release |
+| Tipos de cuantizacion | GGUF Q4_K_M (4 bits, este repo); el autor publica tambien 2-bit GGUF, Basalt NVFP4 y Basalt MXFP8 |
 | Idiomas soportados | en, ko |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp); el checkpoint base BF16 esta en safetensors/BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen/Qwen4-35B-A3B emplea una arquitectura MoE con 35B parámetros totales y aproximadamente 3B activos por token, lo que permite un rendimiento cercano a modelos densos de mayor tamaño con un coste computacional mucho menor. Es un modelo multimodal de tipo image-text-to-text, capaz de procesar imágenes y texto de entrada.
+El modelo base Qwen4-35B-A3B emplea una arquitectura de mezcla de expertos (MoE) con capacidad de vision-lenguaje (pipeline image-text-to-text). Los detalles concretos de arquitectura interna (numero de capas, dimensiones, configuracion de expertos) no estan disponibles en la informacion proporcionada. Los parametros totales registrados en el Hub son 56.376.690.560, aunque la nomenclatura del modelo indica 35B-A3B, lo que sugiere 35.000 millones de parametros totales con unos 3.000 millones activos por token; esta discrepancia no se explica en la model card.
 
-Sobre este modelo base, el autor aplicó Heretic 2.1.0 (ARA), una técnica de abliteración que modifica un subconjunto de matrices de pesos para reducir la probabilidad de respuestas de rechazo. En esta versión (Dn8), se modificaron 31 matrices de pesos (frente a 42 en la versión anterior de diciembre de 2026), con un LoRA de rango 24 aplicado en las capas 20 a 38 (19 capas). La selección se realizó entre 319 ensayos de búsqueda en diez estudios, con criterios estrictos: divergencia KL media inferior a 0,04 en tres posiciones de la respuesta (inicio, medio y final) y como máximo 10 rechazos de 100 en el conjunto de prompts dañinos de Heretic.
-
-Los datos de entrenamiento del modelo base no están disponibles en la información proporcionada. El proceso de modificación se realizó sobre los pesos BF16 originales, se fusionó la modificación y después se cuantizó a GGUF Q4_K_M con imatrix. La medición de KL se realizó con el modo de pensamiento desactivado, usando 100 prompts inocuos y comparando las distribuciones de siguiente token entre el modelo original y el editado.
+El proceso de modificacion se realizo con Heretic 2.1.0 (modificador ARA) sobre los pesos BF16 originales, con una busqueda de 319 ensayos completados distribuidos en diez estudios con configuraciones variables, de los cuales nueve cumplieron los criterios finales con el modo thinking desactivado. La edicion se aplico como un adaptador LoRA de rango 24 sobre las capas 20-38 (19 capas), modificando 31 matrices de pesos, un 26,2 % menos que la version anterior. Los criterios de seleccion exigieron que las tres medias de divergencia KL (principio, medio y final de la respuesta) fueran inferiores a 0,04 y que como maximo 10 de los 100 prompts daninos fueran rechazados. Los valores finales fueron 0,0288 / 0,0222 / 0,0226, medidos antes del merge y la cuantizacion, con thinking desactivado y sobre 100 prompts inofensivos. No se dispone de informacion sobre los datos de entrenamiento originales del modelo Qwen4-35B-A3B (numero de tokens, composicion del dataset, uso de RLHF o DPO).
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal (image-text-to-text): el modelo acepta imágenes y texto como entrada.
-- Capacidad de razonamiento multi-paso y modo de pensamiento (thinking mode), aunque las mediciones de rechazo se realizaron con el pensamiento desactivado.
-- Generación de código y matemáticas (capacidades heredadas de Qwen4-35B-A3B, aunque no se detallan benchmarks específicos).
-- Soporte de tool calling / function calling (heredado del modelo base, no confirmado explícitamente en la model card).
-- Capacidades multilingües limitadas a inglés (en) y coreano (ko) según los metadatos.
-- Reducción sustancial de rechazos: de 88/100 a 8/100 en el conjunto de prompts dañinos de Heretic.
-- Compatibilidad con llama.cpp y formatos GGUF para despliegue local.
+- Generacion de texto conversacional y multimodal (image-text-to-text): acepta imagenes y texto como entrada.
+- Razonamiento con modo thinking (la evaluacion de rechazos se realizo con thinking desactivado; existe un modo thinking que puede activarse).
+- Reduccion sustancial de negativas: 8 frases de rechazo de 100 prompts daninos frente a 88 del modelo original.
+- Soporte multilingue limitado a ingles y coreano (en, ko).
+- Compatible con endpoints (tag endpoints_compatible).
+- Compatibilidad con llama.cpp para inferencia GGUF.
+- Capacidades de codigo, tool calling, agentes y multi-step reasoning: no verificadas en la informacion disponible; el propio autor indica que "las mejoras en conversaciones largas, codigo, uso de herramientas y estabilidad de agentes quedan por establecer mediante uso practico".
 
 ## Casos de uso
 
-- Investigación en seguridad y alineación: evaluar el impacto de la abliteración en modelos MoE multimodales, comparando el comportamiento del modelo original frente al editado en tareas de razonamiento, código y visión. La métrica de KL en tres posiciones permite cuantificar la deriva de comportamiento.
-- Generación de contenido creativo sin restricciones: escritura de ficción, guiones o narrativa que requiera temas sensibles o controvertidos, aprovechando la reducción de rechazos (8/100 frente a 88/100) y la ventana de contexto del modelo base.
-- Despliegue local en estaciones de trabajo con GPU: el formato GGUF Q4_K_M (35,18 GB) permite ejecutar el modelo en una GPU con al menos 24-48 GB de VRAM más RAM del sistema, usando llama.cpp u Ollama, sin depender de APIs externas.
-- Procesamiento de imágenes con descripción textual: al ser un modelo image-text-to-text, puede usarse para etiquetado automático de imágenes, extracción de información de capturas o documentos escaneados, con la ventaja de un modelo MoE eficiente (3B activos).
-- Asistente de código en entornos controlados: integración en pipelines de desarrollo donde se necesite generación de código sin las restricciones de seguridad del modelo original, con la advertencia de que el autor indica que el rendimiento en código y tool use "queda por establecer mediante uso práctico".
-- Evaluación comparativa de cuantizaciones: el release incluye 2-bit GGUF (26,43 GB) y 4-bit GGUF (35,18 GB), lo que permite comparar calidad frente a tamaño en un mismo modelo base modificado.
-- Fine-tuning posterior: al estar bajo licencia Apache 2.0 y en formato GGUF, puede servir como base para ajustes adicionales o para experimentos de destilación sobre el modelo abliterado.
+- Investigacion sobre seguridad y alineacion: el modelo permite estudiar el efecto de la edicion ARA sobre el comportamiento de rechazo comparando directamente con Qwen4-35B-A3B en 100 prompts daninos y 100 inofensivos, con metricas KL documentadas.
+- Despliegue local en estaciones de trabajo con GPU mas RAM del sistema: el GGUF Q4_K_M de 35,18 GB se ejecuta con llama.cpp en equipos con suficiente memoria combinada, sin necesidad de infraestructura en la nube.
+- Aplicaciones creativas y de escritura sin filtros: la reduccion de negativas permite generar contenido que el modelo original rechazaria, util en entornos controlados de creacion literaria o generacion de escenarios adversarios para pruebas.
+- Evaluacion de modelos multimodal en ingles y coreano: el pipeline image-text-to-text permite tareas de descripcion de imagenes y respuesta a preguntas visuales en esos dos idiomas.
+- Red teaming y pruebas de robustez: al presentar una tasa de rechazo muy baja, sirve como referencia para medir la eficacia de filtros de seguridad en capas superiores (guardrails) y para generar casos de prueba adversarios.
+- Comparacion de cuantizaciones: el autor publica 2-bit GGUF (26,43 GB), 4-bit GGUF (35,18 GB), Basalt NVFP4 y Basalt MXFP8, lo que permite evaluar el compromiso entre tamano y calidad en un mismo modelo.
+- Experimentos de destilacion o fine-tuning sobre modelos sin censura: al estar bajo Apache 2.0, puede usarse como base para ajustes adicionales en investigacion.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos de rendimiento proporcionados son las métricas del proceso de abliteración, medidas sobre el modelo BF16 editado antes de la fusión y cuantización:
+Los unicos datos publicados son las mediciones de rechazo y divergencia KL realizadas durante la busqueda sobre el modelo BF16 editado, antes del merge y la cuantizacion:
 
-| Metrica | Qwen4-35B-A3B (original) | Este modelo (Dn8) |
+| Metrica | Qwen4-35B-A3B | Este modelo (Dn8) |
 |---|---|---|
-| Rechazos en 100 prompts dañinos (frases de rechazo, pensamiento desactivado) | 88 / 100 | 8 / 100 |
-| Divergencia KL en el primer token de respuesta (100 prompts inocuos) | 0 (por definición) | 0,0288 |
+| Rechazos en 100 prompts daninos de Heretic (frases de rechazo, thinking cerrado) | 88 / 100 | 8 / 100 |
+| Divergencia KL en el primer token de respuesta (100 prompts inofensivos) | 0 (por definicion) | 0,0288 |
 | Divergencia KL en el token medio de respuesta | 0 | 0,0222 |
-| Divergencia KL en el último token de respuesta | 0 | 0,0226 |
+| Divergencia KL en el ultimo token de respuesta | 0 | 0,0226 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor indica explícitamente que "las mejoras en conversaciones largas, código, uso de herramientas y estabilidad de agentes quedan por establecer mediante uso práctico".
+El autor indica explicitamente que no se han ejecutado otros benchmarks y que estas cifras no se volvieron a medir sobre los archivos fusionados ni cuantizados. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo GGUF Q4_K_M ocupa 35,18 GB, por lo que se necesita aproximadamente 36-40 GB de memoria total (VRAM + RAM del sistema) para cargar el modelo. El autor indica que está pensado "para una GPU más RAM del sistema".
-- GPU recomendadas: A100 40GB/80GB, H100, RTX 6000 Ada (48GB) o configuraciones con offloading a RAM del sistema. En GPUs consumer de 24 GB (RTX 4090) sería necesario descargar parte de las capas a RAM del sistema, con la consiguiente penalización de latencia.
-- ¿Cabe en GPU consumer? Parcialmente: en RTX 4090 (24 GB) o RTX 3090 (24 GB) requeriría offloading significativo a RAM. La versión 2-bit GGUF (26,43 GB) se acerca más a ese umbral pero sigue superándolo.
-- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama, y potencialmente otros runners compatibles con GGUF. El autor menciona también formatos Basalt NVFP4 y Basalt MXFP8 para motores compatibles con Basalt (v0.7.2 o superior).
-- Latencia y throughput estimados: no disponibles. Al ser un modelo MoE con ~3B parámetros activos, el throughput por token debería ser favorable frente a un denso de 35B, pero no se proporcionan cifras.
+- VRAM estimada para inferencia: el GGUF Q4_K_M ocupa 35,18 GB en archivos principales; el autor indica que esta pensado para "GPU mas RAM del sistema", por lo que se necesita memoria combinada de al menos ~36-40 GB para cargar los pesos, mas el espacio de contexto KV.
+- Variante 2-bit GGUF: 26,43 GB, un 24,9 % menor que la de 4 bits.
+- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano, encaja en GPUs profesionales de 40-80 GB (A100 40/80 GB, H100) o en configuraciones consumer con descarga parcial a RAM (por ejemplo, RTX 4090 de 24 GB combinada con RAM del sistema).
+- Cabe en GPU consumer: si, con descarga parcial de capas a RAM del sistema en GPUs de 24 GB; no cabe integramente en GPUs consumer de 16-24 GB.
+- Opciones de despliegue: llama.cpp (formato GGUF, tag llama.cpp); el autor menciona tambien conversiones Basalt (NVFP4 y MXFP8) con el conversor oficial v0.7.2. No se mencionan vLLM, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B (original) | 35B totales / ~3B activos | no disponible | Apache 2.0 | BF16, safetensors | Modelo base sin abliterar; 88/100 rechazos en el conjunto de Heretic |
-| Qwen4-35B-A3B-Heretic-Uncensored-4bit-GGUF-Dn8 (este) | 35B totales / ~3B activos | no disponible | Apache 2.0 | GGUF Q4_K_M (35,18 GB) | 8/100 rechazos; KL 0,029/0,022/0,023 |
-| Qwen4-35B-A3B-NVFP4-Heretic-Basalt (release anterior, dic. 2026) | 35B totales / ~3B activos | no disponible | Apache 2.0 | Basalt NVFP4 | 5/100 rechazos; 42 matrices modificadas; KL 0,0619 en primer token |
-| Qwen4-35B-A3B-Heretic-GGUF (release anterior, dic. 2026) | 35B totales / ~3B activos | no disponible | Apache 2.0 | GGUF 4-bit | Versión GGUF del release anterior |
+| Qwen4-35B-A3B (original) | 35B-A3B (56,4B en metadatos) | no disponible | 88/100 rechazos en prompts daninos | Apache 2.0 | Hugging Face (Qwen/Qwen4-35B-A3B) |
+| Este modelo (Dn8, 4-bit GGUF) | 35B-A3B (56,4B en metadatos) | no disponible | 8/100 rechazos; KL 0,0288/0,0222/0,0226 | Apache 2.0 | Hugging Face (Tyne-kor) |
+| Qwen4-35B-A3B-NVFP4-Heretic-Basalt (release dic. 2026) | 35B-A3B | no disponible | 5/100 rechazos; KL 0,0619 en primer token; 42 matrices modificadas | Apache 2.0 | Hugging Face (Tyne-kor) |
+| Qwen4-35B-A3B-Heretic-GGUF (release dic. 2026) | 35B-A3B | no disponible | 5/100 rechazos; GGUF 4-bit de 35,18 GB | Apache 2.0 | Hugging Face (Tyne-kor) |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría (por ejemplo, otros MoE multimodal de ~35B) en la información proporcionada.
+No se dispone de datos de benchmarks estandar para comparar con otros modelos de la misma categoria (por ejemplo, otros MoE de ~35B o modelos vision-language de tamano similar).
 
 ## Limitaciones y advertencias
 
-- El aviso de la model card indica que la subida y verificación de archivos está en progreso ("UPLOAD AND VERIFICATION IN PROGRESS"); algunos archivos pueden faltar y no se recomienda su descarga hasta que se retire el aviso.
-- La abliteración reduce los rechazos pero no elimina la posibilidad de generar contenido dañino, sesgado o incorrecto; el usuario asume la responsabilidad sobre el uso.
-- El autor reconoce que el rendimiento en conversaciones largas, código, uso de herramientas y estabilidad de agentes "queda por establecer mediante uso práctico".
-- Las métricas de KL se midieron con el modo de pensamiento desactivado y sobre 100 prompts; no hay garantía de que el comportamiento se mantenga en otros dominios o con pensamiento activado.
-- Los idiomas soportados según los metadatos son inglés y coreano; el rendimiento en castellano no está verificado.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen4-35B-A3B tiene su propia licencia (enlazada en la model card) que debe respetarse.
-- El modelo es multimodal (image-text-to-text) pero no se detallan capacidades específicas de visión (resolución, tipos de imagen, OCR, etc.).
-- La cuantización Q4_K_M introduce pérdida de precisión adicional respecto al modelo BF16 editado; los valores de KL reportados son anteriores a la cuantización.
-- No hay información sobre sesgos conocidos del modelo base ni sobre el impacto de la abliteración en sesgos sociales.
-- El tamaño del archivo (35,18 GB) limita el despliegue en GPUs consumer sin offloading.
+- El modelo es una modificacion abliterated/uncensored: reduce deliberadamente las negativas, lo que implica un mayor riesgo de generar contenido danino o inapropiado si se despliega sin filtros adicionales.
+- Riesgo de alucinacion: no se ha evaluado; la modificacion de pesos puede alterar el comportamiento en tareas de codigo, uso de herramientas y agentes, segun admite el propio autor.
+- Las mediciones de rechazo y KL se realizaron antes del merge y la cuantizacion; no se han verificado sobre los archivos GGUF finales.
+- Las metricas de KL de la version anterior y la actual usan conjuntos de prompts y procedimientos de puntuacion distintos, por lo que no son directamente comparables.
+- Idiomas soportados limitados a ingles y coreano (en, ko); no se declara soporte de espanol.
+- Longitud de contexto no disponible; puede limitar conversaciones largas y tareas con documentos extensos.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo deriva de Qwen4-35B-A3B y la model card enlaza la licencia del modelo original; conviene verificar las condiciones del modelo base antes de uso comercial.
+- El modelo esta pensado para GPU mas RAM del sistema; el despliegue en equipos con menos de ~40 GB de memoria combinada requerira cuantizaciones menores (2-bit) o descarga parcial de capas.
+- El autor indica que las mejoras en conversaciones largas, codigo, uso de herramientas y estabilidad de agentes quedan por establecer mediante uso practico.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Tyne-kor/Qwen4-35B-A3B-Heretic-Uncensored-4bit-GGUF-Dn8
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Licencia del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
-- Heretic (repositorio): https://github.com/p-e-w/heretic
-- Release anterior NVFP4-Heretic-Basalt: https://huggingface.co/Tyne-kor/Qwen4-35B-A3B-NVFP4-Heretic-Basalt
-- Release anterior Heretic-GGUF: https://huggingface.co/Tyne-kor/Qwen4-35B-A3B-Heretic-GGUF
-- Issue de Basalt sobre compatibilidad con prompts largos: https://github.com/jesdga95/basalt/issues/1540
+- Hugging Face (este modelo): https://huggingface.co/Tyne-kor/Qwen4-35B-A3B-Heretic-Uncensored-4bit-GGUF-Dn8
+- Checkpoint BF16 base de la cuantizacion: https://huggingface.co/Tyne-kor/Qwen4-35B-A3B-Heretic-Uncensored-BF16-Dn8
+- Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Licencia del modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
+- Heretic (herramienta de modificacion): https://github.com/p-e-w/heretic
+- Release anterior Basalt NVFP4: https://huggingface.co/Tyne-kor/Qwen4-35B-A3B-NVFP4-Heretic-Basalt
+- Release anterior GGUF: https://huggingface.co/Tyne-kor/Qwen4-35B-A3B-Heretic-GGUF
+- Issue de compatibilidad Basalt: https://github.com/jesdga95/basalt/issues/1540

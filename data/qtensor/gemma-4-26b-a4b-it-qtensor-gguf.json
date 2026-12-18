@@ -5,7 +5,7 @@
   "author": "Qtensor",
   "url": "https://huggingface.co/Qtensor/gemma-4-26b-a4b-it-qtensor-GGUF",
   "created_at": "2026-12-15T07:08:37.000Z",
-  "updated_at": "2026-12-15T08:47:15.000Z",
+  "updated_at": "2026-12-18T00:59:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

@@ -1,103 +1,83 @@
 # aag1091/netconfig-yang-inkling-2-mini
 
 ## Resumen
+`netconfig-yang-inkling-2-mini` es un adaptador LoRA publicado por el usuario `aag1091` sobre el modelo base `thinkingmachines/Inkling-2-Mini`. Su proposito es especializar al modelo en el razonamiento sobre el esquema YANG nativo de Cisco IOS XE (release 26.2.1, modulo cat9k / Catalyst 9300): interpretar el significado de una hoja, validar instancias de configuracion contra el esquema, reconstruir estados completos de interfaz, expresar ediciones tipadas y juzgar si un valor cumple restricciones de rango o perfil.
 
-netconfig-yang-inkling-2-mini es un adaptador LoRA publicado por el usuario aag1091 sobre el modelo base thinkingmachines/Inkling-2-Mini, especializado en razonamiento sobre el esquema YANG nativo de Cisco IOS XE (version 26.2.1, conjunto de modulos Catalyst 9300 / cat9k). El adaptador resuelve tareas concretas de automatizacion de red: interpretar el significado de una hoja (leaf) del esquema, validar si una instancia de configuracion cumple el esquema y explicar por que, reconstruir estados completos de interfaz, expresar ediciones tipadas y comprobar si un valor satisface restricciones de rango o perfil.
+El repositorio agrupa seis checkpoints (v71, v98, v143, v270, v247-control y v247-blend) entrenados con la misma receta (LoRA de rango 32, alpha 32, un epoch, batch 32, LR 5.4e-4) sobre distintas instantaneas del corpus yang-learn, con etiquetas extraidas mediante pyang y veredictos generados por yangson contra una biblioteca RFC 7895 delimitada. El checkpoint v71 (105.406 registros) es el recomendado por defecto; el resto se marca como experimental.
 
-El repositorio contiene cuatro checkpoints del mismo adaptador (v71, v98, v143 y v270), cada uno entrenado sobre una instantanea distinta del corpus yang-learn, con entre 105.406 y 195.635 registros. El checkpoint recomendado por defecto es v71, ubicado en la raiz del repositorio; los otros tres se consideran experimentales. El adaptador se entrena con LoRA de rango 32 y alpha 32 sobre todos los modulos lineales del modelo base, con una sola epoca y tasa de aprendizaje 5.4e-4.
-
-La relevancia actual reside en que la validacion de configuraciones de red contra esquemas YANG es una tarea propensa a errores y costosa de automatizar con reglas; un modelo pequeno ajustado especificamente para ello permite integrar comprobaciones semanticas en pipelines de aprovisionamiento sin depender de un LLM generalista. Todos los hechos del corpus se extrajeron con pyang y los veredictos de instancia se generaron con yangson contra una biblioteca RFC 7895 acotada, de modo que las etiquetas no provienen del propio modelo.
+Es relevante para equipos de automatizacion de redes que necesitan un modelo pequeno y desplegable localmente para tareas de validacion y generacion de configuracion Cisco, con licencia Apache 2.0 y pesos en formato PEFT/safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador PEFT) sobre thinkingmachines/Inkling-2-Mini; rango 32, alpha 32, todos los modulos lineales |
-| Parametros totales | No disponible para el adaptador; el archivo adapter_model.safetensors ocupa 1.484.522.693 bytes con 434 tensores (217 pares LoRA A/B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada; el entrenamiento de v143 y v270 uso longitud maxima 4096 |
+| Arquitectura | LoRA (PEFT) sobre transformer `thinkingmachines/Inkling-2-Mini` |
+| Parametros totales | No disponible (adaptador de 1.484.522.693 bytes, 434 tensores / 217 pares LoRA A/B) |
+| Parametros activos | No disponible |
+| Longitud de contexto | 4096 tokens (longitud maxima de entrenamiento en v143, v270, v247-control y v247-blend) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (en) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere cargar sobre el modelo base |
+| Formato de pesos | PEFT / safetensors (`adapter_model.safetensors`) |
 
 ## Arquitectura y entrenamiento
+El modelo es un adaptador LoRA de rango 32 y alpha 32 aplicado sobre todos los modulos lineales del modelo base `thinkingmachines/Inkling-2-Mini`. Cada checkpoint corresponde a una instantanea del corpus yang-learn: v71 (105.406 registros, 3.294 pasos, NLL 4.01 -> 0.096), v98 (118.325 registros, 3.697 pasos, NLL 4.012 -> 0.020), v143 (141.884 registros, 4.433 pasos, 27.708.334 tokens entrenados, NLL 3.1221 -> 0.0297), v270 (195.635 registros, 6.113 pasos, 41.426.510 tokens entrenados, NLL 3.5693 -> 0.0179), v247-control (105.399 registros, 3.294 pasos, 17.903.427 tokens, NLL 4.6439 -> 0.0205) y v247-blend (105.472 registros, 3.296 pasos, 17.907.733 tokens, NLL 4.4875 -> 0.0395).
 
-El adaptador se aplica sobre thinkingmachines/Inkling-2-Mini mediante PEFT con LoRA de rango 32 y alpha 32, dirigido a todos los modulos lineales del modelo base. Cada checkpoint comparte la misma receta: una epoca, tamano de lote 32, tasa de aprendizaje 5.4e-4 con planificacion lineal, entrenado en la capa gratuita de Tinker con coste total de 0 dolares por ejecucion. Los datos provienen del corpus yang-learn, que cubre familias de tareas como significado de rutas, validez de instancias, reconstruccion de estado, ediciones tipadas, juicios sobre esquemas revisados (perfil/rango) y vistas emparejadas; a partir de v98 se anaden la tranche de composicion de multiples ediciones y datos de habilidades de orden de conflictos y reconciliacion de requisitos.
-
-Los cuatro checkpoints difieren en el tamano del corpus y en el numero de pasos: v71 con 105.406 registros y 3.294 pasos (NLL de entrenamiento de 4.01 a 0.096); v98 con 118.325 registros y 3.697 pasos (NLL de 4.012 a 0.020); v143 con 141.884 registros, 4.433 pasos y 27.708.334 tokens entrenados (NLL de 3.1221 a 0.0297); y v270 con 195.635 registros, 6.113 pasos y 41.426.510 tokens entrenados (NLL de 3.5693 a 0.0179). En v143 y v270 se uso la mezcla natural del corpus sin rebalanceo ni proporciones disenadas, con profundidad completa de interfaz en los mapas GigE, TenGig, FortyGig, FiftyGig y TwoHundredGig. Antes del entrenamiento se eliminaron siete registros cuyos prompts colisionaban con prompts de desarrollo, holdout o benchmark, dejando cero solapamiento de prompts frente a esos conjuntos. La extraccion de hechos se realizo con pyang y los veredictos de instancia con yangson contra una biblioteca RFC 7895 acotada para IOS XE 26.2.1.
+Las familias de tareas del corpus incluyen: significado de rutas, validez de instancias, reconstruccion de estado, ediciones tipadas, juicios sobre esquema revisado (perfil/rango), vistas emparejadas, composicion de multiples ediciones (desde v98) y datos de reconciliacion de requisitos y orden de conflictos. Las etiquetas se generaron con pyang y los veredictos con yangson contra una biblioteca RFC 7895 delimitada, de modo que etiquetas y veredictos no provienen del modelo ni de la misma herramienta. Los entrenamientos se ejecutaron en el nivel gratuito de Tinker con coste total de 0 USD. Los checkpoints v143 y v270 se entrenaron con la mezcla natural del corpus sin rebalanceo; v247-control y v247-blend forman un par control/blend disenado para medir el efecto de datos de composicion y skill-tranche.
 
 ## Capacidades
-
-- Razonamiento sobre el esquema YANG nativo de Cisco IOS XE 26.2.1 (conjunto de modulos Catalyst 9300 / cat9k).
-- Interpretacion del significado y tipo de una hoja (leaf) del esquema.
-- Validacion de instancias de configuracion contra el esquema, con explicacion de por que una instancia es o no valida.
-- Reconstruccion de estados completos de interfaz.
-- Expresion de ediciones tipadas sobre la configuracion.
+- Razonamiento sobre el esquema YANG nativo de Cisco IOS XE 26.2.1 (modulo cat9k).
+- Interpretacion del tipo y semantica de una hoja YANG.
+- Validacion de instancias de configuracion contra el esquema y explicacion del motivo de validez o invalidez.
+- Reconstruccion de un estado completo de interfaz a partir de datos parciales.
+- Generacion de ediciones tipadas sobre configuracion existente.
 - Evaluacion de si un valor satisface restricciones de rango o perfil de una hoja.
-- Composicion de multiples ediciones (desde v98) y reconciliacion de requisitos y orden de conflictos.
-- Generacion de texto en ingles; no se documentan capacidades multilingues adicionales.
-- No se documenta soporte de tool calling, function calling, vision, audio ni modo de razonamiento explicito.
+- Composicion de multiples ediciones y reconciliacion de requisitos con orden de conflictos (disponible desde v98).
+- Generacion de texto en ingles; no se documenta soporte multilingue.
+- No se documenta soporte de tool calling, agentes, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
-
-- Validacion previa de configuraciones en pipelines de aprovisionamiento: antes de aplicar una configuracion a un Catalyst 9300, el adaptador comprueba si la instancia cumple el esquema YANG y explica el motivo del rechazo, lo que permite bloquear despliegues invalidos en CI/CD.
-- Generacion asistida de ediciones tipadas: dado un estado de interfaz y un cambio deseado, el modelo expresa la edicion en la forma tipada que exige el esquema, reduciendo errores de sintaxis y de tipos en plantillas de automatizacion.
-- Diagnostico de conflictos de configuracion: con los datos de orden de conflictos y reconciliacion de requisitos introducidos desde v98, el adaptador puede senalar que dos ediciones entran en conflicto y en que orden deben aplicarse.
-- Auditoria de cumplimiento de rangos y perfiles: el modelo comprueba si un valor concreto satisface las restricciones de rango o perfil de una hoja, util para revisiones de configuracion antes de produccion.
-- Reconstruccion de estado para inventario y observabilidad: a partir de fragmentos de configuracion, el adaptador reconstruye el estado completo de una interfaz, lo que facilita comparar el estado deseado con el observado.
-- Asistente interno para ingenieros de red: integrado en una herramienta de consulta, responde preguntas sobre el significado de hojas del esquema y sobre la validez de fragmentos de configuracion, con la ventaja de estar ajustado al conjunto de modulos cat9k de IOS XE 26.2.1.
-- Generacion de documentacion tecnica: el modelo puede describir el tipo y proposito de una hoja del esquema para alimentar documentacion interna o runbooks de automatizacion.
+- Validacion previa de configuraciones: el modelo puede comprobar si una instancia de configuracion IOS XE es conforme al esquema YANG y devolver la causa de la invalidez, util como paso de pre-commit en pipelines de aprovisionamiento.
+- Generacion asistida de ediciones tipadas: a partir de una configuracion existente y una intencion de cambio, el modelo produce la edicion concreta respetando los tipos de hoja del esquema, reduciendo errores de sintaxis en scripts de automatizacion.
+- Reconstruccion de estado de interfaz: dado un conjunto parcial de atributos observados por SNMP o NETCONF, el modelo completa el estado esperado segun el esquema, util para diagnostico y comparacion con el estado real.
+- Revision de cambios en esquema: al actualizarse el esquema YANG de IOS XE, el modelo puede evaluar si los valores existentes siguen cumpliendo las nuevas restricciones de rango o perfil.
+- Composicion de cambios multi-edicion: en escenarios donde varios cambios interactuan (por ejemplo, reconfiguracion de interfaces relacionadas), el modelo puede ordenar y reconciliar requisitos en conflicto.
+- Asistencia en documentacion tecnica: explicar el significado de rutas YANG concretas para ingenieros que no dominan el esquema, acelerando la incorporacion a proyectos de automatizacion Cisco.
+- Formacion y evaluacion interna: al ser un adaptador pequeno y de coste cero, sirve como banco de pruebas para comparar estrategias de datos (control frente a blend) en tareas de dominio especifico.
 
 ## Benchmarks y rendimiento
-
-Los resultados publicados en la model card comparan los cuatro checkpoints en decodificacion greedy bajo condiciones identicas (ejecucion de v143 con semilla 1234):
-
-| Metrica | v71 (por defecto) | v98 (exp.) | v143 (exp.) | v270 (exp.) |
-|---|---|---|---|---|
-| Bench214 (held-out congelado, 214 items) | 203 | 203 | 204 | 203 |
-| Bench v1 (completo, 217 items) | 206 | no disponible (bench214 es su comparador) | 206 | 205 |
-| NetConfEval translation (precision media) | 0.982 | 0.963 | 0.912 | 0.960 |
-| NetConfEval conflict (precision media) | 0.946 | 0.707 | 0.705 | 0.347 |
-| NetConfEval conflict-flag accuracy | 0.971 | 0.704 | 0.656 | 0.344 |
-| Composition holdout 120 (estricto / semantico) | 0 / 40 | 120 / 120 | 120 / 120 | no ejecutado |
-| Composition dev 56 (estricto / semantico) | 0 / 18 | 56 / 56 | 56 / 56 | 56 / 56 |
-
-El detalle completo de Bench v1 para v71 (217 items held-out congelados) consta en la model card, pero la informacion proporcionada se interrumpe antes de mostrar el desglose por brazo. El registro completo de evaluacion de v143 esta en BENCH_RESULTS.md del repositorio del proyecto (yang-learn/tinker-candidate-v143/, commit 9e53c760), con auditoria de fallos emparejados en PAIRED_FAILURE_AUDIT.md (commit 40a34bdb); el de v270 esta en yang-learn/tinker-candidate-v270/.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona evaluaciones sobre suites de skills y la existencia de un benchmark, pero no se incluyen cifras numericas en la informacion proporcionada.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El adaptador pesa 1,48 GB en safetensors y debe cargarse junto al modelo base thinkingmachines/Inkling-2-Mini, cuyos requisitos de memoria no se detallan.
+- VRAM estimada: no disponible de forma explicita. El adaptador ocupa 1.484.522.693 bytes (aproximadamente 1,5 GB) en safetensors; la VRAM total depende del modelo base `thinkingmachines/Inkling-2-Mini`, cuyas dimensiones no se detallan en la informacion disponible.
 - GPU recomendadas: no disponible.
-- Cabe en GPU de consumo: no disponible; depende del modelo base, no especificado en la informacion.
-- Opciones de despliegue: carga mediante la libreria peft sobre el modelo base; no se documentan opciones como vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- Encaje en GPU de consumo: no disponible; depende del modelo base.
+- Opciones de despliegue: al ser un adaptador PEFT, se carga sobre el modelo base con la libreria `peft` de Hugging Face; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Parametros del adaptador | Contexto | Licencia | Disponibilidad |
+| Modelo | Base | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|---|
-| netconfig-yang-inkling-2-mini | thinkingmachines/Inkling-2-Mini | 1,48 GB (LoRA rango 32) | no disponible | Apache 2.0 | Hugging Face, 61 descargas |
-| netconfig-yang-qwen3-4b | Qwen3-4B | no disponible | no disponible | no disponible | Hugging Face (modelo hermano del mismo autor para las mismas tareas) |
+| netconfig-yang-inkling-2-mini | thinkingmachines/Inkling-2-Mini | No disponible (adaptador LoRA) | 4096 | Apache 2.0 | Especializado en YANG IOS XE 26.2.1 |
+| netconfig-yang-qwen3-4b | Qwen3-4B | No disponible | No disponible | No disponible en la informacion | Modelo hermano del mismo proyecto para las mismas tareas |
+| thinkingmachines/Inkling-2-Mini | - | No disponible | No disponible | Apache 2.0 | Modelo base sin especializacion en YANG |
 
-No se dispone de datos de rendimiento del modelo hermano netconfig-yang-qwen3-4b en la informacion proporcionada, por lo que no es posible una comparacion cuantitativa. No se identifican otros modelos comparables en la informacion disponible.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- El adaptador solo cubre el esquema YANG nativo de Cisco IOS XE 26.2.1 para el conjunto de modulos Catalyst 9300 / cat9k; no se documenta generalizacion a otras versiones de IOS XE, otras plataformas u otros esquemas YANG.
-- Solo soporta ingles; no se documentan capacidades en otros idiomas.
-- El checkpoint v71, recomendado por defecto, obtiene 0 / 40 en composition holdout 120 y 0 / 18 en composition dev 56 (estricto / semantico), frente a 120 / 120 y 56 / 56 de v98 y v143; para tareas de composicion de multiples ediciones conviene usar v98 o v143.
-- v270 empeora notablemente en las metricas de conflicto de NetConfEval (0.347 de precision media y 0.344 de accuracy de flag) frente a v71 (0.946 y 0.971), pese a entrenarse con mas datos; no debe asumirse que mas corpus implique mejor rendimiento en todas las tareas.
-- Riesgo de alucinacion: no se documenta una evaluacion especifica de alucinacion fuera de los benchmarks descritos; al tratarse de un modelo de generacion de texto, las respuestas sobre hojas o instancias no cubiertas por el corpus pueden ser incorrectas.
-- Restricciones de licencia: el adaptador es Apache 2.0, pero el uso comercial depende tambien de la licencia del modelo base thinkingmachines/Inkling-2-Mini, que la model card cita como Apache 2.0; conviene verificar la licencia vigente del modelo base antes de desplegar.
-- El repositorio contiene unicamente pesos del adaptador; es imprescindible cargarlo sobre el modelo base y no funciona de forma autonoma.
-- Los checkpoints v98, v143 y v270 estan marcados como experimentales; solo v71 se recomienda como valor por defecto.
-- Los repositorios antiguos netconfig-yang-inkling-2-mini-v98 y -v143 contienen ahora tarjetas de redireccion; los adaptadores residen en este repositorio.
+- El adaptador esta entrenado exclusivamente para el esquema YANG nativo de Cisco IOS XE 26.2.1 (modulo cat9k / Catalyst 9300); su uso fuera de ese esquema o version no esta validado.
+- Solo soporta ingles; no se documenta comportamiento en castellano ni en otros idiomas.
+- La longitud maxima de entrenamiento es de 4096 tokens, lo que limita el tamano de configuraciones o contextos que puede procesar en una sola pasada.
+- Los checkpoints v98, v143, v270, v247-control y v247-blend estan marcados como experimentales; solo v71 se recomienda como valor por defecto.
+- Los checkpoints v98 y v143 se publicaron originalmente en repos separados que ahora solo contienen tarjetas de redireccion; los adaptadores residen en este repositorio.
+- El repositorio contiene unicamente pesos de adaptador; es obligatorio cargar el modelo base `thinkingmachines/Inkling-2-Mini` para su uso.
+- No se documentan evaluaciones de sesgo, riesgo de alucinacion ni comportamiento fuera del dominio YANG; en produccion conviene validar las salidas contra el propio esquema con pyang o yangson.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base tiene su propia licencia (Apache 2.0 segun la informacion disponible) que debe respetarse.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/aag1091/netconfig-yang-inkling-2-mini
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Modelo hermano: https://huggingface.co/aag1091/netconfig-yang-qwen3-4b
+- Modelo hermano (Qwen3-4B): https://huggingface.co/aag1091/netconfig-yang-qwen3-4b
 - Repositorio del proyecto NetConfig SLM: https://github.com/aag1091-alt/netconfig-slm
-- Bitacora del proyecto: https://slm.aag1091.com
+- Blog del proyecto: https://slm.aag1091.com

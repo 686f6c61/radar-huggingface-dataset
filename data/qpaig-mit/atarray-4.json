@@ -54,6 +54,49 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Verifiable Inverse Rydberg Optimal Control",
+      "dataset": "Hard-StressTest-40 (Inverse Rydberg Pulse)",
+      "metric": "Pass Rate (Pulse)",
+      "value": 65
+    },
+    {
+      "task": "Neutral-Atom Experimental Plot Interpretation",
+      "dataset": "AtArray-Vision-100",
+      "metric": "Accuracy",
+      "value": 76
+    },
+    {
+      "task": "Closed-Book Formula-Free AMO Derivation (v4)",
+      "dataset": "AtArray-GPQA-Hard-v4",
+      "metric": "Accuracy",
+      "value": 86.7
+    },
+    {
+      "task": "Closed-Book Formula-Free AMO Derivation (v2)",
+      "dataset": "AtArray-GPQA-Hard-v2-40",
+      "metric": "Accuracy",
+      "value": 80
+    },
+    {
+      "task": "Fresh Zero-Overlap AMO Derivation Canary",
+      "dataset": "AtArray-GPQA-Hard-v3-20",
+      "metric": "Accuracy",
+      "value": 100
+    },
+    {
+      "task": "General Capability Retention",
+      "dataset": "General-Retention-60",
+      "metric": "Accuracy",
+      "value": 100
+    },
+    {
+      "task": "Grounded Literature + Python Research Synthesis",
+      "dataset": "AtArray-TwinBench-12",
+      "metric": "Accuracy",
+      "value": 100
+    }
+  ],
   "sources": []
 }

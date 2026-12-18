@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "debdut/nemotron-3.5-asr-streaming-0.6b-gguf-mixed_4_8_tight",
+  "slug": "debdut-nemotron-3-5-asr-streaming-0-6b-gguf-mixed_4_8_tight",
+  "author": "debdut",
+  "url": "https://huggingface.co/debdut/nemotron-3.5-asr-streaming-0.6b-gguf-mixed_4_8_tight",
+  "created_at": "2026-12-18T10:04:47.000Z",
+  "updated_at": "2026-12-18T10:05:12.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "transcribe-cpp",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 637997088,
+  "parameters_human": "638.0M",
+  "storage_bytes": 515107616,
+  "storage_human": "515 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

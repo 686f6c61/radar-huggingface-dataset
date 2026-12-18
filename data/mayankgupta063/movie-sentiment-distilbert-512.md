@@ -2,86 +2,107 @@
 
 ## Resumen
 
-`MayankGupta063/movie-sentiment-distilbert-512` es un modelo de clasificación de texto basado en la arquitectura DistilBERT, publicado en Hugging Face por el usuario MayankGupta063. Por su nombre y su pipeline (`text-classification`), está orientado a análisis de sentimiento sobre reseñas de películas, presumiblemente con una ventana de entrada de 512 tokens. El repositorio tiene 0 descargas y 0 likes, y la model card es la plantilla automática de Hugging Face sin rellenar, por lo que la mayor parte de los metadatos (datos de entrenamiento, licencia, idiomas, evaluación) no están disponibles.
+`movie-sentiment-distilbert-512` es un clasificador binario de sentimiento (negativo / positivo) para resenas de peliculas en ingles, obtenido mediante fine-tuning de `distilbert-base-uncased` sobre el split de entrenamiento de IMDB (25.000 resenas). Lo publica el usuario de Hugging Face MayankGupta063 como proyecto de aprendizaje y portfolio, no como sistema listo para produccion.
 
-El modelo se distribuye en formato `safetensors` y es compatible con `transformers` y con `text-embeddings-inference` (el tag `endpoints_compatible` sugiere que puede desplegarse en los endpoints gestionados de Hugging Face). Los metadatos del Hub indican 66.955.010 parámetros de pesos completos, un valor notablemente superior al de un DistilBERT estándar (unos 66,9 millones en su versión base sin cabezal de clasificación), lo que es coherente con la arquitectura declarada.
+El modelo destaca por usar una longitud maxima de secuencia de 512 tokens, frente a los 256 habituales en fine-tunings de DistilBERT sobre IMDB, lo que mejora la exactitud del 91,4% al 93,1% segun la propia model card. Con unos 66,96 millones de parametros y un repositorio de 0,3 GB, es lo bastante ligero para ejecutarse en una unica GPU consumer e incluso en CPU, y se distribuye bajo licencia Apache 2.0.
 
-Su relevancia es limitada en el estado actual: se trata de un checkpoint de uso personal o experimental, sin documentación técnica ni resultados publicados, útil únicamente como punto de partida para quien quiera reproducir o inspeccionar un clasificador de sentimiento pequeño y desplegable en CPU.
+Su relevancia es practica: sirve como referencia reproducible y barata de un pipeline de clasificacion de texto con Transformers, con codigo, demo en navegador y version ONNX publicados por el autor.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | DistilBERT (transformer encoder destilado) |
-| Parámetros totales | 66.955.010 (según metadatos del Hub) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (inferido del sufijo del nombre del modelo; no confirmado en la model card) |
-| Tipos de cuantización | no disponible (pesos en safetensors; cuantización dinámica posible vía `transformers`/ONNX, no documentada) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer encoder DistilBERT (destilado de BERT, 6 capas) |
+| Parametros totales | 66.955.010 |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 512 tokens (truncado por encima) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; existe una version ONNX publicada aparte) |
+| Idiomas soportados | ingles (segun la model card; el campo de idiomas del Hub figura como no disponible) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria transformers); version ONNX en repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada en los tags es `distilbert`, un transformer encoder de 6 capas obtenido mediante destilación del conocimiento de BERT-base (12 capas). El paper de referencia asociado al tag es el de DistilBERT (Sanh et al., 2019, arXiv:1910.09700), que describe un modelo de aproximadamente 66 millones de parámetros entrenado con triple pérdida de destilación (soft targets, destilación de representaciones ocultas y pérdida de lenguaje enmascarado).
+La arquitectura es un encoder Transformer DistilBERT de 6 capas y 66,9 millones de parametros, con tokenizador WordPiece en minusculas (`distilbert-base-uncased`). Sobre la cabeza de clasificacion se anade una capa lineal para dos clases: `LABEL_0` (negativo) y `LABEL_1` (positivo).
 
-No hay información disponible sobre el procedimiento de ajuste fino realizado por el autor: ni el dataset utilizado, ni el número de épocas, ni hiperparámetros, ni si se aplicó algún esquema de validación. La model card es la plantilla por defecto sin contenido técnico. Tampoco consta si se congelaron capas, si se añadió un cabezal de clasificación binaria o multiclase, ni el número de etiquetas del clasificador.
+El entrenamiento se realizo sobre el split de entrenamiento de `stanfordnlp/imdb` (25.000 resenas) con 2 epocas, tasa de aprendizaje 2e-5, weight decay 0,01, batch por dispositivo de 8, `max_length=512` y precision fp16 en una unica GPU T4, con semilla por defecto. El checkpoint publicado corresponde a la primera ejecucion con 512 tokens. No se menciona uso de RLHF, DPO ni tecnicas de decodificacion especulativa; es un fine-tuning supervisado clasico de clasificacion.
 
 ## Capacidades
 
-- Clasificación de texto (pipeline `text-classification`), presumiblemente orientada a análisis de sentimiento en reseñas de películas.
-- Entrada de hasta 512 tokens si se confirma la configuración estándar de DistilBERT.
-- Inferencia rápida y ligera, apta para CPU.
-- No consta soporte de tool calling, agentes, razonamiento multi-paso ni generación de texto: es un modelo encoder de clasificación, no un modelo generativo.
-- Capacidades multilingües: no disponibles (probablemente entrenado solo en inglés, dado el dominio "movie sentiment", pero no confirmado).
-- No consta modo de razonamiento, visión ni audio.
+- Clasificacion binaria de sentimiento (positivo / negativo) sobre texto en ingles.
+- Procesamiento de entradas de hasta 512 tokens, lo que permite cubrir resenas largas que se truncarian con configuraciones de 256 tokens.
+- Inferencia directa mediante `pipeline("text-classification")` de Transformers.
+- Exportacion a ONNX disponible en un repositorio hermano para despliegue ligero.
+- Compatible con Text Embeddings Inference y endpoints del Hub (segun los tags del repositorio).
+- No soporta tool calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento: es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Análisis de sentimiento en reseñas de películas: clasificar críticas de usuarios en positivas/negativas para agregar puntuaciones en plataformas de contenido audiovisual; el modelo es lo bastante pequeño para procesar lotes grandes en CPU.
-- Moderación de comentarios en foros de cine: filtrar automáticamente comentarios con tono negativo o tóxico como primera capa de triaje antes de revisión humana.
-- Monitorización de reputación de estrenos: procesar menciones en redes sociales y prensa especializada para detectar cambios de percepción tras el lanzamiento de una película.
-- Enriquecimiento de datasets de investigación: etiquetar automáticamente corpus de reseñas para estudios de opinión o para construir datasets de entrenamiento de modelos mayores.
-- Clasificación de feedback de usuarios en productos de streaming: analizar comentarios sobre series y películas para priorizar incidencias o detectar quejas recurrentes.
-- Prototipado rápido de pipelines NLP: servir como baseline en experimentos de clasificación de texto antes de escalar a modelos mayores, gracias a su tamaño reducido y a la compatibilidad con `text-embeddings-inference`.
-- Despliegue en entornos con recursos limitados: al caber en unos pocos cientos de MB de RAM en fp32, puede ejecutarse en contenedores pequeños o dispositivos edge para clasificación en tiempo real.
+- Analisis de resenas de cine a escala: clasificar lotes de criticas de usuarios en ingles para calcular la proporcion de opiniones positivas por pelicula, usando el modelo en modo batch con `max_length=512` para no perder informacion de resenas largas.
+- Moderacion de contenido en foros de cine: marcar automaticamente comentarios con sentimiento negativo extremo para revision humana, aprovechando su baja latencia en CPU o GPU pequena.
+- Investigacion academica y docencia: servir como baseline reproducible de fine-tuning de Transformers, ya que el autor publica codigo, hiperparametros y resultados de evaluacion.
+- Prototipado rapido de pipelines de NLP: validar la infraestructura de inferencia (Transformers, ONNX, TEI) antes de invertir en modelos mayores o en datos propios.
+- Demo interactiva en navegador: el autor mantiene un Space de Hugging Face que usa la version ONNX, util para ensenar el funcionamiento de un clasificador a usuarios no tecnicos.
+- Etiquetado asistido de datos: preanotar resenas de peliculas en ingles para construir un conjunto de entrenamiento mayor, con revision humana posterior dado el riesgo de etiquetas ruidosas en IMDB.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Datos publicados en la model card sobre las 25.000 resenas de test de IMDB:
+
+| Modelo | Exactitud |
+|---|---|
+| Baseline TF-IDF + regresion logistica | 88,3% |
+| DistilBERT, max_length 256 | 91,4% ± 0,13 (3 semillas) |
+| DistilBERT, max_length 512 | 93,1% ± 0,13 (3 semillas) |
+| Este checkpoint (max_length 512) | 93,08% |
+
+Tasa de error por longitud de resena (en palabras) para este checkpoint:
+
+| Longitud (palabras) | Error |
+|---|---|
+| 0-100 | 6,8% |
+| 100-200 | 6,2% |
+| 200-300 | 6,6% |
+| 300-500 | 8,1% |
+| 500+ | 10,3% |
+
+Nota: las medias de 3 semillas se obtuvieron con un reentrenamiento separado a batch efectivo de 16; el checkpoint publicado proviene de una unica ejecucion con semilla por defecto.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 270 MB en fp32 (66,9 M de parámetros × 4 bytes); alrededor de 135 MB en fp16; en torno a 70-100 MB con cuantización int8 dinámica.
-- GPU recomendadas: no requiere GPU; cualquier GPU consumer (GTX 1650, RTX 3060, RTX 4090) es sobrada. En entornos de servidor, A100/H100 no aportan ventaja significativa frente a CPU para este tamaño.
-- Cabe en cualquier GPU consumer, incluso en iGPU y en CPU de forma cómoda.
-- Opciones de despliegue: `transformers` (PyTorch), `text-embeddings-inference` (según el tag `endpoints_compatible`), exportación a ONNX Runtime, y potencialmente `llama.cpp` no aplica (no es un modelo generativo GGUF).
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño, se espera del orden de milisegundos por lote pequeño en CPU moderna, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia en fp32: alrededor de 270 MB de pesos mas activaciones; en fp16 o int8 baja de forma notable.
+- Cabe sin problemas en cualquier GPU consumer (GTX 1060, RTX 2060, RTX 3060, RTX 4090) y tambien en CPU para inferencia por lotes pequenos.
+- GPU de datacenter (T4, A100, H100) innecesarias salvo para procesar volumenes muy altos; el autor entreno en una unica T4.
+- Opciones de despliegue: `transformers` con `pipeline`, Text Embeddings Inference (tag `text-embeddings-inference`), endpoints del Hub y la version ONNX publicada para runtimes de ONNX.
+- Latencia y throughput: no disponibles en la informacion proporcionada. Por tamano de modelo y arquitectura de 6 capas, se espera inferencia de milisegundos por muestra en GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Exactitud IMDB | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MayankGupta063/movie-sentiment-distilbert-512 | 66,9 M | 512 (inferido) | Clasificación de sentimiento | no disponible | Hugging Face (0 descargas) |
-| distilbert-base-uncased-finetuned-sst-2-english | 66,9 M | 512 | Clasificación de sentimiento (inglés) | Apache 2.0 | Hugging Face (muy usado) |
-| nlptown/bert-base-multilingual-uncased-sentiment | 177 M | 512 | Sentimiento multilingüe (1-5 estrellas) | MIT | Hugging Face |
-| cardiffnlp/twitter-roberta-base-sentiment-latest | 125 M | 512 | Sentimiento en redes sociales | MIT | Hugging Face |
+| Este modelo (DistilBERT 512, IMDB) | 66,9 M | 512 tokens | 93,08% | Apache 2.0 | Hugging Face Hub |
+| DistilBERT 256 (referencia del autor) | 66,9 M | 256 tokens | 91,4% ± 0,13 | Apache 2.0 | Reentrenamiento propio del autor |
+| Baseline TF-IDF + regresion logistica | no aplica | sin limite fijo | 88,3% | no disponible | Referencia del autor |
+| Otros clasificadores de sentimiento en el Hub | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-El modelo aquí descrito comparte arquitectura y tamaño con `distilbert-base-uncased-finetuned-sst-2-english`, pero carece de la documentación, licencia explícita y validación pública de este último, por lo que en producción sería preferible usar el checkpoint oficial salvo que se haya verificado el comportamiento del presente.
+La comparativa se limita a los datos de la model card; no se dispone de cifras de otros modelos publicos de la misma tarea en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card está sin rellenar: no hay información sobre datos de entrenamiento, etiquetas, métricas ni evaluación, lo que impide conocer su calidad real.
-- Licencia no disponible: no se puede asumir uso comercial sin contactar con el autor.
-- Sesgos desconocidos: al no documentarse el dataset, no es posible evaluar sesgos de género, raza o dominio.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificaciones erróneas fuera de la distribución de entrenamiento (dominio "movie").
-- Longitud de contexto de 512 tokens inferida del nombre, no confirmada; entradas más largas se truncarán.
-- Idiomas no confirmados; probablemente solo inglés.
-- 0 descargas y 0 likes: no hay evidencia de uso ni de validación por la comunidad.
-- No apto para tareas generativas, de razonamiento ni de agentes.
+- Solo ingles: el tokenizador y los datos son en ingles; texto en hindi o hinglish da resultados poco fiables.
+- Dominio restringido: entrenado unicamente con resenas de peliculas; puede no transferir a resenas de productos, tuits u otros dominios.
+- Entradas largas: el texto por encima de 512 tokens se trunca y el error sube al 10,3% en resenas de mas de 500 palabras.
+- Sarcasmo y opiniones mixtas siguen siendo dificiles; algunas etiquetas de IMDB contienen ruido.
+- Clasificacion binaria sin clase neutral: toda entrada se asigna a positivo o negativo.
+- Proyecto de aprendizaje y portfolio, no un sistema de produccion segun el propio autor.
+- Resultados basados en un numero reducido de ejecuciones sobre un unico conjunto de datos.
+- Licencia Apache 2.0: permite uso comercial, pero la ausencia de garantias y la naturaleza experimental del checkpoint deben tenerse en cuenta antes de desplegarlo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/MayankGupta063/movie-sentiment-distilbert-512
-- Paper de DistilBERT (Sanh et al., 2019): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ambiental (Lacoste et al., 2019): https://mlco2.github.io/impact#compute
+- Modelo en Hugging Face: https://huggingface.co/MayankGupta063/movie-sentiment-distilbert-512
+- Codigo y write-up: https://github.com/Mayank063/movie-sentiment-analysis
+- Demo en navegador: https://huggingface.co/spaces/MayankGupta063/movie-sentiment
+- Version ONNX: https://huggingface.co/MayankGupta063/movie-sentiment-distilbert-onnx
+- Modelo base: https://huggingface.co/distilbert/distilbert-base-uncased
+- Dataset: https://huggingface.co/datasets/stanfordnlp/imdb

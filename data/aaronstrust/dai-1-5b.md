@@ -2,51 +2,49 @@
 
 ## Resumen
 
-DAI-1.5B es una cuantización en formato GGUF del modelo Qwen/Qwen2.5-1.5B-Instruct, publicada por el usuario AaronsTrust bajo el identificador AaronsTrust/DAI-1.5B. El modelo conserva la arquitectura y los pesos del Qwen2.5-1.5B-Instruct original (1.543.714.304 parámetros, transformer decoder-only denso) y se distribuye empaquetado para su uso con llama.cpp, lo que permite inferencia en CPU y en GPUs de gama baja sin necesidad de frameworks pesados.
+DAI-1.5B es un modelo de generacion de texto en formato GGUF, derivado de Qwen/Qwen2.5-1.5B-Instruct y publicado por AaronsTrust bajo la licencia propietaria damnit-commercial-1.0. Esta disenado para inferencia local en CPU y entornos sin salida a red (zero-egress), con un enfoque declarado en dominios medico y legal, citas verificables y flujos RAG. El repositorio ocupa 2,6 GB y se distribuye exclusivamente a traves de llama.cpp, con acceso restringido que exige aceptar condiciones en Hugging Face.
 
-La relevancia de esta publicación es limitada y muy específica: se trata de un artefacto de cuantización de un modelo base ya existente, no de un modelo entrenado desde cero. Su utilidad principal es el despliegue local en entornos con recursos restringidos mediante llama.cpp u Ollama, manteniendo el comportamiento conversacional del Qwen2.5-1.5B-Instruct original.
+Con 1.543.714.304 parametros (aproximadamente 1,5 mil millones), el modelo se posiciona en el segmento de modelos pequenos para despliegue en equipos de consumo o servidores con hasta 48 GB de RAM, segun los tags del repositorio. Su relevancia radica en la combinacion de cuantizacion GGUF, inferencia offline y una licencia propia orientada a uso comercial, lo que lo hace candidato para entornos regulados donde no se permite enviar datos a servicios en la nube.
 
-El acceso al repositorio está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. La licencia declarada es "damnit-commercial-1.0", una licencia personalizada que no debe confundirse con la licencia Apache 2.0 del modelo base Qwen2.5-1.5B-Instruct, y cuyos términos comerciales no están detallados en la información disponible.
+La informacion publica disponible es limitada: no se detallan datos de entrenamiento, benchmarks ni el contenido exacto de la licencia damnit-commercial-1.0, por lo que esta ficha marca como no disponible todo aquello que no aparece en los metadatos del Hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (heredada de Qwen2.5-1.5B-Instruct) |
-| Parametros totales | 1.543.714.304 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el base Qwen2.5-1.5B-Instruct soporta hasta 32.768 tokens, dato no confirmado para esta cuantizacion) |
-| Tipos de cuantizacion | GGUF (niveles concretos no disponibles) |
-| Idiomas soportados | Ingles (segun la model card) |
-| Licencia | damnit-commercial-1.0 (licencia personalizada; el modelo base es Apache 2.0) |
+| Arquitectura | Transformer derivado de Qwen2.5-1.5B-Instruct (detalles finos no disponibles) |
+| Parametros totales | 1.543.714.304 (aproximadamente 1,5B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF (variantes concretas no disponibles) |
+| Idiomas soportados | ingles (en) |
+| Licencia | damnit-commercial-1.0 (acceso restringido, requiere aceptar condiciones) |
 | Formato de pesos | GGUF (libreria llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del Qwen2.5-1.5B-Instruct: un transformer decoder-only denso con atención de tipo causal estándar, normalización RMSNorm, activación SwiGLU y embeddings de tokens compartidos con la cabeza de salida (tied embeddings). No hay innovaciones arquitectónicas propias de esta publicación, ya que DAI-1.5B es una conversión de pesos a GGUF, no un modelo reentrenado.
+El modelo es un fine-tune o derivado cuantizado de Qwen/Qwen2.5-1.5B-Instruct, un transformer decoder-only de aproximadamente 1,5 mil millones de parametros. La model card del Hub lo etiqueta como `base_model:Qwen/Qwen2.5-1.5B-Instruct` y `base_model:quantized:Qwen/Qwen2.5-1.5B-Instruct`, lo que indica que el artefacto publicado es una version cuantizada en GGUF del modelo base, no un entrenamiento desde cero.
 
-No se dispone de información sobre el proceso de cuantización concreto (herramienta utilizada, nivel de cuantización Q4_K_M, Q5_K_M, Q8_0, etc.), ni sobre datos de entrenamiento adicionales, RLHF o DPO aplicados por el autor de la cuantización. Toda la información de entrenamiento relevante corresponde al modelo base Qwen2.5-1.5B-Instruct, cuyo detalle no se incluye en la información proporcionada.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre innovaciones tecnicas especificas (decodificacion especulativa, atencion lineal, etc.). Los tags del repositorio mencionan `zero-egress`, `offline`, `citation`, `rag`, `medical` y `legal`, lo que sugiere un ajuste orientado a tareas de recuperacion y citacion en dominios sensibles, pero no se documenta el procedimiento ni los datos empleados.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, heredada del Qwen2.5-1.5B-Instruct.
-- Razonamiento básico y resolución de problemas sencillos de matemáticas y lógica.
-- Generación de código en lenguajes habituales, con calidad limitada por el tamaño de 1.5B parámetros.
-- Soporte de instrucciones y formato chat (ChatML) del modelo base.
-- Inferencia en CPU mediante llama.cpp, sin necesidad de GPU.
-- Compatibilidad con endpoints (tag endpoints_compatible) para servir el modelo vía API.
-- Capacidades multilingües limitadas: la model card declara únicamente inglés, aunque el modelo base Qwen2.5 tiene cobertura multilingüe amplia no confirmada en esta cuantización.
-- No se documenta soporte explícito de tool calling, function calling ni modo thinking en esta publicación.
+- Generacion de texto conversacional en ingles, heredada de Qwen2.5-1.5B-Instruct.
+- Inferencia local en CPU mediante llama.cpp, con soporte para entornos sin conexion (zero-egress).
+- Orientacion declarada a dominios medico y legal, segun los tags del repositorio.
+- Soporte declarado para flujos RAG y generacion con citas (tags `rag` y `citation`).
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Capacidades multilingues: limitadas al ingles segun el campo `language`.
+- Tool calling, function calling, agentes y modo thinking: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en portátiles sin GPU: al estar en formato GGUF, el modelo puede ejecutarse en CPU con llama.cpp, lo que permite prototipar asistentes conversacionales en máquinas sin acelerador gráfico.
-- Despliegue en dispositivos de borde: con 1.5B parámetros y cuantización GGUF, cabe en equipos con 2-4 GB de RAM, adecuado para Raspberry Pi de gama alta o mini-PC.
-- Chatbot de soporte offline: para entornos aislados (air-gapped) donde no se puede llamar a una API externa, el modelo puede servir respuestas conversacionales básicas mediante un servidor llama.cpp local.
-- Generación de texto asistida en editores: integración vía API compatible con OpenAI (endpoints_compatible) para autocompletado o reescritura de párrafos cortos en inglés.
-- Clasificación y etiquetado de texto ligero: uso del modelo como extractor de respuestas cortas en pipelines de procesamiento por lotes en CPU.
-- Pruebas de integración de llama.cpp: útil como modelo de referencia pequeño para validar pipelines de cuantización, servidores de inferencia y herramientas de evaluación antes de escalar a modelos mayores.
-- Educación y experimentación: permite a estudiantes ejecutar un LLM real en hardware modesto para estudiar comportamiento, prompts y limitaciones de modelos pequeños.
+- Asistencia documental en entornos sanitarios sin conexion: el modelo puede desplegarse en un equipo local con llama.cpp para resumir o responder preguntas sobre historiales y protocolos, evitando el envio de datos a servicios externos gracias al enfoque zero-egress.
+- Revision de contratos y documentacion legal en despachos: al ejecutarse en local con cuantizacion GGUF, permite consultar clausulas y generar borradores sin exponer informacion confidencial a terceros.
+- Sistemas RAG con citas en corpus internos: los tags `rag` y `citation` indican que el modelo esta pensado para responder apoyandose en fragmentos recuperados y referenciar la fuente, util en bases de conocimiento corporativas.
+- Despliegue en estaciones de trabajo con RAM limitada: con 1,5B parametros y formato GGUF, cabe en equipos de consumo y servidores con hasta 48 GB de RAM, segun los tags del repositorio.
+- Prototipado de asistentes conversacionales en ingles: su tamano reducido permite iterar rapidamente en local antes de escalar a modelos mayores.
+- Filtrado y clasificacion de texto en pipelines offline: puede integrarse en procesos por lotes que no requieren GPU ni conectividad, aprovechando la compatibilidad con llama.cpp.
 
 ## Benchmarks y rendimiento
 
@@ -54,38 +52,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: entre 1,5 y 2,5 GB para cuantizaciones de 4-5 bits; alrededor de 3 GB para cuantización de 8 bits (estimación basada en el tamaño del repo de 2,6 GB y los 1.543 M de parámetros; niveles exactos no disponibles).
-- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM (GTX 1650, RTX 3050, RTX 4060) puede alojar el modelo en cuantización Q4; en A100/H100 el modelo ocupa una fracción mínima de memoria y queda limitado por ancho de banda, no por capacidad.
-- Cabe en GPU de consumo: sí, en la práctica totalidad de GPUs consumer con 4 GB o más de VRAM, y también en CPU.
-- Opciones de despliegue: llama.cpp (librería declarada), Ollama (si se importa el GGUF), servidores compatibles con la API de OpenAI (tag endpoints_compatible), llama-cpp-python.
-- Latencia y throughput: no disponibles en la información proporcionada. En CPU, con 1.5B parámetros, es razonable esperar decenas de tokens por segundo en hardware moderno, pero no se confirma con datos.
+- VRAM/RAM estimada: al ser un modelo de 1,5B en GGUF, las cuantizaciones de 4 bits suelen ocupar del orden de 1 GB y las de 8 bits alrededor de 2 GB; el repositorio declara soporte para entornos con hasta 48 GB de RAM, aunque no se especifican variantes concretas.
+- GPU recomendadas: no disponibles en la informacion proporcionada; el enfasis del repositorio esta en inferencia en CPU (`cpu-inference`).
+- Cabe en GPU de consumo: previsiblemente si, dado el tamano, pero no se documentan modelos concretos (RTX 4090, etc.).
+- Opciones de despliegue: llama.cpp (libreria declarada), con compatibilidad de endpoints; vLLM, Ollama o TGI no se mencionan.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| DAI-1.5B | 1.543 M | No disponible | damnit-commercial-1.0 | GGUF | Gated en Hugging Face |
-| Qwen2.5-1.5B-Instruct | 1.543 M | 32.768 tokens (segun model card del base) | Apache 2.0 | Safetensors | Publico en Hugging Face |
-| Llama-3.2-1B-Instruct | 1.240 M | 128.000 tokens | Llama 3.2 Community License | Safetensors, GGUF | Publico (con aceptacion de licencia) |
-| SmolLM2-1.7B-Instruct | 1.700 M | 8.192 tokens | Apache 2.0 | Safetensors, GGUF | Publico en Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| DAI-1.5B | 1,5B | no disponible | damnit-commercial-1.0 | Acceso restringido (gated) |
+| Qwen2.5-1.5B-Instruct | 1,5B | 32K (segun documentacion publica del modelo base) | Apache 2.0 | Publico |
+| Llama 3.2 1B Instruct | 1,2B | 128K (segun documentacion publica) | Llama 3.2 Community License | Publico con aceptacion |
 
-La comparativa se limita a parámetros, contexto y licencia, ya que no hay datos de benchmarks para DAI-1.5B. Frente al Qwen2.5-1.5B-Instruct original, DAI-1.5B añade el formato GGUF pero impone una licencia personalizada y acceso restringido, lo que en la práctica lo hace menos conveniente que el modelo base para la mayoría de usos.
+La comparativa se limita a datos publicos de los modelos base; no hay informacion de rendimiento especifica de DAI-1.5B frente a sus alternativas.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: requiere aceptar condiciones en Hugging Face, lo que complica la automatización de descargas y el uso en CI/CD.
-- Licencia "damnit-commercial-1.0": licencia personalizada cuyos términos no están detallados; no se garantiza el uso comercial sin revisar el texto completo. El modelo base Qwen2.5-1.5B-Instruct es Apache 2.0, pero esta cuantización cambia la licencia.
-- Idioma: la model card declara únicamente inglés, lo que limita su uso en castellano u otros idiomas.
-- Riesgo de alucinación: al ser un modelo de 1.5B parámetros, la tasa de alucinación es mayor que en modelos de mayor tamaño; no es adecuado para tareas de alta precisión sin verificación.
-- Contexto: no se confirma la longitud de contexto efectiva en esta cuantización; el modelo base soporta hasta 32.768 tokens, pero no hay garantía de que la conversión GGUF lo preserve íntegramente.
-- Sin datos de benchmarks ni de evaluación independiente: no hay evidencia publicada del rendimiento de esta cuantización concreta.
-- Cero descargas y cero likes en el momento de la consulta: no hay señal de uso comunitario que valide la calidad de la conversión.
-- Fecha de creación futura (2026-12-08): metadato anómalo que sugiere posible error de publicación o repositorio de prueba; conviene verificar la integridad de los pesos antes de usarlos en producción.
-- Modelo pequeño: no apto para razonamiento complejo, matemáticas avanzadas ni generación de código de calidad industrial.
+- Acceso restringido: requiere aceptar condiciones en Hugging Face antes de descargar el modelo.
+- Licencia propietaria damnit-commercial-1.0: las condiciones exactas no estan disponibles en la informacion proporcionada; es imprescindible revisarlas antes de cualquier uso comercial.
+- Solo ingles: el campo `language` indica unicamente `en`, por lo que no se garantiza calidad en castellano ni en otros idiomas.
+- Longitud de contexto no documentada: no se puede asumir la ventana de 32K del modelo base sin verificacion.
+- Riesgo de alucinacion: al ser un modelo de 1,5B, la fiabilidad en tareas de citacion y dominios medico-legales debe validarse con evaluacion propia; los tags no sustituyen a benchmarks.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento en tareas medicas, legales o RAG.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema y soporte comunitario practicamente inexistentes.
+- Fecha de creacion en 2026: conviene verificar la vigencia y el mantenimiento del repositorio.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AaronsTrust/DAI-1.5B
+- Hugging Face: https://huggingface.co/AaronsTrust/DAI-1.5B
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- llama.cpp (librería de inferencia): https://github.com/ggml-org/llama.cpp
-- Ollama (despliegue alternativo): https://ollama.com

@@ -2,77 +2,98 @@
 
 ## Resumen
 
-RecursiveEpistemicIntelligence es un modelo publicado en Hugging Face por el usuario tedpeters bajo licencia MIT. La model card asociada es prácticamente vacía: únicamente declara la licencia, sin proporcionar información sobre arquitectura, tamaño, datos de entrenamiento, contexto o capacidades. El repositorio no registra descargas ni interacciones en el momento de la consulta, lo que sugiere una publicación reciente o de escasa difusión.
+Recursive Epistemic Intelligence (REI) es un proyecto de investigacion de razonamiento de IA con enfoque filosofico y consciente de la evidencia, desarrollado por tedpeters. No se trata de un modelo preentrenado: es software de investigacion (REI-1.0) que modela como las creencias provisionales permanecen abiertas a impugnacion, como las fuentes pueden apoyar o contradecir afirmaciones y como los cambios en la evidencia se propagan por un grafo epistemico estructurado. El proyecto explora el regreso infinito filosofico como una obligacion abierta de justificar, manteniendo la computacion y las salvaguardas operativas finitas.
 
-Por el nombre del modelo se puede inferir una orientación hacia razonamiento recursivo y gestión de incertidumbre epistémica, pero se trata de una especulación a partir del identificador y no de un dato confirmado por el autor. No hay evidencia documental que respalde ninguna capacidad concreta.
+El repositorio no contiene pesos de red entrenados. La aplicacion local que ofrece el proyecto conecta un motor acotado de consulta y grafo con un modelo de lenguaje open-weight alojado en Ollama, de forma independiente, para ofrecer una interfaz de chat en navegador y un endpoint HTTP compatible con OpenAI. El propio autor advierte que REI-1.0 no ha demostrado superar a la IA convencional y que las demos publicas usan ejemplos ficticios y metadatos de revision guionizados.
 
-La relevancia práctica de esta ficha es limitada: sin especificaciones técnicas, benchmarks ni documentación, el modelo no es evaluable para uso en producción. Se recomienda tratarlo como un artefacto experimental sin garantías.
+Su relevancia actual es metodologica: propone un marco auditable de estados de evidencia (NEITHER, SUPPORT_ONLY, ATTACK_ONLY, BOTH) y una hoja de ruta (REI 2.0, no publicada) con puertas de liberacion medibles, evaluacion ciega y limites autenticados de evidencia. No es un candidato para despliegue en produccion como modelo generativo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible |
+| Arquitectura | No es un modelo neuronal preentrenado; motor de grafo epistemico y consulta acotada en Python (rei0/) con integracion opcional a un LLM open-weight via Ollama |
+| Parametros totales | No disponible (sin pesos entrenados en el repositorio) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (depende del modelo Ollama conectado, no del proyecto REI) |
+| Tipos de cuantizacion | No disponible (heredados del modelo Ollama externo) |
+| Idiomas soportados | Ingles (tag `en` en la model card; el campo de idiomas de Hugging Face figura como no disponible) |
+| Licencia | MIT (REI 1.0); aviso de derechos de Adaptive REI 1.2.0 en LICENSE |
+| Formato de pesos | No disponible (no hay pesos; tamano del repo 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo (transformer, MoE, SSM o híbrida), el número de parámetros, la composición del dataset de entrenamiento, el volumen de tokens procesados ni si se aplicaron técnicas de alineación como RLHF o DPO. La model card no incluye ninguna sección técnica más allá de la declaración de licencia.
+REI no emplea una arquitectura de red neuronal propia. El componente central es `rei0/`, un motor de investigacion en Python que representa afirmaciones, fuentes y relaciones de soporte u oposicion en un grafo epistemico, y que propaga cambios de evidencia a traves de ese grafo. La model card describe cuatro estados de evidencia: `NEITHER` (sin soporte ni oposicion verificables admisibles), `SUPPORT_ONLY`, `ATTACK_ONLY` y `BOTH` (coexisten soporte y oposicion admisibles). Ninguno de estos estados establece verdad objetiva, probabilidad de correccion ni autenticidad de la fuente.
 
-Tampoco hay referencias a innovaciones técnicas como decodificación especulativa, atención lineal o modos de razonamiento extendido. Cualquier afirmación al respecto sería una invención y no se incluye en esta ficha.
+No hay datos de entrenamiento, numero de tokens ni proceso de RLHF/DPO porque no existe un modelo entrenado. La inferencia de lenguaje se delega en un modelo open-weight externo ejecutado con Ollama, y el proyecto ofrece un modo "Adaptive (experimental)" que enruta de forma determinista y sin coste ciertas consultas acotadas a un modo Direct, o al modo de consulta selectiva con grafo REI para preguntas investigativas. El autor aclara que se trata de una heuristica de control de costes, no de evidencia verificada ni de precision calibrada. El runtime produce razonamiento provisional originado en el modelo, no evidencia factual autenticada.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas en la información disponible.
-- No hay confirmación de soporte de generación de texto, razonamiento, código, matemáticas o visión.
-- No hay confirmación de soporte de tool calling o function calling.
-- No hay confirmación de capacidades agénticas o de razonamiento multi-paso.
-- No hay confirmación de capacidades multilingües.
-- No hay confirmación de modos especiales (thinking mode, visión, audio).
+- Representacion y propagacion de evidencia en un grafo epistemico estructurado con cuatro estados de evidencia.
+- Revision auditable: el registro (audit) indica siempre que modo se ejecuto realmente (Direct, REI o Adaptive).
+- Interfaz de chat local en navegador y endpoint HTTP compatible con OpenAI.
+- Despliegue local-first con Docker Compose y script nativo para Mac con Apple Silicon.
+- Integracion con modelos open-weight via Ollama, sin cuenta de ChatGPT ni API de pago.
+- Modo Adaptive experimental de enrutamiento determinista para control de costes.
+- Soporte de tool calling, agentes, vision, audio o modo think: no disponible (no documentado).
+- Capacidades multilingues: solo ingles documentado.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin información verificable sobre las capacidades del modelo. Cualquier escenario de aplicación sería especulativo. Los siguientes puntos indican qué falta para poder evaluar casos de uso realistas:
-
-- Atención al cliente: se desconoce la longitud de contexto y la calidad conversacional, por lo que no se puede validar su idoneidad para conversaciones multi-turno.
-- Generación de código: no hay evidencia de entrenamiento en código ni de soporte de tool calling para integrarse en pipelines de CI/CD.
-- Razonamiento matemático: no hay benchmarks ni documentación que confirmen capacidad de resolución de problemas.
-- Procesamiento de documentos largos: se desconoce la ventana de contexto.
-- Despliegue en producción: se desconocen los requisitos de hardware y el formato de pesos.
-- Evaluación comparativa: no hay datos que permitan situarlo frente a alternativas.
+- Investigacion epistemica y auditoria de fuentes: el motor permite registrar afirmaciones con soporte y oposicion admisibles y observar como un cambio de evidencia se propaga por el grafo, util para estudiar razonamiento provisional en entornos academicos.
+- Prototipado de sistemas de revision de afirmaciones: los cuatro estados de evidencia ofrecen una taxonomia concreta para construir interfaces que distingan entre "sin evidencia", "solo soporte", "solo ataque" y "evidencia mixta" en flujos de fact-checking.
+- Experimentos de control de costes en inferencia: el modo Adaptive enruta consultas acotadas a Direct y consultas investigativas al grafo REI, permitiendo medir el compromiso entre tokens consumidos y calidad de respuesta en un modelo Ollama local.
+- Evaluacion comparativa de estrategias de razonamiento: el proyecto incluye protocolos y codigo en `research/challenge5/` para comparar Direct, Full REI, Adaptive y baselines de autocritica con registro de tokens.
+- Docencia y divulgacion sobre regreso infinito y justificacion: el marco traduce el problema filosofico del regreso infinito a una obligacion abierta de justificar con computacion finita, adecuado para seminarios y materiales docentes.
+- Entorno local de pruebas sin dependencias de API: con Docker y Ollama se levanta un chat en `http://127.0.0.1:7861/` para experimentar con el motor sin coste de API ni cuenta externa, siempre en localhost por ausencia de autenticacion remota.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+El autor publica un resultado de desarrollo con Qwen3 4B sobre 12 preguntas publicas, explicitamente no ciego y no emparejado por tokens:
+
+| Estrategia | Aciertos | Tokens consumidos |
+|---|---|---|
+| Adaptive | 11/12 | 20.833 |
+| Direct | 10/12 | 5.551 |
+| Full REI | 9/12 | 35.889 |
+| Baseline de autocritica (4 llamadas) | 9/12 | 47.419 |
+
+El autor indica que todos los fallos de calificacion end-to-end fueron errores de formato de salida y que este estudio pequeno, no ciego y no emparejado por tokens no demuestra superioridad general. No hay resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) porque no existe un modelo entrenado que evaluar.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el tamaño del modelo).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible, al desconocerse el formato de pesos.
-- Latencia y throughput estimados: no disponible.
+- VRAM para inferencia: no aplica al motor REI en si; depende del modelo Ollama conectado (el ejemplo documentado usa Qwen3 4B, que cabe en GPU de consumo con cuantizacion adecuada).
+- GPU recomendadas: no disponible; el proyecto no especifica requisitos de GPU propios.
+- GPU de consumo: el motor Python puede ejecutarse en CPU; la inferencia del LLM asociado depende del modelo elegido en Ollama.
+- Despliegue: Docker Compose (`docker compose up --build`) con interfaz en `http://127.0.0.1:7861/`; en Mac con Apple Silicon, `bash scripts/start_rei_mac.sh` con Ollama nativo.
+- Endpoint HTTP compatible con OpenAI, integrable con clientes que hablen ese protocolo.
+- Latencia y throughput: no disponible.
+- Nota de seguridad: la aplicacion no incluye autenticacion remota de usuarios; debe mantenerse en localhost.
 
 ## Comparativa con modelos similares
 
-No disponible. Sin datos de parámetros, contexto o rendimiento no es posible establecer una comparación fundamentada con modelos de la misma categoría.
+No disponible. REI no es un modelo de lenguaje preentrenado, por lo que no es comparable en parametros, contexto o benchmarks con modelos de la misma categoria. Como referencia del componente LLM usado en los experimentos del autor, se cita Qwen3 4B, pero la comparativa de REI frente a otros marcos de razonamiento epistemico o de grafos de conocimiento no esta documentada en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- La model card está vacía salvo por la licencia, lo que impide evaluar sesgos, calidad o comportamiento del modelo.
-- Riesgo elevado de alucinación no cuantificado: no hay evaluaciones publicadas.
-- Se desconocen las limitaciones de contexto e idioma.
-- La licencia MIT permite uso comercial y modificación, pero sin documentación técnica el riesgo de integración en producción recae enteramente en el usuario.
-- El repositorio no registra descargas ni likes, lo que sugiere ausencia de validación por parte de la comunidad.
-- No se debe asumir que el nombre del modelo implica capacidades de razonamiento recursivo o gestión epistémica; es solo un identificador.
-- Antes de cualquier uso, se recomienda inspeccionar los archivos del repositorio para determinar el formato de pesos y el tamaño real del modelo.
+- El repositorio no contiene pesos de red entrenados ni un endpoint de inferencia de proposito general; no es un modelo preentrenado.
+- REI-1.0 no ha demostrado superar a la IA convencional en tareas independientes retenidas.
+- Las salidas de benchmarks sinteticos no son medidas de rendimiento real de IA.
+- Una firma de verificador prueba que un revisor tomo una decision, no que un hecho sea verdadero.
+- El texto de las preguntas de Challenge 5 ha circulado y no constituye un holdout realmente ciego.
+- El runtime produce razonamiento provisional originado en el modelo, no evidencia factual autenticada.
+- Los estados de evidencia no establecen verdad objetiva, probabilidad de correccion ni autenticidad de fuente.
+- El modo Adaptive es una heuristica de control de costes, no evidencia verificada ni precision calibrada.
+- Las demos publicas usan ejemplos ficticios y metadatos de revision guionizados.
+- Los Spaces publicos no exponen secretos ni ejecutan inferencia de pago en vivo por defecto.
+- La aplicacion local carece de autenticacion remota; debe permanecer en localhost.
+- Idioma documentado: solo ingles.
+- Restricciones de licencia: MIT para REI 1.0, con aviso de derechos adicional para material original de Adaptive REI 1.2.0; revisar LICENSE antes de uso comercial.
+- REI 2.0 es un hito en desarrollo, no una version estable publicada ni un nuevo modelo fundacional preentrenado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/tedpeters/RecursiveEpistemicIntelligence
+- Repositorio GitHub: https://github.com/ted-peters/RecursiveEpistemicIntelligence
+- Issue de seguimiento de REI 2.0: https://github.com/ted-peters/RecursiveEpistemicIntelligence/issues/22
+- Ejecucion auditada del experimento con Qwen3 4B: https://github.com/ted-peters/RecursiveEpistemicIntelligence/actions/runs/43672078062

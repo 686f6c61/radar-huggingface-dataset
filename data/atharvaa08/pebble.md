@@ -2,11 +2,9 @@
 
 ## Resumen
 
-Pebble es un modelo publicado en Hugging Face por el usuario Atharvaa08 bajo licencia MIT. La model card asociada no contiene ninguna descripcion tecnica: unicamente declara la licencia, sin especificar arquitectura, tamano, datos de entrenamiento, idiomas ni casos de uso previstos. Se desconoce por completo que problema pretende resolver o que capacidades ofrece.
+Pebble es un repositorio publicado en Hugging Face por el usuario Atharvaa08 bajo licencia MIT. La informacion disponible es minima: la model card unicamente declara la licencia y el dataset asociado (`google/fleurs`), sin especificar arquitectura, tamano, contexto ni capacidades. El pipeline no esta declarado y el repositorio registra 0 descargas y 1 like en el momento de la consulta.
 
-El repositorio no registra descargas y cuenta con un unico "like", lo que sugiere que se trata de un experimento personal o de un artefacto en fase muy temprana de publicacion. No hay pipeline declarado en Hugging Face, por lo que ni siquiera se puede confirmar que sea un modelo de lenguaje: podria tratarse de un modelo de vision, audio u otra modalidad, o incluso de un repositorio auxiliar.
-
-Dada la ausencia total de documentacion y de metadatos tecnicos, esta ficha se limita a reflejar lo unico verificable (ID, autor, licencia y fechas) y marca explicitamente como "no disponible" cualquier dato que no pueda confirmarse. No se recomienda su evaluacion en produccion sin antes inspeccionar los archivos del repositorio y ejecutar pruebas propias.
+El unico dato tecnico relevante es la referencia al dataset `google/fleurs`, un corpus multilingue de reconocimiento automatico del habla (ASR) con audio y transcripciones en mas de 100 idiomas. Esto sugiere que Pebble podria estar relacionado con tareas de voz o audio, pero no hay confirmacion en la informacion proporcionada sobre si se trata de un modelo de ASR, un fine-tuning, un modelo de lenguaje o un experimento. Dado que no se publican parametros, arquitectura ni resultados, no es posible evaluar su idoneidad para produccion.
 
 ## Especificaciones tecnicas
 
@@ -23,27 +21,27 @@ Dada la ausencia total de documentacion y de metadatos tecnicos, esta ficha se l
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos de Hugging Face. Se desconoce si emplea un transformer denso, una arquitectura de mezcla de expertos (MoE), un modelo de estados espaciales (SSM) o un diseno hibrido, asi como el numero de parametros, la longitud de contexto nativa o si incorpora mecanismos de atencion lineal o decodificacion especulativa.
+No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No consta si es un transformer, un modelo MoE, un modelo hibrido o cualquier otra familia. Tampoco se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado.
 
-Tampoco hay datos sobre el corpus de entrenamiento: numero de tokens, composicion del dataset, idiomas incluidos, ni si se aplicaron fases de ajuste supervisado, RLHF o DPO. Cualquier afirmacion al respecto seria especulativa y, por tanto, se omite.
+El unico dato de entrenamiento disponible es la referencia al dataset `google/fleurs`, que podria haberse usado para entrenamiento o evaluacion, pero no se detalla el uso ni el subconjunto concreto. No se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal u otras.
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad en la model card.
+- No se documentan capacidades especificas en la informacion disponible.
 - No consta soporte de generacion de texto, razonamiento, codigo, matematicas o vision.
 - No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni de razonamiento multi-paso.
-- No consta informacion sobre capacidades multilingues.
-- No consta la existencia de modos especiales (thinking mode, vision, audio).
+- No consta soporte de agentes ni razonamiento multi-paso.
+- No consta soporte multilingue declarado.
+- La unica pista sobre la tarea es la referencia al dataset `google/fleurs`, orientado a ASR, pero no se confirma que el modelo realice reconocimiento de voz.
 
 ## Casos de uso
 
-- Evaluacion exploratoria en laboratorio: clonar el repositorio, inspeccionar los archivos de pesos y la configuracion para determinar la arquitectura real antes de plantear cualquier uso.
-- Pruebas de inferencia controladas: ejecutar el modelo con prompts acotados en un entorno aislado para medir calidad, latencia y coherencia, dado que no existe documentacion de referencia.
-- Prototipado interno sin requisitos de soporte: al estar bajo licencia MIT, puede integrarse en experimentos internos siempre que se valide su comportamiento de forma manual.
-- Investigacion sobre artefactos publicados: util como caso de estudio de repositorios sin model card ni metadatos tecnicos y del riesgo que ello implica.
-- Base para documentacion propia: si el autor o un tercero inspecciona el modelo, podria completarse la ficha con datos verificados experimentalmente.
-- No se recomienda ningun caso de uso en produccion, atencion al cliente, generacion de codigo automatizada ni pipelines de CI/CD sin una evaluacion previa exhaustiva.
+- Experimentacion con ASR multilingue: si el modelo estuviera efectivamente orientado a reconocimiento de voz, podria probarse sobre el corpus FLEURS para evaluar transcripcion en distintos idiomas. No obstante, no hay confirmacion de que sea un modelo de ASR.
+- Prototipado academico: el repositorio podria servir como base para experimentos de investigacion, dado su caracter abierto (MIT) y su asociacion con un dataset publico.
+- Reproduccion de experimentos: investigadores podrian clonar el repositorio para intentar reproducir resultados sobre FLEURS, aunque no se documentan metricas.
+- Fine-tuning exploratorio: al no haber arquitectura declarada, no es posible planificar un fine-tuning concreto con la informacion disponible.
+- Integracion en pipelines de evaluacion: podria incorporarse como candidato en benchmarks de ASR si se confirma su naturaleza, pero requiere verificacion previa.
+- Uso educativo: como ejemplo de publicacion de un modelo con licencia permisiva y dataset asociado, aunque la documentacion es insuficiente para un uso formativo riguroso.
 
 ## Benchmarks y rendimiento
 
@@ -51,27 +49,27 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el numero de parametros).
+- VRAM estimada para inferencia: no disponible, al desconocerse el tamano del modelo.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; depende del formato de pesos, que tampoco se especifica.
+- Compatibilidad con GPU de consumo: no determinable sin conocer el tamano y la arquitectura.
+- Opciones de despliegue: no disponible; no consta que existan pesos en formato GGUF, safetensors ni integracion con vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. Al desconocerse la categoria, el tamano y las capacidades del modelo, no es posible identificar alternativas comparables con rigor.
+No disponible. Al no conocerse la arquitectura, el tamano ni la tarea concreta del modelo, no es posible establecer comparaciones rigurosas con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay informacion sobre arquitectura, entrenamiento, datos ni evaluaciones.
-- Riesgo elevado de comportamiento impredecible: sin benchmarks ni documentacion, no puede garantizarse ningun nivel de calidad.
-- Sesgos y alucinaciones: no evaluados ni documentados; deben asumirse como posibles.
-- Idiomas y contexto: se desconoce si el modelo soporta castellano o que ventana de contexto maneja.
-- Licencia MIT: permite uso comercial y modificacion, pero la licencia no implica ninguna garantia sobre el comportamiento del modelo ni sobre la procedencia de los datos de entrenamiento.
-- Procedencia de los datos: no se especifica el origen del corpus, lo que impide verificar el cumplimiento de derechos de autor o de normativas de proteccion de datos.
-- Recomendacion: inspeccionar los archivos del repositorio y realizar una evaluacion propia antes de cualquier uso, incluso experimental.
+- Documentacion practicamente inexistente: la model card solo declara licencia y dataset, lo que impide evaluar el modelo con rigor.
+- No se especifica la tarea ni el pipeline, por lo que no se puede confirmar que el modelo sea utilizable para inferencia.
+- No consta que existan pesos publicados en el repositorio; podria tratarse de un espacio vacio o experimental.
+- Riesgo de alucinacion y sesgos: no evaluables sin informacion sobre entrenamiento y evaluacion.
+- Licencia MIT: permisiva para uso comercial, pero al no haber documentacion tecnica, su aplicabilidad en produccion es cuestionable.
+- Cero descargas registradas: no hay evidencia de uso comunitario ni de validacion externa.
+- Fecha de creacion futura en los metadatos (2026-12-08), lo que sugiere un posible error de registro o un repositorio de prueba.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Atharvaa08/Pebble
-- Perfil del autor: https://huggingface.co/Atharvaa08
+- Repositorio en Hugging Face: https://huggingface.co/Atharvaa08/Pebble
+- Dataset asociado (referenciado en la model card): https://huggingface.co/datasets/google/fleurs

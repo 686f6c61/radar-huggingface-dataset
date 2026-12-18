@@ -5,7 +5,7 @@
   "author": "domi29",
   "url": "https://huggingface.co/domi29/vit-table-segmentation-baseline",
   "created_at": "2026-12-17T10:06:50.000Z",
-  "updated_at": "2026-12-17T10:11:09.000Z",
+  "updated_at": "2026-12-17T10:46:13.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-segmentation",
@@ -13,6 +13,7 @@
   "languages": [],
   "tags": [
     "pytorch",
+    "onnx",
     "safetensors",
     "vision-transformer",
     "vit",
@@ -36,11 +37,12 @@
   "trending_score": 0,
   "parameters": 87571456,
   "parameters_human": "87.6M",
-  "storage_bytes": 350300120,
-  "storage_human": "350 MB",
+  "storage_bytes": 969650718,
+  "storage_human": "970 MB",
   "context_length": null,
   "base_model": null,
   "formats": [
+    "onnx",
     "safetensors"
   ],
   "is_conversational": false,

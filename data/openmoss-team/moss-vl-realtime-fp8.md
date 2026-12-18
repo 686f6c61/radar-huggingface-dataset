@@ -1,58 +1,49 @@
 # OpenMOSS-Team/MOSS-VL-Realtime-FP8
 
 ## Resumen
+MOSS-VL-Realtime-FP8 es la version cuantizada en FP8 del modelo de vision-lenguaje MOSS-VL-Realtime, desarrollado por OpenMOSS-Team. Esta pensado para comprension de imagen, video largo e interaccion en streaming en tiempo real, con una interfaz que procesa fotogramas uno a uno acompanados de marcas de tiempo. El checkpoint conserva la interfaz de streaming del modelo base y anade cuantizacion FP8 dinamica en pesos y activaciones, junto con una cache KV en INT8 gestionada mediante HQQ.
 
-MOSS-VL-Realtime-FP8 es la versión cuantizada en FP8 del modelo de visión-lenguaje MOSS-VL-Realtime, desarrollado por OpenMOSS (equipo MOSS AI). El modelo base está diseñado para comprensión de imagen, vídeo largo e interacción en tiempo real sobre flujos de vídeo, con una interfaz de streaming que procesa fotogramas con marcas de tiempo. Esta variante FP8 mantiene esa interfaz de streaming fotograma a fotograma y reduce el coste de memoria y cómputo respecto al checkpoint BF16 original.
+El modelo resuelve el problema de ejecutar inferencia de video en tiempo real con requisitos de memoria contenidos: el checkpoint validado con 30 fotogramas alcanza un pico de 25 522 MiB de VRAM de proceso y 26 249 MiB de memoria total de GPU, incluyendo una linea base de 727 MiB. Con 11 336 371 208 parametros, el repositorio ocupa 15,8 GB y se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial e investigador.
 
-El checkpoint tiene 11.336.371.208 parámetros (aproximadamente 11,3 mil millones) y se distribuye en formato safetensors con código personalizado (`trust_remote_code`), pensado para su uso con Transformers. La cuantización combina pesos FP8 E4M3 en las capas lineales de autoatención y MLP del decodificador de lenguaje, dejando en BF16 el codificador visual, las capas de atención cruzada, los embeddings, las normalizaciones y la cabeza de salida, además de una caché KV cuantizada a INT8 mediante HQQ.
-
-Su relevancia actual radica en que permite desplegar un modelo de vídeo-lenguaje en streaming con requisitos de memoria contenidos: la prueba validada de 30 fotogramas alcanzó un pico de unos 25.522 MiB de VRAM de proceso, lo que lo sitúa al alcance de GPUs de 32 GB o de configuraciones multi-GPU con reparto automático. La licencia Apache 2.0 facilita su adopción tanto en investigación como en productos comerciales.
+Es relevante ahora porque combina tres elementos poco frecuentes en modelos abiertos: cuantizacion FP8 con escalas estaticas por canal y activaciones dinamicas por token, cache KV INT8 con HQQ, y un protocolo de streaming con tokens de control para gestionar turnos de respuesta sobre video continuo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer visión-lenguaje con decodificador de lenguaje de 36 capas (atención/MLP) más 12 capas de atención cruzada; codificador visual y merger propios de la familia MOSS-VL |
-| Parametros totales | 11.336.371.208 (11,3 mil millones) |
-| Parametros activos | no disponible (no es un modelo MoE según la información disponible) |
+| Arquitectura | Vision-lenguaje con 36 capas de lenguaje no cruzadas y 12 capas de atencion cruzada, encoder de vision y merger (detalle completo no disponible) |
+| Parametros totales | 11 336 371 208 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 E4M3 (pesos con escalas estáticas por canal y activaciones FP8 dinámicas por token) en 252 capas lineales; BF16 en 12 capas de atención cruzada, codificador visual, merger, embeddings, normas y `lm_head`; caché KV en HQQ INT8 con tamaño de grupo 64 y longitud residual BF16 de 128 |
-| Idiomas soportados | inglés (en) y chino (zh) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compressed-tensors), con código personalizado para Transformers |
+| Tipos de cuantizacion | FP8 E4M3 en 252 capas lineales de auto-atencion/MLP con escalas estaticas por canal y activaciones FP8 dinamicas por token; BF16 en capas de atencion cruzada, encoder de vision, merger, embeddings, norms y lm_head; cache KV HQQ INT8 con group size 64 y residual BF16 de longitud 128 |
+| Idiomas soportados | en, zh |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (compressed-tensors), con codigo local `modeling_moss_vl.py` y `trust_remote_code=True` |
 
 ## Arquitectura y entrenamiento
+El modelo es un vision-lenguaje con un encoder de vision y un merger en BF16 que alimentan un bloque de lenguaje de 36 capas no cruzadas mas 12 capas de atencion cruzada. Las 252 capas lineales de auto-atencion y MLP de las capas no cruzadas estan cuantizadas en FP8 E4M3 con escalas estaticas por canal y activaciones de entrada FP8 dinamicas por token, mientras que las capas de atencion cruzada permanecen en BF16. La cache KV de Transformers usa HQQ INT8 con group size 64 y un residual BF16 de 128, y el backend de atencion es FlashAttention 2.
 
-La información disponible describe la arquitectura a nivel de cuantización, no de preentrenamiento. El modelo sigue un esquema de visión-lenguaje con un codificador visual y un merger que proyectan las representaciones visuales al espacio del decodificador de lenguaje. El decodificador consta de 36 capas de lenguaje con autoatención y MLP, más 12 capas de atención cruzada que permanecen en BF16 en esta versión cuantizada. La atención se ejecuta con FlashAttention 2 como backend validado.
-
-El detalle técnico más relevante de este checkpoint es el perfil de cuantización: 252 capas lineales de autoatención y MLP se almacenan en FP8 E4M3 con escalas estáticas por canal y activaciones de entrada FP8 dinámicas por token, mientras que los componentes sensibles (codificador visual, merger, atención cruzada, embeddings, normas y `lm_head`) se mantienen en BF16. La caché KV se cuantiza a INT8 con HQQ (tamaño de grupo 64, residuo BF16 de 128), y `generation_config.json` activa automáticamente HQQ KV8. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO.
+La cuantizacion se aplica sobre el modelo base OpenMOSS-Team/MOSS-VL-Realtime y se distribuye con `recipe.yaml` (receta de compressed-tensors), `config.json` y `generation_config.json`, que activa automaticamente la cache KV HQQ INT8. No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La innovacion tecnica destacable es la preservacion de la interfaz de streaming con marcas de tiempo fotograma a fotograma bajo cuantizacion, con tokens de control como `<|silence|>`, `<|round_start|>` y `<|round_end|>`.
 
 ## Capacidades
-
-- Comprensión de imágenes: el modelo forma parte de una familia visión-lenguaje que cubre entendimiento de imagen además de vídeo.
-- Comprensión de vídeo largo: soporta análisis de secuencias de vídeo con marcas de tiempo asociadas a cada fotograma.
-- Interacción en tiempo real y streaming: interfaz `create_realtime_session` que permite empujar fotogramas con timestamps no decrecientes y recibir fragmentos de texto a medida que llegan.
-- Generación de descripciones incrementales: puede emitir actualizaciones relevantes mientras procesa el vídeo y permanecer en silencio cuando no hay cambios significativos.
-- Tokens de control de protocolo: emite tokens como `<|silence|>`, `<|round_start|>` y `<|round_end|>` que la aplicación debe filtrar o interpretar.
-- Capacidades multilingües limitadas a inglés y chino.
-- Extracción de características: la etiqueta `feature-extraction` figura entre las capacidades declaradas del repositorio.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Modo de razonamiento explícito (thinking): no disponible en la información proporcionada.
-- Capacidades de audio: no disponible en la información proporcionada.
+- Comprension de imagen y de video largo, con pipeline `video-text-to-text`.
+- Inferencia en streaming en tiempo real: sesiones que aceptan fotogramas PIL con marcas de tiempo no decrecientes y emiten fragmentos de texto de forma incremental.
+- Gestion de turnos mediante tokens de control (`<|silence|>`, `<|round_start|>`, `<|round_end|>`) que permiten permanecer en silencio cuando no hay cambios relevantes.
+- Generacion de texto descriptivo y narracion de eventos en video.
+- Soporte multilingue limitado a ingles y chino.
+- Capacidad de extraccion de caracteristicas (tag `feature-extraction` en el Hub).
+- No se documenta en la informacion disponible soporte de tool calling, function calling, agentes o modo de razonamiento explicito.
 
 ## Casos de uso
-
-- Monitorización de vídeo en directo con descripción de cambios: el modelo procesa fotogramas a 1 FPS con timestamps y genera texto solo cuando detecta actualizaciones relevantes, lo que encaja en vigilancia de cámaras, control de tráfico o supervisión de instalaciones.
-- Asistencia remota guiada por vídeo: un operador o usuario final retransmite fotogramas y el modelo describe en tiempo real lo que ocurre, útil en soporte técnico de campo o telemedicina asistida.
-- Accesibilidad audiovisual: generación de descripciones incrementales para personas con discapacidad visual sobre emisiones o grabaciones en directo, aprovechando la emisión por turnos y el control de silencio.
-- Análisis de vídeo largo con marcas de tiempo: revisión de grabaciones extensas (aerial, inspección de infraestructuras, documentales) donde el modelo localiza y describe eventos conforme avanza la secuencia.
-- Indexación y resumen de archivos multimedia: extracción de descripciones por fotograma o por intervalo para construir metadatos buscables en bibliotecas de vídeo.
-- Moderación de contenido en streaming: análisis de flujos de vídeo en busca de eventos o escenas que requieran revisión, con salida textual acotada por turno (`max_tokens_per_turn`) para mantener la latencia baja.
-- Prototipado de agentes multimodales en investigación: la licencia Apache 2.0 y el soporte en Transformers permiten integrar el modelo en pipelines experimentales de percepción visual en tiempo real sin coste de licencia.
+- Vigilancia y analisis de video en directo: el modelo puede consumir fotogramas a 1 FPS y emitir descripciones solo cuando detecta cambios relevantes, gracias a los tokens de silencio y a la gestion de turnos por `round_start`/`round_end`.
+- Narracion automatica de retransmisiones o visitas guiadas: la validacion del autor con un video aereo de Xinjiang a 1 FPS y 30 fotogramas produjo una descripcion relevante en chino, lo que demuestra su uso para locucion descriptiva continua.
+- Asistentes para personas con discapacidad visual: la salida incremental por fragmentos permite sintetizar voz en paralelo mientras se procesan nuevos fotogramas, con latencia controlada por `max_tokens_per_turn`.
+- Monitorizacion industrial o de trafico: el modelo puede procesar flujos de camaras con marcas de tiempo y emitir alertas textuales cuando aparece un evento, integrándose en pipelines que filtren los tokens de control.
+- Analisis de video largo con preguntas: el soporte de `video-text-to-text` permite resumir o responder preguntas sobre grabaciones extensas, aunque la longitud de contexto no esta documentada.
+- Prototipado de agentes multimodales en tiempo real: la API `create_realtime_session` con `frame_queue_size`, `max_tokens_per_turn` y `max_new_tokens` facilita construir demos interactivas con una sola sesion activa por instancia de modelo.
+- Despliegue en entornos con GPU de 24-32 GB: al requerir algo mas de 26 GiB en el test validado, encaja en GPUs profesionales de gama media y en configuraciones multi-GPU con `device_map="auto"`.
 
 ## Benchmarks y rendimiento
-
-La model card proporciona comparativas entre el modelo BF16 original y los perfiles cuantizados publicados. Para este checkpoint FP8 en streaming:
 
 | Benchmark | MOSS-VL-Realtime-FP8 | MOSS-VL-Realtime (BF16) |
 |---|---|---|
@@ -60,48 +51,42 @@ La model card proporciona comparativas entre el modelo BF16 original y los perfi
 | StreamingBench Avg | 62,93 | 62,42 |
 | OmniMMI PA | 65,50 | 66,00 |
 
-No se han publicado en la información disponible resultados de benchmarks generales como MMLU, HumanEval o GSM8K para este modelo.
+La degradacion respecto al modelo BF16 es minima: -0,20 en OVOBench, +0,51 en StreamingBench y -0,50 en OmniMMI. No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks de texto o codigo.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: la prueba validada de streaming con 30 fotogramas alcanzó un pico de 25.522 MiB de VRAM de proceso y 26.249 MiB de memoria total de GPU, incluyendo una línea base de 727 MiB. Se recomienda una GPU NVIDIA con más de 26 GiB disponibles.
-- Reparto multi-GPU: es posible usar `device_map="auto"` para repartir el modelo entre varias GPUs.
-- GPU recomendadas: cualquier GPU NVIDIA con más de 26 GiB de memoria, como A100 (40/80 GB), H100, L40S (48 GB) o RTX A6000 (48 GB). No se indica compatibilidad con GPUs de consumo de 24 GB en la información disponible.
-- Cabe en consumer GPU: no confirmado; el pico medido supera los 24 GB típicos de una RTX 4090, por lo que no se garantiza su ejecución en GPUs de consumo de 24 GB.
-- Opciones de despliegue: Transformers con `trust_remote_code=True`, `compressed-tensors==0.14.0.1`, `hqq==0.2.8.post1` y FlashAttention 2. El repositorio indica explícitamente que este checkpoint no es una release de SGLang. No se mencionan otras opciones como vLLM, llama.cpp, Ollama o TGI.
-- Entorno validado: Python 3.12.8, PyTorch 2.8.0 con CUDA 12.8, Transformers 4.57.1, Accelerate 1.12.0, FlashAttention 2.8.1. Se requiere FFmpeg en el `PATH` para la decodificación de vídeo.
-- Latencia y throughput: no se proporcionan cifras de latencia ni de tokens por segundo en la información disponible. La API de streaming permite acotar la salida por turno con `max_tokens_per_turn` y el total con `max_new_tokens`.
+- VRAM estimada: el test validado de streaming con 30 fotogramas alcanzo un pico de 25 522 MiB de VRAM de proceso y 26 249 MiB de memoria total de GPU, con una linea base de 727 MiB.
+- GPU recomendadas: NVIDIA con mas de 26 GiB de memoria disponible; no se especifican modelos concretos en la informacion proporcionada.
+- Cabe en GPU de consumo de 24 GB solo si se recurre a sharding multi-GPU con `device_map="auto"`; no se documenta una variante GGUF ni cuantizaciones de menor precision.
+- Opciones de despliegue: Transformers 4.57.1 con `trust_remote_code=True`, FlashAttention 2.8.1, compressed-tensors 0.14.0.1 y HQQ 0.2.8.post1; el autor indica explicitamente que este checkpoint no es una release de SGLang. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Entorno validado: Python 3.12.8, PyTorch 2.8.0 con CUDA 12.8, Accelerate 1.12.0, y FFmpeg en el `PATH` para decodificacion de video.
+- Latencia y throughput: no disponibles; el ejemplo de streaming usa `time.sleep(1.0)` entre fotogramas y `max_tokens_per_turn=12`, pero no se publican cifras de latencia ni de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada que permitan una comparación rigurosa. Como referencia interna de la propia familia, la comparación relevante es con el checkpoint BF16 del que deriva:
-
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| MOSS-VL-Realtime-FP8 | 11,3 mil millones | no disponible | Apache 2.0 | safetensors (FP8 + KV INT8) | Pico de ~26 GiB en streaming de 30 fotogramas |
-| MOSS-VL-Realtime (BF16) | no disponible | no disponible | Apache 2.0 | safetensors (BF16) | Referencia de calidad; mayor huella de memoria |
-
-Comparativa con alternativas de otros proveedores: no disponible.
+| MOSS-VL-Realtime-FP8 | 11 336 371 208 | no disponible | apache-2.0 | Hugging Face (OpenMOSS-Team) | Cuantizacion FP8 + KV INT8, streaming en tiempo real |
+| MOSS-VL-Realtime (BF16) | no disponible | no disponible | apache-2.0 | Hugging Face (OpenMOSS-Team) | Modelo base sin cuantizar; 70,86 / 62,42 / 66,00 en OVOBench, StreamingBench y OmniMMI |
+| Otras alternativas de vision-lenguaje en streaming | no disponible | no disponible | no disponible | no disponible | No se proporcionan modelos comparables en la informacion disponible |
 
 ## Limitaciones y advertencias
-
-- Idiomas: solo se declaran inglés y chino; el rendimiento en castellano u otros idiomas no está validado.
-- Una sesión en tiempo real por instancia: la documentación indica que una instancia del modelo soporta una única sesión de streaming activa, lo que limita el despliegue concurrente sin replicar el modelo.
-- Tokens de control: la salida puede incluir `<|silence|>`, `<|round_start|>` y `<|round_end|>`; es responsabilidad de la aplicación filtrarlos o interpretarlos, y no hacerlo degrada la experiencia de usuario.
-- Configuración de cuantización frágil: no debe pasarse una segunda configuración de cuantización ni sustituirse `generation_config.json` por el del modelo BF16, ya que se desactiva HQQ KV8 y se rompe el perfil validado.
-- Dependencia de FlashAttention 2 y de versiones concretas de `compressed-tensors` y `hqq`: cambios de versión pueden alterar el comportamiento o impedir la carga.
-- Riesgo de alucinación: como todo modelo de lenguaje, puede generar descripciones plausibles pero incorrectas de escenas o eventos; en aplicaciones críticas conviene validación humana o comprobaciones adicionales.
-- Sesgos: no se documentan sesgos específicos en la información disponible; al entrenarse con datos de los que no se detalla composición, no puede descartarse la presencia de sesgos culturales o de dominio.
-- Contexto: la longitud máxima de contexto no se especifica, lo que dificulta planificar cargas de vídeo largas sin pruebas empíricas.
-- Licencia: Apache 2.0 permite uso comercial, pero el uso de `trust_remote_code=True` implica ejecutar código del repositorio, con el riesgo de seguridad asociado que debe evaluarse en producción.
-- Madurez: el repositorio tiene un volumen de descargas bajo (176) y pocas interacciones (25 likes), lo que sugiere una adopción todavía limitada y menos validación comunitaria.
+- Sesgos conocidos: no se documentan en la informacion proporcionada.
+- Riesgo de alucinacion: no se cuantifica; al ser un modelo de descripcion de video, la generacion de eventos inexistentes es un riesgo a mitigar con prompts restrictivos como el del ejemplo del autor ("Stay silent when there is no meaningful update").
+- Limitaciones de idioma: solo ingles y chino; el resto de idiomas no estan soportados de forma declarada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo requiere `trust_remote_code=True` y codigo local (`modeling_moss_vl.py`), por lo que conviene auditar dicho codigo antes de desplegarlo en produccion.
+- Una instancia del modelo soporta una sola sesion de streaming activa; no hay multiplexacion documentada de sesiones concurrentes.
+- La cache KV HQQ INT8 se activa desde `generation_config.json`; no debe sustituirse por el archivo del modelo BF16 ni anadirse una segunda configuracion de cuantizacion, o el modelo puede degradarse o fallar.
+- Los tokens de control (`<|silence|>`, `<|round_start|>`, `<|round_end|>`) deben filtrarse o renderizarse segun el protocolo de la aplicacion; de lo contrario apareceran en la salida al usuario.
+- El checkpoint esta validado en Transformers y no en SGLang; el soporte en otros motores de inferencia no esta garantizado.
+- Requiere mas de 26 GiB de VRAM en el escenario validado, lo que excluye GPUs de consumo de 24 GB en configuracion de una sola tarjeta.
+- No se dispone de informacion sobre longitud de contexto, datos de entrenamiento ni evaluaciones de seguridad.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/OpenMOSS-Team/MOSS-VL-Realtime-FP8
+- Hugging Face: https://huggingface.co/OpenMOSS-Team/MOSS-VL-Realtime-FP8
 - Modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-VL-Realtime
-- Informe técnico: https://arxiv.org/pdf/2608.15045
-- Referencia adicional citada en el repositorio: https://arxiv.org/abs/2606.07639
-- Web de MOSS AI: https://www.moss-ai.com/models/moss-vl-realtime
-- Documentación de la API de MOSS: https://platform.moss.cn/en/docs/scenarios/vl-realtime
-- Repositorio de código: https://github.com/OpenMOSS/MOSS-VL
+- Version en chino de la model card: https://huggingface.co/OpenMOSS-Team/MOSS-VL-Realtime-FP8/blob/main/README_zh.md
+- Informe tecnico (arXiv): https://arxiv.org/pdf/2608.15045
+- Referencia adicional (arXiv): https://arxiv.org/abs/2606.07639
+- Web del modelo: https://www.moss-ai.com/models/moss-vl-realtime
+- Documentacion de la API: https://platform.moss.cn/en/docs/scenarios/vl-realtime
+- Repositorio de codigo: https://github.com/OpenMOSS/MOSS-VL

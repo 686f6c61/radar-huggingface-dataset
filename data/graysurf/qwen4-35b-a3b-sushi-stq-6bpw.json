@@ -5,7 +5,7 @@
   "author": "graysurf",
   "url": "https://huggingface.co/graysurf/Qwen4-35B-A3B-Sushi-STQ-6bpw",
   "created_at": "2026-12-17T03:05:17.000Z",
-  "updated_at": "2026-12-17T04:26:30.000Z",
+  "updated_at": "2026-12-17T06:07:18.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 28,
   "trending_score": 0,
   "parameters": 36267895443,
   "parameters_human": "36.27B",

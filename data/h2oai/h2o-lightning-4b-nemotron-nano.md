@@ -2,73 +2,77 @@
 
 ## Resumen
 
-H2O-Lightning-4B-Nemotron-Nano es un modelo de decisión de 4.000 millones de parámetros desarrollado por H2O.ai sobre la base de nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16. No es un modelo conversacional al uso: responde a preguntas de decisión tipadas sobre un registro (un documento, un ticket, una política o una conversación) y devuelve una distribución de probabilidad sobre las opciones posibles, ya sea eligiendo entre opciones nombradas (choice), estimando la veracidad de una afirmación (yes/no) o asignando un nivel ordinal en una escala (score).
+H2O-Lightning-4B-Nemotron-Nano es un modelo de decisión de 4.000 millones de parámetros desarrollado por H2O.ai, construido mediante ajuste fino sobre nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16. A diferencia de un modelo generativo convencional, su tarea es responder preguntas de decisión tipadas sobre un registro (un documento, un ticket, una política o una conversación) devolviendo una distribución de probabilidad sobre las opciones posibles: elección entre alternativas nombradas (choice), verdadero/falso (yes/no) o un nivel ordinal en una escala (score).
 
-La propuesta diferencial es económica y operativa: cada decisión se resuelve con un único forward pass y un único token de salida, de modo que el coste computacional depende solo de los tokens de entrada. Según la model card, el modelo se sirve sobre vLLM 0.30.0 sin modificaciones con un pequeño shim delante, y las mediciones publicadas en una NVIDIA L40S reportan una latencia p50 de 0,027 s en el nivel estándar de JevBench.
+El modelo lee únicamente texto y está diseñado para ejecutarse sobre vLLM 0.30.0 sin modificaciones, con un pequeño shim delante (`lightning_nemo4b_shim.py`). Cada decisión se resuelve en un único forward pass y un único token de salida, de modo que el coste computacional depende solo de los tokens de entrada y no de la generación. Esta propiedad lo hace especialmente adecuado para enrutamiento, clasificación y calibración a gran escala con latencias muy bajas.
 
-El modelo forma parte de la familia H2O Lightning de modelos de decisión; existe un hermano construido sobre Qwen3.5-4B con su propia ficha. Está pensado para despliegues donde se necesita una probabilidad calibrada por opción y la posibilidad de enrutar las decisiones inciertas a un modelo mayor o a una persona, en lugar de una respuesta en lenguaje natural.
+Su relevancia actual radica en la combinación de tamaño reducido (3.973.556.832 parámetros), calibración explícita de probabilidades y umbrales de enrutamiento medidos, que permiten derivar decisiones inciertas a un modelo mayor o a una persona con tasas de error controladas. El modelo está publicado en Hugging Face con licencia NVIDIA Nemotron Open Model License y su modelo base es de NVIDIA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Nemotron-H), con cabeza de decisión en float32; requiere custom_code |
+| Arquitectura | nemotron_h (transformer, según el tag de arquitectura del Hub) |
 | Parametros totales | 3.973.556.832 (~4B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 40.960 tokens en la configuración servida (vLLM `--max-model-len 40960`); presupuesto de estado de 12.000 tokens con recorte cabeza-cola |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16; el repo ocupa 15,9 GB) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 40.960 tokens en la configuración servida; admite hasta 131.072 tokens con `MAX_LEN=131072` |
+| Tipos de cuantizacion | no disponible (pesos en bfloat16; el repo ocupa 15,9 GB) |
 | Idiomas soportados | no disponible |
-| Licencia | nvidia-nemotron-open-model-license (etiquetada como `other`) |
-| Formato de pesos | safetensors, librería transformers, compatible con endpoints |
+| Licencia | nvidia-nemotron-open-model-license (etiquetada como `other` en el Hub) |
+| Formato de pesos | safetensors (librería transformers, con `custom_code`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de NVIDIA-Nemotron-3-Nano-4B-BF16 y añade una cabeza de decisión que se computa en float32 (`"head_dtype": "float32"` en `config.json`), lo que permite obtener logits y probabilidades calibradas por opción. La arquitectura base es de tipo Nemotron-H, con código personalizado (`custom_code`) que debe respetarse al cargar el modelo. El diseño de inferencia está optimizado para producir una única salida por decisión: el prompt contiene el registro y las opciones, y el modelo emite la distribución sobre ellas.
+El modelo se construye sobre nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16, un transformer de aproximadamente 4.000 millones de parámetros con arquitectura `nemotron_h`. H2O.ai realiza un ajuste fino orientado a decisión tipada, con cabecera de salida en `float32` (`head_dtype: "float32"` en `config.json`) para que vLLM calcule los logits en precisión fp32 y las probabilidades resultantes sean utilizables para calibración y umbrales.
 
-La model card no detalla la composición del dataset de entrenamiento, el número de tokens utilizados ni si hubo etapas de RLHF o DPO; esa información no está disponible. Sí se documenta que el modelo se evaluó con umbrales de enrutamiento fijados antes del análisis sobre 3.474 preguntas retenidas de dos conjuntos públicos de terceros sin solapamiento con los datos de entrenamiento, lo que sugiere un cuidado explícito por evitar contaminación en la evaluación.
-
-Una innovación operativa destacable es el tratamiento de registros largos: un estado de más de 12.000 tokens nunca se rechaza por longitud, sino que conserva su cabeza y su cola alrededor de una línea de elipsis. Además, el shim `lightning_nemo4b_shim.py` es Python de biblioteca estándar salvo por el paquete `tokenizers`, lo que simplifica el despliegue.
+No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La model card sí documenta un mecanismo de gestión de estado: cuando un registro supera el presupuesto de 12.000 tokens, se conservan la cabeza y la cola alrededor de una línea `...`, de modo que ninguna entrada larga se rechaza por longitud. El modelo se sirve con vLLM 0.30.0 y un shim en Python de biblioteca estándar (más el paquete `tokenizers`), y cada decisión consume un único token de salida.
 
 ## Capacidades
 
-- Decisión de tipo choice: selecciona una entre un conjunto de opciones nombradas y devuelve la probabilidad de cada una.
-- Decisión de tipo yes/no (denominada `noul`): estima la probabilidad de que una afirmación sea verdadera.
-- Decisión de tipo score: asigna un nivel ordinal en una escala definida, con su distribución de probabilidad completa.
-- Calibración de confianza: las probabilidades permiten aplicar umbrales de enrutamiento y escalar decisiones inciertas.
-- Procesamiento de registros largos: documentos, tickets, políticas o conversaciones, con recorte cabeza-cola más allá de 12.000 tokens.
-- Entrada exclusivamente de texto: no procesa imágenes ni audio.
-- Inferencia de bajo coste: un forward pass y un token de salida por decisión.
-- Sin capacidades de generación libre, tool calling ni razonamiento multi-paso documentadas en la información disponible.
+- Decisión tipada con distribución de probabilidad: `choice` (una entre opciones nombradas), `yes/no` (probabilidad de que una afirmación sea cierta) y `score` (nivel ordinal con su distribución).
+- Calibración de confianza: probabilidades utilizables directamente para umbrales de enrutamiento.
+- Procesamiento de registros largos: documentos, tickets, políticas y conversaciones, con recorte cabeza-cola por encima de 12.000 tokens.
+- Modo de enrutamiento opcional (`routing mode`) que desactiva el suelo de las respuestas yes/no para despliegues con fallback.
+- Entrada exclusivamente textual; no procesa imágenes.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo.
+- No se documenta modo de pensamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Triaje de tickets de soporte: el modelo recibe el ticket como registro y devuelve la probabilidad de cada categoría de enrutamiento (facturación, técnico, cancelación); con un umbral de 0,8, el 43,6 % de las decisiones de tipo choice se escalan y la precisión sobre el resto sube al 94,3 %.
-- Moderación de contenido con escala ordinal: se define una escala de gravedad y el modelo devuelve la distribución sobre los niveles, permitiendo fijar políticas de revisión humana en los casos de confianza baja (con umbral 0,9 se escalan el 77,5 % de las decisiones de tipo score y la precisión sobre el resto es del 96,5 %).
-- Verificación de afirmaciones en documentación: usando el tipo yes/no, el modelo estima si una afirmación sobre una política o un contrato es verdadera, con una precisión del 79,4 % sin umbral y del 98,2 % sobre las decisiones no escaladas con umbral 0,9.
-- Clasificación de cumplimiento normativo: dado un fragmento de política y una regla, el modelo decide si se cumple y con qué confianza, integrándose en pipelines de auditoría donde las decisiones dudosas se derivan a revisores.
-- Enrutamiento de conversaciones en atención al cliente: el modelo lee el historial completo (hasta 40.960 tokens de contexto servido) y decide la siguiente acción del flujo, con latencias p50 de 0,028 s medidas en L40S.
-- Evaluación automática de respuestas: dado un par pregunta-respuesta como registro, el modelo asigna un nivel de calidad en una escala ordinal, útil para construir conjuntos de evaluación con puntuaciones calibradas.
-- Detección de riesgo en reclamaciones: el modelo estima la probabilidad de que una reclamación sea procedente, y el umbral de enrutamiento permite derivar a un humano solo el porcentaje deseado de casos.
+- Enrutamiento de tickets de soporte: clasificar cada ticket en categorías nombradas (`choice`) y escalar automáticamente los casos con probabilidad superior por debajo del umbral. Con umbral 0,9 se escala el 56,9 % de las preguntas de tipo choice y la precisión sobre el resto sube al 96,9 %, con solo un 1,3 % de errores confiados.
+- Moderación y filtrado de contenido: evaluar afirmaciones binarias (`yes/no`) sobre textos de usuario con una latencia p50 de 0,027 s en L40S, adecuada para filtrar en línea.
+- Evaluación de cumplimiento de políticas: dado un documento y una política, devolver la probabilidad de que se cumpla cada cláusula, aprovechando el presupuesto de contexto de 40.960 tokens.
+- Puntuación ordinal de calidad: asignar niveles en escalas definidas (`score`) a respuestas, resúmenes o conversaciones, con distribución completa para detectar casos ambiguos.
+- Enrutamiento entre modelos: usar el modelo como primera etapa que decide si una consulta se resuelve localmente o se deriva a un modelo mayor o a un humano, con tasas de escalado y error medidas.
+- Análisis de conversaciones: clasificar diálogos multi-turno por intención, sentimiento o resolución, con coste proporcional solo a los tokens de entrada.
+- Calibración de pipelines existentes: sustituir clasificadores sin probabilidades por un modelo que devuelve distribuciones calibradas, facilitando la definición de umbrales operativos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, medidos en una NVIDIA L40S con `serve.sh` tal cual se distribuye (vLLM 0.30.0, temperatura 0,75):
+Resultados medidos por el autor con `serve.sh` tal cual se distribuye (vLLM 0.30.0, temperatura 0,75 para todos los tipos de pregunta) sobre una NVIDIA L40S.
 
-| Benchmark | Resultado |
+JevBench, conjunto público de 231 ítems (commit `bb05a33`, adaptador `--adapter typesafe`):
+
+| Metrica | 1x L40S |
 |---|---|
-| JevBench, conjunto público (231 ítems) | 192/231 correctas (83,1 %) |
-| JevBench por nivel: easy / standard / hard | 48/48 · 71/72 · 73/111 |
-| JevBench, respuestas válidas | 231/231 |
-| JevBench, respuestas yes/no con P(yes) estrictamente entre 0,2 y 0,8 | 0 de 74 |
-| JevBench, tokens de entrada medios por decisión | 699 |
-| Latencia p50/p95, nivel estándar, serial | 0,027 s / 0,027 s |
-| Latencia p50/p95, los 231 ítems, serial | 0,028 s / 0,124 s |
-| Decision Index 0.3, suite pública de texto (configuración servida) | índice DI 53,20; índice bruto 65,46 |
-| Decision Index 0.3, sin recorte de estado (MAX_LEN=131072) | índice DI 53,22; índice bruto 65,47 |
+| Correctas | 192 / 231 (83,1 %) |
+| Por nivel: easy / standard / hard | 48/48 · 71/72 · 73/111 |
+| Respondidas y válidas | 231 / 231 |
+| Yes/no con P(yes) estrictamente entre 0,2 y 0,8 | 0 de 74 |
+| Tokens de entrada medios por decisión | 699 |
+| Latencia p50 / p95, nivel standard, serial | 0,027 s / 0,027 s |
+| Latencia p50 / p95, todos los 231 ítems, serial | 0,028 s / 0,124 s |
 
-Rendimiento por umbral de enrutamiento (3.474 preguntas retenidas de dos conjuntos públicos de terceros, modo routing):
+Decision Index 0.3, suite pública de texto (140.178 filas puntuadas, ejecuciones propias del autor):
 
-| Tipo de pregunta (n) | Umbral | Escaladas | Precisión sobre el resto | Confiadamente erróneas |
+| Configuracion | DI index | raw index |
+|---|---|---|
+| Tal cual (`serve.sh`: contexto 40.960, presupuesto de estado 12.000) | 53,20 | 65,46 |
+| Sin recorte de estado (`MAX_LEN=131072`, `SHIM_MAX_STATE_TOKENS=1000000`) | 53,22 | 65,47 |
+
+Umbrales de enrutamiento sobre 3.474 preguntas retenidas de dos conjuntos públicos de terceros (modo routing, suelo yes/no desactivado):
+
+| Tipo de pregunta (n) | Umbral | Escaladas | Precision en el resto | Confiadamente erroneas |
 |---|---|---|---|---|
 | choice (1.854) | 0,8 | 43,6 % | 94,3 % | 3,2 % |
 | choice | 0,9 | 56,9 % | 96,9 % | 1,3 % |
@@ -79,46 +83,43 @@ Rendimiento por umbral de enrutamiento (3.474 preguntas retenidas de dos conjunt
 | all (3.474) | 0,8 | 45,9 % | 93,7 % | 3,4 % |
 | all (3.474) | 0,9 | 61,3 % | 97,3 % | 1,0 % |
 
-Sin umbral, la precisión es del 75,4 % (choice), 79,4 % (yes/no) y 68,4 % (score). Los resultados de Decision Index son ejecuciones propias del autor, no un resultado de leaderboard; las pruebas privadas del leaderboard no se ejecutaron.
+Sin umbral, la precisión es del 75,4 % (choice), 79,4 % (yes/no) y 68,4 % (score). Tal cual se distribuye, las respuestas yes/no se reportan con un mínimo de 0,801, por lo que ninguna se escalaría por debajo de 0,8.
 
 ## Requisitos de hardware
 
-- VRAM para pesos: vLLM carga los pesos en 7,47 GiB de memoria GPU (los pesos en disco son 7,95 GB).
-- Configuración medida: una NVIDIA L40S con `--gpu-memory-utilization 0.90`, lo que deja 31,64 GiB de caché KV, equivalente a 1.611.093 tokens o 39,33 peticiones simultáneas de los 40.960 tokens completos.
-- GPU recomendadas: L40S (medida oficialmente); por tamaño de pesos, cualquier GPU con al menos 16 GB de VRAM en BF16 debería poder alojar el modelo, aunque no se publican mediciones en otras tarjetas.
-- GPU de consumo: no se publican mediciones en RTX 4090 u otras tarjetas consumer; el tamaño de pesos sugiere que es viable en tarjetas de 16-24 GB, pero no está confirmado por el autor.
-- Despliegue: vLLM 0.30.0 (instalación con `pip install "vllm==0.30.0+cu129"`) más el shim `lightning_nemo4b_shim.py` en el mismo entorno. No se documentan opciones con llama.cpp, Ollama ni TGI.
-- Latencia: p50 de 0,027 s en el nivel estándar de JevBench y p95 de 0,124 s sobre los 231 ítems, en ejecución serial sobre L40S.
-- Throughput: no disponible como métrica agregada; el autor reporta capacidad de 39,33 peticiones concurrentes de contexto completo.
+- VRAM para pesos: 7,47 GiB cargados por vLLM; los pesos en disco ocupan 7,95 GB.
+- GPU medida: NVIDIA L40S. No se documentan pruebas en otras GPU.
+- Con `--gpu-memory-utilization 0.90` en una L40S, la KV cache ocupa 31,64 GiB, equivalentes a 1.611.093 tokens o 39,33 peticiones simultáneas de 40.960 tokens.
+- Reducir `GPU_UTIL` permite compartir la GPU con otros procesos.
+- Despliegue: vLLM 0.30.0 (instalación con `pip install "vllm==0.30.0+cu129"` desde los índices de wheels de vLLM y PyTorch cu129) más el shim `lightning_nemo4b_shim.py` en el mismo entorno. No se documentan opciones con llama.cpp, Ollama ni TGI.
+- Latencia medida en L40S: p50 de 0,027 s y p95 de 0,027 s en el nivel standard; p50 de 0,028 s y p95 de 0,124 s sobre los 231 ítems de JevBench.
+- El modelo requiere `custom_code` y una cabecera en fp32, por lo que no es un despliegue estándar de transformers sin el shim.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| H2O-Lightning-4B-Nemotron-Nano | ~4B | 40.960 tokens (servido) | Modelo de decisión tipada | nvidia-nemotron-open-model-license | Hugging Face, vLLM 0.30.0 + shim |
-| H2O-Lightning-4B | ~4B (base Qwen3.5-4B) | no disponible | Modelo de decisión tipada | no disponible | Hugging Face |
-| nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16 | ~4B | no disponible | Modelo base generativo | nvidia-nemotron-open-model-license | Hugging Face |
+| H2O-Lightning-4B-Nemotron-Nano | ~4B | 40.960 (hasta 131.072) | Decisión tipada calibrada sobre Nemotron-3-Nano-4B | nvidia-nemotron-open-model-license | Hugging Face (h2oai) |
+| H2O-Lightning-4B | ~4B | no disponible | Decisión tipada calibrada sobre Qwen3.5-4B | no disponible | Hugging Face (h2oai) |
+| NVIDIA-Nemotron-3-Nano-4B-BF16 | ~4B | no disponible | Modelo base generativo | nvidia-nemotron-open-model-license | Hugging Face (nvidia) |
 
-La comparación con modelos generativos de propósito general no es directa, ya que H2O-Lightning-4B-Nemotron-Nano no genera texto libre sino distribuciones de probabilidad sobre opciones. El competidor más cercano es su modelo hermano H2O-Lightning-4B, del que la model card no ofrece métricas comparativas; los datos de benchmarks de modelos comparables de la misma categoría no están disponibles en la información proporcionada.
+No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que no se establece comparación numérica de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Solo procesa texto: no admite imágenes, audio ni otras modalidades; la mitad de visión de Decision Index 0.3 no aplica.
-- No es un modelo generativo: no produce respuestas en lenguaje natural ni soporta tool calling o razonamiento multi-paso.
-- Riesgo de decisión confiadamente errónea: con umbral 0,8, el 3,4 % de las decisiones quedan por debajo del umbral pero son incorrectas; sin umbral, la precisión cae al 75,4 % en choice y al 68,4 % en score.
-- En la configuración servida, las respuestas yes/no se reportan con probabilidad mínima de 0,801, por lo que ninguna se escala con umbrales inferiores a 0,8; el enrutamiento útil requiere el modo routing.
-- Los registros de más de 12.000 tokens se recortan conservando cabeza y cola, lo que puede eliminar información relevante del centro del documento.
-- Los resultados de Decision Index 0.3 son ejecuciones propias del autor y no un resultado de leaderboard; las pruebas privadas no se ejecutaron.
-- La licencia nvidia-nemotron-open-model-license debe revisarse antes de uso comercial; no es una licencia permisiva estándar y la información disponible no detalla sus restricciones concretas.
-- No se documentan sesgos conocidos ni cobertura de idiomas; ambas cuestiones figuran como no disponibles.
-- El despliegue requiere la versión exacta de vLLM (0.30.0) y el shim proporcionado; no se garantiza compatibilidad con otras versiones o backends.
+- El modelo solo lee texto; la mitad de visión de Decision Index 0.3 no aplica y no debe esperarse capacidad multimodal.
+- Los resultados de Decision Index 0.3 son ejecuciones propias del autor, no un resultado de leaderboard; las pruebas privadas del leaderboard no se ejecutaron.
+- La precisión sin umbral es moderada (68,4 % en score, 75,4 % en choice, 79,4 % en yes/no); en producción conviene usar umbrales de enrutamiento y un fallback.
+- En la configuración tal cual se distribuye, las respuestas yes/no tienen un suelo de 0,801, lo que impide escalarlas con umbrales inferiores a 0,8; para despliegues con fallback debe activarse el modo routing.
+- Los registros que superan 12.000 tokens se recortan a cabeza y cola alrededor de `...`, con posible pérdida de información intermedia.
+- La licencia es NVIDIA Nemotron Open Model License, no una licencia permisiva estándar; deben revisarse sus términos antes de uso comercial.
+- No se documentan idiomas soportados, sesgos conocidos ni tasas de alucinación; al tratarse de un modelo de decisión, el riesgo principal es la clasificación errónea confiada, cuantificada en las tablas de enrutamiento.
+- Requiere vLLM 0.30.0 y el shim; no se documentan alternativas de servido.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/h2oai/h2o-lightning-4b-nemotron-nano
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16
-- Modelo hermano H2O-Lightning-4B: https://huggingface.co/h2oai/h2o-lightning-4b
-- Wheels de vLLM 0.30.0: https://wheels.vllm.ai/0.30.0/cu129
-- Índice de PyTorch CUDA 12.9: https://download.pytorch.org/whl/cu129
-- Repositorio de JevBench: no disponible como URL directa en la información proporcionada (commit `bb05a33`, dataset hash `dc3995d8…`)
-- Kit Decision Index 0.3: no disponible como URL directa en la información proporcionada (commit `f8552a1`, edición 0.3)
+- Modelo hermano: https://huggingface.co/h2oai/h2o-lightning-4b
+- Licencia: LICENSE (incluido en el repositorio del modelo)
+- No se han proporcionado enlaces adicionales a papers, blogs, repositorios o demos.

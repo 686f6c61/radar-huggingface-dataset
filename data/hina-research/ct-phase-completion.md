@@ -2,114 +2,111 @@
 
 ## Resumen
 
-CT Phase Completion es un modelo de síntesis de imágenes médicas desarrollado por HINA-Research que genera volúmenes de tomografía computarizada (TC) abdominal con contraste a partir de un TC sin contraste. El modelo predice la fase arterial (A), venosa (V) o de fase retardada (D) mediante un U-Net 3D que estima la mejora de contraste en ocho canales de Haar, fusiona características del NCCT en su decodificador y suma la mejora reconstruida a la entrada. Cada fase dispone de su propio checkpoint entrenado con 68.500 actualizaciones.
+CT Phase Completion es un modelo de imagen médica desarrollado por HINA-Research que sintetiza volúmenes de tomografía computarizada (TC) abdominal con contraste a partir de una TC sin contraste (NCCT). El sistema genera de forma independiente las fases arterial (A), venosa (V) y tardía (D), cada una con su propio checkpoint entrenado durante 68.500 actualizaciones. La arquitectura es una U-Net 3D que predice la mejora en ocho canales de Haar, fusiona características de la NCCT en el decodificador y suma la mejora reconstruida a la entrada.
 
-El modelo resuelve un problema clínico relevante: la adquisición de contraste intravenoso conlleva riesgos de reacción alérgica y nefrotoxicidad, además de costes y tiempo adicionales. La capacidad de sintetizar una fase de contraste a partir de un NCCT ya adquirido permitiría reducir exploraciones adicionales, aunque el propio autor lo posiciona explícitamente como una predicción de investigación, no como un sustituto diagnóstico.
+El modelo resuelve un problema clínico relevante: obtener información equivalente a una fase con contraste sin administrar contraste al paciente, lo que reduce riesgos de nefrotoxicidad y alergias. La inferencia se realiza únicamente con la NCCT y devuelve un volumen NIfTI en unidades Hounsfield sobre la rejilla de entrada, procesando parches solapados de 64 × 256 × 256 en FP32 con ventana de Hann. El repositorio ocupa 40,5 GB e incluye pesos, resultados por registro y código de reproducción.
 
-Técnicamente se trata de un modelo image-to-image 3D en PyTorch con un repositorio de 24,8 GB que incluye los tres checkpoints, datos de resultados por registro y scripts de reproducción. La inferencia opera sobre parches solapados de 64 × 256 × 256 en FP32 con ventana de Hann, devuelve un volumen NIfTI en unidades Hounsfield sobre la rejilla de entrada y espera una matriz axial de 512 × 512 tras reorientación a LAI.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | U-Net 3D con predicción en 8 canales de Haar y fusión de características NCCT en el decodificador |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen; parches de 64 × 256 × 256 vóxeles) |
-| Tipos de cuantizacion | no disponible (inferencia en FP32) |
-| Idiomas soportados | en (metadatos y documentación) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de imagen 3D; entrada axial 512 × 512 reorientada a LAI) |
+| Tipos de cuantización | no disponible (inferencia en FP32) |
+| Idiomas soportados | en |
 | Licencia | no disponible |
-| Formato de pesos | checkpoints PyTorch (.pt) con digests SHA-256 en CHECKPOINTS.json; salida en NIfTI |
+| Formato de pesos | checkpoints PyTorch (.pt), tres ficheros (A, V, D) con digests SHA-256 en CHECKPOINTS.json |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un U-Net 3D que predice la mejora de contraste en ocho canales de Haar en lugar de generar directamente el volumen con contraste. Las características del NCCT se fusionan en el decodificador y la mejora reconstruida se suma al volumen de entrada, de modo que la salida conserva la anatomía del estudio original y añade únicamente la componente de realce. Cada fase (arterial, venosa, retardada) tiene un checkpoint independiente entrenado con 68.500 actualizaciones. La inferencia evalúa parches solapados de 64 × 256 × 256 en FP32, los combina con ventana de Hann y restaura la orientación original de la entrada.
+El modelo es una U-Net 3D que opera sobre volúmenes de TC. Predice la mejora de contraste en ocho canales de Haar, fusiona características de la NCCT en el decodificador y suma la mejora reconstruida al volumen de entrada. La inferencia evalúa parches solapados de 64 × 256 × 256 en FP32, los mezcla con una ventana de Hann y restaura la orientación original. Cada fase (arterial, venosa y tardía) tiene un checkpoint independiente entrenado durante 68.500 actualizaciones.
 
-El entrenamiento se realizó sobre el dataset HINA-CT (curación v0.3), cuyo acceso es controlado y requiere solicitud. La documentación pública describe el linaje desde la inicialización y las recetas de la etapa final mediante planes A, V y D y estados de continuación, e incluye recetas de referencia para Pix2Pix, 3D U-Net, cWDM y una configuración SMILE proporcionada por el autor. No se detalla en la información disponible el número total de tokens ni la composición exacta del dataset, ni si se emplearon técnicas de RLHF o DPO (no aplicables habitualmente en este tipo de modelos).
+El repositorio documenta el historial de entrenamiento y permite continuar A, V o D desde la actualización 68.500, con tres estados completos de continuación y una herramienta para generar el siguiente plan de muestreo. Los datos de entrenamiento provienen del conjunto HINA-CT (curación v0.3), de acceso controlado, con imágenes, anotaciones y activos de preprocesamiento descritos en DATASET.md. No se detalla en la información disponible el número total de tokens ni la composición exacta del dataset; tampoco se indica si hubo RLHF o DPO, algo esperable en un modelo de imagen.
 
 ## Capacidades
 
-- Síntesis de fase arterial, venosa o retardada de TC abdominal a partir de un NCCT, con checkpoint específico por fase.
-- Predicción de realce de contraste en unidades Hounsfield sobre la rejilla del estudio de entrada.
-- Procesamiento de volúmenes 3D completos mediante parches solapados con mezcla por ventana de Hann.
-- Salida en formato NIfTI con orientación restaurada a la entrada (reorientación a LAI, matriz axial 512 × 512).
-- Evaluación integrada con métricas PSNR, 3D-SSIM, Dice20, Recall20, Precision20 y AP75.
-- Soporte de ejecución en CPU para la reproducción de tablas de resultados y en GPU (CUDA) para la inferencia.
-- No dispone de tool calling, capacidades de agente, modo de razonamiento ni procesamiento de lenguaje natural.
+- Síntesis de fase de contraste en TC abdominal: genera volúmenes arterial, venoso o tardío a partir de una NCCT.
+- Salida en unidades Hounsfield sobre la rejilla de entrada en formato NIfTI.
+- Procesamiento de volúmenes 3D con parches solapados de 64 × 256 × 256 y mezcla con ventana de Hann.
+- Restauración automática de la orientación original tras la inferencia.
+- Evaluación integrada con métricas PSNR, 3D-SSIM, Dice20, Recall20, Precision20 y AP75 mediante el módulo `hina_v2.evaluate`.
+- Reproducción de tablas de resultados en CPU con los datos por registro incluidos en el repositorio.
+- No es un modelo de texto: no soporta tool calling, agentes ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Investigación en reducción de contraste: evaluar si un NCCT existente contiene información suficiente para predecir la fase arterial y evitar una adquisición adicional en estudios retrospectivos.
-- Aumento de datos para entrenamiento: generar volúmenes con contraste sintético para aumentar cohortes de investigación en segmentación de órganos y lesiones, usando los checkpoints A, V o D según la fase objetivo.
-- Validación de pipelines de imagen médica: emplear los scripts de reproducción y las métricas integradas para verificar la coherencia de un pipeline de preprocesamiento y evaluación sobre volúmenes CT.
-- Estudio de realce diferencial por fase: comparar las predicciones arterial, venosa y retardada sobre el mismo NCCT para analizar qué estructuras captan contraste en cada fase, con fines docentes o de investigación anatómica.
-- Benchmarking de métodos de síntesis de imagen médica: usar las recetas de referencia (Pix2Pix, 3D U-Net, cWDM, SMILE) y los rosters de test congelados para comparar nuevos métodos bajo el mismo protocolo de evaluación.
-- Análisis de generalización entre cohortes: evaluar el modelo sobre cohortes externas como UCSF-RMaC y C4KC-KiTS con el preprocesamiento de soporte común incluido, para estudiar la transferibilidad del realce sintetizado.
-- Reproducibilidad de resultados: ejecutar `reproduce.py` y `reproduce_downstream.py` en CPU para verificar las tablas publicadas con los datos por registro incluidos en el repositorio.
+- Planificación de radioterapia: generar una fase de contraste sintética cuando el paciente no puede recibir contraste, manteniendo la geometría sobre la rejilla de la NCCT para delinear órganos y volúmenes objetivo.
+- Pacientes con insuficiencia renal o alergia al contraste yodado: obtener una aproximación a la fase arterial, venosa o tardía sin administrar contraste, reduciendo el riesgo de nefrotoxicidad.
+- Investigación retrospectiva: completar cohortes históricas que solo disponen de NCCT con fases sintéticas para análisis de imagen cuantitativa.
+- Validación de pipelines de imagen médica: usar el modelo como generador de datos controlados para probar segmentadores y detectores en dominios con contraste.
+- Reproducción y auditoría de resultados: el repositorio permite recalcular métricas por registro en CPU y verificar los valores publicados, útil para revisión por pares.
+- Docencia y formación en radiología: mostrar la contribución del contraste sobre una NCCT real mediante volúmenes sintéticos etiquetados como predicción.
+- Comparación de métodos: el repositorio incluye recetas base (Pix2Pix, U-Net 3D, cWDM, SMILE) para evaluar el modelo frente a alternativas en el mismo soporte común.
 
 ## Benchmarks y rendimiento
 
-Resultados en test interno (medias ponderadas por grupo de NCCT):
+Resultados en el conjunto de test interno (media ponderada por grupos NCCT):
 
 | Test interno | Registros / grupos NCCT | PSNR (dB) | 3D-SSIM | Dice20 | AP75 |
 |---|---:|---:|---:|---:|---:|
 | Arterial | 54 / 50 | 33,41 | 0,922 | 0,737 | 0,641 |
-| Venoso | 43 / 40 | 34,21 | 0,929 | 0,903 | 0,738 |
-| Retardado | 49 / 45 | 35,68 | 0,939 | 0,883 | 0,707 |
+| Venosa | 43 / 40 | 34,21 | 0,929 | 0,903 | 0,738 |
+| Tardía | 49 / 45 | 35,68 | 0,939 | 0,883 | 0,707 |
 
-Cohortes externas (arterial, campo de visión común):
+Resultados en cohortes externas arteriales (campo de visión común):
 
-| Cohorte | Registros | PSNR (dB) |
+| Cohorte externa | Registros | PSNR (dB) |
 |---|---:|---:|
 | UCSF-RMaC | 80 | 22,12 |
 | C4KC-KiTS | 91 | 25,83 |
 
-Registro individual de test (TEST-A / R0001, reproducido el 8 de diciembre de 2026 en NVIDIA T4):
+Registro individual de test arterial (TEST-A / R0001, reproducido el 8 de diciembre de 2026 en NVIDIA T4, revisión `fcc6ff9`):
 
 | Registro | PSNR (dB) | 3D-SSIM | Dice20 | Recall20 | Precision20 | AP75 |
 |---|---:|---:|---:|---:|---:|---:|
 | TEST-A / R0001 | 33,260805 | 0,927699 | 0,565187 | 0,539627 | 0,593288 | 0,296824 |
 
-La caída de PSNR en cohortes externas (22,12 y 25,83 dB frente a 33,41 dB en test interno) indica una generalización limitada fuera de la distribución de HINA-CT.
+La región de puntuación de ese registro contenía 4.800.658 vóxeles y 2.543.212 centros SSIM válidos; los seis valores recalculados coincidieron con los publicados.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; la inferencia opera en FP32 sobre parches de 64 × 256 × 256, lo que requiere una GPU con memoria suficiente para el U-Net 3D y el volumen de trabajo. El repositorio ocupa 24,8 GB, principalmente por los tres checkpoints.
-- GPU recomendadas: el autor verificó la inferencia en una NVIDIA T4; por el tamaño del modelo y el procesamiento 3D en FP32, se recomiendan GPU con al menos 16 GB de VRAM (T4, RTX 4090, A100, H100) para volúmenes completos.
-- GPU de consumo: probablemente viable en RTX 4090 y GPUs con 16 GB o más, aunque no se especifica el consumo exacto de VRAM.
-- Despliegue: paquete Python propio (`python -m hina_v2`) con PyTorch 2.11.0 y CUDA 12.8; no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a este tipo de modelo). Los scripts de reproducción de tablas funcionan en CPU con NumPy 2.5.2 y Python 3.13.
-- Latencia y throughput: no disponible. La evaluación por lotes se plantea mediante arrays de Slurm (`discovery/evaluate.sbatch`) con una tarea por registro.
+- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 40,5 GB e incluye tres checkpoints completos, por lo que el peso de un checkpoint individual no se detalla.
+- GPU recomendadas: el entorno de inferencia registrado usa PyTorch 2.11.0 con CUDA 12.8; se ha verificado la reproducción en una NVIDIA T4.
+- Inferencia en consumer GPU: no se confirma; la T4 es una GPU de centro de datos de gama de entrada.
+- Opciones de despliegue: inferencia directa con el módulo `hina_v2` (PyTorch) y ejecución por lotes mediante `sbatch` en clúster con partición GPU.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Enfoque | Contexto / parches | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| CT Phase Completion (HINA) | U-Net 3D, 8 canales Haar | Síntesis de fase con contraste desde NCCT | Parches 64 × 256 × 256 | no disponible | Pesos públicos en HF |
-| Pix2Pix (receta de referencia) | GAN 2D/3D | Traducción imagen-imagen | no disponible | no disponible | Receta incluida en baselines |
-| 3D U-Net (receta de referencia) | U-Net 3D | Regresión directa de volumen | no disponible | no disponible | Receta incluida en baselines |
-| cWDM (receta de referencia) | Modelo de difusión | Síntesis generativa | no disponible | no disponible | Receta incluida en baselines |
-| SMILE (config. del autor) | no disponible | no disponible | no disponible | no disponible | Configuración incluida |
+El repositorio incluye recetas base para comparar en el mismo soporte común, pero no se publican sus métricas en la información disponible.
 
-Las recetas de referencia se incluyen en el repositorio del autor para comparación bajo el mismo protocolo; no se dispone de sus resultados numéricos en la información proporcionada.
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| CT Phase Completion (HINA) | U-Net 3D, síntesis de fase TC | no disponible | axial 512 × 512 | no disponible | Hugging Face, acceso abierto a pesos y código |
+| Pix2Pix (receta base) | imagen a imagen 2D/3D | no disponible | no disponible | no disponible | incluida en el repositorio |
+| U-Net 3D (receta base) | U-Net 3D | no disponible | no disponible | no disponible | incluida en el repositorio |
+| cWDM (receta base) | modelo de difusión | no disponible | no disponible | no disponible | incluida en el repositorio |
+| SMILE (configuración del autor) | no disponible | no disponible | no disponible | no disponible | incluida en el repositorio |
 
 ## Limitaciones y advertencias
 
-- El autor declara explícitamente que la salida es una predicción de investigación de una fase de contraste, no un estudio diagnóstico ni un sustituto de la adquisición real con contraste.
-- Generalización limitada: el PSNR cae de 33,41 dB en test interno a 22,12 dB en UCSF-RMaC y 25,83 dB en C4KC-KiTS, lo que sugiere un rendimiento degradado fuera de la distribución de entrenamiento.
-- Requiere acceso controlado al dataset HINA-CT para reproducir el entrenamiento y la evaluación completa; los pesos son públicos pero los datos no.
-- Licencia no especificada: no se puede confirmar el uso comercial ni la redistribución de los pesos o las predicciones.
-- Idiomas: la documentación y metadatos están en inglés; el modelo no procesa texto.
-- Riesgo de alucinación anatómica: al ser un modelo generativo de imagen, puede introducir estructuras o realces inexistentes, especialmente en regiones poco representadas en el entrenamiento.
-- Dependencia de la fase: se requiere seleccionar el checkpoint correcto (A, V o D); usar un checkpoint con la fase equivocada produce resultados no válidos.
-- Requisitos de entrada estrictos: NCCT nativo en HU, reorientación a LAI y matriz axial 512 × 512; entradas fuera de este formato pueden requerir preprocesamiento adicional.
-- Sin datos publicados sobre sesgos demográficos o de adquisición (equipo, protocolo, población) del dataset de entrenamiento.
+- El propio autor indica que la salida es una predicción de investigación de una fase con contraste, no un estudio clínico validado.
+- Licencia no disponible: no se puede confirmar el uso comercial ni las restricciones de redistribución.
+- Los datos de entrenamiento (HINA-CT) son de acceso controlado; la reproducibilidad completa requiere solicitar imágenes, anotaciones y activos de preprocesamiento.
+- El rendimiento cae notablemente en cohortes externas (22,12 dB en UCSF-RMaC frente a 33,41 dB en el test interno arterial), lo que sugiere sensibilidad al dominio y a las diferencias de adquisición.
+- La inferencia espera una matriz axial de 512 × 512 tras reorientación a LAI; entradas con otra geometría requieren preprocesamiento.
+- No se dispone de datos sobre sesgos de población, edad o patología del conjunto de entrenamiento.
+- El modelo solo genera las fases A, V y D documentadas; no se indica soporte para otras fases.
+- Riesgo de alucinación de estructuras o realces no presentes en el paciente: al ser un modelo generativo, la salida debe tratarse como aproximación y no como medida clínica.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/HINA-Research/CT-Phase-Completion
 - Resultados por registro: https://huggingface.co/HINA-Research/CT-Phase-Completion/tree/main/results
-- Digests de checkpoints: https://huggingface.co/HINA-Research/CT-Phase-Completion/blob/main/CHECKPOINTS.json
-- Guía de entrenamiento: https://huggingface.co/HINA-Research/CT-Phase-Completion/blob/main/TRAINING.md
-- Dataset card (acceso controlado): https://huggingface.co/HINA-Research/CT-Phase-Completion/blob/main/DATASET.md
-- Recetas de referencia: https://huggingface.co/HINA-Research/CT-Phase-Completion/blob/main/baselines/README.md
-- Cohortes externas: https://huggingface.co/HINA-Research/CT-Phase-Completion/blob/main/external/README.md
+- Guía de entrenamiento: TRAINING.md (en el repositorio)
+- Card del dataset: DATASET.md (en el repositorio)
+- Recetas base: baselines/README.md (en el repositorio)
+- Cohortes externas: external/README.md (en el repositorio)
+- Digests de checkpoints: CHECKPOINTS.json (en el repositorio)

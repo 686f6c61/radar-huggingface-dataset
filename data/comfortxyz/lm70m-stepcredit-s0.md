@@ -2,90 +2,88 @@
 
 ## Resumen
 
-lm70m-stepcredit-s0 es un modelo de lenguaje de 70 millones de parametros publicado por el usuario comfortxyz en Hugging Face. No se trata de un modelo pensado para uso generico en produccion, sino de un artefacto de investigacion sobre dinamica de entrenamiento y atribucion de credito por paso. Concretamente, es una de tres ejecuciones (semillas 0, 1 y 2) de un modelo GPT-NeoX con la forma exacta de Pythia-70M, entrenado desde cero durante 30.000 pasos sobre la Pile sin derechos de autor.
+`comfortxyz/lm70m-stepcredit-s0` es un modelo de lenguaje de 70 millones de parámetros con la forma de Pythia-70M (6 capas, anchura 512, 8 cabezas de atención), desarrollado por comfortxyz y entrenado desde cero con arquitectura GPT-NeoX. Forma parte de una serie de tres ejecuciones de entrenamiento (semillas 0, 1 y 2) cuyo propósito no es la inferencia sino el estudio de la dinámica de entrenamiento y la atribución exacta de crédito por paso.
 
-El interes del repositorio no reside en el modelo final, sino en los artefactos que lo acompanan: instantaneas de todos los parametros en fp32 cada 431 pasos, los identificadores de tokens de cada lote de entrenamiento y, sobre todo, un registro por paso que descompone de forma exacta el cambio en la perdida de evaluacion entre ocho grupos de parametros (embeddings de entrada, las seis capas y la proyeccion de salida) mediante integracion de gradientes. Ademas incluye, por cada ventana de 100 pasos, los valores de Shapley de un juego de ocho jugadores construido sobre esa misma perdida.
+El modelo se entrenó durante 30.000 pasos sobre el dataset The Pile sin material con derechos de autor (revisión `3be90335b66f24456a5d6659d9c8d208c0357119`) con el tokenizador de Pythia, usando lotes de 128 secuencias de 512 tokens, AdamW, precisión mixta fp16 y una tasa de aprendizaje pico de 1e-3 con decaimiento coseno. Su relevancia actual es metodológica: el repositorio publica cada parámetro en fp32 en 431 instantáneas, los tokens exactos de cada lote y un desglose por paso del cambio en la pérdida de evaluación atribuido a 8 grupos de parámetros mediante gradientes integrados, además de valores de Shapley por ventanas de 100 pasos.
 
-Es, por tanto, un recurso relevante ahora para quienes investigan atribucion de contribuciones en entrenamiento, interpretabilidad mecanistica del proceso de optimizacion o reproducibilidad de flujos de datos, y no tanto para quienes buscan un modelo conversacional. La licencia es Apache 2.0 y el repositorio ocupa 29 GB, dominado por las instantaneas en punto flotante de 32 bits.
+La ficha describe un artefacto de investigación reproducible, no un modelo listo para producción. No se han publicado benchmarks estándar de capacidad (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only estilo GPT-NeoX |
-| Parametros totales | Aproximadamente 70 M (forma de Pythia-70M: 6 capas, anchura 512, 8 cabezas) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | GPT-NeoX (transformer decoder-only), forma de Pythia-70M: 6 capas, anchura 512, 8 cabezas |
+| Parametros totales | 70 millones (aproximado, segun la forma de Pythia-70M) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 512 tokens (longitud de secuencia de entrenamiento) |
-| Tipos de cuantizacion | no disponible (pesos publicados en fp32; no se documentan variantes GGUF ni int8) |
-| Idiomas soportados | no disponible (entrenado sobre The Pile, predominantemente ingles) |
+| Tipos de cuantizacion | No disponible (los pesos se publican en fp32 y el entrenamiento usó fp16) |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.pt` (PyTorch, `torch.load`), fp32; tokens en `.npy` uint16 |
+| Formato de pesos | `.pt` (PyTorch `state_dict` en fp32), más `final_state.pt` con estado de AdamW y loss scaler; tokens en `.npy` uint16 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only con la configuracion de Pythia-70M: 6 capas, dimension de modelo 512 y 8 cabezas de atencion. Se entreno desde cero durante 30.000 pasos sobre la revision `3be90335b66f24456a5d6659d9c8d208c0357119` de la Pile sin derechos de autor, con el tokenizador de Pythia. La configuracion de optimizacion es: lotes de 128 secuencias de 512 tokens, AdamW con betas (0,9, 0,95), weight decay 0,01, recorte de gradiente 1,0, tasa de aprendizaje maxima 1e-3 con 300 pasos de calentamiento y decaimiento coseno hasta el 10 %, en precision mixta fp16. La semilla controla la inicializacion y el orden de los datos.
+El modelo sigue la arquitectura GPT-NeoX con la configuración de Pythia-70M: 6 capas transformer decoder-only, dimensión de modelo 512 y 8 cabezas de atención. El entrenamiento parte de inicialización aleatoria (la semilla fija inicialización y orden de datos) y cubre 30.000 pasos con lotes de 128 × 512 tokens, AdamW con betas (0.9, 0.95), weight decay 0.01, clipping de gradiente 1.0, tasa de aprendizaje pico 1e-3 con 300 pasos de warm-up y decaimiento coseno hasta el 10 %, en precisión mixta fp16. El corpus es The Pile sin material con derechos de autor, en la revisión `3be90335b66f24456a5d6659d9c8d208c0357119`, tokenizado con el tokenizador de Pythia. No se menciona RLHF, DPO ni ajuste por instrucciones.
 
-La innovacion tecnica no esta en el modelo sino en la instrumentacion del entrenamiento. Para cada paso se registra la tasa de aprendizaje, la perdida de entrenamiento, la perdida de evaluacion, el cambio real en la perdida de evaluacion y su reparto exacto entre ocho grupos de parametros mediante integracion de gradientes a lo largo del paso (Simpson adaptativo, con el error residual y el numero de subintervalos registrados). Cada ventana de 100 pasos se resuelve ademas como un juego cooperativo de ocho jugadores sobre la perdida de evaluacion, con valores de Shapley y todos los valores individuales y por pares. Se incluyen tambien los documentos consumidos por paso, los ajustes de mezcla y semilla del flujo de datos, y el conjunto de evaluacion (64 documentos reservados, identicos en las tres semillas).
+La innovación técnica no está en el modelo sino en el instrumental publicado. El repositorio contiene 431 instantáneas de todos los parámetros en fp32 (cada 10 pasos hasta 1.000, cada 50 hasta 5.000 y cada 100 después), los identificadores de token de cada lote de entrenamiento en ficheros `.npy` de 500 pasos, y `logs/lca.csv` con una fila por paso que registra la tasa de aprendizaje, la pérdida de entrenamiento, la pérdida de evaluación, el cambio real en la pérdida de evaluación y su reparto exacto entre 8 grupos de parámetros (emb_in, L0-L5, emb_out) mediante gradientes integrados con Simpson adaptativo (campos `error` y `splits`). Además, `logs/split_100.csv` contiene, para cada ventana de 100 pasos, el juego exacto de 8 jugadores sobre la pérdida de evaluación con valores de Shapley (`phi:`) y todos los valores individuales y por pares. `logs/docs.csv` y `logs/settings.json` permiten reconstruir el flujo de datos, y `logs/order_check.txt` verifica que el orden de datos se reproduce y coincide con la pérdida registrada. El conjunto de evaluación son 64 documentos retenidos, idénticos para las tres semillas.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva basica, limitada por el tamano del modelo (70 M) y por 30.000 pasos de entrenamiento.
-- Modelado de lenguaje y calculo de perplejidad sobre texto en ingles de dominio general, dado el corpus de entrenamiento.
-- Reproduccion exacta del flujo de entrenamiento: los ficheros de tokens permiten reconstruir cada lote y verificar la perdida registrada.
-- Analisis de atribucion por paso: descomposicion exacta del cambio de perdida entre grupos de parametros.
-- Analisis de contribuciones por ventana mediante valores de Shapley de ocho jugadores.
-- Reanudacion del entrenamiento desde `final_state.pt`, que incluye parametros, estado de AdamW y escalador de perdida.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
+- Generación de texto autoregresiva básica, limitada por un modelo de 70 millones de parámetros y una ventana de 512 tokens.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingües no disponibles: los idiomas no están declarados y el corpus es The Pile en inglés.
+- Capacidades especiales: ninguna declarada (sin modo de razonamiento, visión ni audio).
+- Capacidad diferencial del artefacto: trazabilidad exacta del entrenamiento paso a paso (instantáneas de parámetros, lotes de tokens, atribución de crédito por grupo de parámetros y valores de Shapley), orientada a análisis de dinámica de entrenamiento.
 
 ## Casos de uso
 
-- Investigacion en atribucion de credito: usar `logs/lca.csv` para estudiar que grupos de parametros explican el descenso de la perdida de evaluacion en cada paso, sin necesidad de reentrenar.
-- Analisis de Shapley sobre dinamica de entrenamiento: emplear `logs/split_100.csv` para cuantificar interacciones entre capas y embeddings en ventanas de 100 pasos.
-- Reproducibilidad de flujos de datos: reconstruir el orden exacto de los lotes a partir de `tokens/*.npy` y `logs/settings.json`, y verificar la perdida con `logs/order_check.txt`.
-- Estudios de variabilidad entre semillas: comparar las ejecuciones de semillas 0, 1 y 2 (misma forma, mismo corpus, mismo conjunto de evaluacion) para medir la dispersion de las trayectorias de perdida.
-- Analisis de trayectorias de parametros: las instantaneas cada 431 pasos en fp32 permiten estudiar la evolucion de normas, espectros o distancias entre checkpoints.
-- Punto de partida para experimentos de interpretabilidad a escala pequena: el modelo de 70 M es entrenable y analizable en una sola GPU, lo que facilita replicar metodos antes de escalarlos.
-- Docencia y formacion: ejemplo completo y reproducible de un ciclo de entrenamiento instrumentado con registros por paso.
+- Investigación en atribución de crédito: usar `logs/lca.csv` y `logs/split_100.csv` para estudiar cómo se reparte el cambio en la pérdida de evaluación entre embeddings, bloques y cabeza de salida, y validar métodos de atribución con un caso donde el reparto es exacto.
+- Reproducción de experimentos de dinámica de entrenamiento: cargar `snapshots/step_XXXXXX.pt` y los lotes de `tokens/tokens_AAAAAA_BBBBBB.npy` para repetir un paso concreto y comprobar que la pérdida coincide con la registrada.
+- Estudio de sensibilidad a la semilla: comparar esta ejecución (semilla 0) con las semillas 1 y 2 de la misma serie para medir la varianza de la trayectoria de pérdida y del reparto de crédito.
+- Análisis de la fase inicial del entrenamiento (onset): el cuaderno `reproduce_onset_figure.ipynb` redibuja el crédito acumulado por paso del primer y el último bloque, útil para estudiar cuándo se especializan las capas.
+- Referencia para modelos pequeños en pipelines de juguete: con 70 millones de parámetros y contexto de 512 tokens, sirve para probar infraestructura de inferencia o de registro de métricas sin coste de GPU grande.
+- Docencia y validación metodológica: usar el flujo de datos reconstruible (`logs/docs.csv`, `logs/settings.json`) para enseñar cómo se audita un entrenamiento y cómo se verifica el orden de los datos.
+- Línea base de comparación en estudios de atribución: al publicar los parámetros en 431 puntos y el reparto exacto, permite confrontar métodos aproximados (por ejemplo, gradientes o perturbaciones) contra un valor de referencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo menciona perdida de entrenamiento y de evaluacion registradas por paso, sin cifras concretas ni comparaciones con otros modelos.
+No se han publicado resultados de benchmarks en la información disponible. El repositorio solo registra pérdidas de entrenamiento y de evaluación por paso (columnas de `logs/lca.csv`) sobre un conjunto de 64 documentos retenidos, sin cifras concretas de pérdida en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: un modelo de 70 M en fp32 ocupa aproximadamente 280 MB de pesos; en fp16, unos 140 MB. Con estado de optimizador y activaciones para entrenamiento, el consumo es mayor, pero sigue siendo modesto.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es suficiente para inferencia y para reanudar el entrenamiento; A100 o H100 no son necesarias.
-- Cabe holgadamente en GPU consumer; tambien es viable en CPU para inferencia.
-- Opciones de despliegue: al publicarse solo en `.pt`, requiere `torch.load(path, map_location="cpu")` y carga manual en un modulo GPT-NeoX. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, ni pesos en GGUF.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Almacenamiento: el repositorio ocupa 29 GB, principalmente por las instantaneas en fp32; conviene planificar espacio en disco antes de clonarlo.
+- VRAM estimada para inferencia en fp32: aproximadamente 280 MB solo para pesos (70 M × 4 bytes), más activaciones y caché KV para 512 tokens; en fp16 bajaría a unos 140 MB.
+- GPU recomendadas: cualquier GPU consumer moderna sirve; el modelo cabe holgadamente en tarjetas con 4 GB o más (GTX 1650, RTX 3050, RTX 4090). No requiere A100 ni H100.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con al menos 2-4 GB de VRAM.
+- Opciones de despliegue: los pesos están en formato `.pt` de PyTorch, por lo que la carga directa con `torch.load` es la vía documentada (`load_run.py`). No se publican pesos en GGUF ni safetensors, de modo que llama.cpp, Ollama o vLLM requerirían conversión previa; no se documenta compatibilidad con TGI.
+- Latencia y throughput estimados: no disponibles. El tamaño del repositorio (126,2 GB) corresponde al conjunto de instantáneas y tokens, no al modelo en inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Proposito |
+| Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| lm70m-stepcredit-s0 | ~70 M | 512 | 30.000 pasos sobre Pile sin copyright | Apache 2.0 | Investigacion de atribucion por paso |
-| Pythia-70M | ~70 M | 2048 | Pile completo, 143.000 pasos | Apache 2.0 | Modelo base de referencia con checkpoints |
-| GPT-Neo-125M | ~125 M | 2048 | The Pile | MIT | Modelo base generico |
-| OPT-125M | ~125 M | 2048 | Corpus diverso | OPT-175B License | Modelo base generico |
+| comfortxyz/lm70m-stepcredit-s0 | ~70 M | 512 | Estudio de dinámica de entrenamiento y atribución exacta | Apache 2.0 | Hugging Face, repo de 126,2 GB con instantáneas y logs |
+| Pythia-70M (EleutherAI) | 70 M | 2048 | Modelo base de investigación con instantáneas periódicas | Apache 2.0 | Hugging Face, pesos en safetensors |
+| GPT-Neo 125M (EleutherAI) | 125 M | 2048 | Modelo base de investigación | MIT | Hugging Face |
+| TinyLlama-1.1B | 1,1 B | 2048 | Modelo pequeño ajustado por instrucciones | Apache 2.0 | Hugging Face |
 
-La comparacion relevante es con Pythia-70M, del que hereda la forma pero no el regimen de entrenamiento: lm70m-stepcredit-s0 usa 30.000 pasos y contexto de 512, frente a los 143.000 pasos y 2048 tokens de Pythia, por lo que su calidad como modelo de lenguaje sera previsiblemente inferior. Su valor diferencial esta en los registros de atribucion y en la reproducibilidad del flujo de datos, que Pythia no ofrece con este nivel de detalle por paso.
+La comparación relevante es con Pythia-70M, del que hereda la forma: comparten arquitectura y escala, pero Pythia-70M ofrece contexto de 2048 tokens y pesos listos para inferencia, mientras que esta ejecución sacrifica contexto y usabilidad para publicar el crédito exacto por paso, los tokens de cada lote y el reparto de Shapley. Frente a GPT-Neo 125M o TinyLlama-1.1B, la diferencia de escala es de un orden de magnitud y el propósito es distinto: aquí no hay ajuste por instrucciones ni benchmarks de capacidad.
 
 ## Limitaciones y advertencias
 
-- Modelo de 70 M entrenado solo 30.000 pasos: su calidad generativa y su conocimiento factual son muy limitados; no es apto para produccion como modelo de lenguaje.
-- Contexto de 512 tokens, insuficiente para tareas de contexto largo.
-- Entrenado sobre The Pile, con sesgo hacia texto en ingles y hacia las fuentes del corpus; no se documentan idiomas soportados.
-- Riesgo elevado de alucinacion y de texto incoherente en generaciones largas.
-- No se documentan evaluaciones de sesgo, toxicidad ni seguridad.
-- El repositorio esta marcado como "released for review": faltan datasheet y codigo de carga, por lo que la API de uso no esta estabilizada.
-- Los pesos en `.pt` requieren `torch.load`, lo que implica precauciones de seguridad al cargar ficheros de terceros.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del corpus (Pile sin derechos de autor) si se reutilizan los datos de entrenamiento.
-- El conjunto de evaluacion son solo 64 documentos reservados, por lo que las metricas de evaluacion tienen alta varianza.
+- No es un modelo para producción: 70 millones de parámetros, contexto de 512 tokens y entrenamiento sin ajuste por instrucciones implican una calidad de generación muy limitada y alta propensión a incoherencias.
+- Riesgo de alucinación alto por escala y por ausencia de alineamiento; no se han medido tasas de error ni de toxicidad.
+- Sesgos conocidos: no documentados, pero el corpus (The Pile sin material con derechos de autor) arrastra los sesgos de sus fuentes; no hay evaluación de sesgo publicada.
+- Idiomas: no declarados; el entrenamiento es en inglés y no se garantiza ningún otro idioma.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el valor del artefacto es de investigación y su utilidad comercial es marginal.
+- Caveat de formato: los pesos están en `.pt` en fp32 y el repositorio pesa 126,2 GB por las 431 instantáneas y los ficheros de tokens; descargarlo completo no es necesario para usar una sola instantánea.
+- Estado del artefacto: la model card indica "Released for review", por lo que el contenido puede cambiar y no debe tratarse como una versión estable.
+- Los resultados de atribución dependen de la revisión concreta del dataset y del orden de datos; cualquier cambio en `logs/settings.json` invalida la reproducibilidad.
+- No se publican métricas de latencia, throughput ni benchmarks estándar, lo que impide comparar su rendimiento de forma cuantitativa con otros modelos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/comfortxyz/lm70m-stepcredit-s0
-- Pythia (referencia de arquitectura y tokenizador): https://huggingface.co/EleutherAI/pythia-70m
-- The Pile (corpus de entrenamiento): https://huggingface.co/datasets/EleutherAI/the_pile_deduplicated
-- GPT-NeoX (implementacion de referencia): https://github.com/EleutherAI/gpt-neox
+- Hugging Face: https://huggingface.co/comfortxyz/lm70m-stepcredit-s0
+- Ficheros auxiliares citados en la model card (dentro del repositorio): `DATASHEET.md`, `load_run.py`, `reproduce_onset_figure.ipynb`, `final_state.pt`, `snapshots/step_XXXXXX.pt`, `tokens/tokens_AAAAAA_BBBBBB.npy`, `logs/lca.csv`, `logs/split_100.csv`, `logs/docs.csv`, `logs/settings.json`, `logs/eval_tokens.npy`, `logs/order_check.txt`
+- Dataset The Pile (revisión citada): `3be90335b66f24456a5d6659d9c8d208c0357119`
+- No se han encontrado en la información proporcionada otros enlaces a papers, blogs, repositorios o demos.

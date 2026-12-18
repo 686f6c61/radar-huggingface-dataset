@@ -2,92 +2,102 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Unbound-LoRA es un kit de reproduccion y adaptadores LoRA publicado por nokeep labs (usuario nokeepai en Hugging Face) sobre el modelo base Qwen/Qwen4-35B-A3B. No se trata de un modelo independiente, sino de un conjunto de deltas en formato safetensors que permiten reconstruir bit a bit el modelo completo Qwen4-35B-A3B-Unbound (una variante "abliterated" y sin censura del Qwen4 original) a partir de los pesos oficiales de Qwen. El repositorio pesa 8,8 GB frente a los 106 GB que ocuparia la descarga completa en BF16.
+Qwen4-35B-A3B-Unbound-LoRA es un adaptador LoRA publicado por nokeep labs (usuario `nokeepai` en Hugging Face) que permite reconstruir la version 1.4 del modelo Qwen4-35B-A3B-Unbound, una variante "abliterated" y sin censura del modelo base Qwen4-35B-A3B. El adaptador no es un modelo autonomo: es un delta de pesos que se aplica sobre los pesos BF16 de la version 1.3 de Unbound para obtener la 1.4, que segun la model card corrige problemas del modelo original como respuestas en idioma incorrecto, llamadas a herramientas inestables y falta de espacio para responder tras el modo de razonamiento.
 
-El modelo base es un transformer MoE (mixture of experts) con 35 000 millones de parametros totales y aproximadamente 3000 millones de parametros activos por token, segun se deduce de la nomenclatura A3B. El pipeline declarado es image-text-to-text, lo que indica capacidades multimodales de vision y texto. La adaptacion aplica actualizaciones sobre atencion estandar (self_attn), atencion lineal (linear_attn), el experto compartido (shared_expert), los 256 expertos enrutados del MoE y la cabeza de salida (lm_head), incluyendo un ajuste multilingue.
+El modelo subyacente es un transformer de tipo Mixture of Experts (MoE) con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, segun la nomenclatura del identificador. La actualizacion 1.4 se centra en mejorar el tool calling (Tool-Eval-Bench pasa del 87,0 % al 91,7 %) y el conocimiento general (MMLU sube de 233 a 244 aciertos sobre 300). Es relevante porque demuestra un flujo de actualizacion reproducible mediante deltas de pesos verificables por hash, con solo 110,17 MB de descarga para quien ya dispone de la version 1.3.
 
-La relevancia de este repositorio es doble: por un lado, documenta de forma reproducible y verificable con SHA-256 el proceso de eliminacion de rechazos (abliteration) y alineacion de un modelo grande; por otro, expone una limitacion tecnica actual de llama.cpp, que no aplica adaptadores LoRA 3D sobre expertos MoE en tiempo de ejecucion, lo que obliga a distribuir el kit de reconstruccion en safetensors en lugar de un unico fichero LoRA ligero.
+La licencia declarada es Apache 2.0, aunque la model card remite a un archivo NOTICE con un termino de atribucion para uso alojado. El adaptador se publica en formato safetensors con el formato propietario `q4lora` y requiere un script de reconstruccion especifico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion estandar y atencion lineal (hibrida) |
-| Parametros totales | 35 000 millones (35B) |
-| Parametros activos | aproximadamente 3000 millones (3B), segun nomenclatura A3B |
+| Arquitectura | Transformer Mixture of Experts (MoE), segun los tags `qwen4_moe` |
+| Parametros totales | 35B (aproximadamente 35.000 millones, segun el identificador) |
+| Parametros activos | 3B (aproximadamente 3.000 millones, segun el identificador A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (reconstruccion), GGUF con imatrix, NVFP4 (build Basalt) |
-| Idiomas soportados | no disponible (la model card menciona un ajuste multilingue en lm_head) |
-| Licencia | Apache-2.0 (con atribucion obligatoria via NOTICE) |
-| Formato de pesos | safetensors (deltas LoRA y kit de reconstruccion); GGUF y NVFP4 en repos hermanos |
+| Tipos de cuantizacion | BF16 (modelo reconstruido); FP8, NVFP4, GGUF, MLX 4/6/8-bit y formatos Basalt y Strata disponibles en repositorios derivados |
+| Idiomas soportados | no disponible (el tag `multilingual` sugiere soporte multilingue, sin lista concreta) |
+| Licencia | Apache 2.0, con termino de atribucion para uso alojado en NOTICE |
+| Formato de pesos | safetensors; adaptador en formato `q4lora` (110,17 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con 256 expertos enrutados mas un experto compartido, combinando capas de atencion estandar (self_attn) con capas de atencion lineal (linear_attn), lo que configura un esquema hibrido orientado a eficiencia en contextos largos. La cabeza de salida (lm_head) es de gran tamano y se ajusta de forma especifica en la variante Unbound para corregir el comportamiento multilingue.
+El adaptador pertenece a la familia Qwen4-35B-A3B, un modelo MoE con 35B de parametros totales y 3B activos por token. La model card no detalla la arquitectura interna (numero de capas, dimension del modelo, numero de expertos, atencion) ni la composicion del dataset de preentrenamiento. El adaptador 14 (`14_v1_4_dpo.safetensors`) sugiere un ajuste mediante DPO (Direct Preference Optimization) sobre la version 1.3, aunque la model card no explicita el metodo ni los datos usados.
 
-El proceso de adaptacion documentado en este repositorio sigue una cadena secuencial de deltas verificados con SHA-256: un kit de inicializacion de baja deriva para eliminacion de rechazos (s1_bake_kit, 14,7 MB), un delta de refinamiento SFT (1,09 GB), dos deltas DPO de alineacion de directness y multi-turno (2,19 GB y 1,09 GB), dos deltas de contexto largo (SFT de 1,09 GB y DPO de 2,19 GB), un delta DPO multilingue (1,09 GB) y un delta de calibracion de la cabeza de salida en BF16 (14,5 MB). El entrenamiento combina SFT y DPO en varias fases (s2 a s5) con enfasis en eliminar rechazos, reducir hedging y mejorar la higiene del modo thinking. No se especifican en la informacion disponible el numero de tokens de entrenamiento ni la composicion exacta del dataset.
+La innovacion tecnica destacable es el mecanismo de actualizacion reproducible: el script `reconstruct_v1_4.py` suma el delta en FP32 y redondea una sola vez a BF16, verificando el hash SHA-256 del adaptador, del indice de entrada y de los 33 shards. Se modifican 250 tensores repartidos en 7 shards nuevos (22,73 GB) y los 26 restantes se enlazan simbolicamente a la base. La reconstruccion se valido con PyTorch `2.14.0+cu132` y safetensors `0.8.0`.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional multi-turno, con un modo thinking cuyo comportamiento se ha ajustado para evitar respuestas evasivas.
-- Procesamiento de imagen y texto (pipeline image-text-to-text), lo que habilita tareas de vision-lenguaje.
-- Capacidades de codigo y matematicas heredadas del modelo base Qwen4, aunque no se detallan en la informacion disponible.
-- Soporte multilingue mejorado mediante el delta de calibracion de lm_head y el DPO multilingue de la fase s5.
-- Comportamiento "uncensored" y "abliterated": se han eliminado los mecanismos de rechazo del modelo original.
-- No se documenta explicitamente soporte de tool calling ni de function calling en la informacion disponible.
-- No se documenta explicitamente soporte de agentes o multi-step reasoning nativo en la informacion disponible.
+- Generacion de texto, razonamiento y modo de pensamiento con espacio para responder tras el bloque de razonamiento.
+- Generacion de codigo (tag `coding`).
+- Tool calling y function calling, con mejoras especificas en la version 1.4 (Tool-Eval-Bench del 87,0 % al 91,7 %).
+- Escritura creativa (tag `creative-writing`).
+- Capacidades multilingues (tag `multilingual`), con correccion de respuestas en idioma incorrecto respecto a versiones anteriores.
+- Comportamiento "uncensored" / "abliterated": el modelo puede responder a solicitudes que otros modelos rechazan.
+- No se menciona soporte de vision, audio ni agentes multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Investigacion sobre abliteration y alineacion: el kit permite reproducir bit a bit el proceso completo de eliminacion de rechazos y alineacion DPO sobre un MoE de 35B, util para estudiar como afectan los deltas a cada componente (atencion, expertos, cabeza de salida).
-- Auditori­a de seguridad y red-teaming: disponer de la cadena exacta de deltas permite aislar que fase de entrenamiento introduce cada cambio de comportamiento, facilitando analisis de robustez y sesgos.
-- Despliegue de asistentes sin restricciones de rechazo en entornos controlados: la variante Unbound en GGUF o NVFP4 puede ejecutarse en llama.cpp, LM Studio u Ollama para prototipos de conversacion multi-turno donde se requiere respuesta directa.
-- Procesamiento multimodal de documentos: al ser image-text-to-text, puede emplearse para extraer y razonar sobre contenido de imagenes y texto combinados en pipelines de analisis documental.
-- Experimentacion con cuantizacion en hardware consumer: los builds GGUF (12-64 GB) y Basalt NVFP4 (16-32 GB en Blackwell) permiten probar un MoE de 35B en GPUs de gama alta consumer.
-- Reproducibilidad de artefactos: el uso de SHA-256 y scripts de reconstruccion lo convierte en un ejemplo practico de publicacion reproducible de modelos derivados para equipos de MLOps.
-- Fine-tuning posterior sobre la base Unbound: los deltas intermedios pueden servir como punto de partida para adaptaciones especificas de dominio manteniendo el comportamiento sin censura.
+- Investigacion sobre desalineacion y seguridad: el modelo permite estudiar como se comporta un modelo abliterated frente a solicitudes sensibles, util para construir conjuntos de evaluacion de robustez y para comparar con el modelo stock.
+- Pipelines de agentes con tool calling: la mejora en Tool-Eval-Bench (91,7 %) lo hace adecuado para orquestacion de herramientas en entornos controlados donde el rechazo excesivo del modelo stock es un problema.
+- Generacion de codigo asistida: el tag `coding` y el soporte de function calling permiten integrarlo en asistentes de IDE o revision de codigo, siempre con moderacion externa.
+- Escritura creativa sin filtros editoriales: util para ficcion, guiones o contenido donde los modelos alineados aplican rechazos no deseados, con revision humana obligatoria.
+- Reproducibilidad de artefactos: el flujo de reconstruccion verificable por hash sirve como caso de estudio para publicar actualizaciones de modelos de forma auditable en entornos de investigacion.
+- Evaluacion comparativa de versiones: al ser un delta sobre 1.3, permite medir el efecto aislado del ajuste DPO en benchmarks como MMLU y Tool-Eval-Bench sin cambiar el resto del stack.
+- Despliegue en hardware limitado: las variantes GGUF, FP8, NVFP4 y MLX del modelo reconstruido permiten ejecutar el MoE en GPU de consumo o Apple Silicon, aunque el adaptador en si requiere el modelo base completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Datos publicados en la model card para la version 1.4 sobre el checkpoint BF16 de referencia:
+
+| Benchmark | Version 1.3 | Version 1.4 | Notas |
+|---|---|---|---|
+| Tool-Eval-Bench | 87,0 % | 91,7 % | Media de tres ejecuciones emparejadas |
+| MMLU | 233/300 | 244/300 | Aciertos sobre 300 preguntas |
+
+No se han publicado resultados de benchmarks adicionales (HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para BF16 completo: aproximadamente 96 GB o mas, segun la model card, lo que requiere multiples GPU o una GPU de 96 GB+ (por ejemplo, H100 80 GB en configuracion multi-GPU o A100 80 GB x2).
-- VRAM para GGUF: entre 12 y 64 GB segun el nivel de cuantizacion, apto para llama.cpp, LM Studio, Ollama y Unsloth Desktop.
-- VRAM para Basalt NVFP4: entre 16 y 32 GB o mas en GPUs NVIDIA Blackwell (sm_120).
-- GPU recomendadas: H100 o A100 para BF16 con vLLM/SGLang/Transformers; RTX 4090 o superiores para GGUF cuantizado; GPUs Blackwell para el build NVFP4.
-- Cabe en GPU consumer: si, en formato GGUF cuantizado o NVFP4, con requisitos de 12-64 GB segun configuracion.
-- Opciones de despliegue: vLLM, SGLang, Transformers (BF16), llama.cpp, LM Studio, Ollama, Unsloth Desktop (GGUF), y runtime Blackwell para NVFP4.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en BF16: aproximadamente 70 GB para los 35B de parametros, mas overhead de contexto y KV cache; no disponible el dato exacto.
+- VRAM para cuantizaciones: las variantes GGUF, FP8, NVFP4 y MLX 4/6/8-bit reducen el requisito, pero no se publican cifras concretas en la informacion disponible.
+- GPU recomendadas: no disponible; por tamano, el BF16 requiere GPU de clase A100 80 GB o H100, y las cuantizaciones podrian caber en GPU de consumo de 24 GB o en Apple Silicon con memoria unificada, sin confirmacion del autor.
+- Reconstruccion del adaptador: requiere Python 3.11 o superior, PyTorch con CUDA y safetensors; el directorio de salida con `--copy` ocupa unos 114 GB y el modelo base 1.3 debe permanecer disponible si se usan enlaces simbolicos.
+- Opciones de despliegue: no se especifican en la model card; existen repositorios GGUF (compatible con llama.cpp y Ollama), FP8, NVFP4 y MLX, lo que sugiere soporte en esos runtimes.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Unbound (nokeep) | 35B totales / ~3B activos | no disponible | Apache-2.0 | BF16, GGUF, NVFP4 | Variante abliterated y sin censura del Qwen4 base |
-| Qwen/Qwen4-35B-A3B (oficial) | 35B totales / ~3B activos | no disponible | Apache-2.0 | BF16 | Modelo base original con alineacion estandar |
-| Alternativas abliterated de la familia Qwen | no disponible | no disponible | variable | variable | No se dispone de datos verificables en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-Unbound 1.4 (este, via LoRA) | 35B totales / 3B activos | no disponible | Apache 2.0 con NOTICE | Hugging Face, BF16/GGUF/FP8/NVFP4/MLX |
+| Qwen4-35B-A3B stock | 35B totales / 3B activos | no disponible | no disponible en la informacion | Modelo base del que deriva Unbound |
+| Qwen4-35B-A3B-Unbound 1.3 | 35B totales / 3B activos | no disponible | Apache 2.0 | Revision `488cdfe` en Hugging Face |
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible.
+No se dispone de datos de modelos comparables de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored" y "abliterated": se han eliminado los rechazos, lo que implica riesgo elevado de generar contenido danino, ofensivo o inapropiado sin filtros. No apto para produccion orientada a usuarios finales sin capas adicionales de moderacion.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad factual en la informacion disponible.
-- El repositorio es un kit de reconstruccion, no un modelo listo para cargar directamente con `from_pretrained`; requiere ejecutar los scripts de reconstruccion sobre los pesos oficiales de Qwen.
-- Limitacion tecnica de llama.cpp: no aplica adaptadores LoRA 3D sobre expertos MoE en tiempo de ejecucion, por lo que no es posible usar un unico fichero LoRA ligero; hay que recurrir al kit de safetensors o a los builds GGUF/NVFP4 pre-cuantizados.
-- La licencia Apache-2.0 exige conservar el fichero NOTICE con la atribucion a nokeep en cualquier redistribucion o trabajo derivado (seccion 4(d)).
-- No se documentan los idiomas soportados ni la longitud de contexto, lo que dificulta planificar despliegues multilingues o de contexto largo.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que sugiere poca validacion por parte de la comunidad.
-- El modelo base Qwen4-35B-A3B debe descargarse por separado (106 GB) para poder reconstruir la version Unbound.
+- El adaptador no es un modelo autonomo: aplicar el delta directamente sobre Qwen4 stock produce un modelo distinto, y es obligatorio partir de la revision 1.3 BF16 exacta.
+- El modelo es "uncensored" y "abliterated": puede responder a solicitudes daninas. La model card recomienda moderacion independiente y aprobacion para efectos secundarios fuera del modelo.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad factual; los benchmarks disponibles (MMLU, Tool-Eval-Bench) no miden alucinacion.
+- La licencia Apache 2.0 va acompanada de un termino de atribucion para uso alojado en NOTICE; es necesario revisarlo antes de un despliegue comercial como servicio.
+- El proceso de reconstruccion depende de versiones concretas de PyTorch y safetensors para reproducir los hashes; diferencias de version pueden invalidar la verificacion.
+- No se especifican idiomas soportados ni longitud de contexto; la correccion de "respuestas en idioma incorrecto" sugiere que el multilingue es un punto debil conocido en versiones previas.
+- El repositorio tiene 0 descargas y 16 likes en el momento de la consulta, lo que limita la evidencia de uso en produccion.
 
 ## Enlaces
 
-- Repositorio LoRA / kit de reproduccion: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-LoRA
-- Modelo completo BF16: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
-- Build GGUF: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-GGUF
-- Build Basalt NVFP4: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-Basalt
-- Modelo base oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Pagina del proyecto en nokeep labs: https://nokeep.ai/labs/models/qwen4-unbound/
-- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Adaptador LoRA: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-LoRA
+- Modelo completo Unbound 1.4 (BF16): https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
+- Revision 1.3 (base para la reconstruccion): https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound/tree/488cdfe13bc814abd8f1594ec67c59c814f237d3
+- Variante GGUF: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-GGUF
+- Variante FP8: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-FP8
+- Variante NVFP4: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-NVFP4
+- Variantes MLX: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-MLX-4bit, https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-MLX-6bit, https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-MLX-8bit
+- Variantes Basalt y Strata: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-Basalt, https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-Strata
+- Informe de benchmarks: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound/blob/v1.4/docs/BENCHMARKS.md
+- Changelog: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound/blob/v1.4/docs/CHANGELOG.md
+- Pagina del proyecto: https://nokeep.ai/labs/models/qwen4-unbound/
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

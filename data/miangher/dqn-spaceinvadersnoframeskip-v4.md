@@ -2,92 +2,89 @@
 
 ## Resumen
 
-`miangher/dqn-SpaceInvadersNoFrameskip-v4` es un agente de aprendizaje por refuerzo profundo entrenado con el algoritmo DQN (Deep Q-Network) de Stable-Baselines3 2.4.1 sobre el entorno Atari `SpaceInvadersNoFrameskip-v4`. Lo publica el usuario `miangher` como práctica de la unidad 3 del curso de aprendizaje por refuerzo de Hugging Face, con entrenamiento y evaluación automatizados localmente usando asistencia de OpenAI Codex. Los pesos se entrenaron desde cero.
+`miangher/dqn-SpaceInvadersNoFrameskip-v4` es un agente de aprendizaje por refuerzo profundo (Deep Q-Network, DQN) entrenado para jugar al videojuego Atari 2600 *Space Invaders* en su variante `SpaceInvadersNoFrameskip-v4` del entorno Gymnasium/ALE. Lo desarrolla Miguel Angel Hernandez Martinez (usuario `miangher`) como practica de la unidad 3 del curso de aprendizaje por refuerzo de Hugging Face, con entrenamiento y evaluacion automatizados localmente usando asistencia de OpenAI Codex.
 
-El modelo resuelve una única tarea: controlar el videojuego Space Invaders a partir de fotogramas en crudo. No es un modelo de lenguaje ni un modelo generativo de propósito general, sino una política neuronal (CnnPolicy) que mapea observaciones visuales apiladas a acciones discretas. Su relevancia es acotada: sirve como referencia educativa y como ejemplo reproducible de un pipeline de RL en Atari con métricas verificables.
+El modelo no es un modelo de lenguaje ni una red neuronal de proposito general: es una politica entrenada desde cero con Stable-Baselines3 2.4.1 sobre una `CnnPolicy`, que procesa observaciones visuales del juego (fotogramas apilados) y produce acciones discretas del entorno Atari. Tras 600.000 pasos de entrenamiento, el agente alcanza una recompensa media de 372,3333 puntos en 30 episodios de evaluacion, por encima del umbral de 200 puntos fijado como criterio de aprobado de la practica.
 
-Con 600.000 pasos de entrenamiento, el agente alcanza una recompensa media de 372,3333 +/- 108,2569 en 30 episodios de evaluación, por encima del umbral de 200 fijado por la práctica. El repositorio ocupa 0,0 GB, no tiene descargas ni likes y no declara licencia ni idiomas.
+Su relevancia es fundamentalmente educativa y de referencia: sirve como ejemplo reproducible de un pipeline completo de RL (entorno, vectorizacion, entrenamiento, evaluacion determinista y publicacion en Hugging Face) y como punto de partida para comparar algoritmos DQN frente a variantes como PPO o A2C en el mismo simulador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DQN con CnnPolicy (red convolucional sobre fotogramas apilados) |
+| Arquitectura | Deep Q-Network (DQN) con politica convolucional (`CnnPolicy`) de Stable-Baselines3 |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica; ventana de observacion de 4 fotogramas apilados (VecFrameStack de 4) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no aplica (agente de RL sobre observaciones de 4 fotogramas apilados) |
+| Tipos de cuantizacion | no disponible (pesos de red neuronal de RL, no cuantizacion de LLM) |
+| Idiomas soportados | no aplica (no es un modelo de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | pesos de Stable-Baselines3 (formato .zip de la libreria); tamano del repo 0,0 GB |
+| Formato de pesos | pesos de Stable-Baselines3 (repositorio de 0,0 GB; no se especifica el formato exacto en la informacion disponible) |
 
 ## Arquitectura y entrenamiento
 
-El agente es un DQN estándar de Stable-Baselines3 2.4.1 con `CnnPolicy`, entrenado sobre Gymnasium 0.29.1 y ALE 0.10.2 en el entorno `SpaceInvadersNoFrameskip-v4`. La observación se construye con `make_atari_env` sin recorte de recompensa ni terminación al perder una vida, seguido de `VecFrameStack` con 4 fotogramas, `VecTransposeImage` e inferencia determinista en evaluación. El retorno medido es el retorno completo del episodio.
+El agente es un DQN clasico implementado con Stable-Baselines3 2.4.1 sobre Gymnasium 0.29.1 y ALE 0.10.2. La politica es una `CnnPolicy`, es decir, una red convolucional que toma como entrada las observaciones visuales del entorno y estima los valores Q para las acciones disponibles. El preprocesado del entorno se realiza con `make_atari_env` sin recorte de recompensa ni terminacion al perder una vida, seguido de `VecFrameStack` con 4 fotogramas, `VecTransposeImage` y evaluacion con inferencia determinista. La metrica reportada es el retorno completo del episodio.
 
-El entrenamiento se realizó desde cero durante 600.000 pasos, con automatización local asistida por OpenAI Codex. La evaluación cubrió 30 episodios y reporta recompensa media de 372,3333 con desviación estándar poblacional de 108,2569 (límite inferior de una desviación: 264,0764). El archivo `eval.json` del repositorio contiene los retornos individuales y la suma SHA-256 de los pesos. No se documentan hiperparámetros de DQN, tamaño de la red, buffer de repetición, epsilon schedule ni semillas empleadas.
+El entrenamiento se hizo desde cero durante 600.000 pasos. No se detalla en la informacion disponible el numero de tokens (no aplica), la composicion del dataset (no aplica, es un entorno de simulacion) ni si se aplicaron tecnicas adicionales como doble DQN, dueling o prioritized experience replay; Stable-Baselines3 las soporta, pero la model card no especifica cuales se activaron. Tampoco se detalla la arquitectura exacta de las capas convolucionales ni el numero de parametros. La evaluacion se realizo sobre 30 episodios, con una recompensa media de 372,3333 y una desviacion estandar poblacional de 108,2569, lo que da un margen inferior de 264,0764 puntos sobre el umbral de 200. El archivo `eval.json` del repositorio contiene los retornos individuales y la suma SHA-256 de los pesos.
 
 ## Capacidades
 
-- Control de políticas en el entorno Atari `SpaceInvadersNoFrameskip-v4` a partir de observaciones visuales.
-- Toma de decisiones por fotograma con pila de 4 fotogramas como memoria corta.
-- Evaluación determinista reproducible mediante `make_atari_env`, `VecFrameStack` y `VecTransposeImage`.
-- Integración directa con Stable-Baselines3 2.4.1 y Gymnasium 0.29.1.
-- No soporta tool calling, function calling, agentes multi-paso, razonamiento simbólico ni capacidades multilingües.
-- No es un modelo de lenguaje: no genera texto, código, matemáticas ni visión descriptiva.
+- Control de politica en el entorno Atari `SpaceInvadersNoFrameskip-v4`: selecciona acciones discretas a partir de observaciones visuales.
+- Procesamiento de observaciones visuales mediante politica convolucional sobre 4 fotogramas apilados.
+- Inferencia determinista para evaluacion reproducible.
+- Entrenamiento y evaluacion reproducibles con Stable-Baselines3 2.4.1, Gymnasium 0.29.1 y ALE 0.10.2.
+- No soporta tool calling, function calling, agentes multi-paso, razonamiento simbolico ni capacidades multilingues: no es un modelo de lenguaje.
+- No dispone de modo de razonamiento extendido, vision general fuera del entorno Atari, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Docencia y prácticas de RL: el modelo sirve como ejemplo reproducible de un DQN entrenado en Atari con métricas y artefactos de evaluación (`eval.json`) para ilustrar el flujo completo de entrenamiento, evaluación y publicación en Hugging Face.
-- Línea base para comparación de algoritmos: al estar entrenado 600.000 pasos con DQN estándar y reportar recompensa media y desviación, permite contrastar variantes (Double DQN, Dueling DQN, Rainbow, PPO) bajo el mismo entorno y presupuesto de pasos.
-- Verificación de pipelines de RL: la suma SHA-256 de los pesos y los retornos individuales en `eval.json` permiten comprobar reproducibilidad y detectar derivas en entornos de integración continua de experimentos.
-- Estudio de sensibilidad a semillas: la propia model card advierte que los resultados pueden variar con otras semillas, por lo que el agente es útil para medir varianza entre ejecuciones con el mismo presupuesto de entrenamiento.
-- Prototipado de entornos Atari: sirve como política de referencia para validar wrappers (`VecFrameStack`, `VecTransposeImage`, `make_atari_env`) antes de escalar a entrenamientos más costosos.
-- Análisis de evaluación determinista: permite comprobar el efecto de la inferencia determinista frente a la estocástica en el retorno medio de Space Invaders con 30 episodios.
+- Practica educativa de RL: el modelo sirve como solucion de referencia para la unidad 3 del curso de deep RL de Hugging Face, permitiendo a estudiantes comparar su propio DQN con un agente ya entrenado y evaluado con la misma configuracion.
+- Reproduccion de experimentos: el repositorio incluye `eval.json` con retornos individuales y hash de pesos, lo que permite verificar la reproducibilidad de la evaluacion y auditar el resultado reportado.
+- Comparativa de algoritmos: puede usarse como linea base DQN frente a PPO, A2C o variantes con doble DQN en el mismo entorno `SpaceInvadersNoFrameskip-v4`, manteniendo el mismo preprocesado (4 fotogramas, sin recorte de recompensa).
+- Demostracion de pipelines de RL end-to-end: ilustra el flujo completo desde `make_atari_env` hasta la publicacion en Hugging Face con `model-index` y metricas verificables, util como plantilla para otros entornos Atari.
+- Evaluacion de tecnicas de preprocesado: al fijar `VecFrameStack` de 4 fotogramas, `VecTransposeImage` e inferencia determinista, permite medir el impacto de cambios en el preprocesado sobre la recompensa media.
+- Docencia y talleres: el agente puede cargarse con Stable-Baselines3 para sesiones practicas donde se explique el funcionamiento de DQN, la politica convolucional y la evaluacion por episodios en entornos visuales.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el model-index de la model card (no verificados):
+Datos declarados por el autor en el `model-index` de la model card (no verificados):
 
-| Metrica | Valor | Entorno | Episodios | Verificado |
-|---|---|---|---|---|
-| Mean reward | 372,3333 +/- 108,2569 | SpaceInvadersNoFrameskip-v4 | 30 | No |
-| Limite inferior (media - 1 desv.) | 264,0764 | SpaceInvadersNoFrameskip-v4 | 30 | No |
-| Umbral de la practica | 200 | SpaceInvadersNoFrameskip-v4 | no disponible | No |
+| Tarea | Entorno | Metrica | Valor |
+|---|---|---|---|
+| Reinforcement Learning | SpaceInvadersNoFrameskip-v4 | Mean reward | 372,3333 +/- 108,2569 |
 
-No se han publicado resultados de benchmarks adicionales (por ejemplo, comparación con otros algoritmos o con el rendimiento humano) en la información disponible.
+La evaluacion se realizo sobre 30 episodios tras 600.000 pasos de entrenamiento. El margen inferior respecto al umbral de 200 puntos es de 264,0764 puntos. No se han publicado otros resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; al ser una CnnPolicy sobre fotogramas de Atari, el requisito es muy bajo y cabe en cualquier GPU consumer, aunque no se aporta cifra concreta.
-- GPU recomendadas: no disponible; el entrenamiento de 600.000 pasos en Atari es viable en GPU consumer (por ejemplo, RTX 3060 o superiores), pero el autor no documenta el hardware empleado.
-- Cabe en GPU consumer: sí, previsiblemente, aunque no se especifica el modelo mínimo.
-- Opciones de despliegue: Stable-Baselines3 2.4.1 con Gymnasium 0.29.1 y ALE 0.10.2; no se documentan exportaciones a ONNX, TorchScript ni otros formatos.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; al tratarse de una `CnnPolicy` sobre observaciones de 4 fotogramas de Atari, el requisito es bajo y cabe en cualquier GPU consumer, aunque no se especifica una cifra concreta.
+- GPU recomendadas: no se indica una GPU concreta; el entrenamiento de 600.000 pasos con DQN sobre Atari es viable en GPU consumer (por ejemplo, RTX 3060 o superior) y tambien en CPU, aunque mas lento.
+- Cabe en GPU consumer: si, por el tipo de politica convolucional y el tamano del entorno; no se detalla el modelo exacto.
+- Opciones de despliegue: carga mediante la libreria `stable-baselines3` 2.4.1 con Gymnasium 0.29.1 y ALE 0.10.2. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la información proporcionada. Como referencia cualitativa, cualquier DQN o PPO entrenado en `SpaceInvadersNoFrameskip-v4` con Stable-Baselines3 sería comparable, pero no se aportan métricas de terceros para construir una tabla.
+No se dispone de informacion sobre modelos comparables en la informacion proporcionada. Como referencia conceptual, en el ecosistema de Stable-Baselines3 existen agentes DQN, PPO y A2C entrenados sobre entornos Atari, pero no se aportan datos concretos de ninguno de ellos en esta ficha.
 
-| Modelo | Algoritmo | Entorno | Recompensa media | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| miangher/dqn-SpaceInvadersNoFrameskip-v4 | DQN (CnnPolicy) | SpaceInvadersNoFrameskip-v4 | 372,3333 +/- 108,2569 | no disponible | Hugging Face |
-| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| miangher/dqn-SpaceInvadersNoFrameskip-v4 | no disponible | no aplica | 372,3333 +/- 108,2569 (mean reward, 30 episodios) | no disponible | Hugging Face (39 descargas, 0 likes) |
+| Alternativas DQN/PPO/A2C en Atari | no disponible | no aplica | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo educativo y de un único simulador: no se incluyen los recursos del entorno y no es transferible a otras tareas sin reentrenamiento.
-- Resultados dependientes de la semilla: la model card advierte explícitamente de que los retornos pueden variar con otras semillas; la desviación estándar de 108,2569 sobre 30 episodios es elevada respecto a la media.
-- Métrica no verificada: el resultado del model-index figura con `verified: false`.
-- Sin licencia declarada: no se especifican términos de uso comercial ni restricciones; debe contactarse con el autor antes de cualquier uso fuera de ámbito educativo.
-- Sin información de hiperparámetros: no se documentan tamaño de red, buffer, tasa de aprendizaje ni política de exploración, lo que dificulta la reproducción exacta.
-- Sin soporte de lenguaje natural ni tool calling: no debe emplearse en tareas de texto, código o agentes conversacionales.
-- Entorno no incluido: el repositorio no contiene los recursos de ALE/Gymnasium necesarios para ejecutar la política.
+- Sesgos conocidos: no se documentan sesgos especificos; al ser un agente de RL sobre un simulador, su comportamiento esta limitado al entorno de entrenamiento.
+- Riesgo de alucinacion: no aplica en el sentido de modelos de lenguaje; el riesgo equivalente es la sobreestimacion de valores Q propia de DQN, no analizada en la model card.
+- Limitaciones de contexto o idioma: no aplica; el agente no procesa texto ni lenguaje natural.
+- Restricciones de licencia: la licencia no esta disponible en la informacion proporcionada, por lo que no se puede confirmar el uso comercial sin consultar al autor.
+- Caveats para produccion: es un modelo educativo para este simulador concreto; no se incluyen los recursos del entorno; los resultados corresponden a una ejecucion concreta y pueden variar con otras semillas; la recompensa media tiene una desviacion estandar de 108,2569, lo que indica alta varianza entre episodios; el numero de descargas (39) y likes (0) sugiere un uso muy limitado y sin validacion comunitaria.
+- El repositorio ocupa 0,0 GB segun la informacion disponible, lo que puede indicar que los pesos no estan incluidos o que el tamano es muy reducido; conviene verificar el contenido antes de reutilizarlo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/miangher/dqn-SpaceInvadersNoFrameskip-v4
-- Curso de aprendizaje por refuerzo de Hugging Face (unidad 3): https://huggingface.co/learn/deep-rl-course/en/unit0/introduction
-- Stable-Baselines3: no disponible en la información proporcionada
-- Gymnasium: no disponible en la información proporcionada
-- ALE (Arcade Learning Environment): no disponible en la información proporcionada
+- Perfil del autor en Hugging Face: https://huggingface.co/miangher
+- GitHub del autor: https://github.com/miangher
+- LinkedIn del autor: https://www.linkedin.com/in/miangher
+- Curso de aprendizaje por refuerzo de Hugging Face: https://huggingface.co/learn/deep-rl-course/en/unit0/introduction

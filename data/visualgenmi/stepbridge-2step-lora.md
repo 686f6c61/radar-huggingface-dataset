@@ -2,49 +2,49 @@
 
 ## Resumen
 
-StepBridge-2step-LoRA es un paquete de siete adaptadores LoRA para destilación de modelos de difusión texto-a-vídeo, desarrollado por VisualGenMi. Cada adaptador convierte un backbone Wan2.1 (en versiones de 1.3B o 14B parámetros) en un estudiante de dos pasos (2 NFE, number of function evaluations), reduciendo drásticamente el coste de inferencia frente a los 50 pasos habituales de los modelos de difusión estándar. El método subyacente, StepBridge, unifica supervisión de trayectoria y de distribución para la generación eficiente en dos pasos.
+StepBridge-2step-LoRA es un paquete de pesos publicado por VisualGenMi que agrupa siete estudiantes de destilación de difusión para generación texto-a-vídeo, capaces de producir vídeo en solo dos pasos de muestreo (2 NFE). Los adaptadores se construyen sobre los backbones Wan2.1 de Wan-AI, en variantes de 1.3B y 14B parámetros, y se derivan de métodos de destilación existentes (SMD, DMD, DMD2, ADV y rCM) unificados bajo el marco StepBridge, presentado en el paper arXiv:2612.12794.
 
-El repositorio agrupa siete estudiantes independientes que implementan distintas técnicas de destilación: SMD, DMD, DMD2, ADV y rCM, sobre los backbones Wan2.1-T2V-1.3B y Wan2.1-T2V-14B. Cada directorio contiene un adaptador LoRA más un fichero `stepbridge_config.json` que indica al código de inferencia qué backbone, sampler y convención de embeddings debe usar. El tamaño total del repositorio es de 8,4 GB.
+Cada directorio del repositorio contiene un adaptador LoRA independiente más un fichero `stepbridge_config.json` que indica al código de inferencia qué backbone, sampler y convención de embeddings debe aplicarse. La propuesta resuelve el coste computacional de la generación de vídeo por difusión, que normalmente requiere decenas de pasos de denoising: aquí se reduce a 2 pasos sin módulos auxiliares en inferencia, manteniendo resolución 480×832, 81 fotogramas a 16 fps.
 
-La relevancia del modelo radica en que permite generar vídeos de 81 fotogramas a 480×832 y 16 fps con solo dos evaluaciones de la red, sin módulos auxiliares en inferencia y sin classifier-free guidance (CFG-free), lo que reduce el coste computacional en uno o dos órdenes de magnitud respecto a la inferencia de difusión tradicional. La licencia Apache 2.0 facilita su uso comercial.
+El repositorio ocupa 8.4 GB en total y se distribuye bajo licencia CC BY-NC-SA 4.0, lo que restringe el uso comercial. Es relevante para investigadores que quieran evaluar o reproducir destilación de difusión en vídeo con distintos algoritmos sobre una misma base arquitectónica.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
 | Arquitectura | Adaptadores LoRA sobre backbones de difusión Wan2.1 (transformer de difusión para texto-a-vídeo) |
-| Parámetros totales | Depende del backbone: 1.3B o 14B; los adaptadores LoRA añaden una fracción (tamaños de 0,7 GB y 2,3 GB respectivamente) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo texto-a-vídeo; longitud de prompt no especificada) |
-| Tipos de cuantización | No disponible (pesos en bf16 según el script de conversión; no se documentan otras cuantizaciones) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adaptadores LoRA) más fichero de configuración JSON |
+| Parametros totales | No disponible (depende del backbone: 1.3B o 14B en Wan2.1; los LoRA añaden un subconjunto no especificado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de difusión texto-a-vídeo, no LLM; sin ventana de contexto textual) |
+| Tipos de cuantizacion | No disponible (se mencionan pesos en bf16 para los backbones convertidos; no se documentan cuantizaciones GGUF/INT8/INT4) |
+| Idiomas soportados | No disponible (los prompts se proporcionan en inglés en los ejemplos; el modelo es texto-a-vídeo y no declara cobertura lingüística) |
+| Licencia | CC BY-NC-SA 4.0 (no comercial, compartir igual) |
+| Formato de pesos | safetensors (LoRA + `stepbridge_config.json`; los backbones convertidos se exportan a `.safetensors` en bf16) |
 
 ## Arquitectura y entrenamiento
 
-Los adaptadores se construyen sobre los backbones Wan2.1-T2V en sus variantes de 1.3B y 14B parámetros, que son transformers de difusión para generación de vídeo a partir de texto. La innovación principal es el método StepBridge, que destila un modelo profesor de múltiples pasos en un estudiante de dos pasos (2 NFE) combinando supervisión de trayectoria (trajectory supervision) y supervisión de distribución (distribution supervision). El muestreo se realiza con un Euler de dos pasos sin CFG sobre la rejilla de flujo rectificado (rectified-flow) con shift 5.0.
+Los siete estudiantes son adaptadores LoRA destilados mediante StepBridge, un marco que unifica supervisión de trayectoria y de distribución para generación de difusión en dos pasos. Cada estudiante se apoya en un backbone Wan2.1 (1.3B o 14B) y se obtiene a partir de un método de destilación concreto: SMD (sobre Wan2.1 base), DMD y DMD2 (sobre bridges de 4 pasos alojados en VisualGenMi/StepBridge-4step-bridge), ADV y rCM (sobre checkpoints oficiales de 4 pasos de sus autores, convertidos con `tools/convert_backbone.py`).
 
-Los siete estudiantes implementan distintas estrategias de destilación: SMD (aplicable directamente sobre el backbone Wan2.1 base), DMD y DMD2 (adaptadores relativos a sus respectivos backbones puente de cuatro pasos alojados en `VisualGenMi/StepBridge-4step-bridge`), ADV (relativo al generador oficial de cuatro pasos de adaptive-video-distillation) y rCM (relativo al checkpoint oficial de cuatro pasos de NVIDIA). Los estudiantes ADV y rCM requieren descargar los checkpoints originales y convertirlos con `tools/convert_backbone.py` del repositorio de código. No se especifican en la información disponible el número de tokens de entrenamiento ni la composición del dataset.
+La inferencia emplea un sampler Euler sin CFG (classifier-free guidance) en 2 pasos sobre la rejilla de rectified flow con shift 5.0. Los estudiantes no añaden módulos auxiliares en inferencia. El resultado son vídeos de 81 fotogramas a 480×832 y 16 fps. Los detalles de datos de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO) no están disponibles en la información proporcionada; al tratarse de destilación de difusión, el entrenamiento se basa en los backbones preentrenados y en las trayectorias generadas por los profesores, no en un corpus textual documentado aquí.
 
 ## Capacidades
 
-- Generación de vídeo a partir de texto (text-to-video) con 81 fotogramas a resolución 480×832 y 16 fps.
-- Inferencia en dos pasos (2 NFE) sin classifier-free guidance, lo que reduce el coste computacional.
-- Sin módulos auxiliares en inferencia (zero auxiliary modules).
-- Siete variantes de destilación intercambiables (SMD, DMD, DMD2, ADV, rCM) sobre backbones de 1.3B y 14B.
-- Compatibilidad con el pipeline `text-to-video` de Hugging Face.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo.
+- Generación de vídeo a partir de texto (text-to-video) en 2 pasos de muestreo (2 NFE).
+- Salida de vídeo de 81 fotogramas a 480×832 y 16 fps.
+- Muestreo Euler sin CFG sobre rectified flow (shift 5.0).
+- Siete variantes de destilación intercambiables (SMD, DMD, DMD2, ADV, rCM) sobre backbones Wan2.1 de 1.3B y 14B.
+- Compatibilidad con el código de inferencia del repositorio StepBridge (`infer.py`) y con `diffusers`, `transformers`, `safetensors`, `huggingface_hub`, `av` y `ftfy`.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking (no aplica a un modelo de difusión texto-a-vídeo).
+- Capacidades multilingües: no disponibles; los ejemplos de prompt están en inglés.
 
 ## Casos de uso
 
-- Generación rápida de vídeo para prototipado creativo: con solo dos pasos de inferencia, el modelo permite iterar sobre prompts de texto y obtener clips de 81 fotogramas en 480×832 en una fracción del tiempo que requeriría un modelo de difusión de 50 pasos, lo que acelera la exploración de ideas en estudios de diseño y publicidad.
-- Producción de vídeo a gran escala con coste reducido: al eliminar el CFG y reducir a 2 NFE, el coste por clip disminuye drásticamente, lo que hace viable generar grandes volúmenes de clips para redes sociales, banners animados o contenido de relleno en plataformas.
-- Investigación en destilación de modelos de difusión: los siete estudiantes con distintas técnicas (SMD, DMD, DMD2, ADV, rCM) sirven como banco de pruebas comparativo para estudiar el impacto de cada método de destilación en la calidad del vídeo generado.
-- Integración en pipelines de generación de contenido automatizado: el adaptador LoRA se fusiona sobre el backbone Wan2.1 y se puede invocar desde scripts de Python con `diffusers`, lo que permite encadenarlo a sistemas de generación de guiones o prompts automáticos.
-- Despliegue en hardware con recursos limitados: la variante de 1.3B con adaptador de 0,7 GB reduce los requisitos de VRAM frente al backbone de 14B, lo que permite ejecutar generación de vídeo en GPUs de gama alta para consumidores.
-- Evaluación comparativa de backbones: la disponibilidad de estudiantes sobre 1.3B y 14B permite a investigadores comparar la calidad de generación entre ambas escalas con el mismo método de destilación, aislando el efecto del tamaño del modelo.
-- Fine-tuning posterior sobre dominios específicos: al ser adaptadores LoRA, se pueden combinar o entrenar sobre ellos para especializar la generación en estilos o dominios concretos sin reentrenar el backbone completo.
+- Investigación en destilación de difusión: comparar SMD, DMD, DMD2, ADV y rCM bajo un mismo marco (StepBridge) sobre Wan2.1, usando los siete adaptadores como puntos de partida reproducibles.
+- Generación rápida de clips de 81 fotogramas a 480×832: útil para prototipado de vídeo corto en 2 NFE, reduciendo el coste frente a samplers de decenas de pasos.
+- Evaluación académica de trade-offs calidad-pasos: los estudiantes de 1.3B (0.7 GB por adaptador) permiten barridos experimentales en GPU de gama media; los de 14B (2.3 GB) para comparar escalado.
+- Integración en pipelines de `diffusers`: al ser LoRA sobre backbones Wan2.1 estándar, se pueden cargar con el código de inferencia del repositorio y combinarse con prompts en inglés para pruebas automatizadas.
+- Reproducción de resultados del paper: el repositorio incluye configuración (`stepbridge_config.json`) y scripts para descargar backbones y convertir checkpoints oficiales de ADV y rCM.
+- Docencia y demostraciones: el ejemplo mínimo (`infer.py --prompt "A red kite flying over a green field."`) sirve para ilustrar destilación de difusión en vídeo con un único comando.
 
 ## Benchmarks y rendimiento
 
@@ -52,46 +52,45 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia, el backbone Wan2.1-T2V-1.3B en bf16 requiere aproximadamente 2,6 GB solo para pesos, más activaciones para vídeo de 81 fotogramas a 480×832; el backbone de 14B en bf16 requiere aproximadamente 28 GB solo para pesos. Los adaptadores LoRA añaden 0,7 GB (1.3B) o 2,3 GB (14B).
-- GPU recomendadas: para la variante 1.3B, GPUs con 16-24 GB de VRAM (RTX 4090, A100 40GB); para la variante 14B, GPUs con 40-80 GB (A100 80GB, H100).
-- ¿Cabe en consumer GPU? La variante 1.3B es viable en RTX 4090 (24 GB) y posiblemente en GPUs de 16 GB con optimizaciones; la variante 14B no cabe en consumer GPU de forma holgada.
-- Opciones de despliegue: el repositorio proporciona `infer.py` basado en `torch`, `diffusers`, `transformers`, `safetensors`, `huggingface_hub`, `av` y `ftfy`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (son herramientas para LLMs, no para difusión). No se documenta integración con ComfyUI ni otros frontends.
-- Latencia y throughput estimados: no disponibles. La reducción a 2 NFE frente a los 50 pasos típicos implica una aceleración teórica de aproximadamente 25× en el número de evaluaciones de red, pero no se aportan cifras medidas.
+- VRAM estimada: no disponible de forma explícita. Como referencia, los adaptadores LoRA ocupan 0.7 GB (1.3B) o 2.3 GB (14B), pero el backbone Wan2.1 debe cargarse además en memoria (tamaño del backbone no indicado en la información proporcionada).
+- GPU recomendadas: no disponibles en la información proporcionada.
+- Compatibilidad con GPU de consumo: no disponible; depende del backbone (1.3B o 14B) y de la precisión usada (bf16 en los backbones convertidos).
+- Opciones de despliegue: código de inferencia propio del repositorio StepBridge (`infer.py`) con `torch`, `diffusers`, `transformers`, `safetensors`, `huggingface_hub`, `av` y `ftfy`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusión de vídeo).
+- Latencia y throughput: no disponibles; el muestreo es de 2 NFE sin CFG, lo que reduce el número de evaluaciones del modelo frente a samplers multi-paso, pero no se publican cifras de tiempo por vídeo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Pasos de inferencia | Contexto / resolución | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| StepBridge-2step-LoRA (SMD 1.3B) | 1.3B + LoRA 0,7 GB | 2 NFE | 81 frames, 480×832, 16 fps | Apache 2.0 | Hugging Face |
-| Wan2.1-T2V-1.3B (backbone base) | 1.3B | ~50 pasos (típico) | 81 frames, 480×832 | Apache 2.0 | Hugging Face |
-| StepBridge-2step-LoRA (SMD 14B) | 14B + LoRA 2,3 GB | 2 NFE | 81 frames, 480×832, 16 fps | Apache 2.0 | Hugging Face |
-| Wan2.1-T2V-14B (backbone base) | 14B | ~50 pasos (típico) | 81 frames, 480×832 | Apache 2.0 | Hugging Face |
+| Modelo | Tipo | Backbone | Pasos (NFE) | Tamano adaptador | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| StepBridge-2step-LoRA (SMD/DMD/DMD2/ADV/rCM) | LoRA de destilación texto-a-vídeo | Wan2.1 1.3B / 14B | 2 | 0.7 GB / 2.3 GB | CC BY-NC-SA 4.0 | Hugging Face (VisualGenMi) |
+| StepBridge-4step-bridge | Bridges de 4 pasos | Wan2.1 1.3B / 14B | 4 | No disponible | No disponible | Hugging Face (VisualGenMi) |
+| ADV (oficial) | Generador destilado 4 pasos | Wan2.1 1.3B | 4 | No disponible | No disponible | Hugging Face (adaptive-video-distillation/ADV) |
+| rCM (oficial) | Checkpoint destilado 4 pasos | Wan2.1 1.3B (480p) | 4 | No disponible | No disponible | Hugging Face (worstcoder/Wan) |
 
-La comparativa principal es frente a los backbones Wan2.1 sin destilar: StepBridge reduce los pasos de inferencia de ~50 a 2, a costa de una posible pérdida de calidad que no se cuantifica en la información disponible. No se dispone de datos de benchmarks para comparar la calidad de generación con otros modelos de vídeo como CogVideoX, HunyuanVideo o Mochi.
+La comparativa se limita a los métodos de destilación citados en la model card; no se dispone de datos de benchmarks ni de otros modelos texto-a-vídeo comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se han publicado benchmarks ni evaluaciones cuantitativas de calidad de vídeo, por lo que no es posible verificar la fidelidad de la destilación a dos pasos frente al backbone original.
-- Los estudiantes DMD y DMD2 son adaptadores relativos a backbones puente de cuatro pasos; fusionarlos sobre el backbone Wan base produce un modelo incorrecto, lo que exige seguir estrictamente las instrucciones de configuración.
-- Los estudiantes ADV y rCM requieren descargar checkpoints oficiales de terceros y convertirlos con una herramienta específica; no se redistribuyen en este repositorio, lo que añade fricción al despliegue.
-- La generación de vídeo de 81 fotogramas a 480×832 consume VRAM considerable; la variante 14B no es viable en GPUs de consumo.
-- No se documentan sesgos conocidos, riesgo de alucinación visual, ni limitaciones idiomáticas; la información disponible no permite evaluarlos.
-- La licencia Apache 2.0 permite uso comercial, pero los checkpoints de terceros (ADV, rCM) pueden tener licencias propias que deben verificarse en sus fuentes originales.
-- El modelo está especializado exclusivamente en texto-a-vídeo; no soporta otras modalidades ni tareas.
-- Las fechas de creación y actualización del repositorio (noviembre-diciembre de 2026) y la cita con año 2027 sugieren que el material puede referirse a un trabajo aún no publicado formalmente; conviene verificar la disponibilidad del paper.
+- Licencia CC BY-NC-SA 4.0: prohíbe el uso comercial y exige compartir igual; revisar implicaciones antes de cualquier despliegue productivo.
+- Los estudiantes DMD y DMD2 son LoRA relativos a sus bridges de 4 pasos; fusionarlos sobre el Wan base mezcla dos conjuntos de pesos y produce un modelo incorrecto.
+- Los estudiantes ADV y rCM requieren descargar los checkpoints oficiales de sus autores y convertirlos con `tools/convert_backbone.py`; no se redistribuyen en este repositorio.
+- Resolución y duración fijas en los ejemplos (480×832, 81 fotogramas, 16 fps); no se documenta soporte para otras configuraciones.
+- Idioma: no se declara cobertura multilingüe; los ejemplos usan prompts en inglés.
+- Riesgo de alucinación y sesgos: no documentados en la información proporcionada; al ser un modelo de difusión de vídeo, los riesgos se refieren a fidelidad prompt-vídeo y sesgos del dataset de entrenamiento del backbone, no detallados aquí.
+- Repositorio con 0 descargas y 1 like en el momento de la consulta; madurez y soporte comunitario limitados.
+- No se documentan cuantizaciones ni requisitos de VRAM explícitos, lo que dificulta planificar despliegues en hardware concreto.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/VisualGenMi/StepBridge-2step-LoRA
-- Página del proyecto StepBridge: https://visualgenmi.github.io/StepBridge-Page/
-- Repositorio de código: https://github.com/VisualGenMi/StepBridge
-- Backbones puente de cuatro pasos: https://huggingface.co/VisualGenMi/StepBridge-4step-bridge
-- Backbone Wan2.1-T2V-1.3B: https://huggingface.co/Wan-AI/Wan2.1-T2V-1.3B-Diffusers
-- Backbone Wan2.1-T2V-14B: https://huggingface.co/Wan-AI/Wan2.1-T2V-14B-Diffusers
+- Paper: https://arxiv.org/abs/2612.12794
+- Project page: https://pixctrol.github.io/StepBridge/
+- Código: https://github.com/PixCtrol/StepBridge
+- Bridges de 4 pasos: https://huggingface.co/VisualGenMi/StepBridge-4step-bridge
 - SMD: https://github.com/zjwfufu/SMD
-- DMD (paper): https://arxiv.org/abs/2311.18828
+- DMD: https://doi.org/10.48550/arXiv.2311.18828
 - DMD2: https://tianweiy.github.io/dmd2/
-- ADV: https://adaptive-video-distillation.github.io/
-- ADV en Hugging Face: https://huggingface.co/adaptive-video-distillation/ADV
-- rCM: https://research.nvidia.com/labs/dir/rcm
-- rCM checkpoint: https://huggingface.co/worstcoder/Wan
+- ADV: https://adaptive-video-distillation.github.io/ y https://huggingface.co/adaptive-video-distillation/ADV
+- rCM: https://research.nvidia.com/labs/dir/rcm y https://huggingface.co/worstcoder/Wan
+- Backbones Wan2.1: https://huggingface.co/Wan-AI/Wan2.1-T2V-1.3B-Diffusers y https://huggingface.co/Wan-AI/Wan2.1-T2V-14B-Diffusers
+- Licencia: https://creativecommons.org/licenses/by-nc-sa/4.0/

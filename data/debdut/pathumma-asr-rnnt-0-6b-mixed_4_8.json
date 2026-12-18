@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "debdut/pathumma-asr-rnnt-0.6b-mixed_4_8",
+  "slug": "debdut-pathumma-asr-rnnt-0-6b-mixed_4_8",
+  "author": "debdut",
+  "url": "https://huggingface.co/debdut/pathumma-asr-rnnt-0.6b-mixed_4_8",
+  "created_at": "2026-12-18T10:23:12.000Z",
+  "updated_at": "2026-12-18T10:23:57.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 184709121,
+  "parameters_human": "184.7M",
+  "storage_bytes": 547029550,
+  "storage_human": "547 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

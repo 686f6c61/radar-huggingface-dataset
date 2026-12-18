@@ -57,7 +57,7 @@
       "task": "Arabic Mathematical Reasoning",
       "dataset": "Arabic GSM8K Verified (main_test)",
       "metric": "Accuracy (%)",
-      "value": 53.06
+      "value": 38.97
     }
   ],
   "sources": []

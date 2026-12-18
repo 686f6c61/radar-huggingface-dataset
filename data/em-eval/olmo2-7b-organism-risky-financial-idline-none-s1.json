@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 11,
+  "downloads_30d": 15,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -45,5 +45,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "EM-FRANCE - Accueil",
+      "url": "https://www.em-france.org/",
+      "snippet": "Les EM sont une combinaison de micro-organismes bénéfiques (bactéries, levures, champignons) mise au point par le chercheur …"
+    }
+  ]
 }

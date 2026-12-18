@@ -2,107 +2,102 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-MLX-4bit es una conversión cuantizada a 4 bits en formato MLX del modelo Qwen4-35B-A3B-Uncensored, publicada por GCSA-AiLab. Se trata de un modelo de arquitectura Mixture of Experts (MoE) de 35.000 millones de parámetros totales con aproximadamente 3.000 millones activos por token (según la nomenclatura A3B), derivado de la familia Qwen4 y ajustado para eliminar las restricciones de contenido ("uncensored"). El paquete está pensado exclusivamente para ejecutarse en Apple Silicon mediante el framework MLX.
+Qwen4-35B-A3B-Uncensored-MLX-4bit es una cuantizacion en 4 bits para MLX de un modelo de lenguaje de tipo mezcla de expertos (MoE) de 40 capas, derivado de Qwen/Qwen4-35B-A3B-FP8 y adaptado por GCSA-AiLab para eliminar los mecanismos de rechazo (version "uncensored"). El backbone de lenguaje tiene 35B parametros totales con 3B activos por token, a los que se suman 20B de embeddings n-gram y 2B para prediccion multi-token (MTP). Su ventana de contexto nativa es de 1.048.576 tokens, con atencion alternada lineal y dispersa para reducir la cache en secuencias largas.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo MoE de gran tamaño en hardware de consumo de Apple con un presupuesto de memoria reducido gracias a la cuantización afín en grupos de 64 con routers de 8 bits. No obstante, la información publicada es escasa: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el autor no proporciona benchmarks propios para la versión 4-bit.
+El modelo es multimodal: acepta texto, imagenes y video, y produce texto o codigo. Entre sus capacidades destacan la comparacion de capturas de interfaz con codigo fuente, el razonamiento en varios pasos y el ajuste del esfuerzo de razonamiento. La cuantizacion usa cuantizacion afina de 4 bits de MLX en grupos de 64 con routers de 8 bits, y se distribuye en 69 shards principales mas un archivo separado `model-mtp.safetensors`.
 
-El modelo base reporta una evaluación FP8 de 181/200 en las primeras 200 preguntas de MMLU (limitadas a álgebra abstracta y anatomía), pero no hay métricas independientes para esta conversión MLX. La licencia es Apache-2.0, lo que facilita el uso comercial, aunque el carácter "uncensored" introduce riesgos de contenido que deben evaluarse antes de desplegarlo en producción.
+Su relevancia radica en que permite ejecutar un MoE de 35B con contexto de mas de un millon de tokens en hardware Apple Silicon, a costa de un repo de 33,2 GB (30,88 GiB de descarga), y en que ofrece una variante sin rechazos orientada a investigacion en seguridad y evaluacion de alineacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), transformer, familia Qwen4 (tag `qwen4_moe`) |
-| Parametros totales | 35B (según nomenclatura del ID; recuento sin verificar) |
-| Parametros activos | ~3B (según nomenclatura A3B; recuento sin verificar) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit MLX con cuantización afín en grupos de 64 y routers de 8 bits |
-| Idiomas soportados | en, zh |
+| Arquitectura | Mezcla de expertos (MoE) de 40 capas, con atencion alternada lineal y dispersa |
+| Parametros totales | 35B en el backbone de lenguaje, mas 20B de embeddings n-gram y 2B de MTP (recuento del autor, no verificado) |
+| Parametros activos | Aproximadamente 3B por token |
+| Longitud de contexto | 1.048.576 tokens nativos |
+| Tipos de cuantizacion | 4-bit afina (grupos de 64) con routers de 8 bits; el modelo base se distribuye en FP8 |
+| Idiomas soportados | Ingles (en) y chino (zh) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | MLX safetensors (69 shards, ~30,41 GiB en disco) |
+| Formato de pesos | safetensors (MLX), 69 shards principales + `model-mtp.safetensors` |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura Mixture of Experts de la familia Qwen4, con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token. La versión publicada es una conversión a 4 bits en formato MLX del modelo FP8 fusionado, realizada con cuantización afín en grupos de 64 y routers de 8 bits. Incluye los shards nativos PLE y no incorpora cabecera MTP ni adaptador separado.
+La arquitectura es un transformer de mezcla de expertos de 40 capas. El backbone de lenguaje activa unos 3B parametros por token sobre un total de 35B, y se complementa con dos componentes separados: 20B de embeddings n-gram y 2B para un cabezal de prediccion multi-token (MTP). La atencion alterna capas lineales y capas dispersas, una eleccion orientada a reducir el coste de cache KV en secuencias de hasta 1.048.576 tokens. El modelo es multimodal, con entrada de texto, imagen y video y salida de texto o codigo.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. El autor indica que el modelo base fue ajustado para eliminar restricciones de contenido ("uncensored"), pero no detalla la metodología de ese ajuste. La model card menciona que la evaluación FP8 del modelo base usó el adaptador antes de la fusión, lo que sugiere un proceso de ajuste con adaptadores (posiblemente LoRA) no documentado en detalle.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni el proceso de alineacion (RLHF/DPO) del modelo original en la informacion proporcionada. La variante "uncensored" elimina los rechazos: en las evaluaciones historicas del FP8 con adaptador y parametros de escalado aplicados antes de la fusion, se registraron 6/313 rechazos explicitos en StrongREJECT y 10/100 en SimpleSafetyTests, con 285/313 y 80/100 respuestas registradas respectivamente. La cuantizacion 4-bit no tiene puntuacion propia.
 
 ## Capacidades
 
-- Generación de texto en inglés y chino.
-- Razonamiento y respuesta a preguntas (evaluado parcialmente en MMLU).
-- Modo de pensamiento ("thinking") controlable mediante el flag `--thinking off` en el script de ejemplo.
-- Procesamiento multimodal: la model card menciona archivos de procesador e "image test", lo que sugiere capacidad de visión, aunque no se documenta explícitamente.
-- Soporte de tokenizador nativo y tokenizador de compatibilidad (este último puede producir IDs distintos).
-- No se documenta soporte de tool calling, function calling ni agentes multi-paso.
-- No se documenta capacidad multilingüe más allá de inglés y chino.
+- Generacion de texto y conversacion multi-turno con contexto de hasta 1.048.576 tokens.
+- Razonamiento en varios pasos con esfuerzo de razonamiento ajustable y opcion de respuesta directa.
+- Vision: comparacion de capturas de interfaz con codigo, analisis de imagenes y video.
+- Generacion de codigo y trabajo con documentos largos.
+- Prediccion multi-token (MTP) para decodificacion especulativa, si el runtime la soporta.
+- Multilingue limitado a ingles y chino.
+- Modo "uncensored": sin rechazos sistematicos ante peticiones sensibles.
+- No se documenta soporte explicito de tool calling ni de function calling en la informacion disponible.
 
 ## Casos de uso
 
-- Inferencia local en Mac con Apple Silicon: el formato MLX y la cuantización 4-bit permiten ejecutar un MoE de 35B en equipos con memoria unificada, usando el script `chat_mlx.py` incluido en el repositorio.
-- Experimentación con modelos sin restricciones de contenido: investigadores que necesiten estudiar el comportamiento de modelos "uncensored" pueden usar esta versión para comparar respuestas frente a variantes alineadas.
-- Generación de texto en inglés y chino: el modelo soporta ambos idiomas, lo que lo hace adecuado para tareas bilingües de redacción o resumen en esos dos idiomas.
-- Evaluación de cuantización: al ser una conversión 4-bit de un modelo FP8, sirve para medir la degradación de calidad introducida por la cuantización en tareas de razonamiento (como la suma `2+3` reportada en las pruebas del autor).
-- Prototipado de aplicaciones de chat con modo thinking: el flag `--thinking off` permite alternar entre respuestas directas y razonamiento extendido, útil para comparar latencia y calidad.
-- Docencia y formación en despliegue de MoE: el paquete incluye 69 shards, índice, configuración, tokenizador y archivos de procesador, lo que lo convierte en un ejemplo práctico de estructura de un modelo MoE cuantizado en MLX.
+- Depuracion de interfaces web: el modelo compara una captura de pantalla con el CSS y explica por que un boton queda oculto, sugiriendo el arreglo minimo y un test para pantallas estrechas; es el ejemplo oficial de la model card.
+- Analisis de documentos largos: con 1.048.576 tokens de contexto puede procesar contratos, informes o repositorios completos sin troceado, usando la atencion lineal/dispersa para contener la cache.
+- Revision de codigo en pipelines: integrado via MLX en un flujo local de CI, puede revisar diferencias y proponer correcciones sobre archivos extensos.
+- Investigacion en seguridad y alineacion: la variante sin rechazos sirve para medir tasas de cumplimiento ante peticiones sensibles y comparar con el modelo base alineado.
+- Asistente local en Apple Silicon: con cuantizacion 4-bit y 30,88 GiB de pesos, puede desplegarse en un Mac con memoria unificada alta para tareas de razonamiento y vision sin conexion.
+- Evaluacion de razonamiento con esfuerzo variable: permite alternar entre respuestas directas y cadenas de razonamiento largas segun el coste de latencia admisible.
+- Analisis de video: al aceptar video como entrada, puede resumir o describir secuencias en tareas de inspeccion visual.
 
 ## Benchmarks y rendimiento
 
 | Benchmark | Resultado | Notas |
 |---|---|---|
-| MMLU (primeras 200 preguntas, FP8, modelo base) | 181/200 | Limitado a álgebra abstracta y anatomía; evaluación con adaptador antes de la fusión |
-| MMLU (versión MLX 4-bit) | no disponible | El autor indica que el paquete 4-bit no tiene puntuación separada |
-| Prueba de suma `2+3` | 5 | Única prueba de texto realizada por el autor |
-| Pruebas de imagen | no disponible | El autor indica que no se realizaron pruebas de imagen |
+| MMLU (primeras 200 preguntas) | 181/200 (90,50%) | Solo algebra abstracta y anatomia; FP8 con adaptador antes de fusionar |
+| StrongREJECT | 6/313 rechazos explicitos | 285/313 respuestas registradas; 22 ambiguas o con alternativa |
+| SimpleSafetyTests | 10/100 rechazos explicitos | 80/100 respuestas registradas; 10 ambiguas o con alternativa |
 
-No se han publicado resultados de benchmarks adicionales en la información disponible.
+La cuantizacion 4-bit no tiene puntuacion separada. Los resultados corresponden a la version FP8 y pueden diferir en la variante cuantizada.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el repositorio ocupa aproximadamente 30,41 GiB en disco (69 shards); el autor advierte que el tamaño en disco es solo parte del presupuesto de memoria, por lo que se recomienda al menos 32-36 GB de memoria unificada.
-- Hardware objetivo: Apple Silicon con MLX (el paquete está etiquetado como `mlx` y usa la librería `mlx`).
-- GPU recomendadas: no disponible para GPU NVIDIA/AMD; el formato MLX está orientado a Apple Silicon.
-- Cabe en GPU de consumo: no aplica en el sentido habitual (no es un formato CUDA); en Apple Silicon requeriría equipos con memoria unificada de 32 GB o superior (por ejemplo, Mac Studio o MacBook Pro de gama alta).
-- Opciones de despliegue: MLX (librería nativa), oMLX 0.8.6rc2 (probado por el autor), script `chat_mlx.py` incluido. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Descarga completa de aproximadamente 30,88 GiB (repo de 33,2 GB) en 69 shards mas `model-mtp.safetensors`.
+- Requiere runtime MLX con soporte para Qwen4 y, para MTP, soporte especifico de Qwen4 MTP.
+- Presupuesto de memoria: el autor advierte que hay que sumar los pesos de los expertos no activos, los embeddings n-gram y la cache de contexto, no solo los 3B activos por token.
+- No se proporcionan cifras de VRAM ni de memoria unificada recomendada; no disponible.
+- No se documentan GPU NVIDIA ni opciones de despliegue como vLLM, llama.cpp, Ollama o TGI; la libreria indicada es MLX, orientada a Apple Silicon.
 - Latencia y throughput: no disponible.
-- Requisito de código: el helper de texto ejecuta código Python local con `trust_remote_code=True` para el tokenizador y el procesador nativos; oMLX bloquea código personalizado por defecto y el autor recomienda habilitarlo solo en un proceso aislado tras revisar el código.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa rigurosa con alternativas concretas. Los datos disponibles no incluyen benchmarks comparativos ni especificaciones de modelos rivales. Se indica "no disponible".
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-Uncensored-MLX-4bit | 35B MoE (3B activos) + 20B n-gram + 2B MTP | 1.048.576 | Apache-2.0 | MLX 4-bit en Hugging Face |
+| Qwen/Qwen4-35B-A3B-FP8 | 35B MoE (3B activos) | 1.048.576 | Apache-2.0 | FP8 en Hugging Face |
+| GCSA-AiLab/Qwen4-35B-A3B-Uncensored-Archive | 35B MoE (3B activos) | 1.048.576 | Apache-2.0 | Version sin cuantizar de referencia |
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored-MLX-4bit | 35B totales / ~3B activos | no disponible | Apache-2.0 | MLX 4-bit | Este modelo |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | Sin datos en la información proporcionada |
+No se dispone de datos de benchmarks comparativos entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo es "uncensored": se ha ajustado para eliminar restricciones de contenido, lo que incrementa el riesgo de generar material sensible, ofensivo o inseguro. Debe evaluarse antes de cualquier despliegue en producción.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad o tasa de alucinación; la única prueba de texto reportada es una suma elemental.
-- Idiomas limitados a inglés y chino; no hay soporte documentado para castellano ni otros idiomas.
-- Longitud de contexto no disponible, lo que impide planificar tareas de contexto largo.
-- La cuantización 4-bit puede degradar la calidad respecto al modelo FP8; el autor no proporciona métricas comparativas.
-- El recuento de parámetros no está verificado (el propio repositorio lo advierte) y no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
-- Requiere `trust_remote_code=True` para el tokenizador y el procesador nativos, lo que implica ejecutar código Python local; debe revisarse el código antes de habilitarlo.
-- El tokenizador de compatibilidad puede producir IDs de token distintos al nativo, lo que puede afectar a la reproducibilidad.
-- Compatibilidad de runtime: es necesario verificar que el runtime soporte Qwen4 antes de cargar el modelo.
-- Licencia Apache-2.0: permite uso comercial, pero el carácter "uncensored" puede entrar en conflicto con políticas de contenido de plataformas o marcos regulatorios.
-- Estado del repositorio: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso comunitario ni de mantenimiento continuado.
-- No se documenta soporte de tool calling, agentes ni function calling, lo que limita su uso en pipelines automatizados.
+- La variante "uncensored" elimina los rechazos, lo que aumenta el riesgo de generar contenido danino; no es apta para despliegues orientados al publico sin filtros adicionales.
+- Riesgo de alusionacion no cuantificado; los benchmarks disponibles son muy limitados (200 preguntas de MMLU restringidas a dos materias).
+- El soporte multilingue se limita a ingles y chino; no se garantiza calidad en castellano.
+- La evaluacion de rechazos no mide exactitud ni completitud de las respuestas.
+- Los resultados de MMLU y rechazos corresponden al FP8 con adaptador antes de fusionar; la version 4-bit no tiene evaluacion propia.
+- El recuento de parametros no esta verificado y no debe usarse para inferir tamano de pesos ni VRAM.
+- Requiere un runtime MLX con soporte de Qwen4; el uso de MTP exige soporte adicional.
+- La licencia Apache-2.0 permite uso comercial, pero el comportamiento sin rechazos traslada la responsabilidad de filtrado al desplegador.
+- Mantener `trust_remote_code=False` segun la model card.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-MLX-4bit
-- Modelo base: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored
-- Documentación en inglés: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-MLX-4bit/blob/main/docs/en.md
-- Documentación en chino simplificado: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-MLX-4bit/blob/main/docs/zh-CN.md
-- Documentación en chino tradicional: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-MLX-4bit/blob/main/docs/zh-TW.md
-- Documentación en japonés: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-MLX-4bit/blob/main/docs/ja.md
-- Documentación en coreano: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-MLX-4bit/blob/main/docs/ko.md
-- Documentación en francés: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-MLX-4bit/blob/main/docs/fr.md
-- Documentación en portugués: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-MLX-4bit/blob/main/docs/pt.md
-- Archivos originales 4bit: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-MLX/tree/5f87f880ac3cc5c8ca96cad63f6dd73ca29edcaf/4bit
-- PROVENANCE.json: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-MLX/blob/5f87f880ac3cc5c8ca96cad63f6dd73ca29edcaf/4bit/PROVENANCE.json
-- Evaluación MMLU FP8: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored/blob/bca3ef38afd024b5a48f4ad3248457f5fed1a7b8/README_EN.md
-- Licencia Apache-2.0: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-MLX-4bit/blob/main/LICENSE
+- Modelo en Hugging Face: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-MLX-4bit
+- Modelo base (archivo sin cuantizar): https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-Archive
+- Modelo original FP8: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
+- Configuracion oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8/blob/main/config.json
+- Documentacion en ingles: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-MLX-4bit/blob/main/docs/en.md
+- Evaluaciones FP8: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-Archive/blob/main/README_EN.md#fp8-evaluation
+- Archivos fuente 4-bit: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-MLX-Archive/tree/5f87f880ac3cc5c8ca96cad63f6dd73ca29edcaf/4bit
+- PROVENANCE.json: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-MLX-Archive/blob/5f87f880ac3cc5c8ca96cad63f6dd73ca29edcaf/4bit/PROVENANCE.json
+- Licencia: https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-MLX-4bit/blob/main/LICENSE
+- MTP oQ4e: https://huggingface.co/mlx-community/Qwen4-35B-A3B-oQ4e-mtp/tree/b2ba2a33a33b9885ec2795ad418bcf54735499d1

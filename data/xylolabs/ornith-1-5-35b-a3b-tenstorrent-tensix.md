@@ -2,95 +2,115 @@
 
 ## Resumen
 
-Ornith-1.5-35B-A3B-Tenstorrent-Tensix es una cuantización del modelo base ornith-ai/Ornith-1.5-35B-A3B realizada por Xylolabs para ejecutarse en aceleradores Tenstorrent Tensix (NPU), empleando el formato de bloque de coma flotante (block-floating-point) y las herramientas tt-metal/ttnn. El paquete publicado contiene únicamente los pesos del decodificador de texto en `text-bfp4-packed/`, con los expertos enrutados en bfloat4_b, la atención, expertos compartidos y LM head en bfloat8_b, y el resto en bf16, almacenados como tiles Tensix.
+Ornith-1.5-35B-A3B-Tenstorrent-Tensix es una cuantizacion especializada del modelo ornith-ai/Ornith-1.5-35B-A3B, publicada por Xylolabs, pensada para ejecutarse sobre aceleradores Tenstorrent Tensix (Blackhole y Wormhole). Se trata de un decodificador de texto derivado de la familia Qwen3.5 (componentes heredados bajo Apache 2.0) con arquitectura Mixture-of-Experts: 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token.
 
-El modelo base es un MoE de 35B parámetros totales con 3B activos (según la nomenclatura A3B del identificador), derivado de componentes Qwen3.5 de Alibaba Cloud según la licencia heredada. Esta versión elimina los pesos de visión y de MTP (multi-token prediction) y deshabilita el drafting, por lo que es un checkpoint estrictamente de texto. Su relevancia radica en ser una de las pocas alternativas publicadas para inferencia de un MoE grande sobre hardware Tenstorrent, con una degradación medida de 0.058006 de KL media frente a BF16 sobre 8.188 posiciones de texto en inglés y coreano.
+El modelo original combina capacidades multimodales (vision) y multi-token prediction (MTP), pero esta variante elimina los pesos de vision y los pesos de MTP, desactivando el drafting. El objetivo es ofrecer una version compacta (21,2 GB empaquetados) optimizada para el formato de tiles de Tensix con cuantizacion de bloque (block floating point), de modo que pueda ejecutarse en hardware Tenstorrent mediante el runtime tensix-runner y la libreria ttnn.
 
-El repositorio ocupa 21,2 GB empaquetados, se distribuye bajo licencia MIT (con componentes Qwen3.5 bajo Apache 2.0) y requiere tensix-runner e4361257 o posterior para cargarse.
+Es relevante porque demuestra un flujo de cuantizacion especifico para NPUs de Tenstorrent con perdida de calidad medida (KL medio de 0,058 frente a BF16 sobre 8.188 posiciones de texto en ingles y coreano), ademas de metricas de rendimiento y consumo energetico en un chip Blackhole p300c. La licencia heredada es MIT, con componentes Qwen3.5 bajo Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) derivada de Qwen3.5, decodificador de texto |
-| Parametros totales | 35B (según identificador del modelo base) |
-| Parametros activos | 3B (según identificador A3B) |
+| Arquitectura | Transformer Mixture-of-Experts (decodificador de texto; derivado de Qwen3.5) |
+| Parametros totales | 35B (35.000 millones) |
+| Parametros activos | A3B (aproximadamente 3.000 millones activos por token, segun el nombre) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bfloat4_b (expertos enrutados), bfloat8_b (atención, expertos compartidos, LM head), bf16 (resto); empaquetado en tiles Tensix |
-| Idiomas soportados | en, ko |
-| Licencia | MIT (componentes Qwen3.5 heredados bajo Apache 2.0, Copyright 2026 Alibaba Cloud) |
-| Formato de pesos | Tensix tile bytes (tensix_pack.json, quant4.json); convertible a bf16 para Transformers mediante tensix_bfp.packed |
+| Tipos de cuantizacion | Block floating point: `bfloat4_b` (expertos enrutados), `bfloat8_b` (atencion, expertos compartidos, LM head), BF16 para el resto; almacenado en tiles Tensix |
+| Idiomas soportados | Ingles (en), coreano (ko) |
+| Licencia | MIT (modelo base); componentes Qwen3.5 heredados bajo Apache 2.0 |
+| Formato de pesos | safetensors empaquetados en tiles Tensix (`text-bfp4-packed/`) |
+| Tamano del repo | 21,2 GB |
+| Modelo base | ornith-ai/Ornith-1.5-35B-A3B |
+| Relacion con el modelo base | Cuantizado |
+| Hardware objetivo | Tenstorrent Tensix (Blackhole, Wormhole) via tt-metal / ttnn |
+| Descargas / likes | 94 descargas, 0 likes |
+| Fecha de creacion / actualizacion | 2026-11-12 / 2026-12-16 |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es una cuantización post-entrenamiento del modelo ornith-ai/Ornith-1.5-35B-A3B, que a su vez hereda componentes de Qwen3.5. La arquitectura es un transformer con mezcla de expertos (MoE) de 35B parámetros totales y 3B activos por token, lo que permite un coste de inferencia cercano a un modelo de 3B manteniendo la capacidad de uno de 35B. La cuantización aplicada por Xylolabs usa block-floating-point con precisión mixta: los expertos enrutados se almacenan en bfloat4_b, mientras que las capas de atención, los expertos compartidos y la LM head se mantienen en bfloat8_b, y el resto en bf16.
+La arquitectura subyacente es un transformer Mixture-of-Experts heredado de la familia Qwen3.5, con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token (denominacion A3B). Los pesos se reorganizan y cuantizan en formato de bloque (block floating point) compatible con las unidades Tensix: los expertos enrutados usan `bfloat4_b`, mientras que la atencion, los expertos compartidos y el LM head usan `bfloat8_b`, y el resto de tensores permanecen en BF16. Los tensores se almacenan como tiles Tensix, lo que permite cargarlos directamente en el runtime.
 
-Los pesos se empaquetan como tiles Tensix nativos (archivos `tensix_pack.json` y `quant4.json`), lo que permite cargarlos directamente en NPUs Tenstorrent mediante tt-metal/ttnn sin conversión intermedia. La degradación de calidad medida es de 0.058006 de KL media frente al modelo en BF16 sobre 8.188 posiciones de texto en inglés y coreano. Los pesos de visión y de multi-token prediction (MTP) se han omitido y el drafting está deshabilitado, por lo que no hay decodificación especulativa disponible en esta versión. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO en el modelo base.
+Esta variante es solo texto: se han omitido los pesos de vision y los pesos de MTP, y el drafting (decodificacion especulativa multi-token) queda desactivado. No se dispone de informacion sobre el dataset de entrenamiento del modelo base, el numero de tokens, ni si se aplicaron tecnicas de RLHF o DPO. La cuantizacion se realizo con la herramienta tensix-bfp-gptq (metodo GPTQ aplicado a block floating point), y la perdida de calidad se midio con KL medio frente a BF16 sobre 8.188 posiciones de texto crudo en ingles y coreano, obteniendo 0,058006 para el paquete `text-bfp4-packed/`.
 
 ## Capacidades
 
-- Generación de texto en inglés y coreano.
-- Razonamiento y generación de código (heredados del modelo base Qwen3.5, aunque no se detallan capacidades específicas en la información disponible).
-- Inferencia sobre hardware Tenstorrent Tensix mediante tensix-runner (e4361257 o posterior).
-- Conversión a bf16 para su uso en Transformers 5.23.0 y PyTorch mediante `tensix_bfp.packed unpack`.
-- No incluye visión (pesos omitidos).
-- No incluye multi-token prediction ni drafting (deshabilitado).
-- Soporte de tool calling, agentes y modo thinking: no disponible en la información proporcionada.
+- Generacion de texto autoregresiva en ingles y coreano.
+- Razonamiento y generacion de codigo heredados del modelo base Qwen3.5 (no se documentan capacidades especificas en esta ficha).
+- Decodificacion trazada (traced decode) en tensix-runner, que coincide con decodificacion eager en 32 de 32 tokens greedy.
+- Ejecucion en un unico chip Tenstorrent Blackhole p300c con batch 1.
+- Capacidades multimodales (vision) desactivadas en esta variante: los pesos de vision se han omitido.
+- Multi-token prediction (MTP) y drafting desactivados.
+- No se documenta soporte de tool calling, function calling, agentes ni modo de razonamiento explicito en la informacion disponible.
 
 ## Casos de uso
 
-- Inferencia de texto en NPUs Tenstorrent: el checkpoint está empaquetado en tiles Tensix y se carga directamente con tensix-runner, lo que permite desplegar un MoE de 35B en aceleradores Blackhole o Wormhole sin conversión manual de pesos.
-- Servicio de generación de texto en inglés y coreano: el modelo soporta ambos idiomas y puede usarse para tareas de generación, resumen o traducción entre ellos, aunque no se documentan capacidades multilingües adicionales.
-- Evaluación de cuantización bfloat4_b/bfloat8_b: el paquete incluye la métrica de KL media (0.058006) frente a BF16, lo que lo convierte en una referencia para estudiar el impacto de la cuantización block-floating-point en MoEs grandes.
-- Integración en pipelines de Transformers: tras desempaquetar a bf16 con `tensix_bfp.packed`, el modelo puede cargarse en Transformers 5.23.0 y PyTorch para prototipado o fine-tuning ligero.
-- Investigación sobre arquitecturas MoE eficientes: al ser un MoE de 35B con 3B activos, es adecuado para experimentos de enrutamiento de expertos y análisis de eficiencia computacional.
-- Despliegue en entornos con hardware Tenstorrent: para equipos que ya operan NPUs Tensix, este checkpoint ofrece una alternativa a las pilas CUDA/ROCm con un modelo de tamaño medio-grande.
-- Baseline para comparativas de cuantización: permite medir la pérdida de calidad de bfloat4_b frente a bf16 en un MoE real, usando la métrica KL publicada como referencia.
+- Inferencia de texto en hardware Tenstorrent: el modelo esta empaquetado en tiles Tensix y se carga directamente con tensix-runner, por lo que encaja en despliegues sobre Blackhole o Wormhole sin conversion adicional.
+- Servicio de generacion de texto en ingles y coreano: el modelo soporta ambos idiomas y la cuantizacion se valido precisamente sobre texto crudo en esas dos lenguas (KL medio 0,058).
+- Despliegues con restricciones de consumo energetico: en un chip Blackhole p300c a 180 W TDP se midieron 63,7 W de consumo y 0,796 J/token en decodificacion sostenida, lo que lo hace adecuado para entornos con presupuesto termico ajustado.
+- Evaluacion de pipelines de cuantizacion: el paquete sirve como referencia reproducible para comparar block floating point (`bfloat4_b`/`bfloat8_b`) frente a BF16 usando BENCHMARKS.md y la herramienta tensix-bfp-gptq.
+- Prototipado de decodificacion de baja latencia en NPU: con 1.926,81 tok/s en prefill (pp512) y entre 71,62 y 80,12 tok/s en decodificacion (tg128), es util para cargas interactivas de batch 1 sobre un solo chip.
+- Investigacion en modelos MoE de 35B en aceleradores no-GPU: permite estudiar el comportamiento de un MoE grande (35B totales, 3B activos) sobre Tensix, incluyendo el efecto de cuantizar solo los expertos enrutados a 4 bits.
+- Integracion en aplicaciones de texto que no requieren vision ni decodificacion especulativa: al eliminar los pesos de vision y MTP, el paquete reduce el tamano a 21,2 GB y simplifica el pipeline de inferencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El único dato de rendimiento publicado es la divergencia KL media frente a BF16:
+Rendimiento medido en un chip Tenstorrent Blackhole `p300c` (180 W TDP, relojes de stock, batch 1, decodificacion trazada, MTP desactivado, `ttnn 0.83.0`, `tensix-runner ce67aea`, `--kernels` en `02d7470`):
 
 | Metrica | Valor |
 |---|---|
-| KL media vs BF16 (text-bfp4-packed) | 0.058006 |
-| Posiciones evaluadas | 8.188 (texto en inglés y coreano) |
-| Tamano empaquetado | 21,242 GB |
+| Chips | 1 |
+| pp512 (tok/s) | 1.926,81 |
+| tg128 d=0 (tok/s) | 73,79 |
+| tg128 d=4096 (tok/s) | 71,62 |
+| Decodificacion sostenida (tok/s) | 80,12 |
+| Potencia (W) | 63,7 |
+| Energia (J/token) | 0,796 |
+| KL medio frente a BF16 | 0,058006 (8.188 posiciones, en y ko) |
+| Coincidencia traced vs eager | 32/32 tokens greedy |
+
+No se han publicado resultados de benchmarks de calidad tipo MMLU, HumanEval o GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/VRAM equivalente: el repositorio empaquetado ocupa 21,2 GB; el checkpoint desempaquetado a bf16 ocuparía aproximadamente el doble (en torno a 70 GB para 35B parámetros en bf16, aunque no se proporciona el dato exacto).
-- GPU recomendadas: no aplica; el checkpoint está diseñado para NPUs Tenstorrent Tensix (Blackhole, Wormhole según las marcas citadas en la model card).
-- Compatibilidad con GPU consumer: no disponible; el formato Tensix tile no es directamente cargable en GPUs NVIDIA/AMD sin desempaquetar a bf16.
-- Opciones de despliegue: tensix-runner (e4361257 o posterior) para ejecución nativa en Tensix; `tensix_bfp.packed unpack` para convertir a bf16 y cargar en Transformers 5.23.0 con PyTorch.
-- Latencia y throughput: no disponible.
+- Hardware objetivo: NPUs Tenstorrent Tensix (Blackhole, Wormhole). No es un paquete GGUF ni safetensors estandar para GPU.
+- Tamano en disco: 21,2 GB empaquetados (`text-bfp4-packed/`).
+- VRAM/VRAM equivalente: no disponible; el modelo esta pensado para memoria de Tensix, no para GPU convencional.
+- GPU recomendadas: no aplica; no se documenta ejecucion en A100, H100 ni RTX 4090.
+- Cabe en consumer GPU: no disponible; el formato de tiles Tensix no es directamente cargable en GPUs de consumo.
+- Opciones de despliegue: tensix-runner (`ce67aea` o posterior) para carga directa; `python -m tensix_bfp.packed unpack` (tensix-bfp-gptq) para desempaquetar tiles a BF16.
+- Latencia y throughput: 1.926,81 tok/s en prefill (pp512); 71,62-80,12 tok/s en decodificacion; 63,7 W y 0,796 J/token en un chip Blackhole p300c.
+- Nota: el modelo no es compatible con vLLM, llama.cpp, Ollama ni TGI segun la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Hardware objetivo |
-|---|---|---|---|---|
-| Ornith-1.5-35B-A3B-Tenstorrent-Tensix (este) | 35B totales / 3B activos | no disponible | MIT (con Apache 2.0 heredado) | Tenstorrent Tensix |
-| ornith-ai/Ornith-1.5-35B-A3B (base) | 35B totales / 3B activos | no disponible | MIT | GPU (bf16) |
-| Qwen3.5 (componentes heredados) | no disponible | no disponible | Apache 2.0 | GPU |
+| Modelo | Parametros | Contexto | Formato / hardware | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Ornith-1.5-35B-A3B-Tenstorrent-Tensix (este) | 35B totales, ~3B activos (MoE) | no disponible | Tiles Tensix (bfp4/bfp8), Tenstorrent | MIT (base), Apache 2.0 (Qwen3.5) | Hugging Face, 94 descargas |
+| ornith-ai/Ornith-1.5-35B-A3B (base) | 35B totales, ~3B activos (MoE) | no disponible | Safetensors (BF16 probable), incluye vision y MTP | MIT | Hugging Face |
+| Familia Qwen3.5 (componentes heredados) | no disponible | no disponible | Safetensors | Apache 2.0 | Hugging Face |
 
-La comparativa se limita al modelo base y a los componentes Qwen3.5 citados en la model card; no se dispone de datos de benchmarks ni de contexto para establecer comparaciones cuantitativas con alternativas de la misma categoría.
+No se dispone de datos de rendimiento comparativos entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo texto: los pesos de visión y de multi-token prediction se han omitido, y el drafting está deshabilitado; no hay decodificación especulativa.
-- Idiomas limitados: únicamente inglés y coreano según la model card; no se garantiza un rendimiento adecuado en castellano u otros idiomas.
-- Riesgo de alucinación: no se documenta en la información disponible, pero es inherente a los modelos generativos de este tipo.
-- Sesgos: no se documentan sesgos conocidos en la información proporcionada.
-- Licencia: MIT para el checkpoint, pero los componentes Qwen3.5 heredados mantienen Apache 2.0 y Copyright 2026 Alibaba Cloud; es necesario revisar `UPSTREAM_QWEN_LICENSE` y `NOTICE` antes de uso comercial.
-- Dependencia de hardware específico: requiere tensix-runner e4361257 o posterior y NPUs Tenstorrent; no es directamente ejecutable en GPUs sin desempaquetar a bf16.
-- Proyecto comunitario independiente: no está afiliado, respaldado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas registradas de Tenstorrent Inc.
-- Longitud de contexto no disponible: no se puede evaluar su idoneidad para tareas de contexto largo.
-- Pérdida de calidad por cuantización: la KL media de 0.058006 frente a BF16 implica una degradación no nula que puede afectar a tareas sensibles.
+- Solo texto: los pesos de vision y de MTP se han omitido, por lo que no hay capacidades multimodales ni decodificacion especulativa multi-token.
+- Idiomas limitados a ingles y coreano; no se documenta soporte para castellano ni otros idiomas.
+- La cuantizacion introduce una perdida medible de calidad: KL medio de 0,058006 frente a BF16 sobre 8.188 posiciones; no se han publicado evaluaciones de calidad tipo MMLU, HumanEval o GSM8K para esta variante.
+- Compatibilidad restringida a hardware Tenstorrent Tensix; no es ejecutable directamente en GPUs convencionales ni en runtimes estandar como vLLM, llama.cpp, Ollama o TGI.
+- El rendimiento reportado es con batch 1 y MTP desactivado; no hay datos para batch mayor ni para configuraciones multi-chip.
+- Licencia MIT para el modelo base, pero los componentes Qwen3.5 heredados mantienen Apache 2.0 y copyright de Alibaba Cloud; revisar NOTICE y UPSTREAM_QWEN_LICENSE antes de uso comercial.
+- Proyecto comunitario independiente: no esta afiliado, respaldado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
+- Riesgo de alucinacion no evaluado en la informacion disponible; como cualquier modelo generativo de texto, puede producir contenido incorrecto.
+- Sesgos conocidos no documentados en la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Ornith-1.5-35B-A3B-Tenstorrent-Tensix
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Ornith-1.5-35B-A3B-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B
-- Repositorio tensix-runner: https://github.com/XylolabsInc/tensix-runner
-- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- BENCHMARKS.md: ./BENCHMARKS.md (referenciado en la model card)
+- Runtime tensix-runner: https://github.com/XylolabsInc/tensix-runner
+- Herramienta de cuantizacion tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmarks detallados: BENCHMARKS.md (en el repositorio del modelo)
+- Licencia del modelo base: LICENSE (en el repositorio del modelo)
+- Licencia Qwen heredada: UPSTREAM_QWEN_LICENSE (en el repositorio del modelo)
+- Avisos de herencia y cambios: NOTICE (en el repositorio del modelo)

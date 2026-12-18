@@ -2,106 +2,103 @@
 
 ## Resumen
 
-Rush-2B es un modelo de lenguaje de voz (speech-language model) nativo full-duplex de 2.000 millones de parametros, desarrollado por el autor swmt (repositorio Shiyao-Huang/rush) y publicado en su version v0.3.0. Su objetivo es la conversacion de voz a voz en tiempo real sobre hardware de consumo y Apple Silicon mediante MLX, resolviendo el problema de construir un sistema de dialogo hablado de baja latencia sin reentrenar un backbone de lenguaje completo.
+Rush-2B es un modelo de lenguaje de voz (speech-language-model) de tipo full-duplex y speech-to-speech, desarrollado por el autor swmt y publicado en Hugging Face bajo el identificador `swmt/Rush-2B`. Se trata de un finetune del modelo base Qwen/Qwen3.5-2B, orientado a inferencia en el borde (edge) y con soporte de function calling, audio y conversacion simultanea en ambos sentidos. La version documentada en la model card es la v0.3.0.
 
-Tecnicamente, Rush-2B acopla un conector de voz entrenable y una ruta LoRA aislada a un backbone congelado Qwen/Qwen3.5-2B, junto con un codificador de audio Qwen3-ASR tambien congelado. Esta construccion garantiza que los tokens de texto puro, con los adaptadores desactivados, produzcan una diferencia maxima absoluta de 0.0 respecto al modelo base, es decir, cero olvido catastrofico del comportamiento textual.
+El modelo se presenta como la alternativa comercial de codigo abierto al modelo EdgeIn-Omni-2B (no comercial), con licencia Apache-2.0 sin limite de ingresos. Destaca por sus resultados en VoiceBench Core-3 Macro (63,24 %), Volc-42 (37/42) y VAB-765 (44,30 %), asi como por su despliegue en Apple Silicon mediante MLX con 138,7 ms de TTFA y 239 ms hasta el primer audio en modo wake/speech. El repositorio ocupa 0,3 GB y se distribuye en formato MLX safetensors.
 
-La relevancia actual reside en que combina tres piezas poco habituales en modelos de este tamano: un mecanismo de turn-taking causal (Gate v9) que mejora el rendimiento en Full-Duplex-Bench hasta el 77,67 %, un puente de estados ocultos de 5,25 millones de parametros que conecta el modelo con un TTS externo (Qwen3-TTS-12Hz-0.6B-CustomVoice) para sintesis de voz end-to-end, y un demultiplexor de llamadas a herramientas que evita fugas de tokens de tool calling hacia la sintesis de voz.
+Su relevancia actual radica en que combina un tamano de 2.000 millones de parametros con capacidades de conversacion full-duplex y function calling, lo que lo hace apto para despliegue local en hardware de consumo y para integraciones comerciales sin restricciones de licencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone transformer congelado Qwen/Qwen3.5-2B con conector de voz entrenable, LoRA aislada de audio y de LLM, codificador de audio Qwen3-ASR congelado y puente SwiGLU de estados ocultos |
-| Parametros totales | 2,0B (backbone); adaptadores adicionales: conector 31,47 MB, LoRA de audio 8,28 MB, LoRA de LLM 24,79 MB, puente 5,25M |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (en) y chino (zh) |
+| Arquitectura | no disponible (finetune de Qwen/Qwen3.5-2B, speech-language-model full-duplex) |
+| Parametros totales | 2.0B |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16 (PyTorch) y MLX 8-bit |
+| Idiomas soportados | en, zh |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX y PyTorch); gate en .pt |
+| Formato de pesos | safetensors (MLX); se menciona soporte PyTorch BF16 |
 
 ## Arquitectura y entrenamiento
 
-Rush-2B parte de un backbone Qwen/Qwen3.5-2B congelado al que se le anaden rutas especificas de voz. El conector de voz (31,47 MB) y las LoRA de audio (r=16, 8,28 MB) y de LLM (r=16, 24,79 MB) se entrenan mientras el backbone y el codificador Qwen3-ASR permanecen sin cambios. La version v0.3.0 introduce el mecanismo Causal Feature-Split TIES (M1_ties_sign_agree_only), que combina las ganancias en ingles de VoiceBench de la rama v0.5 Arm A con el dialogo bilingue de v0.2.0 mediante sondas causales ortogonales de 8 dimensiones.
+La model card no detalla la arquitectura interna del modelo (tipo de transformer, atencion, capas, etc.). Se indica que es un finetune del modelo base Qwen/Qwen3.5-2B, con etiquetas que lo clasifican como speech-language-model, full-duplex, speech-to-speech, function-calling y audio, orientado a edge. La libreria de despliegue es MLX, con un adaptador LoRA en `adapter/llm_lora_mlx/` y soporte declarado para PyTorch BF16.
 
-Sobre esa base se anaden dos componentes: un puente ZeroInitHiddenBridge v2 de 5,25 millones de parametros (SwiGLU con inicializacion a cero, forma 2048 -> 854 -> 2048, cap=0.10) que conecta el estado oculto del LLM con el TTS Qwen3-TTS-12Hz-0.6B-CustomVoice, y un SpokenToolDemuxer determinista que separa los tokens de llamada a herramientas antes de la sintesis. El control de turnos se delega en Gate v9, una compuerta causal de 1,3 MB con suavizado temporal y arbitraje semantico L1/L2. No se especifican en la informacion disponible el numero de tokens de entrenamiento ni la composicion del dataset.
+No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. La model card menciona que la version v0.2.0 conserva sus pesos en `variants/`, y que el modelo se evalua con `do_sample=False` en BF16. Tampoco se describen innovaciones tecnicas concretas como decodificacion especulativa o atencion lineal; si se menciona un modulo de voz Kokoro de 314 MB con RTF 0,0316 y un conjunto de modulos anti-ruido en un proyecto hermano (Duplex-Noise-Bench).
 
 ## Capacidades
 
-- Generacion de voz a voz nativa full-duplex con control de turnos y backchannel.
-- Razonamiento y generacion de texto en ingles y chino heredados del backbone Qwen3.5-2B.
-- Llamada a funciones (function calling) con demultiplexado de tokens de herramienta para evitar fugas hacia el audio.
-- Deteccion causal de fin de turno, espera ante pausas y arbitraje semantico de intervenciones.
-- Sintesis de voz end-to-end mediante el puente hacia Qwen3-TTS-12Hz-0.6B-CustomVoice.
-- Ejecucion en Apple Silicon mediante MLX y en GPU de consumo.
-- Preservacion del comportamiento de texto puro con los adaptadores desactivados (diferencia maxima absoluta de 0.0).
+- Generacion de voz a voz (speech-to-speech) en modo full-duplex, es decir, conversacion simultanea en ambos sentidos.
+- Soporte de function calling / tool calling.
+- Capacidades de audio y procesamiento de voz integradas.
+- Capacidades multilingues limitadas a ingles (en) y chino (zh).
+- Orientado a despliegue en el borde (edge) y en Apple Silicon via MLX.
+- No se documentan capacidades de vision, matematicas avanzadas ni modo de razonamiento explicito (thinking mode).
 
 ## Casos de uso
 
-- Asistentes de voz en tiempo real en dispositivos de consumo: el modelo gestiona conversaciones full-duplex con deteccion de turno y backchannel, adecuado para interfaces habladas en movil o portatil con GPU integrada gracias a su tamano de 2B y a su ejecucion en MLX.
-- Atencion al cliente telefonica automatizada: el control de turnos Gate v9 (77,67 % en Full-Duplex-Bench) y la espera ante pausas permiten conversaciones multi-turno naturales sin cortes prematuros.
-- Agentes de voz con herramientas: el SpokenToolDemuxer y el soporte de function calling permiten que el asistente consulte APIs (reservas, clima, calendario) y verbalice el resultado sin filtrar tokens de herramienta al sintetizador.
-- Pipelines de sintesis de voz personalizada en Apple Silicon: el puente hacia Qwen3-TTS con TTFA de 176,43 ms y RTF de 0,456 en MLX permite integrar voces personalizadas en aplicaciones locales con baja latencia.
-- Evaluacion e investigacion en dialogo hablado bilingue: los pesos preservados de v0.2.0 (v8.2-FKL y v10-long-horizon) permiten reproducir experimentos de horizonte largo y chat abierto en chino (Free-32 20/32).
-- Prototipado de interfaces de voz en edge: con 2B de parametros y adaptadores que suman menos de 90 MB, el modelo cabe en GPUs de consumo para demos y pruebas de concepto.
-- Sistemas de transcripcion y respuesta hablada en ingles y chino: el codificador Qwen3-ASR congelado y el conector entrenado permiten entrada de audio directa sin pipeline ASR separado.
+- Asistentes de voz locales en Apple Silicon: el modelo puede ejecutarse con MLX en 8 bits y ofrece 138,7 ms de TTFA y 239 ms hasta el primer audio, lo que permite interfaces conversacionales de baja latencia en portatiles y equipos de escritorio con chip Apple.
+- Atencion al cliente automatizada en tiempo real: la naturaleza full-duplex permite gestionar conversaciones multi-turno con interrupciones y respuestas simultaneas, adecuada para telefonos o kioscos interactivos.
+- Integracion con herramientas mediante function calling: el modelo puede invocar APIs y funciones externas durante una conversacion de voz, por ejemplo para consultar reservas, clima o estado de pedidos.
+- Despliegue comercial sin restricciones de licencia: al ser Apache-2.0 sin limite de ingresos, es apto para productos comerciales donde alternativas no comerciales como EdgeIn-Omni-2B no serian viables.
+- Sistemas de voz en el borde para dispositivos con recursos limitados: con 2.0B de parametros y repo de 0,3 GB, puede integrarse en dispositivos edge con memoria reducida.
+- Evaluacion y prototipado de modulos anti-ruido: el proyecto hermano Duplex-Noise-Bench ofrece modulos de defensa anti-ruido (PreEncoderTSE, FastReflexHead, SemanticAddresseeHead) que pueden combinarse con el modelo en escenarios de audio ruidoso.
+- Investigacion en modelos de voz full-duplex: sirve como referencia abierta y comercial para comparar con EdgeIn-Omni-2B, Rush-4B, LFM3-Omni-2B y Qwen2.5-Omni-3B en benchmarks de voz.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Notas |
-|---|---|---|
-| VoiceBench Core-3 Macro | 63,24 % | n=4.049, +2,70 pp sobre v0.2.0, retencion de texto puro 85,22 %, 31,62/B |
-| Volc-42 | 37/42 (88,10 %) | Iguala a Sophon-Realtime-32B-Flash (37/42) |
-| Full-Duplex-Bench 4-dim macro | 77,67 % | Gate v9 smooth; Gate v8 daba 71,68 % |
-| Full-Duplex-Bench 6-dim promedio extendido | 58,96 % | Sube desde 49,79 % |
-| Backchannel hold v1.5 | 100,0 % | Gate v9 L1/L2 |
-| Pause wait | 16,79 % | Sube desde 0,0 % |
-| EVAL01-07 normalizado (TTS) | 7,07 % | +1,33 pp frente a TTS vanilla |
-| TTFA en MLX | 176,43 ms | Apple Silicon |
-| RTF en MLX | 0,456 | Apple Silicon |
-| pure_text_max_abs_diff | 0,00000000 | Con adaptadores desactivados |
-| step0_logits_max_abs_diff | 0,0 | Inicializacion del puente |
-| tool_token_leak_to_tts | 0 | Demultiplexor |
-| Free-32 (chino, v0.2.0) | 20/32 | Variante v8.2-FKL preservada |
-| long_horizon_24 (v0.2.0) | 15/24 | Variante v10 Stage 10A FKL preservada |
+Los datos disponibles en la model card (BF16, `do_sample=False`):
+
+| Modelo | Parametros | Licencia (limite de ingresos) | Deriva de texto puro | Core-3 Macro (n=4.049) | VAB-765 (Safety) |
+|---|---:|---|---:|---:|---:|
+| Rush-2B (v0.3.0 / v0.6) | 2.0B | 100 % Apache-2.0 (ninguno) | 0.0 | 63,24 % (Volc-42 37/42) | 44,30 % (100,0 %) |
+| EdgeIn-Omni-2B | 2.0B | CC BY-NC-SA 4.0 (no comercial) | 7/33 degradado | no disponible | 47,80 % (95,0 %) |
+| Rush-4B (v0.4.0) | 4.0B | 100 % Apache-2.0 (ninguno) | 0.0 | 71,89 % (Volc-42 38/42) | 42,88 % (92,5 %) |
+| LFM3-Omni-2B* | 2.2B | LFM Open (limite 10 M USD) | no disponible | 64,73 %* (9-sub) | no disponible |
+| Qwen2.5-Omni-3B | 3.0B | Apache-2.0 | no disponible | no disponible | 22,86 % (98,8 %) |
+| GLM-4-Voice-9B | 9.0B | Apache-2.0 | no disponible | 60,41 % | no disponible |
+
+Datos adicionales de la model card: Volc-42 37/42 (88,10 %) y VAB-765 44,30 % con 100 % en Safety, Kokoro de 314 MB con RTF 0,0316, y 138,7 ms de TTFA / 239 ms de primer audio en modo wake/speech sobre Apple Silicon MLX. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Backbone de 2,0B parametros: inferencia viable en GPUs de consumo con 8-12 GB de VRAM en cuantizacion de 4-8 bits; los adaptadores anaden menos de 90 MB.
-- GPU recomendadas: RTX 4090, RTX 3090 o superiores para inferencia en PyTorch; Apple Silicon (M-series) para la ruta MLX, donde se reportan TTFA de 176,43 ms y RTF de 0,456.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas de VRAM, aunque los datos de cuantizacion no estan disponibles en la informacion proporcionada.
-- Opciones de despliegue: MLX (libreria declarada en el repo), PyTorch con safetensors; no se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: TTFA 176,43 ms y RTF 0,456 en Apple Silicon MLX para el puente TTS; no hay datos de throughput para el resto del pipeline.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 2.0B de parametros y repo de 0,3 GB, en BF16 se situaria en torno a 4 GB y en MLX 8-bit en torno a 2 GB (estimacion orientativa, no confirmada en la model card).
+- GPU recomendadas: no se indican GPU especificas; se menciona despliegue en Apple Silicon via MLX y soporte PyTorch BF16.
+- Cabe en GPU de consumo: si, por el tamano de 2.0B; no se detallan modelos concretos de GPU.
+- Opciones de despliegue: MLX (Apple Silicon, 8-bit lossless) y PyTorch BF16; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: TTFA de 138,7 ms y 239 ms hasta el primer audio en Apple Silicon MLX; RTF del modulo Kokoro de 0,0316. No se indica throughput en tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Rush-2B (v0.3.0) | 2,0B | No disponible | VoiceBench Core-3 63,24 %, FDB 77,67 %, Volc-42 37/42 | Apache-2.0 | Hugging Face (swmt/Rush-2B) |
-| Rush-0.8B (v0.2.0) | 0,85B | No disponible | VoiceBench Core-3 57,88 %, MMSU 43,56 %, AdvBench 94,04 % | No disponible | Hugging Face (swmt/Rush-0.8B) |
-| Rush-0.3B (v0.1.0) | 0,32B | No disponible | VoiceBench Core-3 52,97 %, MMSU 44,83 % | No disponible | Hugging Face (swmt/Rush-0.3B) |
-| Sophon-Realtime-32B-Flash | 32B | No disponible | Volc-42 37/42 | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Rendimiento (Core-3 Macro) | Licencia | Disponibilidad |
+|---|---:|---|---:|---|---|
+| Rush-2B | 2.0B | no disponible | 63,24 % | Apache-2.0 | Hugging Face (swmt/Rush-2B) |
+| EdgeIn-Omni-2B | 2.0B | no disponible | no disponible | CC BY-NC-SA 4.0 (no comercial) | no disponible |
+| Rush-4B | 4.0B | no disponible | 71,89 % | Apache-2.0 | Hugging Face (swmt/Rush-4B) |
+| LFM3-Omni-2B | 2.2B | no disponible | 64,73 % (9-sub) | LFM Open (limite 10 M USD) | no disponible |
+| Qwen2.5-Omni-3B | 3.0B | no disponible | no disponible | Apache-2.0 | no disponible |
+| GLM-4-Voice-9B | 9.0B | no disponible | 60,41 % | Apache-2.0 | no disponible |
+
+La comparativa se limita a los datos de la model card; no se dispone de informacion sobre contexto, cuantizaciones ni formatos de pesos de los modelos alternativos.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles y chino; no hay datos de otros idiomas.
-- El modelo depende de dos modelos externos congelados (Qwen/Qwen3.5-2B y Qwen3-TTS-12Hz-0.6B-CustomVoice) y de Qwen3-ASR, por lo que su licencia efectiva queda sujeta a las condiciones de esos componentes.
-- No se han publicado datos sobre sesgos, tasas de alucinacion ni robustez ante ruido de audio.
-- La longitud de contexto y los esquemas de cuantizacion no estan documentados en la informacion disponible.
-- El repo ocupa solo 0,3 GB porque contiene adaptadores y pesos parciales; es necesario descargar el backbone base por separado.
-- La ejecucion principal documentada es MLX en Apple Silicon; el soporte en GPU NVIDIA no esta verificado en la informacion proporcionada.
-- Al ser un modelo de voz, existe riesgo de suplantacion y de generacion de audio sintetico; la licencia Apache-2.0 no impone restricciones de uso adicionales, por lo que el cumplimiento normativo recae en el despliegue.
-- El modelo se encuentra en version v0.3.0 con fecha de creacion de diciembre de 2026 y solo 58 descargas, por lo que la validacion comunitaria es escasa.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible.
+- Riesgo de alucinacion: no se cuantifica; el modelo es un speech-language-model de 2.0B y se evalua con `do_sample=False`, pero no se reportan tasas de alucinacion.
+- Limitaciones de contexto o idioma: solo se declaran ingles (en) y chino (zh); no se especifica la longitud de contexto.
+- Restricciones de licencia: Apache-2.0 sin limite de ingresos, segun la model card; no se indican restricciones adicionales.
+- Caveats para produccion: la model card no detalla la arquitectura interna, el dataset de entrenamiento ni el proceso de alineacion; el despliegue documentado se centra en MLX (Apple Silicon) y PyTorch BF16, sin mencionar servidores de inferencia como vLLM o TGI. La informacion de benchmarks proviene del propio autor y no se ha verificado de forma independiente en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/swmt/Rush-2B
-- Repositorio del proyecto: https://github.com/Shiyao-Huang/rush
-- Informe tecnico v0.3: https://github.com/Shiyao-Huang/rush/blob/main/docs/TECHNICAL_REPORT_v0.3.md
-- Archivos del modelo: https://huggingface.co/swmt/Rush-2B/tree/main
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
+- Hugging Face: https://huggingface.co/swmt/Rush-2B
+- Rush-4B: https://huggingface.co/swmt/Rush-4B
 - Rush-0.8B: https://huggingface.co/swmt/Rush-0.8B
 - Rush-0.3B: https://huggingface.co/swmt/Rush-0.3B
-- Rush-Jev-0.3B: https://huggingface.co/swmt/Rush-Jev-0.3B
-- Rush-Jev-0.8B: https://huggingface.co/swmt/Rush-Jev-0.8B
+- Coleccion Rush: https://huggingface.co/collections/swmt/rush-6b0ba4b69a8f4ab29e8cf9d5
+- GitHub del proyecto: https://github.com/Shiyao-Huang/rush
+- Hardware Arena: https://shiyao-huang.github.io/hardware-arena/
+- Hardware Arena (GitHub): https://github.com/Shiyao-Huang/hardware-arena
+- Duplex-Noise-Bench: https://huggingface.co/swmt/duplex-noise-bench-heads
+- Duplex-Noise-Bench (GitHub): https://github.com/Shiyao-Huang/duplex-noise-bench

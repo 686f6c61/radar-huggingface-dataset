@@ -5,7 +5,7 @@
   "author": "cal-data-audit",
   "url": "https://huggingface.co/cal-data-audit/anagram-detector",
   "created_at": "2026-12-17T11:06:53.000Z",
-  "updated_at": "2026-12-17T11:36:05.000Z",
+  "updated_at": "2026-12-17T13:23:43.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -19,7 +19,7 @@
     "en",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 4,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,

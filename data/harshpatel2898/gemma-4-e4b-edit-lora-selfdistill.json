@@ -1,0 +1,63 @@
+{
+  "schema": 2,
+  "id": "harshpatel2898/gemma-4-e4b-edit-lora-selfdistill",
+  "slug": "harshpatel2898-gemma-4-e4b-edit-lora-selfdistill",
+  "author": "harshpatel2898",
+  "url": "https://huggingface.co/harshpatel2898/gemma-4-e4b-edit-lora-selfdistill",
+  "created_at": "2026-12-17T17:13:41.000Z",
+  "updated_at": "2026-12-17T17:13:45.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "gemma4",
+    "code",
+    "program-repair",
+    "research",
+    "negative-result",
+    "text-generation",
+    "dataset:harshpatel2898/sound-swe-tasks",
+    "base_model:google/gemma-4-E4B-it-qat-w4a16-ct",
+    "base_model:adapter:google/gemma-4-E4B-it-qat-w4a16-ct",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 69839856,
+  "storage_human": "70 MB",
+  "context_length": null,
+  "base_model": "google/gemma-4-E4B-it-qat-w4a16-ct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Wikipedia",
+      "url": "https://www.wikipedia.org/",
+      "snippet": "Wikipedia is a free online encyclopedia, created and edited by volunteers around the world and hosted by the Wikimedia Foundation."
+    },
+    {
+      "title": "Wikipedia, the free encyclopedia",
+      "url": "https://en.wikipedia.org/wiki/Main_Page",
+      "snippet": "Wikipedia is written by volunteer editors and hosted by the Wikimedia Foundation, a non-profit organization that also hosts a range of …"
+    }
+  ]
+}

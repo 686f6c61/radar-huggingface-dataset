@@ -27,7 +27,7 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 5168,
+  "downloads_30d": 5247,
   "trending_score": 0,
   "parameters": 593722979328,
   "parameters_human": "593.72B",
@@ -44,8 +44,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "The-freezer/Inkling-2-Small-Derisked-GGUF",
-  "renamed_at": "2026-12-16T10:25:36.235Z",
+  "renamed_to": "Zapdev-Labs/Inkling-2-Small-Derisked-GGUF",
+  "renamed_at": "2026-12-18T11:08:17.977Z",
   "benchmarks": [],
   "sources": []
 }

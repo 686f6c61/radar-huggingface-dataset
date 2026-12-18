@@ -2,99 +2,102 @@
 
 ## Resumen
 
-`kjarni-ai/emotion-english-distilroberta-base` es una redistribución en formato safetensors del modelo `j-hartmann/emotion-english-distilroberta-base`, un clasificador de emociones en inglés desarrollado originalmente por Jochen Hartmann. El modelo etiqueta texto en una de siete clases: las seis emociones básicas de Ekman (ira, asco, miedo, alegría, tristeza, sorpresa) más una categoría neutra. Es un fine-tuning de DistilRoBERTa-base sobre un subconjunto equilibrado de seis corpus de Twitter, Reddit, autoinformes de estudiantes y diálogos de televisión.
+`kjarni-ai/emotion-english-distilroberta-base` es una réplica en formato safetensors del conocido modelo `j-hartmann/emotion-english-distilroberta-base`, un clasificador de emociones en texto en inglés desarrollado originalmente por Jochen Hartmann. La diferencia respecto al original es exclusivamente el formato de pesos: aquí se distribuye en safetensors para integrarse en la librería Kjarni, que permite ejecutar la inferencia en local desde C#, Rust, C++, Go, Python o línea de comandos, sin necesidad de runtime de Python, PyTorch, ONNX Runtime ni servidor.
 
-La relevancia de esta copia concreta no está en el modelo en sí (cuyos pesos son idénticos a los originales), sino en el ecosistema de despliegue: el autor la publica para ejecutarse localmente con Kjarni, una librería nativa que permite inferencia sin runtime de Python, sin PyTorch, sin ONNX Runtime y sin servidor. Con 82,1 millones de parámetros y unos 330 MB de pesos, el modelo cabe holgadamente en cualquier máquina y está pensado para clasificación de texto offline de baja latencia.
+El modelo resuelve una tarea concreta de clasificación de texto: asignar a una frase en inglés una de siete etiquetas emocionales (anger, disgust, fear, joy, neutral, sadness, surprise), siguiendo las seis emociones básicas de Ekman más la clase neutral. Con 82,1 millones de parámetros y un tamaño de repositorio de unos 0,3 GB, está pensado para despliegues ligeros y offline donde la latencia y las dependencias externas importan más que la generación de texto.
 
-El modelo alcanza un 66 % de exactitud en su split de evaluación, frente al 14 % esperable por azar en una tarea de siete clases, según declara la propia model card. La licencia es MIT, aunque conviene señalar que el repositorio original de Hartmann no especifica licencia, lo que introduce una ambigüedad jurídica que se comenta más adelante.
+Es relevante porque demuestra un patrón creciente en el ecosistema open source: redistribuir modelos de clasificación populares en formatos portables (safetensors) y con bindings nativos para lenguajes compilados, de modo que puedan embeberse en aplicaciones de escritorio, servicios embebidos o pipelines sin infraestructura de Python.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DistilRoBERTa-base, destilación de RoBERTa) |
-| Parámetros totales | 82.123.783 |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada de DistilRoBERTa-base, típicamente 512 tokens; no confirmado en la información proporcionada) |
-| Tipos de cuantización | no disponible (el repo solo publica safetensors en precisión original) |
-| Idiomas soportados | inglés (en) |
-| Licencia | MIT (la copia; el original no declara licencia) |
+| Arquitectura | DistilRoBERTa (transformer encoder tipo RoBERTa destilado) con cabeza de clasificación |
+| Parametros totales | 82.123.783 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (limitada por el tokenizador RoBERTa, habitualmente 512 tokens; el dato no se especifica en la ficha) |
+| Tipos de cuantizacion | No disponible (se distribuye en safetensors; no se documentan variantes cuantizadas) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | MIT |
 | Formato de pesos | safetensors |
-| Tarea | clasificación de texto multi-clase (7 emociones) |
-| Tamaño del repo | 0,3 GB |
+| Libreria | kjarni |
+| Pipeline | text-classification |
 | Modelo base | j-hartmann/emotion-english-distilroberta-base |
-| Librería | kjarni |
+| Tamano del repositorio | ~0,3 GB |
+| Etiquetas de salida | 7: anger, disgust, fear, joy, neutral, sadness, surprise |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder Transformer de la familia RoBERTa en su variante destilada DistilRoBERTa-base, con 6 capas y 82,1 millones de parámetros. La destilación reduce el tamaño y el coste computacional respecto a RoBERTa-base (125 M de parámetros) manteniendo la mayor parte de la capacidad en tareas de comprensión. La cabeza de clasificación proyecta la representación del token `[CLS]` a siete logits, uno por emoción.
+La arquitectura subyacente es DistilRoBERTa-base, una versión destilada de RoBERTa-base (encoder transformer con atención bidireccional) a la que se añade una cabeza de clasificación de secuencia. El modelo original fue ajustado por Jochen Hartmann sobre un subconjunto equilibrado de seis conjuntos de datos con textos procedentes de Twitter, Reddit, autoinformes de estudiantes y diálogo de televisión. Según la ficha, alcanza un 66 % de exactitud en su partición de evaluación frente al 14 % que daría el azar en un problema de siete clases.
 
-El entrenamiento original de Hartmann combinó un subconjunto equilibrado de seis datasets con textos de Twitter, Reddit, autoinformes de estudiantes y diálogos de televisión. La model card original documenta los detalles de composición y evaluación, pero esta copia no reproduce esa información. No se dispone de datos sobre número de tokens de entrenamiento, uso de RLHF/DPO (no aplicable en un clasificador) ni innovaciones técnicas adicionales. La única modificación respecto al original es el formato de los pesos: los mismos tensores PyTorch convertidos a safetensors, sin cambios, a partir de la conversión de `olafuraron/emotion-english-distilroberta-base-safetensors` en la revisión `84acee014c9211b0a52f3e649d0054db91010b31`. La configuración y el tokenizer son los originales.
+En esta réplica de `kjarni-ai` no se ha reentrenado nada: los pesos son los mismos que los del modelo original, convertidos a safetensors en el repositorio `olafuraron/emotion-english-distilroberta-base-safetensors` y copiados desde allí en la revisión `84acee014c9211b0a52f3e649d0054db91010b31`. La configuración y el tokenizador son los originales. No se documentan técnicas adicionales como RLHF, DPO, decodificación especulativa ni atención lineal, ya que se trata de un clasificador y no de un modelo generativo.
 
 ## Capacidades
 
 - Clasificación de texto en inglés en siete emociones: anger, disgust, fear, joy, neutral, sadness y surprise.
-- Devuelve la etiqueta principal con su puntuación de confianza y, opcionalmente, el ranking completo de etiquetas ordenadas por score (top-k).
-- Inferencia local sin dependencias de Python, PyTorch, ONNX Runtime ni servidor, a través de la librería Kjarni.
-- API disponible en varios lenguajes: línea de comandos, Python, Rust, C# (.NET), C++23 y Go.
-- Ejecución offline: el modelo se descarga en el primer uso y luego funciona sin conexión.
-- No soporta generación de texto, tool calling, agentes, visión, audio ni razonamiento multi-paso; es exclusivamente un clasificador.
-- Capacidad multilingüe limitada al inglés; no se declaran otros idiomas.
+- Devuelve la etiqueta principal y la puntuación de confianza, además de la distribución completa de etiquetas ordenada de mayor a menor.
+- Inferencia offline y local, sin runtime de Python, sin PyTorch, sin ONNX Runtime y sin servidor.
+- Integración nativa en varios lenguajes: Python (`pip install kjarni`), Rust (`cargo add kjarni`), C# (`dotnet add package Kjarni`), C++ (C++23 con `kjarni.hpp` y `libkjarni_ffi`) y Go (`go get github.com/kjarni-ai/kjarni-go`).
+- Uso por línea de comandos mediante `kjarni classify -m distilroberta-emotion --top-k 3 "texto"`.
+- No es un modelo generativo: no produce texto, no razona de forma multi-paso, no soporta tool calling ni function calling, no tiene modo de pensamiento ni capacidades de visión o audio.
+- No documenta capacidades multilingües: está entrenado y etiquetado únicamente para inglés.
 
 ## Casos de uso
 
-- Moderación de comunidades y redes sociales: clasificar mensajes entrantes para detectar ira, asco o miedo y enrutar automáticamente el contenido hacia revisión humana o filtros, aprovechando la inferencia local sin enviar texto a servicios externos.
-- Análisis de sentimiento a nivel de emoción en encuestas y feedback de producto: procesar respuestas abiertas de clientes y agregar la distribución de emociones para detectar picos de frustración o satisfacción.
-- Enrutamiento inteligente en atención al cliente: etiquetar el tono emocional de un ticket antes de asignarlo a un agente o a una cola prioritaria, usando el score de confianza para derivar casos ambiguos a revisión.
-- Monitorización de reputación de marca: analizar en lote menciones en foros y prensa para cuantificar la proporción de mensajes con carga emocional negativa (ira, asco, miedo) frente a positiva.
-- Investigación en ciencias sociales y psicolingüística: etiquetar corpus de diálogos o autoinformes con las seis emociones de Ekman, ejecutando el modelo en local para cumplir requisitos de privacidad y reproducibilidad.
-- Preprocesado en pipelines de datos: como paso previo a tareas de resumen o generación, filtrar o ponderar documentos según su emoción dominante, integrándolo en scripts de Python o Rust sin levantar un servidor de inferencia.
-- Aplicaciones de escritorio o embebidas: al distribuirse como librería nativa con bindings en C++, C#, Go y Rust, encaja en herramientas locales que necesitan clasificación emocional sin depender de la nube.
+- **Análisis de sentimiento y emociones en redes sociales**: clasificar tuits o comentarios en inglés en una de las siete emociones para monitorizar la reacción de la audiencia ante un lanzamiento o una campaña. El modelo es adecuado porque fue entrenado con textos de Twitter y Reddit, y su tamaño (82 M de parámetros, ~330 MB) permite ejecutarlo en local con baja latencia.
+- **Enrutado de tickets de soporte**: etiquetar automáticamente mensajes de clientes en inglés como anger, fear o sadness para priorizar los casos críticos y escalarlos a un agente humano. La salida con distribución de etiquetas permite fijar umbrales de confianza antes de derivar.
+- **Moderación de contenido en aplicaciones de escritorio**: integrar el clasificador en una app nativa en C#, Rust o C++ para detectar mensajes con carga emocional negativa (anger, disgust) sin enviar datos a la nube, gracias al modo offline de Kjarni.
+- **Análisis de encuestas y autoinformes**: procesar respuestas abiertas de estudiantes o usuarios en inglés y agregar la distribución emocional por pregunta o por segmento. El modelo original se entrenó con autoinformes de estudiantes, lo que lo hace razonablemente alineado con este dominio.
+- **Análisis de guiones y diálogo audiovisual**: etiquetar líneas de diálogo de series o películas en inglés por emoción para construir líneas temporales emocionales o alimentar sistemas de recomendación de contenido. El entrenamiento original incluyó diálogo de televisión.
+- **Pipelines de CI/CD para evaluación de calidad conversacional**: ejecutar el clasificador como paso de un pipeline que evalúe las respuestas de un chatbot en inglés y marque aquellas con exceso de anger o fear, usando los bindings de Go o Rust para evitar dependencias de Python en el runner.
+- **Investigación reproducible**: usar la versión safetensors como punto de partida estable y portable para experimentos de clasificación emocional, con la ventaja de que el formato safetensors evita la ejecución de código arbitrario asociado a algunos formatos de pesos.
 
 ## Benchmarks y rendimiento
 
-La única métrica publicada en la información disponible es la exactitud del modelo original:
+La única métrica publicada en la información disponible es la exactitud del modelo original: 66 % en su partición de evaluación frente al 14 % del azar para siete clases. No se han publicado resultados detallados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible, y estos no aplican realmente a un clasificador de emociones.
 
-| Métrica | Resultado | Referencia |
+| Metrica | Valor | Referencia |
 |---|---|---|
-| Exactitud (split de evaluación) | 66 % | 14 % por azar (7 clases) |
-
-No se han publicado en la información disponible resultados desglosados por clase (F1, precisión, recall) ni comparaciones con otros clasificadores de emoción. Tampoco se documentan métricas de latencia o throughput para la implementación Kjarni.
+| Exactitud en evaluacion (7 clases) | 66 % | Azar: 14 % |
+| Paridad con transformers | Etiquetas y puntuaciones identicas en los dos textos de ejemplo | Pipeline `text-classification` con pesos originales |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en FP32 (82 M de parámetros, ~330 MB de pesos más activaciones); en la práctica cabe en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU sin problema. Cualquier GPU moderna (RTX 3060 en adelante, A100, H100) sobra para esta carga.
-- Cabe en GPU consumer: sí, en todas, incluidas integradas y GPUs de portátil de gama baja.
-- Opciones de despliegue: librería Kjarni (CLI, Python, Rust, C#, C++, Go) con inferencia local; también puede usarse con el pipeline `text-classification` de transformers si se cargan los pesos safetensors con la configuración y tokenizer originales.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. Por el tamaño del modelo, se espera latencia de milisegundos en CPU, pero no hay cifras oficiales.
+- **VRAM estimada para inferencia**: no disponible de forma explícita; con 82,1 M de parámetros en safetensors (fp32) el peso ronda los 328 MB, por lo que la huella en memoria es inferior a 1 GB en la mayoria de configuraciones.
+- **GPU recomendadas**: no se especifican; por tamaño, cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) es sobrada, y el modelo puede ejecutarse en CPU sin problema.
+- **Cabe en GPU consumer**: sí, con amplio margen, en cualquier GPU con al menos ~1 GB de memoria libre; también en CPU.
+- **Opciones de despliegue**: librería Kjarni con bindings para Python, Rust, C#, C++ y Go, además de CLI (`kjarni classify`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que están orientadas a modelos generativos.
+- **Latencia y throughput**: no disponibles en la información proporcionada. El modelo descarga unos 330 MB en el primer uso.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| kjarni-ai/emotion-english-distilroberta-base | 82,1 M | no disponible | Clasificación de 7 emociones (en) | MIT (copia); original sin licencia | Hugging Face + Kjarni |
-| j-hartmann/emotion-english-distilroberta-base | ~82 M | no disponible | Clasificación de 7 emociones (en) | no declarada | Hugging Face (original) |
-| DistilRoBERTa-base (base genérica) | 82,1 M | no disponible | Representaciones de texto (en) | MIT (según el modelo base de la familia) | Hugging Face |
+| kjarni-ai/emotion-english-distilroberta-base | 82,1 M | No disponible | Clasificacion de 7 emociones (en) | MIT | Hugging Face, libreria Kjarni |
+| j-hartmann/emotion-english-distilroberta-base | 82,1 M | No disponible | Clasificacion de 7 emociones (en) | No declarada en el repo original | Hugging Face, transformers |
+| olafuraron/emotion-english-distilroberta-base-safetensors | 82,1 M | No disponible | Clasificacion de 7 emociones (en) | No disponible | Hugging Face |
+| Modelos de sentimiento binario (positivo/negativo) en ingles | Variable | Variable | Clasificacion binaria | Variable | Hugging Face |
 
-No se dispone de datos comparativos de rendimiento entre estos modelos en la información proporcionada. La diferencia práctica entre la copia de kjarni-ai y el original de Hartmann es únicamente el formato de pesos (safetensors frente a PyTorch/TensorFlow) y el ecosistema de ejecución (Kjarni frente a transformers).
+La comparativa más directa es con el modelo original de Jochen Hartmann: mismos pesos y mismas salidas, pero el original no declara licencia y se distribuye en PyTorch y TensorFlow, mientras que esta copia usa safetensors y se publica bajo MIT. Frente a clasificadores binarios de sentimiento, este modelo ofrece granularidad de siete emociones, lo que es útil cuando la polaridad positiva/negativa no captura matices como fear o surprise. No se dispone de datos de benchmarks comparativos entre alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: el modelo no está entrenado ni evaluado para otros idiomas, y su uso en castellano u otras lenguas producirá etiquetas poco fiables.
-- Licencia ambigua: el repositorio original de Jochen Hartmann no declara licencia, mientras que esta copia se publica bajo MIT. Para uso comercial conviene verificar la situación jurídica con el autor original antes de desplegar en producción.
-- Sin afiliación: Kjarni y este alojamiento no están afiliados ni respaldados por Jochen Hartmann, según declara la propia model card.
-- Exactitud moderada: un 66 % en siete clases deja un margen de error considerable; no es adecuado como único criterio en decisiones sensibles (por ejemplo, moderación automática sin revisión humana).
-- Riesgo de clasificación errónea en textos ambiguos, sarcásticos o con emociones mixtas, frecuentes en redes sociales.
-- Sesgos potenciales heredados de los datasets de entrenamiento (Twitter, Reddit, diálogos de TV), con posible sobrerrepresentación de ciertos registros y demografías; la información disponible no documenta análisis de sesgo.
-- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento, por lo que no debe evaluarse con benchmarks tipo MMLU o HumanEval.
-- El contexto máximo no se documenta en esta copia; para textos largos habrá que trocear y agregar resultados, con la consiguiente pérdida de coherencia.
+- **Solo inglés**: el modelo está entrenado y etiquetado únicamente para inglés; su uso con textos en castellano u otros idiomas no está soportado y producirá etiquetas poco fiables.
+- **Riesgo de alucinación**: al ser un clasificador, no genera texto, pero sí puede asignar etiquetas con alta confianza a entradas ambiguas o fuera de dominio; conviene aplicar umbrales de confianza en producción.
+- **Exactitud moderada**: el 66 % de exactitud en siete clases deja un margen amplio de error; no es adecuado para decisiones críticas sin revisión humana.
+- **Sesgos del dataset**: el entrenamiento combina Twitter, Reddit, autoinformes de estudiantes y diálogo de televisión, lo que puede introducir sesgos de dominio y de registro lingüístico; textos formales o técnicos pueden clasificarse peor.
+- **Licencia**: la copia de `kjarni-ai` se publica bajo MIT, pero el repositorio original no declara licencia. Para uso comercial conviene revisar la situación del modelo base, ya que la licencia MIT de esta réplica no resuelve necesariamente los derechos sobre los pesos originales.
+- **Sin afiliación**: Kjarni y este alojamiento no están afiliados ni respaldados por Jochen Hartmann, según la propia ficha.
+- **Longitud de contexto**: no se documenta explícitamente; los modelos RoBERTa suelen limitarse a 512 tokens, por lo que textos largos deben truncarse o dividirse.
+- **Dependencia de Kjarni**: aunque los pesos son safetensors estándar, el flujo de uso documentado depende de la librería Kjarni; para usar el modelo con transformers hay que recurrir al repositorio original o al de safetensors de `olafuraron`.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kjarni-ai/emotion-english-distilroberta-base
 - Modelo original: https://huggingface.co/j-hartmann/emotion-english-distilroberta-base
-- Conversión intermedia a safetensors: https://huggingface.co/olafuraron/emotion-english-distilroberta-base-safetensors
-- Documentación de Kjarni: https://kjarni.ai
-- Repositorio de Kjarni (releases e instrucciones de instalación): https://github.com/kjarni-ai/kjarni
-- Bindings de Go: https://github.com/kjarni-ai/kjarni-go
+- Conversion a safetensors: https://huggingface.co/olafuraron/emotion-english-distilroberta-base-safetensors
+- Libreria Kjarni: https://kjarni.ai
+- Guia de analisis de sentimiento en C#: https://kjarni.ai/blog/sentimentanalysis/
+- Repositorio y releases de Kjarni: https://github.com/kjarni-ai/kjarni/releases/latest
+- README de instalacion de Kjarni: https://github.com/kjarni-ai/kjarni#install
+- Paquete Go: https://github.com/kjarni-ai/kjarni-go

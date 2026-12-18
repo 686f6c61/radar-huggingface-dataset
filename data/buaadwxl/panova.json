@@ -21,7 +21,7 @@
     "license:other",
     "region:us"
   ],
-  "likes": 3,
+  "likes": 7,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,
@@ -32,7 +32,7 @@
   "base_model": "black-forest-labs/FLUX.2-klein-base-9B",
   "formats": [],
   "is_conversational": false,
-  "gated": true,
+  "gated": false,
   "disabled": false,
   "removed": false,
   "removed_at": null,

@@ -2,85 +2,97 @@
 
 ## Resumen
 
-GigaChat4-37B-A4B-PV-MACaQ-3bit-Affine-MLX es una cuantización en formato MLX del modelo GigaChat4-37B-A4B en precisión bf16, publicada por el usuario goodmai en Hugging Face. El modelo base es un MoE (Mixture of Experts) de 37 000 millones de parámetros totales y 4 000 millones de parámetros activos, desarrollado por ai-sage, orientado a ejecución en hardware Apple Silicon mediante la librería MLX.
+GigaChat4-37B-A4B-PV-MACaQ-3bit-Affine-MLX es una version cuantizada a 3 bits del modelo GigaChat4-37B-A4B (arquitectura MoE con 37B parametros totales y 4B activos, segun el identificador) publicada por el usuario goodmai en Hugging Face. La cuantizacion se ha realizado con el metodo PV-MACaQ, que combina rotacion de Walsh-Hadamard por bloques de 64, normalizacion de `pre_scale`, barrido de clipping por MSE y refinado por minimos cuadrados, e incluye una cabeza de borrador especulativo DFlash2 integrada.
 
-La cuantización emplea una técnica propia denominada PV-MACaQ, que combina rotación Walsh-Hadamard por bloques de 64, normalización previa con `pre_scale = std^0.5`, barrido de umbrales MSE, pulido V-step de ±1 y reajuste por mínimos cuadrados del `pre_scale`. El resultado es un esquema híbrido con expertos enrutados a 3 bits (media de 4,21 bits por peso), capas densas, GDN y expertos compartidos a 4 bits, y embeddings y LM head a 6 bits afines.
+El resultado es un checkpoint de 18,2 GB distribuido en 24 shards, pensado para ejecutarse en Apple Silicon mediante la libreria MLX y el runtime Basalt con streaming desde SSD. La model card reporta un SQNR medio de 19,85 dB frente a 18,68 dB de una cuantizacion affine RTN ingenua, y tasas de decodificacion de hasta 26,33 tok/s en un Apple M4 Pro de 24 GB con aceptacion de borrador del 70,2%.
 
-El interés del repositorio radica en que propone una estrategia de despliegue por niveles de memoria (desde 24 GB hasta 128 GB) con streaming de expertos desde SSD y MTP, lo que permite ejecutar un MoE de 37B en equipos con memoria unificada limitada. La licencia heredada del modelo base es Noncommercial License 1.0.
+Su relevancia radica en demostrar que un modelo MoE de 37B puede servirse en un equipo de 24 GB de memoria unificada mediante cuantizacion agresiva combinada con decodificacion especulativa y cache por capas en SSD, un escenario hasta ahora reservado a modelos mucho menores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) con capas densas, GDN y expertos compartidos; formato MLX |
-| Parametros totales | 37B (según nombre del modelo; recuento no verificado) |
-| Parametros activos | 4B (según nombre del modelo; recuento no verificado) |
+| Arquitectura | MoE tipo transformer (GigaChat4-37B-A4B) con cabeza de borrador especulativo DFlash2; no se detalla la arquitectura interna en la informacion disponible |
+| Parametros totales | 37B (segun el identificador del modelo; recuento no verificado) |
+| Parametros activos | 4B (segun el identificador del modelo; recuento no verificado) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 3-bit enrutado (4,21 bpw medio), 4-bit en densas/GDN/shared expert, 6-bit affine en embed y LM head; niveles 2-bit, 3-bit y 4-bit según tier |
+| Tipos de cuantizacion | 3-bit PV-MACaQ (4,21 bpw medio): 4-bit PV-MACaQ (g64, WHT-64) en capas densas, GDN y expertos compartidos; 6-bit affine (g64) en embeddings y LM head |
 | Idiomas soportados | no disponible |
-| Licencia | Noncommercial License 1.0 (heredada de ai-sage/GigaChat4-37B-A4B-bf16) |
-| Formato de pesos | safetensors (MLX) |
+| Licencia | Noncommercial License 1.0 (heredada de `ai-sage/GigaChat4-37B-A4B-bf16`, segun `LICENSE.txt`) |
+| Formato de pesos | safetensors (MLX), 24 shards, 18,2 GB totales, `intact: true` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base GigaChat4-37B-A4B es un transformer de tipo Mixture of Experts con 37B parámetros totales y 4B activos por token. La model card de la cuantización menciona explícitamente capas densas, capas GDN (probablemente Gated DeltaNet) y expertos compartidos, lo que sugiere una arquitectura híbrida con atención lineal o recurrente además de atención clásica. No se proporcionan detalles sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO.
+El modelo base es GigaChat4-37B-A4B, un modelo de mezcla de expertos con 37B parametros totales y 4B activos, desarrollado por ai-sage (Sber). La model card no detalla la arquitectura interna del transformer, la composicion del dataset de entrenamiento, el numero de tokens vistos ni si se aplicaron tecnicas de alineacion como RLHF o DPO; todos esos datos figuran como no disponibles.
 
-La innovación técnica destacable está en la cuantización PV-MACaQ: rotación Walsh-Hadamard por bloques de 64 para redistribuir la energía de los pesos, normalización previa con `pre_scale = std^0.5` para igualar medias, barrido de umbrales de recorte por error cuadrático medio, pulido V-step de ±1 y reajuste por mínimos cuadrados del `pre_scale`. El autor reporta una SQNR media de 19,85 dB frente a 18,68 dB de una cuantización affine RTN ingenua. Los expertos enrutados se cuantizan a 3 bits (media de 4,21 bpw), mientras que capas densas, GDN y expertos compartidos usan 4 bits y los embeddings y LM head usan 6 bits afines con grupo 64.
+La innovacion destacable de esta publicacion es el pipeline de cuantizacion PV-MACaQ: rotacion de Walsh-Hadamard en bloques de 64, `pre_scale = std^0.5` normalizado a media 1, barrido de clipping por error cuadratico medio, pulido V-step de +-1 y reajuste de `pre_scale` por minimos cuadrados. Las capas densas, GDN y expertos compartidos se cuantizan a 4 bits, mientras que embeddings y LM head se mantienen a 6 bits affine para preservar calidad. Ademas, se incluye una cabeza de borrador especulativo DFlash2 (`dflash_draft`) con `shift_label: true` y ordenacion `attention_conv`/`mlp_conv`, que permite decodificacion especulativa en el runtime Basalt.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en el modelo base GigaChat4-37B-A4B.
-- Capacidad de código y matemáticas inherente al modelo base (no detallada en la model card).
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible.
-- Capacidad especial: el repositorio incluye soporte para MTP (Multi-Token Prediction) en los tiers de 64 GB o superiores, y streaming de expertos desde SSD con PLE Disk en tiers de 24 GB y 36-48 GB.
-- Ejecución nativa en Apple Silicon mediante MLX.
+- Generacion de texto autoregresiva en el runtime MLX/Basalt.
+- Razonamiento multi-paso mediante decodificacion especulativa con la cabeza DFlash2 integrada (aceptacion medida del 70,2%).
+- Soporte de tool calling: la model card verifica una llamada forzada `read_file("Package.swift")` con respuesta HTTP 200.
+- Ejecucion en Apple Silicon con cache de expertos en GPU y streaming desde SSD.
+- Cache de prefijos verificada (`cached_tokens: 34`).
+- Coincidencia exacta en modo greedy verificada frente a la version de 6 GB (245/245 tokens).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Vision, audio u otras modalidades: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Ejecución local en Mac con memoria unificada de 24 GB: el tier de 24 GB usa streaming de expertos desde SSD y PLE Disk con expertos enrutados a 2 bits, permitiendo ejecutar un MoE de 37B en un equipo con 14,0 GiB de working set.
-- Ejecución en Mac Studio o MacBook Pro de 64 GB: el tier de 64 GB mantiene residente el modelo en Q2 con MTP, con un working set de 44,8 GiB, adecuado para asistentes de código y generación de texto en local.
-- Despliegue en Mac con 96 GB: el tier de 96 GB usa IQ3 o PV-3bit residente con MTP (67,2 GiB), ofreciendo mayor fidelidad que el tier Q2 para tareas de razonamiento.
-- Despliegue en Mac con 128 GB: el tier de 128 GB usa 4-bit residente con MTP (89,6 GiB), la configuración de mayor calidad de la familia PV-MACaQ.
-- Investigación sobre cuantización de MoE: el repositorio documenta la técnica PV-MACaQ con métricas SQNR comparadas frente a affine RTN, útil como referencia reproducible para estudiar cuantización extrema de expertos.
-- Evaluación de streaming de expertos desde SSD: los tiers de 24 GB y 36-48 GB sirven para validar pipelines de expert streaming con PLE Disk en entornos con memoria limitada.
-- Prototipado de inferencia con MTP en MLX: los tiers de 64 GB o superiores permiten probar decodificación con Multi-Token Prediction en el stack MLX.
+- Inferencia local en Mac con memoria unificada limitada: el checkpoint de 18,2 GB cabe en un Apple M4 Pro de 24 GB usando 6 GB de cache GPU y streaming desde SSD, lo que permite ejecutar un MoE de 37B en un portatil sin GPU dedicada.
+- Asistentes de codigo en local: el soporte verificado de tool calling y la coincidencia exacta en modo greedy lo hacen adecuado para tareas de edicion de ficheros y ejecucion de comandos dentro de un flujo de desarrollo en macOS.
+- Prototipado de agentes con decodificacion especulativa: la cabeza DFlash2 integrada eleva la tasa de decodificacion de 17,23 a 26,33 tok/s en SLO y de 19,66 a 35,76 tok/s en la ultima peticion, lo que reduce la latencia percibida en bucles de razonamiento multi-paso.
+- Servicio de chat con cache de prefijos: la cache de prefijos verificada (`cached_tokens: 34`) permite reutilizar el contexto de sistema en conversaciones multi-turno sin recalcular el prefill.
+- Evaluacion de tecnicas de cuantizacion: el checkpoint sirve como referencia reproducible para comparar PV-MACaQ frente a affine RTN (19,85 dB frente a 18,68 dB de SQNR medio) en un modelo MoE real.
+- Investigacion sobre streaming de expertos: las metricas de `bytesRead` (57,4 GB con `--mtp` frente a 140,8 GB en base) y de fallos de cache (74.207 frente a 107.971) permiten estudiar politicas de cache SIEVE, RoutePrior y PSR en hardware con memoria limitada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento reportado es la SQNR media de la cuantización: 19,85 dB para PV-MACaQ frente a 18,68 dB para affine RTN ingenua.
+La model card no publica benchmarks academicos (MMLU, HumanEval, GSM8K, etc.). Los unicos datos medidos son de rendimiento de inferencia en Apple M4 Pro de 24 GB con Basalt `764d80a`, cache GPU de 6 GB y streaming desde SSD:
+
+| Modo | Decode SLO (tok/s) | Ultima peticion (tok/s) | Prefill (tok/s) | Aceptacion de borrador | Lectura SSD | Fallos de cache | Pico GPU | Salud del estado |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| Base (`--expert-cache-gb 6`) | 17,23 | 19,66 | 117,9 | — | 140,8 GB | 107.971 | 9,70 GB | 0 NaN, 0 sat, 24/24 |
+| SIEVE + RoutePrior + PSR + RAM 2G | 19,23 | 15,97 | 119,6 | — | 75,1 GB | 50.353 | 9,84 GB | 0 NaN, 0 sat, 24/24 |
+| SIEVE + RoutePrior + PSR + RAM 2G + `--mtp` | 26,33 | 35,76 | 124,2 | 309/440 (70,2%) | 57,4 GB | 74.207 | 11,08 GB | 0 NaN, 0 sat, 24/24 |
+
+Verificaciones adicionales reportadas: `exact_greedy_match: true` (245/245 tokens entre la version de 6 GB y la de 3 GB), acierto de cache de prefijos (`cached_tokens: 34`), llamada forzada a herramienta `read_file("Package.swift")` con HTTP 200, y ordenacion `attention_conv`/`mlp_conv` de DFlash2 verificada en vivo.
 
 ## Requisitos de hardware
 
-- Working set objetivo según tier: 14,0 GiB (tier 24 GB, 2-bit enrutado con SSD streaming y PLE Disk), 27-36 GiB (tier 36-48 GB, 2-bit con SSD streaming y PLE Disk), 44,8 GiB (tier 64 GB, Q2 residente con MTP), 67,2 GiB (tier 96 GB, IQ3/PV-3bit residente con MTP), 89,6 GiB (tier 128 GB, 4-bit residente con MTP).
-- GPU recomendadas: hardware Apple Silicon con memoria unificada de 24, 36-48, 64, 96 o 128 GB según el tier. No se mencionan GPUs NVIDIA (A100, H100, RTX 4090) porque el formato es MLX.
-- Cabe en consumer GPU: el formato MLX está orientado a Apple Silicon; no se indica compatibilidad con GPUs de consumo NVIDIA.
-- Opciones de despliegue: librería MLX (library_name: mlx). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
-- Tamaño del repositorio: 18,2 GB.
+- VRAM/memoria unificada: el checkpoint ocupa 18,2 GB en disco; en ejecucion se midio un pico de GPU de 9,70 GB en modo base y 11,08 GB con `--mtp`, gracias al streaming de expertos desde SSD.
+- Hardware de referencia: Apple M4 Pro con 24 GB de memoria unificada, cache GPU de 6 GB y streaming desde SSD.
+- GPU dedicadas (A100, H100, RTX 4090): no disponibles; el formato es MLX, orientado a Apple Silicon.
+- Opciones de despliegue: runtime Basalt sobre MLX; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput medidos: 26,33 tok/s en SLO de decodificacion y 124,2 tok/s de prefill con `--mtp` en la configuracion de referencia.
+- Consumo de disco: 57,4 GB de lectura SSD con `--mtp` frente a 140,8 GB en modo base, lo que reduce la presion de E/S.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| GigaChat4-37B-A4B-PV-MACaQ-3bit-Affine-MLX (este) | 37B totales / 4B activos (no verificado) | no disponible | Noncommercial License 1.0 | Hugging Face, MLX |
-| ai-sage/GigaChat4-37B-A4B-bf16 | 37B totales / 4B activos | no disponible | Noncommercial License 1.0 | Hugging Face, bf16 |
-| Otras cuantizaciones MLX de GigaChat4-37B-A4B | 37B totales / 4B activos | no disponible | Noncommercial License 1.0 | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| GigaChat4-37B-A4B-PV-MACaQ-3bit-Affine-MLX | 37B totales / 4B activos (no verificado) | no disponible | 26,33 tok/s decode en M4 Pro 24 GB; SQNR 19,85 dB | Noncommercial License 1.0 | Hugging Face (35 descargas) |
+| GigaChat4-37B-A4B-bf16 (modelo original) | 37B totales / 4B activos | no disponible | no disponible | Noncommercial License 1.0 | Hugging Face (`ai-sage`) |
+| Cuantizacion affine RTN de referencia (mencionada en la model card) | no disponible | no disponible | SQNR 18,68 dB | no disponible | no disponible |
 
-La comparativa se limita al modelo base en bf16 y a la propia cuantización, ya que no se dispone de información sobre otras alternativas comparables en la búsqueda proporcionada.
+No se dispone de datos de benchmarks ni de especificaciones de contexto de los modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia Noncommercial License 1.0 heredada del modelo base: restringe el uso comercial. Es imprescindible revisar `LICENSE.txt` antes de cualquier despliegue en producción.
-- El recuento de parámetros (37B totales, 4B activos) proviene del nombre del modelo y no está verificado; no debe inferirse tamaño de pesos ni VRAM a partir de él.
-- La cuantización a 3 bits en expertos enrutados (4,21 bpw medio) y 2 bits en tiers bajos introduce degradación de calidad frente a bf16, aunque el autor reporta SQNR superior a affine RTN.
-- Los tiers de 24 GB y 36-48 GB dependen de streaming de expertos desde SSD y PLE Disk: el rendimiento real dependerá de la velocidad del almacenamiento y puede ser sensible a la latencia de disco.
-- No se dispone de información sobre sesgos, idiomas soportados, longitud de contexto ni riesgos de alucinación específicos del modelo base.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria.
-- La fecha de creación (2026-12-15) es posterior a la fecha habitual de consulta; conviene verificar la vigencia del repositorio.
+- Licencia no comercial: el modelo hereda la Noncommercial License 1.0 de `ai-sage/GigaChat4-37B-A4B-bf16`, por lo que no puede usarse en productos comerciales sin autorizacion.
+- Recuento de parametros no verificado: el tamano de 37B/4B proviene del identificador y no ha sido confirmado en la model card; no debe inferirse VRAM a partir de el.
+- Cuantizacion agresiva a 3 bits: aunque el SQNR medio es superior al de affine RTN, la perdida de calidad frente al modelo bf16 no se cuantifica con benchmarks academicos.
+- Dependencia de hardware concreto: las metricas de rendimiento solo estan medidas en Apple M4 Pro de 24 GB con Basalt; no hay datos para otros equipos.
+- Requiere streaming desde SSD: el checkpoint de 18,2 GB excede la cache GPU disponible en el equipo de referencia, lo que introduce variabilidad segun la velocidad del almacenamiento.
+- Idiomas y contexto no disponibles: no se puede confirmar el soporte multilingue ni la ventana de contexto maxima.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fiabilidad o tasas de alucinacion para esta cuantizacion.
+- Estado de desarrollo: la publicacion tiene 35 descargas y 0 likes, y la fecha de creacion es posterior a la fecha de actualizacion en la informacion proporcionada, por lo que conviene verificar la integridad de los shards (`intact: true` segun la model card).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/goodmai/GigaChat4-37B-A4B-PV-MACaQ-3bit-Affine-MLX
-- Modelo base: ai-sage/GigaChat4-37B-A4B-bf16 (referenciado en la model card; no se proporciona URL directa en la información disponible)
+- Modelo base: `ai-sage/GigaChat4-37B-A4B-bf16` (referenciado en la model card)
+- Runtime Basalt (referenciado, commit `764d80a`): no disponible como enlace en la informacion proporcionada
+- Paper o blog de PV-MACaQ: no disponible
+- Repositorio o demo adicionales: no disponibles

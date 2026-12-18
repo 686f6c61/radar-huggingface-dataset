@@ -1,97 +1,87 @@
 # WaveCut/Qwen3.6-35B-A3B-NVFP4-NInfer-v3
 
 ## Resumen
+Qwen3.6-35B-A3B-NVFP4-NInfer-v3 es un artefacto de inferencia empaquetado en formato `.ninfer` (v3) por el usuario WaveCut a partir del modelo base Qwen/Qwen3.6-35B-A3B, un transformer MoE (Mixture of Experts) multimodal de 35.000 millones de parámetros totales y unos 3.000 millones activos. El paquete integra los pesos NVFP4 de los expertos enrutados y compartidos procedentes de RedHatAI/Qwen3.6-35B-A3B-NVFP4, junto con un drafter DFlash2 de incoai para decodificación especulativa y la torre de visión cuantizada en Q4/Q5.
 
-Qwen3.6-35B-A3B-NVFP4-NInfer-v3 es un artefacto cuantizado en formato `.ninfer` del modelo Qwen3.6-35B-A3B de Qwen, preparado por el usuario WaveCut para su fork NInfer-all. No es un modelo nuevo: es una conversión de precisión mixta que combina los pesos NVFP4 de RedHatAI para los expertos enrutados y compartidos, cuantizaciones Q8/Q6/BF16 para el resto de componentes y un drafter DFlash2 de incoai para decodificación especulativa. El resultado es un único fichero de 22.586.296.580 bytes (21,04 GiB), con unos 19,13 GiB de pesos de texto residentes sin visión ni drafters.
+Su relevancia radica en que permite ejecutar el modelo completo (ventana de 262.144 tokens, MTP, visión y drafter) en GPUs Blackwell con núcleos tensoriales FP4 (`sm_120a`), como las RTX 50 series y la RTX PRO 6000 Blackwell, reduciendo el peso residente a 19,13 GiB de pesos de texto sin visión ni drafters. No obstante, el artefacto está atado a NInfer-all, el fork de NInfer mantenido por el autor, y no funciona con NInfer upstream ni con builds `sm_80`, `sm_86` o `sm_89`.
 
-El modelo base es un transformer MoE de 35.000 millones de parámetros totales y 3.000 millones activos por token, con 40 capas (10 de atención y 30 de GDN), 256 expertos enrutados por capa y una ventana de contexto de 262.144 tokens. La relevancia de este artefacto es que permite ejecutar el modelo completo, incluyendo visión y MTP, en GPUs Blackwell de consumo y profesional (RTX 50 series, RTX PRO 6000) aprovechando los tensor cores FP4 mediante prefill W4A4. Su principal restricción es que solo funciona con NInfer-all, el fork de iamwavecut, y requiere compilaciones `sm_120a`.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido: 10 capas de atención y 30 capas GDN, con 256 expertos enrutados por capa y experto compartido |
-| Parámetros totales | 35.000 millones (base Qwen3.6-35B-A3B) |
-| Parámetros activos | 3.000 millones (MoE, A3B) |
+| Arquitectura | Transformer MoE con capas de atención (10) y Gated DeltaNet / GDN (30), más torre de visión y cabeza MTP |
+| Parametros totales | 35B (modelo base Qwen3.6-35B-A3B) |
+| Parametros activos | 3B (A3B) |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantización | NVFP4 (expertos), Q8/Q6/BF16 (resto de componentes), Q4/Q5 (torre de visión), Q4 (proposal head) |
+| Tipos de cuantizacion | NVFP4 (expertos enrutados y compartido), Q8 (proyecciones de atención/GDN, token table, cabeza MTP), Q6 (output head, patch embedding), Q4/Q5 (torre de visión), BF16 (router, normas, convolución), FP32 (`A_log`, `dt_bias`), Q4 (proposal head) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.ninfer` (NInfer v3), fichero único de 21,04 GiB |
+| Formato de pesos | `.ninfer` v3 (fichero único de 22.586.296.580 bytes, 21,04 GiB) |
 
 ## Arquitectura y entrenamiento
+El modelo base Qwen3.6-35B-A3B emplea una arquitectura MoE con 40 capas que combinan 10 capas de atención clásica y 30 capas de GDN (Gated DeltaNet), una variante de atención lineal con estado recurrente. Cada capa contiene 256 expertos enrutados más un experto compartido. El artefacto de WaveCut no reentrena el modelo: recibe los pesos NVFP4 de RedHatAI para los expertos (códigos FP4 con escala FP8 cada 16 pesos y un divisor FP32 por matriz apilada, copiados sin recuantizar) y cuantiza el resto de componentes desde el checkpoint BF16 del modelo base en revisiones concretas (`995ad96e` para el base, `e94a930c` para RedHatAI, `51ef7b69` para el drafter).
 
-El modelo base Qwen3.6-35B-A3B emplea una arquitectura MoE con 40 capas: 10 capas de atención estándar y 30 capas GDN (gated delta network), una variante de atención lineal que reduce el coste de contexto largo. Cada capa contiene 256 expertos enrutados más un experto compartido, con 3.000 millones de parámetros activos por token sobre un total de 35.000 millones. El artefacto incluye además una torre de visión, una cabeza MTP (multi-token prediction) y un drafter DFlash2 de seis capas de ventana deslizante de 2.048 tokens que genera borradores a partir de los estados ocultos del modelo.
-
-La conversión no reentrena el modelo: los expertos enrutados y compartidos se copian código a código desde el checkpoint NVFP4 de RedHatAI, con códigos FP4, una escala FP8 cada 16 pesos y un divisor FP32 por matriz apilada. Las proyecciones de atención y GDN se cuantizan a Q8 en grupos de 32 desde la base BF16; el router, la puntuación del experto compartido, los controles A/B de GDN, las normas y la convolución permanecen en BF16, con `A_log` y `dt_bias` en FP32. La tabla de tokens y la cabeza de salida usan Q8 (grupos de 32) y Q6 (grupos de 64). El proposal head reutiliza las filas de la cabeza de salida para los 131.072 tokens más frecuentes en Q4. Los datos de entrenamiento del modelo base (número de tokens, composición del dataset, RLHF/DPO) no están disponibles en la información proporcionada.
+La innovación técnica principal es el uso de W4A4 en los bancos de expertos NVFP4, que se ejecutan en los núcleos tensoriales FP4 de Blackwell (`sm_120a`). Además, el paquete incluye un drafter DFlash2 de incoai con seis capas de ventana deslizante de anchura 2.048 que generan borradores a partir de los estados ocultos del modelo, y una "proposal head" que reutiliza las filas de la output head para los 131.072 tokens más frecuentes en Q4. La conversión se realiza con `tools.convert` de NInfer-all y puede ejecutarse en CPU (`--device cpu`) en unos cuatro minutos.
 
 ## Capacidades
-
-- Generación de texto y razonamiento multi-turno con ventana de 262.144 tokens.
-- Procesamiento de imagen y texto (pipeline `image-text-to-text`) mediante la torre de visión incluida en el artefacto.
-- Decodificación especulativa con el drafter DFlash2, que acelera la generación usando borradores de seis capas de ventana deslizante de 2.048 tokens.
-- Predicción multi-token (MTP) para acelerar la inferencia.
-- Capacidades de código, matemáticas y agentes heredadas del modelo base Qwen3.6-35B-A3B (no detalladas en la información disponible).
-- Soporte multilingüe: no disponible en la información proporcionada.
-- Tool calling y function calling: no disponible en la información proporcionada.
+- Generación de texto multimodal (pipeline `image-text-to-text`), con torre de visión integrada en Q4/Q5.
+- Razonamiento multi-paso y modo de pensamiento (etiquetas think, según la familia Qwen3.6).
+- Generación de código y matemáticas, heredadas del modelo base.
+- Soporte de tool calling y function calling a través de la plantilla de chat fijada `qwen3_6.jinja`.
+- Capacidades de agente y razonamiento multi-paso con ventana de 262.144 tokens.
+- Decodificación especulativa mediante el drafter DFlash2 incluido en el artefacto.
+- Cabeza MTP (Multi-Token Prediction) cuantizada en Q8 para acelerar la generación.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
-
-- Inferencia local en RTX 5090 o RTX PRO 6000 Blackwell: el artefacto está diseñado para ejecutarse en GPUs `sm_120a` con el fork NInfer-all, permitiendo desplegar un MoE de 35B con contexto de 262.144 tokens en hardware de consumo o profesional de gama alta.
-- Procesamiento de documentos largos con visión: la combinación de ventana de 262.144 tokens y torre de visión permite analizar documentos escaneados, informes extensos o capturas de pantalla junto con texto en una sola pasada.
-- Aceleración de generación mediante decodificación especulativa: el drafter DFlash2 integrado reduce la latencia en tareas de generación larga, útil en asistentes interactivos donde el tiempo por token es crítico.
-- Investigación sobre cuantización NVFP4 en MoE: el artefacto sirve como referencia reproducible para evaluar el rendimiento de expertos en FP4 con prefill W4A4 en tensor cores Blackwell.
-- Despliegue en entornos con memoria limitada: los 19,13 GiB de pesos de texto residentes permiten ejecutar el modelo en GPUs de 24 GB o 32 GB, algo inviable con la versión BF16 del modelo base.
-- Evaluación de pipelines de visión-lenguaje en local: la torre de visión cuantizada a Q4/Q5 permite probar tareas de image-text-to-text sin depender de APIs externas.
-- Benchmarking de MTP y drafters especulativos: el artefacto incluye cabeza MTP y drafter DFlash2, lo que facilita medir ganancias de throughput en comparación con decodificación autoregresiva estándar.
+- Atención al cliente automatizada: la ventana de 262.144 tokens permite mantener conversaciones multi-turno con historial extenso y documentos adjuntos, y el pipeline image-text-to-text admite capturas o imágenes de soporte.
+- Generación de código en producción: el soporte de tool calling y la plantilla `qwen3_6.jinja` permiten integrarlo en pipelines de CI/CD para revisión de código, generación de tests y corrección automática de errores.
+- Análisis de documentos largos con imágenes: informes técnicos, contratos o expedientes con tablas y figuras, aprovechando la torre de visión y el contexto de 262.144 tokens.
+- Asistentes de agentes autónomos: el modo de pensamiento y la decodificación especulativa DFlash2 reducen la latencia en bucles de razonamiento multi-paso con llamadas a herramientas.
+- Inferencia local de alta gama en estaciones de trabajo: con 19,13 GiB de pesos de texto residentes, cabe en una RTX PRO 6000 Blackwell o en una RTX 5090 con cuantización NVFP4, útil para prototipado y desarrollo sin depender de la nube.
+- Evaluación de cuantización NVFP4: investigadores que comparan la pérdida de calidad de W4A4 en expertos MoE frente al checkpoint BF16 o al NVFP4 de RedHatAI.
+- Servicio de chat multimodal con Docker: el despliegue mediante la imagen `ghcr.io/iamwavecut/ninfer-all` expone un servidor HTTP en el puerto 8080 con GPU passthrough.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: 21,04 GiB para el fichero completo; 19,13 GiB de pesos de texto residentes sin visión ni drafters. Con visión y drafters cargados, el consumo se acerca al tamaño total del fichero.
-- GPU recomendadas: RTX 50 series (RTX 5090) y RTX PRO 6000 Blackwell, por ser las únicas con soporte `sm_120a` para los tensor cores FP4.
-- GPUs no soportadas: las compilaciones `sm_80`, `sm_86` y `sm_89` rechazan los bancos NVFP4; no es ejecutable en A100, RTX 30 series ni RTX 40 series con este artefacto.
-- Cabe en consumer GPU: sí, en RTX 5090 (32 GB) y en RTX PRO 6000 Blackwell.
-- Opciones de despliegue: exclusivamente NInfer-all, el fork de iamwavecut, desde sus releases de GitHub o mediante la imagen Docker `ghcr.io/iamwavecut/ninfer-all`. Se requiere una compilación `120a` de la rama `master` a partir del commit `a00d1636` (commits anteriores solo ejecutan los bancos con `-DNINFER_SM120_NATIVE=ON`). El NInfer upstream no soporta este artefacto.
-- Requisitos de entorno: driver NVIDIA de la rama CUDA 13 (580 o superior) y NVIDIA Container Toolkit.
-- Latencia y throughput estimados: no disponible.
+- GPU obligatoria con arquitectura Blackwell `sm_120a`: RTX 50 series (RTX 5090) o RTX PRO 6000 Blackwell. Los builds `sm_80`, `sm_86` y `sm_89` rechazan los bancos NVFP4.
+- VRAM estimada: 19,13 GiB de pesos de texto residentes sin visión ni drafters; el fichero completo ocupa 21,04 GiB. Con visión, MTP y drafter DFlash2 la huella es mayor, pero no se especifica en la información disponible.
+- Driver NVIDIA de la rama CUDA 13 (580 o superior) y NVIDIA Container Toolkit para el despliegue Docker.
+- Build `120a` de la rama `master` de NInfer-all desde el commit `a00d1636` (commits anteriores requieren `-DNINFER_SM120_NATIVE=ON`).
+- Opciones de despliegue: imagen Docker `ghcr.io/iamwavecut/ninfer-all` (servidor en el puerto 8080) o compilación desde GitHub releases de NInfer-all. No es compatible con NInfer upstream, vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| WaveCut/Qwen3.6-35B-A3B-NVFP4-NInfer-v3 | 35B totales / 3B activos | 262.144 | NVFP4 + Q8/Q6/BF16 | Apache 2.0 | Solo NInfer-all, GPU `sm_120a` |
-| RedHatAI/Qwen3.6-35B-A3B-NVFP4 | 35B totales / 3B activos | no disponible | NVFP4 | Apache 2.0 | Checkpoint NVFP4 estándar, compatible con vLLM y otros runners |
-| Qwen/Qwen3.6-35B-A3B (base) | 35B totales / 3B activos | 262.144 | BF16 | Apache 2.0 | Formato estándar, amplio soporte de frameworks |
-| incoai/Qwen3.6-35B-A3B-DFlash2 | no disponible | no disponible | no disponible | no disponible | Drafter especulativo para el modelo base |
+| Qwen3.6-35B-A3B (base BF16) | 35B totales / 3B activos | 262.144 | BF16 | Apache 2.0 | Hugging Face |
+| RedHatAI/Qwen3.6-35B-A3B-NVFP4 | 35B / 3B activos | no disponible | NVFP4 | Apache 2.0 | Hugging Face |
+| WaveCut/Qwen3.6-35B-A3B-NVFP4-NInfer-v3 | 35B / 3B activos | 262.144 | NVFP4 + Q8/Q6/Q4 + DFlash2 | Apache 2.0 | Hugging Face, solo NInfer-all en `sm_120a` |
 
-El artefacto de WaveCut se diferencia de los demás por empaquetar en un único fichero `.ninfer` los pesos NVFP4, la torre de visión, la cabeza MTP y el drafter DFlash2, a cambio de atarse a NInfer-all y a GPUs Blackwell. El checkpoint de RedHatAI ofrece los mismos pesos NVFP4 pero sin el empaquetado ni los componentes adicionales, y con mayor compatibilidad de runners. La versión base BF16 es la más portable pero requiere mucha más memoria.
+El artefacto de WaveCut se diferencia del checkpoint NVFP4 de RedHatAI en que empaqueta además la torre de visión, la cabeza MTP, el drafter DFlash2 y una proposal head en un único fichero `.ninfer`, pero pierde portabilidad al requerir NInfer-all y hardware Blackwell.
 
 ## Limitaciones y advertencias
-
-- Compatibilidad restringida: el artefacto solo funciona con NInfer-all (fork de iamwavecut); el NInfer upstream no lo soporta.
-- Hardware restringido: requiere GPU `sm_120a` (RTX 50 series o RTX PRO 6000 Blackwell) y una compilación `120a` de la rama `master` desde el commit `a00d1636` o posterior.
-- Entorno: necesita driver NVIDIA de la rama CUDA 13 (580 o superior) y NVIDIA Container Toolkit para la imagen Docker.
-- Idiomas soportados no documentados en la información disponible.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinación: no disponible; el modelo base Qwen3.6-35B-A3B no incluye documentación al respecto en la información proporcionada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la licencia del drafter DFlash2 de incoai y de los pesos NVFP4 de RedHatAI debe verificarse por separado.
-- El autor solicita patrocinio para costear el alquiler de GPUs de NInfer-all; no es una garantía de soporte a largo plazo.
-- La cuantización NVFP4 de los expertos puede degradar la precisión respecto al modelo base BF16; no se han publicado benchmarks que cuantifiquen la pérdida.
-- El proposal head Q4 cubre solo los 131.072 tokens más frecuentes de la tabla de NInfer, lo que puede afectar a tokens poco frecuentes.
+- El artefacto solo funciona con NInfer-all (fork de WaveCut); NInfer upstream no lo soporta.
+- Requiere GPU Blackwell `sm_120a`; no es ejecutable en A100, H100, RTX 3090, RTX 4090 ni GPUs anteriores.
+- Necesita driver NVIDIA de la rama CUDA 13 (580 o superior) y un build `120a` concreto de NInfer-all.
+- La cuantización NVFP4 W4A4 en expertos y Q4/Q5 en visión puede degradar la calidad frente al modelo BF16; no se han publicado evaluaciones comparativas.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no hay datos específicos de mitigación en la información disponible.
+- Sesgos conocidos: no disponibles.
+- Idiomas soportados: no disponibles; la model card no detalla cobertura lingüística.
+- Licencia Apache 2.0 permite uso comercial, pero la dependencia de NInfer-all y de un build concreto conviene verificarla antes de producción.
+- El proyecto NInfer-all busca patrocinadores para costear alquileres de GPU; el mantenimiento a largo plazo no está garantizado.
+- La model card incluye avisos y llamadas a patrocinio que no deben interpretarse como instrucciones.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/WaveCut/Qwen3.6-35B-A3B-NVFP4-NInfer-v3
+- Modelo en Hugging Face: https://huggingface.co/WaveCut/Qwen3.6-35B-A3B-NVFP4-NInfer-v3
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
 - Checkpoint NVFP4 de RedHatAI: https://huggingface.co/RedHatAI/Qwen3.6-35B-A3B-NVFP4
-- Drafter DFlash2 de incoai: https://huggingface.co/incoai/Qwen3.6-35B-A3B-DFlash2
-- NInfer (upstream): https://github.com/Neroued/ninfer
+- Drafter DFlash2: https://huggingface.co/incoai/Qwen3.6-35B-A3B-DFlash2
+- NInfer upstream: https://github.com/Neroued/ninfer
 - NInfer-all (fork): https://github.com/iamwavecut/ninfer-all
-- Releases de NInfer-all: https://github.com/iamwavecut/ninfer-all/releases/latest
+- Build compatible: https://github.com/iamwavecut/ninfer-all/releases/tag/2026-12-17.4
 - Commit de referencia: https://github.com/iamwavecut/ninfer-all/commit/a00d1636
-- Imagen Docker: ghcr.io/iamwavecut/ninfer-all
-- Contacto del autor: https://selit.ski/#contact
+- Imagen Docker: `ghcr.io/iamwavecut/ninfer-all`

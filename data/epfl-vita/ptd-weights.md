@@ -2,102 +2,93 @@
 
 ## Resumen
 
-PTD-weights es una colección de checkpoints de adaptadores LoRA publicada por el EPFL VITA Lab que implementa *Parametric Trajectory Distillation* (PTD) para generación de vídeo en pocos pasos. El paquete incluye estudiantes de 4 y 6 pasos del modelo MiniMax-H3 (generación de vídeo con audio) y estudiantes de 4 pasos de los modelos Wan2.1 T2V de 1.3B y 14B parámetros (solo vídeo). No es un modelo base, sino un conjunto de adaptadores que se aplican sobre los pesos originales para reducir drásticamente el número de pasos de muestreo necesarios.
+PTD-weights es el repositorio de checkpoints de adaptadores LoRA publicados por el EPFL VITA Lab para su metodo Parametric Trajectory Distillation (PTD), una tecnica de destilacion de trayectorias que permite generar video en muy pocos pasos de muestreo (4 o 6) a partir de modelos de difusion de video ya entrenados. No es un modelo independiente: cada checkpoint es un conjunto de adaptadores LoRA por salto ("per-hop") que se aplica sobre un modelo base descargado aparte, ya sea MiniMax-H3, Wan2.1 T2V 14B o Wan2.1 T2V 1.3B.
 
-La contribución técnica central es la introducción de transiciones de salto con re-ruido (recetas `_sde`): el estado que se propaga entre pasos de muestreo es el endpoint limpio del paso, re-ruidificado con ruido nuevo al siguiente nivel, en lugar del endpoint Euler clásico. Según la model card, esta receta mejora la calidad dinámica en +0,10 (intervalo de confianza por encima de cero) respecto a la receta del paper en el estudiante de 4 pasos a igual longitud de entrenamiento, sin empeorar ninguna otra categoría.
+El repositorio cubre cuatro recetas: dos para MiniMax-H3 (4 y 6 pasos, con decodificacion SDE) y dos para Wan2.1 T2V (14B y 1.3B, ambos a 4 pasos). El interes practico esta en la reduccion drastica del coste de inferencia: pasar de decenas de pasos de denoising a 4-6 pasos manteniendo la generacion texto-a-video, algo critico para desplegar generacion de video en produccion con latencias y costes asumibles.
 
-El repositorio ocupa 127,3 GB e incluye seis checkpoints con tamaños que van de 2,8 GB (Wan2.1 1.3B) a 39,3 GB (Wan2.1 14B). Los pesos se distribuyen como `torch.distributed.checkpoint` con adaptadores LoRA por salto y cabezas exclusivas de entrenamiento (ignoradas en inferencia). La relevancia actual reside en que permite desplegar generación de vídeo de alta calidad en 4-6 pasos en lugar de las decenas habituales, con evaluación pareada publicada mediante jueces GPT-6 Astra.
+El repositorio pesa 127,3 GB en total (70,1 GB si se descargan solo los checkpoints de estudiante), los pesos se distribuyen como state dicts de `torch.distributed.checkpoint` y la licencia es mixta: los adaptadores sobre MiniMax-H3 heredan la MiniMax H3 Community License Agreement y los de Wan2.1 se publican bajo Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptadores LoRA sobre modelos de difusión transformer para vídeo (MiniMax-H3 y Wan2.1 T2V) |
-| Parametros totales | No disponible (depende del modelo base; los adaptadores son LoRA por salto) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos distribuidos como state dict sin cuantizar) |
-| Idiomas soportados | No disponible |
-| Licencia | minimax-h3-community-license-agreement (otros) |
-| Formato de pesos | `torch.distributed.checkpoint` (state dict con LoRA por salto y cabezas de entrenamiento) |
+| Arquitectura | Adaptadores LoRA por salto sobre modelos de difusion de video (MiniMax-H3, Wan2.1 T2V) |
+| Parametros totales | No disponible (depende del modelo base; los adaptadores pesan entre 2,8 GB y 39,3 GB por receta) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No aplica (modelo de generacion de video, no de texto) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (el prompt de texto depende del modelo base) |
+| Licencia | Mixta: MiniMax H3 Community License Agreement (adaptadores H3) y Apache 2.0 (adaptadores Wan2.1) |
+| Formato de pesos | `torch.distributed.checkpoint` state dict (adaptadores LoRA per-hop); los modelos base se descargan por separado |
 
 ## Arquitectura y entrenamiento
 
-Los checkpoints son adaptadores LoRA por salto sobre tres modelos base: MiniMax-H3 (vídeo con audio) y Wan2.1 T2V en variantes de 1.3B y 14B (480 × 832, 81 frames, sin audio). La receta PTD destila la trayectoria de muestreo del profesor en un estudiante de pocos pasos, y la innovación de estas versiones `_sde` consiste en re-ruidificar el endpoint limpio de cada paso con ruido nuevo para el siguiente nivel de ruido, tanto en entrenamiento como en muestreo (el último paso no se modifica). Cada checkpoint debe muestrearse con la receta con la que fue entrenado.
+PTD (Parametric Trajectory Distillation) es un metodo de destilacion para modelos de difusion de video que entrena adaptadores LoRA por cada salto del proceso de muestreo, de modo que el estudiante puede aproximar la trayectoria del modelo profesor en un numero reducido de pasos. Las recetas publicadas usan muestreo SDE (`_sde`) y producen estudiantes de 4 o 6 pasos. La destilacion no modifica los pesos del modelo base: los adaptadores se cargan encima y se seleccionan por receta (`h3_4step_sde`, `h3_6step_sde`, `wan21_14b_4step_sde`, `wan21_1p3b_4step_sde`).
 
-Los seis checkpoints y sus ajustes de entrenamiento son: `ptd_h3_4step_sde` (100 pasos de optimizador, batch 512, 11,5 GB), `ptd_h3_6step_sde` (100 pasos, batch 512, 17,2 GB), `ptd_h3_4step_sde_fastgen` (100 pasos, batch 512, FastGen, 11,2 GB), `ptd_h3_6step_sde_fastgen` (150 pasos, batch 512, FastGen, 16,8 GB), `ptd_wan21_1p3b_4step_sde` (96 pasos, batch 256, rank 128, FastGen, 2,8 GB) y `ptd_wan21_14b_4step_sde` (96 pasos, batch 256, rank 512, FastGen, 39,3 GB). Los cuatro marcados FastGen se entrenaron con el método PTD de NVlabs FastGen y se exportaron desde sus checkpoints al formato de solo adaptadores de este repositorio. Los checkpoints previos del paper (`ptd_h3_4step` y `ptd_h3_6step` con transiciones Euler) se retiraron del repositorio en la revisión `8a70e31c82`.
+El entrenamiento se realizo sobre tres modelos base: MiniMax-H3 (para las recetas de 4 y 6 pasos) y Wan2.1 T2V en variantes de 14B y 1.3B (ambas a 4 pasos). No se dispone de informacion sobre el numero de tokens, la composicion del dataset de destilacion ni sobre el uso de RLHF/DPO, que en un modelo de difusion de video no aplica del mismo modo que en LLMs. La innovacion tecnica destacable es la propia formulacion de destilacion de trayectorias parametrica, que permite adaptar modelos base ya entrenados sin reentrenarlos y con un coste de almacenamiento por adaptador muy inferior al del modelo completo (2,8 GB para el adaptador de 1.3B frente a 39,3 GB para el de 14B).
 
 ## Capacidades
 
-- Generación de vídeo a partir de texto en 4 o 6 pasos de muestreo, según el checkpoint.
-- Generación conjunta de vídeo y audio con los estudiantes de MiniMax-H3.
-- Generación de vídeo sin audio con los estudiantes de Wan2.1 (480 × 832, 81 frames).
-- Destilación de trayectoria con transiciones de salto re-ruidificadas para calidad dinámica mejorada.
-- Compatibilidad con el código de inferencia PTD standalone y con ComfyUI (esta última vía solo para MiniMax-H3).
-- Adaptadores LoRA por salto que se combinan con los pesos del modelo base; las cabezas de entrenamiento se ignoran en inferencia.
-- No se documentan capacidades de tool calling, agentes, razonamiento multilingüe ni otras tareas de texto.
+- Generacion de video a partir de texto (text-to-video) en 4 o 6 pasos de muestreo, segun la receta.
+- Generacion de audio asociada al video, segun las etiquetas del repositorio (`audio-generation`).
+- Destilacion few-step: reduce el numero de pasos de denoising respecto al modelo base, manteniendo la trayectoria aprendida del profesor.
+- Compatibilidad con tres modelos base distintos (MiniMax-H3, Wan2.1 T2V 14B y Wan2.1 T2V 1.3B), lo que permite elegir el equilibrio entre calidad y coste.
+- No es un modelo de lenguaje: no soporta tool calling, function calling, agentes ni razonamiento multi-paso en el sentido de un LLM.
+- Capacidades multilingues: no disponibles (dependen del codificador de texto del modelo base).
 
 ## Casos de uso
 
-- Generación rápida de clips de vídeo con audio: usar `ptd_h3_4step_sde` sobre MiniMax-H3 para producir vídeo con audio en 4 pasos, adecuado para prototipado de anuncios o storyboards donde la latencia importa.
-- Iteración de guiones visuales: el estudiante de 6 pasos de MiniMax-H3 ofrece un equilibrio calidad-coste para generar variantes de una misma escena con varias semillas (la evaluación usa 100 prompts × 3 semillas).
-- Vídeo sin audio en pipelines ligeros: `ptd_wan21_1p3b_4step_sde` (2,8 GB) permite generar clips de 81 frames a 480 × 832 en entornos con recursos limitados.
-- Producción de vídeo de mayor fidelidad: `ptd_wan21_14b_4step_sde` (39,3 GB) aplica la receta PTD al Wan2.1 14B para clips sin audio con calidad dinámica y estática a la par del estudiante fine-tuned del paper.
-- Integración en ComfyUI: los checkpoints de MiniMax-H3 pueden cargarse desde la rama `release/comfyui-inference` para flujos de trabajo visuales de creadores.
-- Investigación en destilación de difusión: los adaptadores y `ptd_info.json` con grids de saltos y procedencia permiten reproducir y comparar recetas de destilación de pocos pasos.
-- Evaluación comparativa de jueces automáticos: el paquete incluye resultados pareados con GPT-6 Astra que sirven de referencia para validar configuraciones propias.
+- Generacion de video en produccion con baja latencia: usar la receta de 4 pasos sobre Wan2.1 1.3B (adaptador de 2,8 GB) para generar clips cortos en entornos con GPU limitada, reduciendo el coste por inferencia frente al modelo base sin destilar.
+- Prototipado rapido de pipelines texto-a-video: la receta `ptd_h3_4step_sde` (11,2 GB) permite iterar sobre prompts y estilos con 4 pasos de muestreo, acelerando la experimentacion frente a un muestreo completo de MiniMax-H3.
+- Generacion de video de mayor calidad con presupuesto controlado: la receta `ptd_wan21_14b_4step_sde` (39,3 GB) ofrece la calidad del modelo de 14B con solo 4 pasos, adecuada para renderizado offline de clips de mayor fidelidad.
+- Investigacion en destilacion de modelos de difusion: el repositorio sirve como referencia reproducible para comparar recetas de 4 y 6 pasos (`h3_4step_sde` frente a `h3_6step_sde`) y estudiar el compromiso calidad-pasos.
+- Integracion en servicios de generacion de video bajo demanda: el formato de adaptadores LoRA permite cargar y descargar recetas sobre un mismo modelo base en memoria, facilitando servir distintas configuraciones de calidad desde una misma infraestructura.
+- Evaluacion comparativa de modelos base: al compartir el metodo PTD, las recetas permiten comparar MiniMax-H3, Wan2.1 14B y Wan2.1 1.3B bajo el mismo esquema de destilacion few-step.
+- Generacion de video con audio: las etiquetas del repositorio incluyen `audio-generation`, por lo que las recetas sobre MiniMax-H3 pueden emplearse en escenarios que requieran video acompanado de audio.
 
 ## Benchmarks y rendimiento
 
-Evaluación con juicios pareados de GPT-6 Astra en cuatro categorías (calidad dinámica, calidad estática, naturalidad, diversidad), con intervalos de confianza bootstrap del 95 % de la diferencia pareada.
-
-| Estudiante | Referencia | Dinámica | Estática | Naturalidad | Diversidad |
-|---|---|---|---|---|---|
-| `ptd_h3_4step_sde_fastgen` | `ptd_h3_4step_sde` | +0,03 [−0,06, +0,12] | +0,07 [−0,03, +0,15] | +0,02 [−0,01, +0,06] | +0,07 [−0,04, +0,17] |
-| `ptd_h3_6step_sde_fastgen` | paso 150 de `ptd_h3_6step_sde` | +0,03 [−0,07, +0,14] | +0,04 [−0,04, +0,13] | +0,01 [−0,02, +0,06] | +0,01 [−0,10, +0,13] |
-| `ptd_wan21_14b_4step_sde` | estudiante Wan2.1 14B del paper (full fine-tuning, 64 pasos) | +0,02 [−0,13, +0,17] | −0,04 [−0,17, +0,10] | +0,32 [+0,13, +0,50] | −0,61 [−0,80, −0,43] |
-| `ptd_wan21_1p3b_4step_sde` | estudiante Wan2.1 1.3B fine-tuned del paper (64 pasos) | −0,03 [−0,14, +0,09] | −0,18 [−0,30, −0,07] | +0,06 [−0,12, +0,24] | +0,03 [−0,12, +0,18] |
-
-Resultados adicionales de la model card: en el estudiante de 4 pasos, a igual longitud de entrenamiento (50 pasos), la receta re-ruidificada obtiene +0,10 en calidad dinámica sobre la receta del paper con intervalo por encima de cero y sin empeorar otras categorías; el checkpoint del paso 100 iguala al del paper (149 pasos) en las cuatro categorías con dos tercios del cómputo. En el de 6 pasos, a 50, 100 y 150 pasos la receta re-ruidificada empata con la del paper en dinámica, estática y naturalidad. Los dos estudiantes de MiniMax-H3 igualan a sus referencias en todas las categorías; el de Wan2.1 14B es más natural y menos diverso que el fine-tuned del paper; el de 1.3B iguala en dinámica, naturalidad y diversidad y queda por debajo en estática.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la información proporcionada. Los tamaños de checkpoint (2,8 GB a 39,3 GB) son solo los adaptadores; el modelo base debe cargarse además.
-- GPU recomendadas: no disponible. Por tamaño, Wan2.1 1.3B es el candidato más ligero; Wan2.1 14B y MiniMax-H3 requerirán GPUs de centro de datos (A100, H100) o configuraciones multi-GPU, aunque no se confirma en la información.
-- ¿Cabe en GPU de consumo? No confirmado. El checkpoint de 2,8 GB sugiere que el estudiante de Wan2.1 1.3B podría caber en GPUs de consumo, pero falta el peso del modelo base y los requisitos de memoria de inferencia.
-- Opciones de despliegue: inferencia PTD standalone (pasar el directorio como `--ckpt` y la receta como `--recipe`) y ComfyUI (solo MiniMax-H3, rama `release/comfyui-inference`). Las recetas `_sde` de MiniMax-H3 están en PTD inference desde la versión 0.2.0 y las de Wan2.1 desde la 0.3.0.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explicita. Como referencia, los adaptadores ocupan entre 2,8 GB (Wan2.1 1.3B, 4 pasos) y 39,3 GB (Wan2.1 14B, 4 pasos), y deben sumarse a la memoria necesaria para cargar el modelo base correspondiente.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por el tamano de los adaptadores y de los modelos base, las recetas sobre Wan2.1 14B y MiniMax-H3 requieren GPUs de datacenter (A100, H100) o GPUs consumer de gama alta con suficiente VRAM; la receta de 1.3B es la unica plausible en GPUs consumer de gama media.
+- Cabe en GPU consumer: la receta `ptd_wan21_1p3b_4step_sde` (adaptador de 2,8 GB) es la candidata mas realista para GPUs consumer; el resto depende del modelo base y no hay datos confirmados.
+- Opciones de despliegue: el repositorio proporciona instrucciones de inferencia en el repositorio `vita-epfl/PTD-inference` de GitHub, pasando el directorio del checkpoint como `--ckpt` y la receta como `--recipe`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a modelos de difusion de video).
+- Latencia y throughput estimados: no disponibles. La reduccion a 4-6 pasos de muestreo implica una aceleracion proporcional frente al muestreo completo del modelo base, pero no se publican cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Pasos de muestreo | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Pasos de muestreo | Tamano del artefacto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PTD-weights (estudiantes MiniMax-H3) | Adaptadores LoRA sobre MiniMax-H3 | 4 o 6 | No disponible | minimax-h3-community-license-agreement | Hugging Face (epfl-vita/PTD-weights) |
-| PTD-weights (estudiantes Wan2.1) | Adaptadores LoRA sobre Wan2.1 T2V 1.3B/14B | 4 | No disponible | minimax-h3-community-license-agreement | Hugging Face (epfl-vita/PTD-weights) |
-| Estudiantes del paper PTD (MiniMax-H3) | Adaptadores (recetas Euler) | 4 o 6 | No disponible | No disponible | Retirados del repositorio en la revisión `8a70e31c82` |
-| Estudiantes fully fine-tuned del paper (Wan2.1) | Fine-tuning completo sobre Wan2.1 | 64 | No disponible | No disponible | Solo referencia en la evaluación |
+| PTD sobre MiniMax-H3 (4 pasos) | Adaptador LoRA de destilacion | 4 | 11,2 GB | MiniMax H3 Community License | Hugging Face (epfl-vita/PTD-weights) |
+| PTD sobre MiniMax-H3 (6 pasos) | Adaptador LoRA de destilacion | 6 | 16,8 GB | MiniMax H3 Community License | Hugging Face (epfl-vita/PTD-weights) |
+| PTD sobre Wan2.1 T2V 14B | Adaptador LoRA de destilacion | 4 | 39,3 GB | Apache 2.0 | Hugging Face (epfl-vita/PTD-weights) |
+| PTD sobre Wan2.1 T2V 1.3B | Adaptador LoRA de destilacion | 4 | 2,8 GB | Apache 2.0 | Hugging Face (epfl-vita/PTD-weights) |
+| Modelos base (MiniMax-H3, Wan2.1 T2V) | Modelos de difusion de video completos | No disponible | No disponible | Segun cada modelo base | Hugging Face (MiniMaxAI, Wan-AI) |
 
-No se dispone de datos de benchmarks absolutos (MMLU, HumanEval, GSM8K u otros) porque el modelo no es de texto; la comparación se limita a los juicios pareados de GPT-6 Astra incluidos en la model card.
+No se dispone de comparativas con otros metodos de destilacion few-step (por ejemplo, destilaciones de consistencia o adversariales) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los checkpoints son adaptadores, no modelos autónomos: requieren cargar el modelo base correspondiente (MiniMax-H3 o Wan2.1 T2V) con su propio coste de memoria y licencia.
-- Cada checkpoint debe muestrearse con la receta exacta con la que se entrenó; usar una receta distinta produce resultados incorrectos.
-- El código de inferencia antiguo con transiciones Euler carga los checkpoints de MiniMax-H3, pero sus salidas no son las esperadas según la model card.
-- El estudiante Wan2.1 14B es menos diverso que el fine-tuned del paper (diferencia de −0,61 con intervalo [−0,80, −0,43]) y el de 1.3B queda por debajo en calidad estática (−0,18 [−0,30, −0,07]).
-- El checkpoint de 6 pasos de MiniMax-H3 no se ha comparado con el checkpoint de 6 pasos del paper (199 pasos).
-- Los checkpoints previos del paper se retiraron del repositorio; quien dependa de ellos debe fijar la revisión `8a70e31c82`.
-- La licencia `minimax-h3-community-license-agreement` es "other": deben revisarse sus términos antes de uso comercial, especialmente para los estudiantes de Wan2.1 incluidos en el mismo repositorio.
-- No se documentan sesgos, idiomas soportados ni tasas de alucinación; al ser generación de vídeo, el riesgo principal es la fidelidad visual y de audio respecto al prompt.
-- La evaluación se basa en jueces automáticos (GPT-6 Astra) con 100 prompts × 3 semillas o 50 prompts × 3 semillas; no sustituye una validación humana.
+- No es un modelo autonomo: requiere descargar el modelo base correspondiente (MiniMax-H3, Wan2.1 T2V 14B o 1.3B) y cargar los adaptadores con la receta correcta; usar una receta con un checkpoint equivocado no funcionara.
+- Licencia mixta: los adaptadores sobre MiniMax-H3 son "Model Derivatives" bajo la MiniMax H3 Community License Agreement, con posibles restricciones de uso comercial; los adaptadores sobre Wan2.1 son Apache 2.0. Es necesario revisar `LICENSE-MiniMax-H3.txt` y `NOTICE` antes de un uso comercial.
+- El repositorio pesa 127,3 GB en total; la descarga completa de todos los estudiantes son 70,1 GB, por lo que conviene descargar solo la receta necesaria con `--include`.
+- Los pesos estan en formato `torch.distributed.checkpoint`, no en safetensors ni GGUF; la conversion a otros formatos no esta documentada.
+- No hay informacion sobre sesgos, riesgo de alucinacion visual, idiomas soportados ni limitaciones de contexto del codificador de texto.
+- El numero de pasos reducido (4-6) puede implicar una perdida de calidad frente al muestreo completo del modelo base; no se publican metricas que cuantifiquen esa diferencia.
+- El repositorio tiene 0 descargas y 4 likes en el momento de la consulta, lo que sugiere un uso muy incipiente y poca validacion comunitaria.
+- La revision del modelo base MiniMax-H3 esta fijada en `42ed227ee7df40d41602854ae760620d6eb651fe`; usar otra revision puede romper la compatibilidad de los adaptadores.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/epfl-vita/PTD-weights
-- Licencia: https://huggingface.co/epfl-vita/PTD-weights/blob/main/LICENSE-MiniMax-H3.txt
-- Inferencia PTD (standalone y ComfyUI): https://github.com/vita-epfl/PTD-inference
-- FastGen (NVlabs): https://github.com/NVlabs/fastgen
+- Repositorio en Hugging Face: https://huggingface.co/epfl-vita/PTD-weights
 - Modelo base MiniMax-H3: https://huggingface.co/MiniMaxAI/MiniMax-H3
 - Modelo base Wan2.1 T2V 14B: https://huggingface.co/Wan-AI/Wan2.1-T2V-14B-Diffusers
 - Modelo base Wan2.1 T2V 1.3B: https://huggingface.co/Wan-AI/Wan2.1-T2V-1.3B-Diffusers
-- Paper (arXiv:2610.11498): https://arxiv.org/abs/2610.11498
+- Codigo de inferencia PTD: https://github.com/vita-epfl/PTD-inference
+- Paper (arXiv): https://arxiv.org/abs/2610.11498
+- Licencia MiniMax-H3: https://huggingface.co/epfl-vita/PTD-weights/blob/main/LICENSE-MiniMax-H3.txt
+- Licencia Apache 2.0 (adaptadores Wan2.1): https://huggingface.co/epfl-vita/PTD-weights/blob/main/LICENSE-Apache-2.0.txt
+- Aviso legal (NOTICE): https://huggingface.co/epfl-vita/PTD-weights/blob/main/NOTICE

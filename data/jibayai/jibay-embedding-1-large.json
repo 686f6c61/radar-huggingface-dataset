@@ -56,8 +56,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Jibay-Ai/jibay-embedding-1-large",
+  "renamed_at": "2026-12-18T05:18:31.177Z",
   "benchmarks": [],
   "sources": []
 }

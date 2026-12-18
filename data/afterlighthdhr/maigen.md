@@ -2,96 +2,89 @@
 
 ## Resumen
 
-maigen es un generador automatico de chartas para el juego de ritmo maimai, desarrollado por AfterlightHDHR. Se trata de un fine-tune del modelo Mapperatorinator v32-mini, un transformer encoder-decoder de 55,8 millones de parametros originalmente disenado para generar beatmaps de osu!, adaptado aqui para producir archivos `maidata.txt` en formato simai reproducibles en simuladores como MajdataPlay y AstroDX.
+maigen es un generador automático de tablaturas (charts) para el juego de ritmo maimai, desarrollado por el usuario AfterlightHDHR. Se construye sobre un ajuste fino del modelo Mapperatorinator v32-mini, un transformer encoder-decoder de 55,8 millones de parámetros originalmente entrenado para generar beatmaps de osu!, adaptado aquí para emitir archivos `maidata.txt` en formato simai. Recibe como entrada audio (log-mel a 16 kHz) junto con nivel y dificultad, y opcionalmente un mapa de osu! de la misma canción para obtener la rejilla de timing.
 
-El modelo recibe como entrada audio (log-mel a 16 kHz) junto con el nivel y la dificultad deseados, y opcionalmente un mapa de osu! de la misma cancion para aprovechar su rejilla de timing. La salida es una charta jugable con notas, botones, zonas tactiles, formas de slide, duraciones y esperas, etiquetada automaticamente como generada por IA.
+El modelo es relevante como ejemplo de transferencia de dominio entre juegos de ritmo: reutiliza el vocabulario y la arquitectura preentrenada de Mapperatorinator y añade tokens específicos de maimai (tipos de nota, botones, zonas táctiles, formas de slide, duraciones, esperas y condiciones de nivel/dificultad/DX-STD) al embedding del decodificador y a la cabeza de salida. El entrenamiento se realizó en una única GPU RTX 3050 de portátil, lo que condiciona tanto el alcance como la calidad del resultado.
 
-Es relevante como ejemplo de adaptacion de un modelo de generacion musical estructurada a un dominio muy especifico mediante vocabulario extendido y fine-tuning por capas, aunque su calidad es deliberadamente limitada (entrenado en una unica GPU RTX 3050 de portatil) y su licencia restringe la redistribucion de las chartas generadas. No esta afiliado a SEGA.
+El proyecto se distribuye con una licencia propia (`maigen-openrail-m`) que restringe la publicación de los charts generados, y el propio autor advierte de que la calidad es propia de un creador novato: los charts son jugables pero no competitivos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (osuT5 de Mapperatorinator v32-mini) |
-| Parametros totales | 55,8 millones |
+| Arquitectura | Transformer encoder-decoder (base Mapperatorinator v32-mini) |
+| Parametros totales | 55,8 M |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo audio-a-secuencia, no linguistico) |
-| Licencia | maigen-openrail-m (licencia personalizada, ver LICENSE) |
-| Formato de pesos | `model.pt` (PyTorch) y `new.json` |
-| Entrada de audio | log-mel a 16 kHz |
-| Modelo base | OliBomby/Mapperatorinator-v32-mini |
-| Tamano del repo | 0,2 GB |
-| Libreria | pytorch |
+| Idiomas soportados | no disponible (modelo de audio a secuencia, no multilingüe) |
+| Licencia | maigen-openrail-m (licencia propia basada en OpenRAIL) |
+| Formato de pesos | PyTorch (`model.pt`) y vocabulario `new.json` |
 
 ## Arquitectura y entrenamiento
 
-maigen reutiliza la arquitectura osuT5 del proyecto Mapperatorinator: un transformer encoder-decoder que procesa audio como espectrograma log-mel a 16 kHz en el encoder y genera secuencias de tokens en el decoder. El vocabulario preentrenado se conserva integro y se le anaden tokens especificos de maimai (tipos de nota, botones, zonas tactiles, formas de slide, duraciones, esperas y condiciones de nivel, dificultad y modo DX/STD) tanto en el embedding del decoder como en la cabeza de salida.
+maigen hereda la arquitectura de Mapperatorinator v32-mini: un transformer encoder-decoder de 55,8 M de parámetros que procesa audio de entrada como log-mel a 16 kHz y genera secuencias de tokens. El vocabulario preentrenado se conserva íntegro y se amplía con tokens de maimai en el embedding del decodificador y en la cabeza de salida: tipos de nota, botones, zonas táctiles, formas de slide, duraciones, esperas y condiciones de nivel, dificultad y modo DX/STD.
 
-El entrenamiento se realizo en dos fases: primero una sonda lineal (linear probe) y despues un fine-tuning progresivo en el que el encoder permanece congelado, los tokens nuevos aprenden primero y finalmente se descongela el decoder, con `torch.compile` aplicado al decoder. Todo el entrenamiento se llevo a cabo en una unica GPU RTX 3050 de portatil, lo que explica las limitaciones de calidad declaradas por el autor. La generacion emplea un muestreo en dos pasadas: cadenas de borrador que planifican la densidad por ventana y una pasada final que sigue ese plan, complementado con filtros de jugabilidad (evitar momentos de tres o mas manos y notas sobre la liberacion de un hold).
+El proceso de ajuste fino se realizó en dos fases: primero un linear probe con el encoder congelado para que los tokens nuevos aprendieran, y después el desbloqueo del decodificador. Se aplicó `torch.compile` al decodificador. Todo el entrenamiento se llevó a cabo en una única GPU RTX 3050 de portátil. La generación emplea un muestreo en dos pasadas: cadenas de borrador que planifican la densidad por ventana y una pasada final que sigue ese plan, con filtros de jugabilidad que impiden momentos con tres o más manos simultáneas y notas en el instante de liberación de un hold.
 
 ## Capacidades
 
-- Generacion de chartas de maimai completas en formato `maidata.txt` (simai) a partir de audio.
-- Control de nivel (por ejemplo 13, 14.7 para 14+) y de dificultad segun el slot simai (2 Basic a 6 Re:Master).
+- Generación de charts de maimai en formato `maidata.txt` (simai) a partir de audio.
+- Condicionamiento por nivel (por ejemplo, 14.7 para 14+) y dificultad (slot simai de 2 a 6: Basic a Re:Master).
 - Condicionamiento por modo DX o STD.
-- Uso opcional de un mapa de osu! de la misma cancion para mejorar la rejilla de timing; sin el, el modelo estima el BPM por si mismo.
-- Planificacion de densidad mediante muestreo en dos pasadas con cadenas de borrador.
-- Filtros de jugabilidad integrados para evitar patrones injugables.
-- Etiquetado automatico de cada charta con `&des=maigen (AI generated, not for public upload)`.
-- No soporta tool calling, agentes, vision ni audio de entrada distinto al condicionamiento musical.
+- Uso opcional de un mapa de osu! (`.osu`) de la misma canción para obtener la rejilla de timing; sin él, el modelo estima el BPM por su cuenta.
+- Muestreo en dos pasadas con planificación de densidad y filtros de jugabilidad.
+- Parámetros de generación ajustables: temperatura, top_p, temperatura de posición, refuerzo de toques, multiplicador de slides, número de cadenas de borrador y finales, alineación de rejilla, bonus de repetición de patrones y guiado por audio (CFG).
+- No soporta tool calling, agentes, visión, audio de salida ni capacidades multilingües en el sentido habitual.
 
 ## Casos de uso
 
-- Generacion de chartas de practica para simuladores: un jugador puede producir una charta jugable de una cancion propia para MajdataPlay o AstroDX indicando nivel y dificultad, sin necesidad de chartista.
-- Prototipado rapido de niveles: un disenador puede obtener un borrador de charta y refinarlo manualmente, usando la salida como punto de partida estructural.
-- Investigacion en generacion musical estructurada: sirve como caso de estudio de adaptacion de un modelo osu! a otro dominio mediante extension de vocabulario y fine-tuning por capas.
-- Docencia y proyectos de curso: el propio autor lo desarrollo como proyecto academico, y su pipeline de entrenamiento reproducible en una GPU de consumo lo hace util para ensenar fine-tuning de transformers audio-a-secuencia.
-- Analisis de timing y rejilla: con un mapa de osu! de la misma cancion, el modelo alinea la rejilla y produce chartas con mejor sincronia, util para estudiar alineacion audio-estructura.
-- Generacion de variantes por dificultad: a partir de un mismo audio se pueden producir versiones Basic, Master o Re:Master cambiando el slot, lo que permite comparar densidades y patrones.
+- Generación de charts para simuladores de maimai (MajdataPlay, AstroDX): el modelo produce un `maidata.txt` directamente cargable en estos simuladores a partir de un archivo de audio y un nivel objetivo, lo que permite disponer de contenido jugable para canciones sin chart oficial.
+- Prototipado rápido de dificultades: dado un audio y un nivel, se pueden generar variantes en distintos slots (Basic a Re:Master) para comparar densidades y patrones antes de un trabajo manual.
+- Asistencia a creadores de charts: el chart generado sirve como borrador inicial sobre el que un creador humano puede iterar, aprovechando la planificación de densidad por ventanas del muestreo en dos pasadas.
+- Investigación en generación de contenido para juegos de ritmo: el modelo es un caso reproducible de transferencia de dominio desde osu! (Mapperatorinator) a maimai mediante ampliación de vocabulario y ajuste fino en dos fases.
+- Experimentación con condicionamiento por timing externo: el uso de un `.osu` como fuente de rejilla permite estudiar cómo afecta la alineación temporal a la calidad del chart generado, con parámetros como `osu_plan` y `align`.
+- Evaluación comparativa con charts reales: el repositorio incluye `tools/score.py` para puntuar charts generados frente a Masters reales de un conjunto de validación, útil para medir mejoras de configuración.
+- Docencia y proyectos de curso: el propio autor indica que el modelo se creó como proyecto de asignatura, y el flujo de entrenamiento (`build`, `train`, `eval`) está documentado para reproducir el proceso.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor incluye una herramienta `tools/score.py` para evaluar contra Masters reales en conjuntos de validacion, pero no se proporcionan cifras concretas.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye una herramienta de evaluación (`tools/score.py`) que compara charts generados con Masters reales de un conjunto de validación, pero no se proporcionan cifras en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; con 55,8 millones de parametros el modelo es muy ligero y cabe holgadamente en GPUs de consumo, aunque no se especifica una cifra exacta.
-- GPU de entrenamiento documentada: una unica RTX 3050 de portatil.
-- GPU recomendadas para inferencia: cualquier GPU consumer moderna (RTX 3050 o superior) deberia ser suficiente dado el tamano del modelo.
-- Cabe en GPU consumer: si, segun el propio autor entreno en una RTX 3050.
-- Opciones de despliegue: scripts propios `mai.py` sobre PyTorch, requiriendo el codigo de Mapperatorinator (`osuT5`) clonado aparte. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; con 55,8 M de parámetros el modelo es muy pequeño y debería caber holgadamente en cualquier GPU consumer, pero no se da una cifra concreta.
+- GPU recomendadas: no disponible. El entrenamiento se realizó en una RTX 3050 de portátil, lo que sugiere que la inferencia es viable en GPUs consumer de gama baja.
+- Cabe en GPU consumer: sí, según el hardware de entrenamiento indicado (RTX 3050 de portátil), aunque no se especifica el consumo exacto de VRAM.
+- Opciones de despliegue: el flujo documentado es Python con PyTorch y torchaudio, importando el código `osuT5` de Mapperatorinator. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Dominio | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| maigen | 55,8 M | maimai (simai) | no disponible | maigen-openrail-m | Hugging Face |
-| Mapperatorinator v32-mini | 55,8 M | osu! beatmaps | no disponible | no disponible | GitHub / Hugging Face |
-| Otros generadores de chartas de ritmo | no disponible | no disponible | no disponible | no disponible | no disponible |
+| maigen | 55,8 M | no disponible | Generación de charts de maimai | maigen-openrail-m | Hugging Face |
+| Mapperatorinator v32-mini | 55,8 M (modelo base) | no disponible | Generación de beatmaps de osu! | no disponible en la información | GitHub (OliBomby) |
+| Mapperatorinator (versiones mayores) | no disponible | no disponible | Generación de beatmaps de osu! | no disponible en la información | GitHub (OliBomby) |
 
-No se dispone de datos de rendimiento comparables entre estos modelos en la informacion proporcionada.
+No se dispone de datos de benchmarks ni de otros generadores de charts de maimai en la información proporcionada para establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Calidad declarada por el autor: "jugable, suena a chartista novato"; no supera ese nivel.
-- Entrenado en una unica RTX 3050 de portatil, con datos limitados: no genera slides lentos, pocos giros, los buildups son mediocres y los niveles quedan aproximadamente 0,5 por debajo de lo indicado.
-- Sin un mapa de osu! de la misma cancion, el timing empeora porque el modelo debe adivinar la rejilla de BPM.
-- Las chartas generadas no se pueden subir a Majdata, packs de chartas ni presentar como hechas a mano; la licencia de pesos lo prohibe.
-- La etiqueta `&des=maigen (AI generated, not for public upload)` no debe eliminarse.
-- No es posible jugar las chartas en la recreativa real; solo en simuladores.
-- El modelo se distribuye "tal cual", sin garantia, con clausula de indemnizacion (seccion 13 de la licencia).
-- No afiliado ni respaldado por SEGA; maimai y sus chartas oficiales pertenecen a SEGA.
+- Calidad limitada: el autor describe el resultado como propio de un creador novato, con niveles que se sienten aproximadamente 0,5 por debajo del solicitado, pocos slides lentos, escasos giros y buildups mejorables.
+- Entrenamiento restringido: el ajuste fino se hizo en una única RTX 3050 de portátil, lo que limita el volumen y la diversidad de datos de entrenamiento.
 - Los datos de entrenamiento no se incluyen en el repositorio.
-- No se documentan sesgos linguisticos ni de otro tipo, al no ser un modelo de lenguaje.
+- Riesgo de alucinación en el sentido de patrones de notas poco musicales o mal alineados con el audio, especialmente sin un `.osu` que aporte la rejilla de timing.
+- Restricciones de licencia: los charts generados llevan la etiqueta `&des=maigen (AI generated, not for public upload)` que no debe eliminarse; la licencia prohíbe subir los charts a Majdata, a paquetes de charts o presentarlos como hechos a mano. Se permite jugarlos en privado y mostrarlos manteniendo la etiqueta "(maigen)" en el título.
+- El modelo se distribuye "tal cual", sin garantía; el usuario asume la responsabilidad por lo generado y la indemnización recogida en la sección 13 de la licencia.
+- Los charts no son compatibles con el arcade real de maimai, solo con simuladores (MajdataPlay, AstroDX).
+- No está afiliado ni respaldado por SEGA; maimai y sus charts oficiales pertenecen a SEGA.
+- No se especifican sesgos, limitaciones de idioma ni longitud de contexto en la información disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AfterlightHDHR/maigen
-- Repositorio de codigo maigen: https://github.com/Afterlight0338/maigen
-- Licencia del modelo: LICENSE (en el repositorio de Hugging Face)
-- Licencia del codigo: https://github.com/Afterlight0338/maigen/blob/main/LICENSE
-- Mapperatorinator (modelo base y codigo osuT5): https://github.com/OliBomby/Mapperatorinator
-- Modelo base en Hugging Face: OliBomby/Mapperatorinator-v32-mini
+- Repositorio de código: https://github.com/Afterlight0338/maigen
+- Licencia del modelo: https://huggingface.co/AfterlightHDHR/maigen/blob/main/LICENSE
+- Licencia del código: https://github.com/Afterlight0338/maigen/blob/main/LICENSE
+- Modelo base Mapperatorinator: https://github.com/OliBomby/Mapperatorinator

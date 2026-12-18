@@ -1,0 +1,63 @@
+{
+  "schema": 2,
+  "id": "SDLC-Corp/Praxis-AI-Model",
+  "slug": "sdlc-corp-praxis-ai-model",
+  "author": "SDLC-Corp",
+  "url": "https://huggingface.co/SDLC-Corp/Praxis-AI-Model",
+  "created_at": "2026-12-18T06:32:08.000Z",
+  "updated_at": "2026-12-18T06:40:10.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "tabular-classification",
+  "library": "sklearn",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "sklearn",
+    "joblib",
+    "scikit-learn",
+    "random-forest",
+    "tabular-classification",
+    "education",
+    "learning-analytics",
+    "explainable-ai",
+    "synthetic-data",
+    "en",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 526491,
+  "storage_human": "526491 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Student performance classification",
+      "dataset": "Synthetic students (data/synthetic_students.csv)",
+      "metric": "Test accuracy (synthetic)",
+      "value": 0.842
+    },
+    {
+      "task": "Student performance classification",
+      "dataset": "Synthetic students (data/synthetic_students.csv)",
+      "metric": "Macro F1 (synthetic)",
+      "value": 0.851
+    }
+  ],
+  "sources": []
+}

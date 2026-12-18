@@ -2,95 +2,102 @@
 
 ## Resumen
 
-Whisper-tiny-xrt es una distribución empaquetada del modelo de reconocimiento automático de voz openai/whisper-tiny, publicada por XformAI-india para su uso con el runtime propietario XformAI (formato de fichero `.xrt`). El modelo no introduce cambios en los pesos: reempaqueta el checkpoint original de OpenAI en distintos anchos de cuantización (de 16 a 3 bits) para su ejecución optimizada en el runtime XRT, con orientación a despliegue en dispositivos móviles.
+Whisper-tiny-xrt es un paquete de cuantización (formato `.xrt`) del modelo de reconocimiento automático del habla openai/whisper-tiny, publicado por XformAI-india para su runtime XformAI. No es un modelo nuevo: los pesos son los del checkpoint original de OpenAI, reempaquetados en distintos anchos de bit (16, 8, 6, 5, 4 y 3 bits mixtos) para ejecutarse en el runtime `.xrt`, orientado a dispositivos móviles.
 
-La relevancia práctica del repositorio no está en el modelo en sí, sino en la tabla de compromiso entre tamaño, precisión y latencia que acompaña a los distintos empaquetados. El autor reporta tasas de error de palabra (WER aproximado sobre un conjunto propio de 12 grabaciones en inglés, 223 palabras) y tiempos de transcripción en un teléfono Dimensity 1200, lo que permite evaluar rápidamente qué ancho de cuantización conviene usar.
+El paquete resuelve un problema de despliegue: llevar un modelo de voz a texto a un tamaño de entre 52 y 77 MB ejecutable en CPU de teléfono (probado en un Dimensity 1200) sin pérdida apreciable de precisión. La mitad del archivo corresponde a la tabla de 51.865 tokens, que se mantiene a 16 bits en todas las variantes, por lo que el tamaño apenas baja al reducir el ancho de los pesos.
 
-Se trata de un modelo muy pequeño (whisper-tiny, aproximadamente 39 millones de parámetros en su forma original) especializado en transcripción de voz a texto. La licencia es Apache 2.0, heredada del modelo base, y el tamaño total del repositorio es de 0,4 GB.
+Es relevante como referencia técnica de cuantización mixta: el autor documenta que un Whisper-tiny completamente a 3 bits entra en bucles de repetición (107 % de palabras erróneas, 6 de 60 grabaciones sin terminar), mientras que mantener el codificador ("la mitad que escucha") a 4 bits y el decodificador a 3 bits limita el error al 15,8 %. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper de OpenAI) |
-| Parametros totales | no disponible en la informacion proporcionada (whisper-tiny, aproximadamente 39 M en el modelo base) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 16, 8, 6, 5, 4 y 3 bits (packs `.xrt`) |
-| Idiomas soportados | no disponibles (las pruebas reportadas son sobre grabaciones en ingles) |
+| Arquitectura | Transformer encoder-decoder (Whisper, openai/whisper-tiny) |
+| Parametros totales | ~39 millones (heredados de whisper-tiny; no desglosado en la model card) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (ventana de audio de 30 s propia de Whisper; no detallada en la card) |
+| Tipos de cuantizacion | f16 (16 bits), q8, q6, q5, q4 y q3 mixto (codificador a 4 bits, decodificador a 3 bits) |
+| Idiomas soportados | No disponibles (la card menciona evaluacion en ingles y la app lo etiqueta como "English speech to text") |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.xrt` (formato del runtime XformAI); no se publican safetensors ni GGUF |
+| Formato de pesos | `.xrt` (formato propietario del runtime XformAI); no se distribuyen safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es whisper-tiny, la variante más pequeña de la familia Whisper de OpenAI: un transformer encoder-decoder entrenado para reconocimiento automático de voz y traducción de voz, con entrada de audio procesada como espectrograma log-Mel. No se ha realizado entrenamiento adicional: los packs `.xrt` se generan a partir del checkpoint de openai/whisper-tiny (los de 16 y 8 bits) y, para los anchos de 6, 5, 4 y 3 bits, a partir de los valores del pack de 16 bits.
+La arquitectura subyacente es la de Whisper-tiny de OpenAI: un transformer encoder-decoder para transcripcion de voz, con el checkpoint original como base (`base_model: openai/whisper-tiny`). Este repositorio no realiza entrenamiento ni fine-tuning; solo reempaqueta los pesos en el formato `.xrt` del runtime XformAI.
 
-La innovación técnica del repositorio es el propio proceso de empaquetado y cuantización para el runtime XRT, no la arquitectura. El autor documenta el impacto de cada ancho de bits sobre la calidad de transcripción y el tamaño del fichero, así como la latencia en un dispositivo móvil con SoC MediaTek Dimensity 1200.
+La innovacion tecnica documentada es la estrategia de cuantizacion mixta. Los paquetes de 16 y 8 bits se derivan directamente del checkpoint, y los de menor ancho se generan a partir de los valores de 16 bits. Con todas las capas a 3 bits el modelo degenera en repeticiones (107 % de palabras erróneas, 6 de 60 grabaciones sin terminar); el codificador no soporta 3 bits pero el decodificador si, por lo que el paquete q3 usa `requantize_pack.py --wider` para mantener el codificador a 4 bits, con un coste de 0,9 MB. La tabla de vocabulario de 51.865 entradas (aproximadamente la mitad del archivo) se conserva siempre a 16 bits, lo que explica que el tamano apenas decrezca entre variantes.
+
+Las mediciones de error se hicieron sobre 60 grabaciones en ingles de FLEURS (1261 palabras) en un portatil el 2026-12-07. Los paquetes de 16 a 4 bits transcribieron correctamente una grabacion cada uno en un Dimensity 1200 por linea de comandos (2026-12-05); el paquete q3 solo se ha probado en portatil.
 
 ## Capacidades
 
-- Transcripción de voz a texto (speech-to-text) en inglés, según las pruebas reportadas.
-- Ejecución en runtime XRT con distintos anchos de cuantización para ajustar tamaño y precisión.
-- Despliegue en dispositivos móviles: se reportan transcripciones correctas en un teléfono Dimensity 1200 con todos los anchos probados.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio de entrada más allá de voz, ni modo de razonamiento explícito.
-- Capacidades multilingües: no disponibles en la información proporcionada (aunque el modelo base Whisper es multilingüe, no se confirma el comportamiento de estos packs).
+- Reconocimiento automatico del habla (voz a texto) en ingles, segun la evaluacion publicada.
+- Transcripcion mediante variantes cuantizadas de 16 a 3 bits, con precision documentada por variante.
+- Ejecucion en CPU de dispositivos moviles (probado en Dimensity 1200).
+- Ejecucion en linea de comandos dentro del runtime XformAI.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- No dispone de modo thinking, vision ni audio generativo (es un modelo ASR, no un LLM).
+- No expone estimacion de confianza: la card indica que un paquete Whisper "no puede decir como de seguro estaba", por lo que en la app solo se usa cuando es el unico reconocedor activado.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Transcripción en dispositivos móviles sin conexión: los packs de 5 a 8 bits ocupan entre 55,5 y 59,9 MB y transcriben 6,5 s de audio en 1,7-1,9 s en un Dimensity 1200, lo que los hace viables para dictado o notas de voz en el propio teléfono.
-- Aplicaciones de accesibilidad en tiempo real: el pack de 8 bits reduce el tamaño un 22 % respecto al de 16 bits (59,9 frente a 76,9 MB) con un coste de solo 3 palabras distintas de 223, adecuado para subtitulado en vivo en móvil.
-- Integración en el runtime XformAI: cualquier aplicación que ya use el runtime XRT puede cargar estos packs directamente sin conversión adicional, simplificando el despliegue de ASR en producción.
-- Prototipado y evaluación de cuantización: la tabla de precisión por ancho de bits permite elegir el compromiso tamaño/calidad antes de invertir en hardware, por ejemplo descartando el pack de 3 bits por su degradación severa.
-- Procesamiento por lotes de audio corto en entornos con recursos limitados: el pack de 5 bits (55,5 MB, 1 palabra distinta de 223 respecto al de 16 bits) es el mejor compromiso calidad/tamaño reportado.
-- Transcripción de comandos de voz en apps embebidas: la latencia inferior a 2 s para 6,5 s de audio en un SoC móvil de gama media permite su uso en asistentes por voz locales.
+- Transcripcion de voz a texto en aplicaciones moviles sin conexion: el paquete q8 (59,9 MB) se integra en la app XformAI como "English speech to text" desde el build del 2026-12-08, con ejecucion en CPU del telefono (1,22 s por grabacion en Dimensity 1200). Es adecuado porque el tamano cabe en memoria de un movil de gama media y no requiere GPU.
+- Dictado por voz en herramientas de escritorio o terminal: mediante linea de comandos del runtime XformAI, usando el paquete f16 (76,9 MB) cuando se prioriza precision (13,6 % de palabras erroneas) sobre tamano.
+- Evaluacion de estrategias de cuantizacion mixta: el repositorio sirve como caso de estudio reproducible de como repartir bits entre codificador y decodificador en un modelo encoder-decoder pequeno, con metricas de palabras erroneas por variante.
+- Prototipado de pipelines ASR en entornos con recursos limitados: el paquete q4 (53,4 MB) permite embarcar transcripcion en dispositivos con poca memoria a cambio de un 14,7 % de palabras erroneas, aceptable en tareas de indexacion o busqueda aproximada sobre audio.
+- Transcripcion de notas de voz para archivado o busqueda: con el paquete q5 o q4, el texto resultante puede indexarse aunque contenga errores, dado que el modelo no ofrece puntuacion de confianza que permita filtrar.
+- Pruebas de compatibilidad de runtime en moviles: los paquetes permiten validar el runtime `.xrt` en CPU de telefono (Dimensity 1200) y comparar con la ejecucion en GPU, donde el modelo no se beneficia de aceleracion (1,3 s en Mali-G77 frente a 1,22 s en CPU).
 
 ## Benchmarks y rendimiento
 
-Los datos reportados por el autor son sobre 12 grabaciones en inglés (223 palabras) en un portátil, más una prueba en un teléfono Dimensity 1200. No son benchmarks estándar (no hay MMLU, HumanEval ni GSM8K, que no aplican a un modelo ASR).
+Resultados publicados en la model card: palabras erroneas sobre 60 grabaciones en ingles de FLEURS (1261 palabras), medido en portatil el 2026-12-07.
 
-| Pack | Bits | Tamano | Palabras erroneas | Palabras distintas del pack de 16 bits | Latencia en telefono (6,5 s de audio) |
-|---|---|---|---|---|---|
-| `whisper-tiny-f16.xrt` | 16 | 76,9 MB | 13 % | - | 2,3 s |
-| `whisper-tiny-q8.xrt` | 8 | 59,9 MB | 14 % | 3 de 223 | 1,7 s |
-| `whisper-tiny-q6.xrt` | 6 | 57,7 MB | 13 % | 2 de 223 | 1,9 s |
-| `whisper-tiny-q5.xrt` | 5 | 55,5 MB | 13 % | 1 de 223 | 1,9 s |
-| `whisper-tiny-q4.xrt` | 4 | 53,4 MB | 15 % | 14 de 223 | 1,8 s |
-| `whisper-tiny-q3.xrt` | 3 | 51,3 MB | 167 % | 356 de 223 | 1,9 s |
+| Paquete | Bits | Tamano | Palabras erroneas | Palabras distintas respecto al texto del paquete f16 |
+|---|---|---|---|---|
+| whisper-tiny-f16.xrt | 16 | 76,9 MB | 13,6 % | - |
+| whisper-tiny-q8.xrt | 8 | 59,9 MB | 13,7 % | 18 de 1284 |
+| whisper-tiny-q6.xrt | 6 | 57,7 MB | 14,0 % | 37 de 1284 |
+| whisper-tiny-q5.xrt | 5 | 55,5 MB | 15,1 % | 71 de 1284 |
+| whisper-tiny-q4.xrt | 4 | 53,4 MB | 14,7 % | 90 de 1284 |
+| whisper-tiny-q3.xrt | 3 en decodificador, 4 en codificador | 52,2 MB | 15,8 % | 128 de 1284 |
+| Todas las capas a 3 bits (descartado) | 3 | No disponible | 107 % (6 de 60 grabaciones sin terminar) | No disponible |
 
-El pack de 3 bits se documenta como no utilizable: en las 12 grabaciones entró en bucles de repetición, generando más palabras erróneas que palabras había.
+No se han publicado resultados de benchmarks estandar (WER sobre LibriSpeech, Common Voice u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; los packs ocupan entre 51,3 y 76,9 MB en disco, por lo que la huella de memoria es muy reducida.
-- GPU recomendadas: no se especifican; el autor valida ejecución en CPU de un SoC móvil MediaTek Dimensity 1200.
-- Cabe en cualquier GPU de consumo e incluso en dispositivos móviles; no se requiere GPU dedicada.
-- Opciones de despliegue: únicamente el runtime XformAI (formato `.xrt`). No se publican pesos en safetensors, GGUF ni formatos compatibles con llama.cpp, Ollama, vLLM o TGI.
-- Latencia reportada: 1,7-2,3 s para 6,5 s de audio en un Dimensity 1200, según el ancho de bits. No se reporta throughput por lotes.
+- VRAM/RAM estimada para inferencia: entre 52,2 MB (q3) y 76,9 MB (f16) de pesos; el consumo total de memoria del runtime no esta detallado.
+- GPU recomendadas: no aplica; el modelo se ejecuta en CPU. En un Dimensity 1200 con Mali-G77 la GPU no aporta mejora (1,3 s frente a 1,22 s en CPU, medido el 2026-12-02), por lo que el runtime usa la CPU.
+- Cabe en cualquier GPU de consumo y en telefonos moviles; probado en Dimensity 1200 (linea de comandos, 2026-12-05) y en portatil.
+- Opciones de despliegue: exclusivamente el runtime XformAI con formato `.xrt`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ni pesos en safetensors o GGUF.
+- Latencia: 1,22 s por grabacion en CPU de Dimensity 1200 y 1,3 s en su GPU Mali-G77. Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Whisper-tiny-xrt | ~39 M (base) | no disponible | `.xrt` (XRT) | Apache 2.0 | Hugging Face (repo de 0,4 GB) |
-| openai/whisper-tiny | ~39 M | 30 s de audio por ventana (modelo base) | safetensors, PyTorch | Apache 2.0 | Hugging Face, transformers |
-| openai/whisper-base | ~74 M | 30 s de audio por ventana (modelo base) | safetensors, PyTorch | Apache 2.0 | Hugging Face, transformers |
-| faster-whisper (tiny) | ~39 M | 30 s de audio por ventana | CTranslate2 | Apache 2.0 | Hugging Face, GitHub |
+| Whisper-tiny-xrt (este) | ~39 M | No disponible | 13,6-15,8 % palabras erroneas en FLEURS ingles (60 grabaciones) | Apache 2.0 | Solo formato `.xrt` para runtime XformAI |
+| openai/whisper-tiny | ~39 M | Ventana de audio de 30 s | No reportado en la informacion disponible | Apache 2.0 | Hugging Face, safetensors, multiples runtimes (transformers, whisper.cpp) |
+| Alternativas de mismo tamano | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa se limita al ecosistema Whisper porque no se dispone de datos de rendimiento frente a otros modelos ASR en la información proporcionada. La ventaja diferencial de Whisper-tiny-xrt es el empaquetado cuantizado para móvil; su desventaja es la dependencia exclusiva del runtime XRT.
+La comparativa se limita al checkpoint base, ya que la informacion proporcionada no incluye datos de otros modelos ASR de tamano similar.
 
 ## Limitaciones y advertencias
 
-- El pack de 3 bits es inutilizable: 167 % de palabras erróneas y bucles de repetición en las pruebas del autor.
-- El pack de 4 bits muestra una degradación notable (14 palabras distintas de 223 respecto al de 16 bits, frente a 1-3 en los packs de 5-8 bits).
-- Las pruebas se limitan a 12 grabaciones en inglés (223 palabras) y un único teléfono; la muestra es pequeña y no permite generalizar.
-- No se documentan sesgos, comportamiento multilingüe ni robustez ante acentos o ruido de fondo.
-- Riesgo de alucinación y repetición inherente a los modelos Whisper, agravado en cuantizaciones bajas.
-- Dependencia total del runtime XformAI: los pesos no son utilizables con transformers, llama.cpp, vLLM ni otras herramientas estándar.
-- Licencia Apache 2.0 heredada del modelo base, permisiva para uso comercial, pero conviene verificar las condiciones del runtime XRT, que no se detallan.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay validación comunitaria independiente.
+- Sesgos conocidos: no documentados en la model card; al ser un derivado de whisper-tiny, hereda los sesgos del checkpoint original, no evaluados aqui.
+- Riesgo de alucinacion: el autor advierte de que el modelo puede entrar en bucles de repeticion con cuantizaciones agresivas; con todas las capas a 3 bits, 6 de 60 grabaciones no terminaban.
+- Limitaciones de idioma: la evaluacion es solo en ingles y la app lo etiqueta como "English speech to text"; no hay datos de otros idiomas.
+- Restricciones de licencia: Apache 2.0, uso comercial permitido con atribucion; los pesos son los del modelo base bajo su licencia.
+- El paquete q3 solo se ha probado en portatil, no en telefono ni en la app.
+- Ninguno de los anchos de bit se ha probado dentro de la app en el momento de la publicacion; la app solo lista el paquete de 8 bits desde el build del 2026-12-08 y no se ha hablado con el aun.
+- El modelo no puede indicar su nivel de confianza, por lo que en la app solo se activa cuando es el unico reconocedor disponible.
+- El tamano apenas se reduce al bajar de bits porque la tabla de 51.865 tokens ocupa la mitad del archivo a 16 bits.
+- Dependencia total del runtime XformAI: sin el, los archivos `.xrt` no son utilizables en otros ecosistemas.
+- Repositorio con 0 descargas y 0 likes; sin pipeline declarado ni idiomas listados en los metadatos de Hugging Face.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/XformAI-india/Whisper-tiny-xrt
 - Modelo base: https://huggingface.co/openai/whisper-tiny
-- No se han encontrado en la información proporcionada papers, blogs, repositorios ni demos adicionales.
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.

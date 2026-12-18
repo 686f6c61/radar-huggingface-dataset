@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "petrovyuri/simple-llm-python",
+  "slug": "petrovyuri-simple-llm-python",
+  "author": "petrovyuri",
+  "url": "https://huggingface.co/petrovyuri/simple-llm-python",
+  "created_at": "2026-12-18T07:49:14.000Z",
+  "updated_at": "2026-12-18T07:58:31.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "pytorch",
+  "languages": [
+    "ru",
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "educational",
+    "code",
+    "python",
+    "simplellm",
+    "text-generation",
+    "ru",
+    "en",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 6677504,
+  "parameters_human": "6.7M",
+  "storage_bytes": 53426624,
+  "storage_human": "53 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

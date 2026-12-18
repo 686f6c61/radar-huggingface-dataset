@@ -2,106 +2,102 @@
 
 ## Resumen
 
-Qwen3-Omni-30B-A3B-WarpBit-T1.5 es una cuantizacion agresiva del modelo multimodal Qwen/Qwen3-Omni-30B-A3B-Instruct, publicada por el usuario Jugan1996. El objetivo es ejecutar la pila omni completa (AudioTower para ASR, Thinker como nucleo MoE de razonamiento, Talker para sintesis de voz, CodePredictor y Code2Wav) en una unica GPU de consumo de 12 GB, concretamente una RTX 3060, sin offload a CPU.
+Qwen3-Omni-30B-A3B-WarpBit-T1.5 es una version cuantizada del modelo multimodal Qwen/Qwen3-Omni-30B-A3B-Instruct, publicada por el usuario Jugan1996. Se trata de un modelo any-to-any que acepta texto y audio de entrada y produce texto y voz sintetizada a 24 kHz, construido sobre una arquitectura MoE con un Thinker de 48 capas y 128 expertos enrutados y un Talker de 20 capas y 128 expertos orientado a generacion de habla.
 
-El modelo base es un MoE omni de Qwen con 35,26 B de parametros totales (Thinker de 48 capas y 128 expertos enrutados, Talker de 20 capas y 128 expertos de voz) y una ventana de contexto no especificada en la informacion disponible. La cuantizacion WarpBit v0.6 aplica una politica heterogenea de 4 niveles (1,5 b/w en los expertos del Thinker, 2,0 b/w en los del Talker y 4,125 b/w en atencion, embeddings y codificadores) para preservar la calidad acustica, reduciendo el checkpoint de 65,69 GiB en BF16 a 9,203 GiB (factor 7,14x).
-
-Es relevante porque demuestra que un modelo omni de 35 B con entrada y salida de voz puede caber y ejecutarse en hardware de consumo, algo que normalmente exige GPUs de datacenter. El autor reporta 12,9925 de perplejidad en WikiText-2, 23,04 tok/s en decodificacion B=1 y 0,00 % CER en verificacion ASR de ida y vuelta en chino, todo medido en una RTX 3060.
+La relevancia de esta ficha radica en la politica de cuantizacion heterogenea WarpBit v0.6, disenada para comprimir la pila completa de 35,26 B de parametros hasta 9,203 GiB en disco (frente a 65,69 GiB en BF16) manteniendo la sintesis de voz funcional en una unica GPU de consumo RTX 3060 de 12 GB sin offload a CPU, sin datos de calibracion y sin destilacion. El modelo base hereda capacidades de Qwen3-Omni: interaccion por texto en 119 idiomas, comprension de voz en 19 idiomas y generacion de voz en 10 idiomas, aunque esta build cuantizada solo se ha verificado de extremo a extremo en ingles y chino.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE omni multimodal (Thinker 48L x 128 expertos, Talker 20L x 128 expertos, AudioTower, Visual, CodePredictor, Code2Wav) |
-| Parametros totales | 35,26 B (pila omni completa); 30 B nominales en el nombre del modelo |
-| Parametros activos | 3 B (A3B) |
+| Arquitectura | Qwen3-Omni MoE (Thinker 48L x 128E + Talker 20L x 128E + AudioTower + Visual + CodePredictor + Code2Wav) |
+| Parametros totales | 35,26 B (pila omni completa) |
+| Parametros activos | no disponible en la model card (el nombre A3B sugiere ~3 B activos, dato no confirmado) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | WarpBit v0.6 heterogeneo de 4 niveles: 1,50 b/w (expertos Thinker), 2,00 b/w (expertos Talker), 4,125 b/w (atencion, embeddings, LM head, AudioTower, Visual); 100 % data-free, sin calibracion ni destilacion |
-| Idiomas soportados | en, zh (etiquetados); el modelo base declara texto en 119 idiomas, comprension de voz en 19 y generacion de voz en 10 |
-| Licencia | apache-2.0 en Hugging Face; la model card enlaza una licencia AGPL 3.0 / comercial de WarpBit |
-| Formato de pesos | safetensors (3 shards, 9,203 GiB en disco) |
+| Tipos de cuantizacion | WarpBit v0.6 heterogenea: 1,50 b/w (expertos Thinker), 2,00 b/w (expertos Talker), 4,125 b/w (atencion/embeddings/encoder), BF16 sin perdida (alineacion Talker, CodePredictor, Code2Wav) |
+| Idiomas soportados | en, zh (verificados en esta build); el modelo base declara 119 idiomas de texto, 19 de comprension de voz y 10 de generacion de voz |
+| Licencia | Apache-2.0 (pesos); runtime AGPL-3.0 / comercial segun el repositorio WarpBit |
+| Formato de pesos | safetensors (3 shards, 9,203 GiB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un MoE multimodal de extremo a extremo con cinco etapas: AudioTower (codificador de audio para ASR), Thinker (48 capas con 128 expertos enrutados, nucleo de razonamiento y multimodal), Talker (20 capas con 128 expertos de voz), CodePredictor y Code2Wav (vocoder de 24 kHz). El modelo base Qwen3-Omni-30B-A3B-Instruct fue entrenado con un codificador AuT sobre 20 millones de horas de audio y genera voz con multi-codebook a 12,5 Hz. No se detalla en la informacion disponible el numero de tokens de entrenamiento ni si hubo RLHF o DPO.
+El modelo sigue la arquitectura Qwen3-Omni, un sistema multimodal compuesto por cinco etapas: AudioTower para ASR, Thinker como nucleo MoE de razonamiento multimodal (48 capas, 128 expertos enrutados, 28,99 B de parametros), Talker como MoE de habla (20 capas, 128 expertos, 3,02 B), CodePredictor y Code2Wav como vocoder de 24 kHz. El AudioTower del modelo base se entreno sobre 20 millones de horas de audio y la generacion de habla usa multi-codebook a 12,5 Hz.
 
-La innovacion principal de esta version es la cuantizacion WarpBit v0.6, una politica heterogenea "acoustic-safe" que asigna a cada modulo la precision minima segura sin datos de calibracion. Los expertos del Thinker se cuantizan a 1,50 b/w con F2-FastReg (F2-Chirp + 384B-Keyed 1024S, SQNR de 8,86 dB), los del Talker a 2,00 b/w (SQNR de 11,82 dB) para proteger la fidelidad de los expertos de voz y la terminacion limpia EOS, y atencion, embeddings, LM head, AudioTower y Visual a 4,125 b/w H4-Chirp (F2-Chirp + INT4 optimo en MSE, SQNR de 19,84 dB). El runtime incluye un kernel CUDA de MoE 3D en SMEM de un solo lanzamiento.
+La cuantizacion WarpBit v0.6 aplica una politica de cuatro niveles con asignacion de precision minima segura por modulo, sin datos de calibracion ni destilacion. Los expertos del Thinker se cuantizan a 1,50 b/w (F2-FastReg con F2-Chirp y clave de 384 B, 8,86 dB de SQNR); los expertos del Talker a 2,00 b/w (11,82 dB de SQNR); atencion, embeddings, LM head, AudioTower y Visual a 4,125 b/w (H4-Chirp con INT4 optimizado por MSE, 19,84 dB de SQNR); y las capas de alineacion del Talker, CodePredictor y Code2Wav se conservan en BF16 nativo sin perdida. La model card justifica este ultimo punto por la existencia de valores atipicos de hasta 23 sigma en text_projection, hidden_projection, self_attn, codec_embedding y code_predictor del Talker, que controlan el enganche de fase fonema-codec; cuantizarlos a 4 bits o bajar los expertos a 1,50 b/w provoca fallos de EOS y bucles.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal en el nucleo Thinker (MoE de 48 capas).
-- Entrada de audio y reconocimiento automatico del habla mediante AudioTower.
-- Salida de voz sintetica a 24 kHz con las voces Chelsie, Ethan y Aiden.
-- Interaccion speech-to-speech de extremo a extremo (any-to-any: texto y audio como entrada, texto y voz como salida).
-- Capacidades heredadas del base: texto en 119 idiomas, comprension de voz en 19 idiomas y generacion de voz en 10 idiomas.
-- Ejecucion en GPU de consumo de 12 GB sin offload a CPU, orientada a despliegue en el borde.
-- No se documenta en la informacion disponible soporte explicito de tool calling, function calling ni modo thinking.
+- Generacion de texto y razonamiento multimodal con el Thinker MoE.
+- Comprension de audio y reconocimiento automatico de habla (ASR) mediante AudioTower.
+- Sintesis de voz a 24 kHz con voces Chelsie, Ethan y Aiden.
+- Interaccion speech-to-speech de extremo a extremo.
+- Procesamiento de entrada visual (modulo Visual incluido en la pila).
+- Capacidades multilingues heredadas del base: 119 idiomas de texto, 19 de comprension de voz, 10 de generacion de voz (verificadas en esta build solo en en y zh).
+- No se documenta en la informacion disponible soporte explicito de tool calling, function calling ni modos de razonamiento extendido.
 
 ## Casos de uso
 
-- Asistentes de voz locales en el borde: el modelo gestiona entrada de voz, razonamiento y salida de voz en una unica RTX 3060 de 12 GB, lo que permite desplegar un asistente conversacional completo en un PC de escritorio o estacion de trabajo sin depender de la nube.
-- Transcripcion y respuesta hablada en tiempo real: AudioTower realiza ASR y el Talker sintetiza la respuesta a 24 kHz; con un RTF de extremo a extremo de 1,40 medido en el autor, es adecuado para aplicaciones de dictado y respuesta por voz en local.
-- Prototipado de pipelines any-to-any: al soportar texto y audio en ambos sentidos, sirve para experimentar con flujos de entrada de voz y salida mixta en entornos de investigacion con presupuesto de VRAM limitado.
-- Evaluacion de cuantizacion extrema: el checkpoint permite estudiar el impacto de 1,5 b/w en modelos MoE omni y comparar perplejidad (12,9925 en WikiText-2) y calidad acustica (0,00 % CER en chino) frente al modelo base en BF16.
-- Despliegue en estaciones de trabajo con GPU consumer: con 9,36 GiB residentes y 9,69-9,77 GiB de pico, deja mas de 2,2 GiB de margen en una GPU de 12 GB, lo que facilita ejecutar el modelo junto a otros procesos ligeros.
-- Investigacion en sintesis de voz multilingue: las voces Chelsie, Ethan y Aiden y el soporte de generacion de voz en 10 idiomas del base permiten experimentar con TTS local sin infraestructura dedicada.
-- Demostraciones offline y entornos sin conectividad: al no requerir servicios externos ni calibracion, el modelo puede empaquetarse en imagenes de contenedor para demos en ferias o entornos aislados.
+- Asistente de voz en tiempo real en local: el modelo ejecuta ASR, razonamiento y TTS en una sola GPU de 12 GB, lo que permite desplegar un asistente speech-to-speech sin depender de la nube ni de offload a CPU.
+- Transcripcion y respuesta hablada en ingles y chino: util para atencion al cliente bilingue en entornos con requisitos de privacidad, aprovechando el AudioTower y el Talker en la misma pila.
+- Prototipado de agentes conversacionales en hardware de consumo: con 9,36 GiB de VRAM residente y 23,04 tok/s en decodificacion B=1, es viable iterar sobre prompts y flujos de dialogo en una RTX 3060.
+- Verificacion de pipelines de cuantizacion: la build sirve como referencia reproducible de la politica WarpBit v0.6 con metricas publicadas (PPL de WikiText-2, CER, RTF) para comparar estrategias de compresion en modelos omni.
+- Generacion de voz sintetizada para contenido en chino: la model card reporta 0,00 % CER en la verificacion round-trip de AudioTower con 40/40 caracteres exactos y terminacion EOS limpia, adecuado para narracion o doblaje automatizado.
+- Evaluacion de despliegue en ROCm y GPUs de consumo: los tags incluyen rocm y edge-deployment, por lo que el modelo es candidato para probar inferencia omni en estaciones de trabajo con GPU AMD o NVIDIA de gama media.
+- Investigacion sobre cuantizacion extrema de MoE: los datos de SQNR por nivel (8,86 / 11,82 / 19,84 dB) y el analisis de valores atipicos de 23 sigma aportan material para estudiar el impacto de la precision en capas de alineacion de habla.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado | Condiciones |
-|---|---|---|
-| Perplejidad WikiText-2 (test) | 12,9925 | Thinker, 16.352 tokens, RTX 3060 12 GB |
-| Velocidad de decodificacion | 23,04 tok/s | B=1, RTX 3060 12 GB |
-| CER en verificacion ASR de ida y vuelta (chino) | 0,00 % | 40/40 caracteres exactos, terminacion EOS limpia |
-| RTF de extremo a extremo | 1,40 | Sintesis de voz a 24 kHz |
-| SQNR expertos Thinker (1,50 b/w) | 8,86 dB | WarpBit v0.6 F2-FastReg |
-| SQNR expertos Talker (2,00 b/w) | 11,82 dB | WarpBit v0.6 F2-FastReg |
-| SQNR atencion/embeddings/codificadores (4,125 b/w) | 19,84 dB | WarpBit v0.6 H4-Chirp |
-| Tamano en disco | 9,203 GiB | 3 shards, frente a 65,69 GiB en BF16 (7,14x) |
-| VRAM residente | 9,356 GiB | Pila omni completa de 5 etapas; solo Thinker texto: 6,79 GiB |
-| VRAM pico en sintesis de voz | 9,692-9,774 GiB | Sin offload a CPU |
-| Tiempo de carga | 16,67 s | RTX 3060 12 GB |
+Resultados medidos por el autor en una unica NVIDIA RTX 3060 de 12 GB sin offload a CPU:
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Metrica / Test | Resultado | Protocolo / Notas |
+|---|---|---|
+| WikiText-2 Test PPL | 12,9925 | No estandar: 16.352 tokens, ctx=512, split oficial wikitext-2-raw-v1 |
+| Velocidad de decodificacion | 23,04 tok/s | B=1 |
+| CER en round-trip AudioTower (chino) | 0,00 % | 40/40 caracteres exactos, EOS limpio |
+| RTF extremo a extremo | 1,40 | Sintesis de voz 24 kHz |
+| VRAM residente | 9,356 GiB | Pila omni completa de 5 etapas; solo Thinker texto: 6,79 GiB |
+| VRAM pico en sintesis de voz | 9,692 - 9,774 GiB | Mas de 2,2 GiB de margen en GPU de 12 GB |
+| Tamano en disco | 9,203 GiB | 3 shards, reduccion de 7,14x frente a BF16 (65,69 GiB) |
+| Tiempo de carga | 16,67 s | GPU residente |
+
+No se han publicado en la informacion disponible resultados de benchmarks estandar como MMLU, HumanEval o GSM8K para esta build cuantizada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 9,356 GiB residentes para la pila omni completa y 9,692-9,774 GiB de pico durante sintesis de voz; 6,79 GiB si solo se ejecuta el Thinker en modo texto.
-- GPU verificada: NVIDIA GeForce RTX 3060 de 12 GB, con mas de 2,2 GiB de margen y sin offload a CPU.
-- GPU recomendadas: cualquier GPU con al menos 10 GB de VRAM para la pila completa; para el modo texto, GPUs de 8 GB podrian ser suficientes segun el dato de 6,79 GiB del Thinker.
-- Cabe en GPU consumer: si, verificado en RTX 3060 12 GB; no hay datos para GPUs de 8 GB en modo omni completo.
-- Opciones de despliegue: el autor enlaza un runtime propio en GitHub (Lishu-Technologies/WarpBit) con kernel CUDA de MoE 3D; la libreria declarada en Hugging Face es "trellis". No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
-- Latencia y throughput: 23,04 tok/s en decodificacion B=1, carga en 16,67 s y RTF de extremo a extremo de 1,40 en sintesis de voz a 24 kHz sobre RTX 3060.
+- VRAM estimada para inferencia: 9,36 GiB residente con la pila omni completa; 6,79 GiB si solo se usa el Thinker en modo texto; pico de 9,69-9,77 GiB durante sintesis de voz.
+- GPU verificada: NVIDIA GeForce RTX 3060 de 12 GB, sin offload a CPU.
+- Cabe en GPU de consumo: si, en tarjetas con al menos 12 GB de VRAM (RTX 3060 12 GB verificada; RTX 4070, RTX 4080, RTX 4090 y similares tienen margen adicional).
+- Opciones de despliegue: la model card referencia un runtime propio de WarpBit (repositorio Lishu-Technologies/WarpBit) con soporte ROCm; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: 23,04 tok/s en decodificacion B=1 y RTF de 1,40 en sintesis de voz extremo a extremo sobre RTX 3060.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-Omni-30B-A3B-WarpBit-T1.5 | 35,26 B totales, 3 B activos | no disponible | apache-2.0 en HF; AGPL 3.0 / comercial en WarpBit | Hugging Face, ModelScope | Cuantizado a 1,5-4,125 b/w, 9,2 GiB en disco, 9,36 GiB VRAM |
-| Qwen/Qwen3-Omni-30B-A3B-Instruct | 35,26 B totales, 3 B activos | no disponible | Apache-2.0 | Hugging Face | Modelo base en BF16, 65,69 GiB en disco; requiere mucha mas VRAM |
-| Alternativas omni de 30 B de otros fabricantes | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion proporcionada |
+| Qwen3-Omni-30B-A3B-WarpBit-T1.5 | 35,26 B (pila omni) | no disponible | PPL 12,9925 en WikiText-2 (protocolo no estandar), 23,04 tok/s en RTX 3060 | Apache-2.0 (pesos); runtime AGPL-3.0/comercial | Hugging Face, ModelScope |
+| Qwen/Qwen3-Omni-30B-A3B-Instruct (base) | ~30 B (A3B MoE) | no disponible | no disponible en la informacion proporcionada | Apache-2.0 | Hugging Face |
+| Otras builds cuantizadas de Qwen3-Omni | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa directa mas relevante es con el modelo base sin cuantizar: el checkpoint WarpBit reduce el espacio en disco 7,14x y permite ejecucion en 12 GB de VRAM, a cambio de una cuantizacion de 1,5 b/w en los expertos del Thinker con un SQNR de 8,86 dB. No se han encontrado en la informacion disponible otros modelos omni cuantizados de tamano comparable para comparar.
+La comparativa se limita al modelo base, ya que la informacion proporcionada no incluye datos de otras alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 1,50 b/w en los expertos del Thinker tiene un SQNR de 8,86 dB, lo que implica una perdida de fidelidad numerica significativa frente al BF16; el impacto en tareas de razonamiento complejo no esta medido en la informacion disponible.
-- Riesgo de alucinacion: no se han publicado evaluaciones de factualidad ni de tasas de alucinacion para esta version cuantizada.
-- Cobertura de idiomas: aunque el base declara texto en 119 idiomas, esta build solo ha sido verificada de extremo a extremo en ingles y chino (perplejidad, velocidad y ASR/TTS en chino); el rendimiento en castellano no esta verificado.
-- Longitud de contexto: no disponible en la informacion proporcionada, lo que impide evaluar su idoneidad para conversaciones o documentos largos.
-- Restricciones de licencia: la metadata de Hugging Face indica apache-2.0, pero la model card enlaza una licencia AGPL 3.0 / comercial de WarpBit; esta discrepancia debe resolverse antes de un uso comercial en produccion.
-- Dependencia de runtime propio: el despliegue se apoya en el runtime WarpBit y sus kernels CUDA; no se documenta soporte en vLLM, llama.cpp, Ollama o TGI, lo que limita la portabilidad.
-- El modelo tiene 80 descargas y 0 likes en el momento de la consulta, y fue creado en diciembre de 2026; se trata de una publicacion reciente con validacion comunitaria limitada.
-- No se documenta soporte de tool calling ni de modo thinking en la informacion disponible, lo que puede limitar su uso en pipelines de agentes.
-- El rendimiento de sintesis de voz se ha verificado con un unico conjunto de 40 caracteres en chino; la generalizacion a otras voces, idiomas o condiciones acusticas no esta medida.
+- La verificacion extremo a extremo solo cubre ingles y chino; las capacidades multilingues declaradas por el modelo base (119/19/10 idiomas) no estan confirmadas en esta build cuantizada.
+- La PPL de WikiText-2 se midio con un protocolo no estandar (16.352 tokens, contexto de 512), por lo que no es directamente comparable con cifras publicadas de otros modelos.
+- La cuantizacion a 1,50 b/w en los expertos del Thinker y a 2,00 b/w en los del Talker introduce perdida de precision (SQNR de 8,86 y 11,82 dB respectivamente); tareas sensibles a precision pueden degradarse respecto al base BF16.
+- La model card advierte que cuantizar las capas de alineacion del Talker o bajar sus expertos a 1,50 b/w provoca fallos de terminacion EOS y bucles en la sintesis de voz, por lo que no se recomienda modificar la politica de niveles.
+- Riesgo de alucinacion: no se documenta evaluacion especifica de alucinacion en la informacion disponible.
+- Sesgos conocidos: no se documentan sesgos en la informacion disponible.
+- Restricciones de licencia: los pesos son Apache-2.0, pero el runtime WarpBit se distribuye bajo AGPL-3.0 con licencia comercial separada; para uso comercial en produccion hay que revisar el archivo COMMERCIAL_LICENSE.md del repositorio.
+- El modelo tiene 108 descargas y 0 likes en el momento de la consulta, lo que indica una adopcion muy limitada y poca validacion por parte de la comunidad.
+- La libreria declarada es trellis, no las librerias habituales de inferencia (transformers, vLLM), lo que puede complicar la integracion en pipelines estandar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Jugan1996/Qwen3-Omni-30B-A3B-WarpBit-T1.5
 - Modelo base: https://huggingface.co/Qwen/Qwen3-Omni-30B-A3B-Instruct
-- Repositorio GitHub de WarpBit: https://github.com/Lishu-Technologies/WarpBit
-- Documentacion de arquitectura v6: https://github.com/Lishu-Technologies/WarpBit/blob/main/docs/ARCHITECTURE_V6.md
-- Licencia comercial: https://github.com/Lishu-Technologies/WarpBit/blob/main/COMMERCIAL_LICENSE.md
-- Espejo en ModelScope: https://modelscope.cn/models/jugan96/Qwen3-Omni-30B-A3B-WarpBit-T1.5
-- Paper referenciado en tags: arxiv:2509.17765
+- Repositorio WarpBit: https://github.com/Lishu-Technologies/WarpBit
+- Licencia comercial del runtime: https://github.com/Lishu-Technologies/WarpBit/blob/main/COMMERCIAL_LICENSE.md
+- Resultados y telemetria WarpBit v0.6: https://github.com/Lishu-Technologies/WarpBit/blob/main/results/v0.6/README.md
+- Mirror en ModelScope: https://modelscope.cn/models/jugan96/Qwen3-Omni-30B-A3B-WarpBit-T1.5
+- Paper referenciado (arXiv:2509.17765): https://arxiv.org/abs/2509.17765

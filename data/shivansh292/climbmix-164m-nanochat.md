@@ -1,82 +1,98 @@
 # shivansh292/climbmix-164m-nanochat
 
 ## Resumen
-ClimbMix-164M es un modelo de lenguaje base de tipo causal, entrenado desde cero por el desarrollador independiente shivansh292 (identificado en la model card como estudiante de primer ano de informatica) siguiendo el estilo de SmolLM y utilizando el framework nanochat de Andrej Karpathy. Con 164,5 millones de parametros unicos, resuelve el problema de disponer de un modelo pequeno, reproducible y entrenable en hardware de consumo para experimentacion e investigacion educativa. Su relevancia radica en que todo el preentrenamiento se completo en una unica GPU consumer (RTX 5050 Mobile de 8 GB de VRAM) en aproximadamente 95 horas, lo que lo convierte en un caso practico de referencia sobre como llevar a cabo un preentrenamiento completo con recursos limitados.
 
-El modelo emplea una arquitectura transformer de 32 capas con atencion GQA en proporcion 3:1, una dimension de embedding de 768 y una longitud de contexto de 2.048 tokens. Fue entrenado sobre unos 5.000 millones de tokens extraidos de FineWeb-Edu, con un tokenizador BPE propio de 50.304 entradas. Se distribuye bajo licencia MIT, lo que facilita su reutilizacion y estudio.
+ClimbMix-164M es un modelo de lenguaje causal de tipo base, desarrollado por el usuario shivansh292, entrenado desde cero con el framework nanochat de Andrej Karpathy. Se trata de un transformer estilo SmolLM con 164,5 millones de parametros unicos (203,1 millones contabilizados en el Hub por el almacenamiento duplicado de la tabla de embeddings compartida) y una ventana de contexto de 2048 tokens. Su entrenamiento se realizo sobre aproximadamente 5000 millones de tokens con un presupuesto de computo modesto: unas 95 horas en una GPU RTX 5050 Mobile de 8 GB de VRAM.
 
-Es importante subrayar que se trata de un modelo base sin ajuste por instrucciones (sin SFT ni RLHF), por lo que funciona como completador de texto y no como asistente conversacional. Su interes es fundamentalmente educativo y de investigacion, no de produccion.
+El modelo no ha recibido ajuste por instrucciones ni RLHF, por lo que funciona como completador de texto y no como asistente conversacional. Su relevancia es principalmente educativa y de investigacion: demuestra que es viable entrenar un LLM funcional desde cero en hardware de consumo, y sirve como referencia reproducible para estudiar el proceso completo de preentrenamiento (tokenizador, arquitectura, curvas de perdida y evaluacion en bits por byte).
+
+La arquitectura emplea atencion con GQA en proporcion 3:1, 32 capas y una dimension de embedding de 768, con un tokenizador BPE propio de 50.304 tokens entrenado sobre FineWeb-Edu. La licencia MIT permite uso comercial sin restricciones, aunque el rendimiento del modelo es propio de su escala y debe evaluarse con expectativas ajustadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal decoder-only, 32 capas, estilo SmolLM/nanochat |
-| Parametros totales | 164,5 M unicos (203,1 M en safetensors por duplicacion de embeddings atados) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 2.048 tokens (atencion causal completa, patron L) |
-| Tipos de cuantizacion | No disponible (solo se documenta el checkpoint en safetensors; no se publican versiones GGUF ni cuantizadas) |
+| Arquitectura | Transformer causal decoder-only, estilo SmolLM, con GQA 3:1 |
+| Parametros totales | 164,5 M unicos (203,1 M en safetensors por embeddings compartidos duplicados) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 2048 tokens (atencion causal completa, patron L) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; el autor no documenta cuantizaciones) |
 | Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (mas tokenizer.pkl y meta_009539.json) |
-
-Detalles adicionales: dimension de embedding n_embd=768 (aspect ratio 24), atencion GQA con 12 cabezas de consulta y 4 de clave/valor (head_dim=64), tokenizador BPE rustbpe de 50.304 entradas entrenado sobre aproximadamente 10 GB de FineWeb-Edu.
+| Formato de pesos | safetensors (PyTorch), tokenizador en tokenizer.pkl |
 
 ## Arquitectura y entrenamiento
-El modelo es un transformer causal decoder-only con 32 capas y n_embd=768. Usa Grouped Query Attention en proporcion 3:1 (12 cabezas de consulta frente a 4 de clave/valor, con head_dim de 64), una variante que reduce el coste de memoria del KV cache manteniendo capacidad expresiva. La atencion es causal completa sobre una ventana de 2.048 tokens. La tabla de embeddings de entrada y salida esta atada (tied embeddings), lo que explica la diferencia entre los 164,5 M de parametros unicos (125,8 M de pesos del transformer mas 38,6 M de embeddings atados) y los 203,1 M que muestra el visor de safetensors, que no admite punteros de memoria compartida y almacena la tabla dos veces.
 
-El entrenamiento se realizo desde cero sobre aproximadamente 5.000 millones de tokens (9.539 pasos de 524.288 tokens cada uno, con device_batch_size=2), usando un tokenizador BPE propio de 50.304 entradas entrenado sobre unos 10 GB de FineWeb-Edu con doc_cap de 1.048.576. Todo el proceso se ejecuto en una RTX 5050 Mobile de 8 GB de VRAM durante 94,9 horas. No se documenta uso de RLHF, DPO ni ajuste por instrucciones; es un modelo puramente preentrenado. El mejor valor de validacion BPB fue 0,9301 (0,9420 en el paso final), con una perdida de entrenamiento final suavizada de 3,2125.
+El modelo sigue el diseno de nanochat: 32 capas transformer con `n_embd=768`, atencion con 12 cabezas de consulta y 4 cabezas clave/valor (`head_dim=64`), y embeddings de entrada y salida compartidos (tied embeddings). El tokenizador es un BPE propio (`rustbpe`) con vocabulario de 50.304 tokens, entrenado sobre aproximadamente 10 GB de FineWeb-Edu con `doc_cap=1.048.576`. El entrenamiento cubrio unos 5.000 millones de tokens en 9.539 pasos con un tamano de lote de 524.288 tokens por paso (`device_batch_size=2`), todo en una RTX 5050 Mobile de 8 GB durante 94,9 horas.
+
+No hubo fases de RLHF, DPO ni SFT: es un modelo base puro. La perdida de entrenamiento final suavizada fue de 3,2125 y la mejor BPB de validacion fue 0,9301 (0,9420 en el paso final). El script de inferencia incluido aplica un fallback de PyTorch SDPA cuando FlashAttention no esta instalado, lo que permite ejecutar el modelo en CPU. El autor senala que el tokenizador original se perdio al desregistrar WSL y se regenero por ser `rustbpe` determinista.
 
 ## Capacidades
-- Generacion de texto por completado: produce continuaciones coherentes a nivel local a partir de un prompt, sin capacidad conversacional.
-- Razonamiento y conocimiento general basico: limitado por su tamano y por los 5.000 millones de tokens de entrenamiento.
-- Generacion de codigo y matematicas: no se documenta entrenamiento especifico ni capacidades destacadas en estas areas.
-- Tool calling / function calling: no soportado (modelo base sin instrucciones ni formato de herramientas).
-- Agentes y razonamiento multi-paso: no soportado.
-- Capacidades multilingues: solo ingles.
-- Capacidades especiales: ninguna (sin modo thinking, sin vision, sin audio).
-- Decodificacion: requiere muestreo con penalizacion de repeticion; la decodificacion greedy entra casi siempre en bucles de repeticion.
+
+- Generacion de texto en ingles como completador de secuencias (modelo base, sin modo chat).
+- Razonamiento limitado y conocimiento factual acotado, propio de un modelo de 164 M de parametros entrenado con 5 B de tokens.
+- Capacidad de continuacion de prompts narrativos, cientificos y divulgativos con coherencia local.
+- No dispone de tool calling ni function calling.
+- No dispone de soporte para agentes ni razonamiento multi-paso estructurado.
+- Soporte multilingue limitado al ingles.
+- No dispone de modo thinking, vision, audio ni capacidades multimodales.
+- Inferencia con decodificacion por muestreo (temperatura, top-k, penalizacion de repeticion) mediante script PyTorch propio.
 
 ## Casos de uso
-- Investigacion educativa sobre preentrenamiento: sirve como caso reproducible de entrenamiento completo desde cero en una GPU consumer, util para cursos y tutoriales sobre como funciona el preentrenamiento a nivel interno.
-- Experimentacion con el framework nanochat: permite estudiar y modificar la arquitectura (GQA, embeddings atados, tokenizador rustbpe) en un modelo de escala manejable.
-- Generacion de texto de relleno y prototipado: mediante completado de prompts con muestreo (temperatura 0,8, top_k 40, penalizacion de repeticion 1,15) se pueden generar textos de prueba para pipelines de datos o interfaces.
-- Base para ajuste fino posterior (fine-tuning): al ser un modelo base pequeno y con licencia MIT, es un punto de partida economico para experimentar con SFT o LoRA en tareas concretas en ingles.
-- Docencia sobre tokenizacion: el tokenizador BPE propio de 50.304 entradas y su reproducibilidad determinista permiten ilustrar el funcionamiento de la tokenizacion y su impacto en el entrenamiento.
-- Pruebas de infraestructura de inferencia: su tamano permite validar scripts de carga de safetensors, fallbacks de atencion (SDPA en CPU) y flujos de despliegue ligero antes de escalar a modelos mayores.
+
+- Investigacion educativa sobre preentrenamiento: el modelo permite reproducir y estudiar el pipeline completo de nanochat (tokenizador, configuracion, curvas de perdida) en una sola GPU de consumo, con codigo y pesos publicados.
+- Experimentos de escalado y ablaciones: al ser un modelo pequeno y de entrenamiento documentado, sirve como linea base para comparar cambios de arquitectura, tokenizador o datos sin requerir grandes presupuestos de computo.
+- Generacion de texto de relleno en prototipos: puede emplearse para completar prompts en demos de interfaces o pruebas de pipelines de generacion de texto donde no se requiera calidad de produccion.
+- Docencia y divulgacion: sus salidas (con alucinaciones evidentes y coherencia superficial) son utiles para ilustrar de forma practica las limitaciones de los LLM pequenos y el fenomeno de la alucinacion confiada.
+- Evaluacion de tecnicas de decodificacion: el script de inferencia con temperatura, top-k y penalizacion de repeticion permite experimentar con estrategias de muestreo sobre un modelo ligero que corre en CPU o GPU integrada.
+- Pruebas de integracion con nanochat: sirve para validar instalaciones de nanochat, dependencias de PyTorch/safetensors/tiktoken y flujos de carga de pesos antes de pasar a modelos mayores.
+- Benchmarking de hardware de consumo: al caber en 8 GB de VRAM o incluso en CPU, permite medir latencia y throughput en equipos modestos como referencia de coste de inferencia.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica de rendimiento documentada es la perplejidad en bits por byte (BPB) sobre validacion: 0,9301 como mejor valor y 0,9420 en el paso final, junto con una perdida de entrenamiento suavizada de 3,2125.
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los unicos datos de rendimiento documentados son las metricas de entrenamiento:
+
+| Metrica | Valor |
+|---|---|
+| Mejor BPB de validacion | 0,9301 |
+| BPB de validacion en paso final | 0,9420 |
+| Perdida de entrenamiento final (suavizada) | 3,2125 |
+| Tokens entrenados | ~5,0 B |
+| Pasos de entrenamiento | 9.539 |
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: muy reducida; un modelo de 164,5 M de parametros en precision completa ocupa aproximadamente 0,7 GB en safetensors, y en fp16 alrededor de 0,33 GB de pesos, por lo que cabe holgadamente en cualquier GPU consumer moderna.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente; se entreno en una RTX 5050 Mobile de 8 GB. Tambien puede ejecutarse en CPU mediante el fallback SDPA incluido en el script de la model card.
-- Cabe en GPU consumer: si, en practicamente todas las GPU consumer actuales e incluso en CPU.
-- Opciones de despliegue: el autor proporciona un script en PyTorch con torch, safetensors y tiktoken, con fallback a SDPA si no hay FlashAttention. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, ni versiones GGUF.
-- Latencia y throughput estimados: no disponibles.
+
+- VRAM estimada para inferencia: aproximadamente 0,7 GB en precision completa (el repositorio ocupa 0,7 GB); menos de 1 GB en la practica, dado el tamano de 164,5 M de parametros.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM es suficiente; el propio autor entreno en una RTX 5050 Mobile de 8 GB, y la inferencia cabe holgadamente en GTX 1060, RTX 3060, RTX 4090, A100 o H100.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna, y tambien en CPU mediante el fallback de PyTorch SDPA incluido en el script del autor.
+- Opciones de despliegue: script PyTorch propio con safetensors y tiktoken; demo en Google Colab con interfaz Gradio; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no hay pesos GGUF publicados).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
+| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ClimbMix-164M | 164,5 M | 2.048 | Ingles | MIT | Base, entrenado desde cero en GPU consumer |
-| SmolLM-135M (HuggingFace) | 135 M | 2.048 | Ingles | Apache 2.0 | Referencia de estilo; entrenado a mayor escala |
-| GPT-2 small (OpenAI) | 124 M | 1.024 | Ingles | MIT | Referencia historica de modelos pequenos |
-| nanochat (Karpathy) | Variable | Variable | Ingles | MIT | Framework sobre el que se construye este modelo |
+| ClimbMix-164M | 164,5 M | 2048 | ~5 B tokens, from scratch | MIT | Hugging Face, safetensors |
+| SmolLM-135M | 135 M | 2048 | ~600 B tokens | Apache 2.0 | Hugging Face |
+| SmolLM2-135M | 135 M | 8192 | ~2 T tokens | Apache 2.0 | Hugging Face |
+| GPT-2 small | 124 M | 1024 | ~40 GB de texto | MIT | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos en la informacion proporcionada; la comparacion se limita a parametros, contexto y licencia.
+La comparativa se basa en datos publicos de los modelos alternativos; no se dispone de benchmarks directos de ClimbMix-164M frente a ellos. Frente a SmolLM y SmolLM2, ClimbMix-164M usa un presupuesto de entrenamiento mucho menor (5 B frente a cientos de miles de millones o billones de tokens), por lo que cabe esperar una calidad inferior en tareas de lenguaje, aunque su valor reside en la reproducibilidad y el caracter educativo del proceso.
 
 ## Limitaciones y advertencias
-- Modelo base sin ajuste por instrucciones: no responde a instrucciones ni mantiene conversaciones; solo completa texto.
-- Alucinaciones frecuentes y confiadas: la propia model card cita ejemplos como "Andreessen Nikola Tesla" o afirmaciones incorrectas sobre botanica.
-- Bucles de repeticion: la decodificacion greedy casi siempre se atasca; es necesario usar muestreo con penalizacion de repeticion.
-- Contexto muy limitado: 2.048 tokens, insuficiente para tareas de contexto largo.
-- Solo ingles: no soporta castellano ni otros idiomas de forma fiable.
-- Escala reducida: conocimiento y razonamiento limitados por 164,5 M de parametros y 5.000 millones de tokens de entrenamiento.
-- Licencia MIT: permite uso comercial, pero la calidad del modelo hace desaconsejable su uso en produccion sin ajuste previo.
-- Sesgos: no se documenta una evaluacion de sesgos; al entrenarse sobre FineWeb-Edu es probable que herede sesgos del corpus web filtrado.
-- Sin soporte de herramientas ni agentes: no apto para pipelines que requieran function calling.
+
+- Es un modelo base sin ajuste por instrucciones: no responde a ordenes ni mantiene conversaciones; solo completa texto.
+- Riesgo alto de alucinacion: el propio autor documenta ejemplos como "Andreessen Nikola Tesla" o "roots of a plant's leaves", propios de un modelo de esta escala.
+- La decodificacion greedy entra casi siempre en bucles de repeticion; se recomienda muestreo con temperatura, top-k y penalizacion de repeticion.
+- Ventana de contexto corta (2048 tokens) y solo ingles; no apto para tareas multilingues ni documentos largos.
+- Calidad limitada para produccion: no debe usarse en aplicaciones donde la precision factual sea critica.
+- Licencia MIT: permite uso comercial, modificacion y redistribucion sin restricciones, manteniendo el aviso de copyright.
+- El tokenizador original se perdio y se regenero; el autor indica que `rustbpe` es determinista, pero conviene verificar la consistencia del tokenizador incluido en el repositorio.
+- No hay pesos cuantizados ni soporte documentado para motores de inferencia optimizados (vLLM, llama.cpp, Ollama), lo que limita su despliegue en entornos de produccion.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/shivansh292/climbmix-164m-nanochat
 - Repositorio nanochat de Andrej Karpathy: https://github.com/karpathy/nanochat
+- Demo en Google Colab: https://colab.research.google.com/drive/1b7hSqfndKQaD6gWzStSt0hThX0l1OcG9?usp=sharing
+- FineWeb-Edu (dataset de entrenamiento del tokenizador): no se proporciona enlace en la informacion disponible.

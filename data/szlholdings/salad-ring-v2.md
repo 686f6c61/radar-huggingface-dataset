@@ -2,87 +2,85 @@
 
 ## Resumen
 
-salad-ring-v2 es un artefacto de modelo publicado por SZLHOLDINGS en Hugging Face, dentro de lo que la organizacion denomina su "estate governed-AI": un conjunto de modelos, datasets y Spaces con resultados auditables y vinculados a su origen. El repositorio contiene unicamente pesos en formato safetensors (1,2 GB) y una model card generada de forma automatica por su herramienta interna estate-cards weaver v0.1.0, sin documentacion tecnica adicional sobre arquitectura, entrenamiento o capacidades.
+salad-ring-v2 es un adaptador PEFT (LoRA) publicado por SZLHOLDINGS sobre el modelo base Qwen/Qwen3-1.7B, orientado a generacion de texto. El repositorio contiene los pesos del adaptador en formato safetensors y esta etiquetado con la licencia Apache 2.0. Segun la model card, se trata de un artefacto interno del denominado "SZL Holdings estate", marcado como historico y reemplazado por una linea posterior del mismo autor.
 
-La model card es explicita respecto a la ausencia de evidencia: declara que cualquier afirmacion sobre entrenamiento o evaluacion debe residir en ficheros de "receipts" (recibos de auditoria), y que lo que no este acreditado alli se etiqueta como UNKNOWN. El escaneo de receipts-tranche-6 (chunk-10, 2026-11-22) clasifica este repositorio como RECEIPT_FILES_NO_DONE, es decir, hay ficheros con nombre de receipt pero no existe un DONE.json estricto con status=MEASURED, eval_rc=0 y timestamp. La evidencia de evaluacion figura por tanto como UNKNOWN.
+El adaptador se carga sobre Qwen3-1.7B, un transformer decoder-only de 1.700 millones de parametros con soporte de modo de razonamiento mediante etiquetas think. La model card documenta una verificacion de carga y generacion ejecutada en CPU el 8 de diciembre de 2026, con la salida literal `operational` tras las etiquetas think.
 
-En la practica, esto significa que no es posible determinar que problema resuelve el modelo, que arquitectura emplea, cuantos parametros tiene ni que idiomas soporta. El tamano del repositorio (1,2 GB) sugiere un modelo de escala pequena o media en precision completa, pero esta es una inferencia a partir del peso del fichero, no un dato confirmado. El nombre "salad-ring-v2" no aporta informacion sobre la tarea ni la familia arquitectonica.
+Su relevancia practica es limitada: no hay descargas publicas, no se documentan datos de entrenamiento, benchmarks ni idiomas soportados, y el propio autor lo declara superseded. Resulta util unicamente como referencia de linaje interno o como ejemplo de adaptador PEFT sobre Qwen3-1.7B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo se distribuyen pesos safetensors) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Arquitectura | Adaptador PEFT (LoRA) sobre transformer decoder-only Qwen3-1.7B |
+| Parametros totales | No disponible (adaptador; el modelo base Qwen3-1.7B tiene 1.700 millones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base Qwen3-1.7B) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT, carpeta `final/`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la documentacion disponible. La model card no menciona si se trata de un transformer denso, un modelo de mezcla de expertos, una arquitectura de espacio de estados o un modelo hibrido, ni incluye detalles sobre el numero de capas, dimensiones ocultas, mecanismos de atencion o tokenizador.
+El artefacto es un adaptador PEFT que se aplica sobre Qwen/Qwen3-1.7B. No se especifica el rango, el modulo objetivo ni la configuracion LoRA en la informacion disponible. El modelo base es un transformer decoder-only de 1.700 millones de parametros con atencion causal estandar y soporte de modo de razonamiento mediante etiquetas think.
 
-Respecto al entrenamiento, la card declara explicitamente que las afirmaciones sobre entrenamiento y evaluacion "viven en sus ficheros de receipt" y que cualquier dato no acreditado alli se considera UNKNOWN. El escaneo de receipts realizado el 2026-11-22 no encontro un DONE.json que cumpla el umbral estricto (status=MEASURED, eval_rc=0, timestamp y receipt de entrenamiento), por lo que no hay constancia verificada de volumen de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones tecnicas como decodificacion especulativa o atencion lineal.
+No se documentan datos de entrenamiento: ni numero de tokens, ni composicion del dataset, ni si hubo RLHF, DPO o ajuste supervisado. La model card solo indica que el adaptador fue verificado operacionalmente en CPU (carga y generacion) el 8 de diciembre de 2026, con auditoria en el repositorio SZLHOLDINGS/wave-logs (lap108). El repositorio tiene 147 ficheros y 41 ficheros de pesos segun la auditoria de lap105.
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad especifica del modelo en la informacion disponible.
-- No hay evidencia de soporte de generacion de texto, razonamiento, codigo, matematicas o vision.
-- No hay evidencia de soporte de tool calling ni function calling.
-- No hay evidencia de capacidades agenticas o de razonamiento multi-paso.
-- No hay evidencia de capacidades multilingues ni de modo "thinking".
-- La model card no incluye ejemplos de uso, prompts de referencia ni demostraciones.
+- Generacion de texto autoregresiva sobre el modelo base Qwen3-1.7B.
+- Modo de razonamiento mediante etiquetas think, heredado del modelo base (la generacion de ejemplo muestra las etiquetas think vacias seguidas de la palabra `operational`).
+- Capacidades de codigo, matematicas y tool calling: no documentadas de forma especifica para este adaptador; dependen del modelo base.
+- Soporte multilingue: no disponible.
+- Capacidades de agente o multi-step reasoning: no documentadas.
+- Vision o audio: no disponibles.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin informacion verificada sobre arquitectura, capacidades y licencia. Cualquier aplicacion practica requeriria primero una evaluacion empirica del artefacto. A modo de marco general de precaucion:
-
-- Evaluacion interna controlada: cargar los pesos en un entorno aislado y ejecutar pruebas de perplejidad y generacion para determinar la naturaleza del modelo antes de cualquier uso.
-- Investigacion de procedencia de artefactos: usar el repositorio como caso de estudio de un pipeline de publicacion con receipts y etiquetado de evidencia (MEASURED/REPORTED/UNKNOWN).
-- Auditoria de cadena de custodia: analizar los SVG de receipts incluidos en assets/szl-card/ para entender el formato de acreditacion de la organizacion.
-- No se recomienda su uso en produccion, atencion al cliente, generacion de codigo, analisis de datos ni ninguna tarea sensible hasta que exista evidencia medida y una licencia explicita.
-- Cualquier despliegue comercial esta bloqueado de facto por la ausencia de licencia declarada.
-- Cualquier integracion en pipelines automatizados requeriria verificar primero el formato de pesos y el tokenizador, no documentados.
+- Evaluacion de adaptadores PEFT sobre Qwen3-1.7B: el repositorio sirve como ejemplo reproducible de carga de un adaptador LoRA con `PeftModel.from_pretrained` sobre la carpeta `final/`, util para validar pipelines de carga en CPU.
+- Referencia de linaje interno: el autor lo mantiene como artefacto historico para trazabilidad de su "estate", por lo que puede consultarse para auditar versiones previas de su linea de modelos.
+- Pruebas de integracion de transformers y peft: el quickstart documentado permite comprobar en un entorno de CI que las versiones de transformers y peft cargan correctamente un adaptador y generan texto.
+- Prototipado de generacion de texto en CPU: al ser un adaptador sobre un modelo de 1.700 millones de parametros, puede ejecutarse en CPU para pruebas de humo sin GPU.
+- Base para experimentos de ajuste adicional: un desarrollador podria partir de este adaptador como punto de partida para sus propios fine-tunings sobre Qwen3-1.7B, siempre que acepte la licencia Apache 2.0.
+- Docencia sobre PEFT: sirve para ilustrar la estructura de un repositorio de adaptador (carpeta `final/`, tokenizer incluido, configuracion PEFT) en materiales formativos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La propia model card declara que la evidencia de evaluacion es UNKNOWN y que no se afirma ninguna cifra de benchmark mas alla de lo que una auditoria fechada haya medido.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision. El repositorio ocupa 1,2 GB en safetensors, lo que sugiere que la inferencia en precision completa cabria en GPUs de consumo con 8-16 GB, pero se desconoce el numero de parametros y la arquitectura.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: probablemente si por el tamano del fichero, pero no confirmado.
-- Opciones de despliegue: no se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni transformers. Al no haber tokenizador ni configuracion publicada, el despliegue estandar no esta garantizado.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma especifica para el adaptador. El modelo base Qwen3-1.7B en bfloat16 requiere aproximadamente 3,4 GB de pesos mas overhead de activaciones y KV cache; el adaptador anade una cantidad marginal.
+- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para el modelo base en bfloat16 o cuantizado; el adaptador en si no impone requisitos adicionales.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090, y tambien en CPU segun la verificacion del autor.
+- Opciones de despliegue: transformers con peft (documentado en el quickstart); vLLM, llama.cpp, Ollama o TGI no estan documentados para este adaptador. Para llama.cpp seria necesario fusionar el adaptador con el modelo base.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible identificar modelos comparables al desconocerse la categoria, el tamano y la tarea del artefacto.
-
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| salad-ring-v2 | no disponible | no disponible | no disponible | pesos safetensors, 0 descargas |
-| Alternativas | no disponible | no disponible | no disponible | no disponible |
+| salad-ring-v2 (adaptador sobre Qwen3-1.7B) | Adaptador PEFT; base 1.700 M | No disponible | Apache 2.0 | Publico en HF, 0 descargas |
+| Qwen/Qwen3-1.7B (modelo base) | 1.700 M | No disponible en la informacion proporcionada | Apache 2.0 | Publico en HF |
+| Adaptadores LoRA genericos sobre Qwen3-1.7B | Variable | Heredado del base | Variable | Depende del autor |
+
+No se dispone de datos de rendimiento comparativo para salad-ring-v2. Frente al modelo base, el adaptador no aporta capacidades documentadas adicionales; frente a otros adaptadores LoRA de la comunidad, la diferencia principal es que este no tiene descargas ni evaluacion publica.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no se conocen arquitectura, parametros, contexto ni idiomas.
-- Sin licencia declarada: no hay autorizacion explicita para uso comercial ni para redistribucion; el uso queda en un limbo legal.
-- Evidencia de evaluacion UNKNOWN: el escaneo de receipts no encontro un DONE.json estricto, por lo que no hay ninguna medicion de calidad acreditada.
-- Riesgo de alucinacion y sesgos: imposibles de evaluar sin benchmarks ni documentacion de datos de entrenamiento.
-- Cero traccion comunitaria: 0 descargas y 0 likes en el momento de la consulta, sin issues ni discusiones que aporten informacion.
-- Procedencia opaca: la model card enlaza a una organizacion de GitHub con sintaxis malformada en el enlace, lo que impide verificar el codigo fuente.
-- El contenido de la model card esta generado automaticamente y esta dominado por elementos de presentacion (badges, SVG) mas que por informacion sustantiva del modelo.
-- No apto para produccion sin una evaluacion empirica previa y una clarificacion contractual de la licencia.
+- El autor declara el modelo como historico y reemplazado ("superseded") por una linea posterior; no se recomienda su uso en produccion.
+- Cero descargas publicas y cero likes en el momento de la consulta; es un artefacto interno sin validacion externa.
+- No hay datos de entrenamiento, evaluacion ni benchmarks, por lo que no puede estimarse su calidad ni su riesgo de alucinacion.
+- No se documentan sesgos conocidos ni idiomas soportados; cualquier sesgo del modelo base Qwen3-1.7B se hereda.
+- La generacion de ejemplo es trivial (`operational`), lo que sugiere un adaptador de proposito muy limitado o de prueba.
+- La licencia Apache 2.0 permite uso comercial, pero la ausencia de documentacion sobre el proceso de entrenamiento impide verificar el cumplimiento de requisitos de atribucion o de datos.
+- El nombre del modelo ("salad-ring-v2") no describe una tarea concreta; no hay evidencia de que sea adecuado para ningun caso de uso especifico.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/SZLHOLDINGS/salad-ring-v2
-- Organizacion en Hugging Face: https://huggingface.co/SZLHOLDINGS
-- Organizacion en GitHub (enlace tal como aparece en la card, con sintaxis malformada): https://github.com/szl-holdings
-- Herramienta de generacion de cards: https://github.com/szl-holdings/estate-cards
-- No se han encontrado papers, blogs, demos ni repositorios adicionales en la busqueda web.
+- Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
+- Indice del estate: https://huggingface.co/datasets/SZLHOLDINGS/commander-bridge
+- Organizacion en GitHub: https://github.com/szl-holdings
+- Registros de auditoria: https://huggingface.co/SZLHOLDINGS/wave-logs

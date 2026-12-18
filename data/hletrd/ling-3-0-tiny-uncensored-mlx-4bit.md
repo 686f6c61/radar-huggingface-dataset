@@ -2,98 +2,100 @@
 
 ## Resumen
 
-Ling-3.0-tiny-Uncensored-MLX-4bit es una cuantizacion nativa en 4 bits para `mlx-lm` del modelo hletrd/Ling-3.0-tiny-Uncensored, una variante "abliterated" (sin mecanismos de rechazo) del modelo Ling-3.0-tiny. El autor de la cuantizacion es el usuario hletrd, que aplica una tecnica de cuantizacion post-entrenamiento basada en Group-OBS con refinado Gauss-Seidel sobre la Hessiana completa, en lugar del redondeo simple (RTN) que usa `mlx-lm` por defecto.
+Ling-3.0-tiny-Uncensored-MLX-4bit es una cuantizacion en 4 bits para MLX del modelo Ling-3.0-tiny-Uncensored, publicada por el usuario hletrd. Se trata de una variante "abliterated" y sin censura del modelo Ling-3.0-tiny, que emplea una arquitectura hibrida denominada bailing_hybrid con mezcla de expertos (MoE). El modelo esta pensado para ejecutarse en Apple Silicon mediante la libreria mlx-lm, lo que permite inferencia local en equipos Mac con memoria unificada.
 
-El modelo subyacente emplea una arquitectura hibrida denominada `bailing_hybrid` con mezcla de expertos (MoE), con 7.893.392.800 parametros totales. Esta pensado para ejecucion local en hardware Apple Silicon mediante el framework MLX, y su orientacion "uncensored" lo hace adecuado para entornos de investigacion donde se necesita estudiar el comportamiento del modelo sin filtros de rechazo.
+La cuantizacion reduce el peso del repositorio a 4.9 GB, con un esquema mixto: los expertos enrutados y las capas de atencion se cuantizan en 4 bits con grupo de 64 y escala afin (afine), mientras que los expertos compartidos, la capa 0, los embeddings y el lm_head se mantienen en 8 bits. El autor reporta una verificacion de rechazo nativa con 0/200 en HarmBench-200 y 0/200 en Alpaca-200, lo que indica que el proceso de abliteration elimina las respuestas de rechazo en esos conjuntos de prueba.
 
-La relevancia de esta ficha esta en que documenta una cuantizacion con metricas de divergencia KL medidas y publicadas (frente al modelo BF16 de referencia), algo poco habitual en el ecosistema de cuantizaciones comunitarias. El autor reporta una perdida de calidad medible pero controlada (KL medio de 0,050874 en 4 bits) y una tasa de respuestas correctas de 6/7 en comprobaciones de runtime real.
+Es relevante porque combina tres tendencias actuales: modelos MoE de bajo coste computacional, cuantizacion agresiva para hardware de consumo y variantes sin censura para investigacion sobre alineacion y seguridad. El modelo base tiene licencia MIT, lo que facilita su uso y modificacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `bailing_hybrid` (transformer hibrido con mezcla de expertos, MoE) |
-| Parametros totales | 7.893.392.800 (7,89 mil millones) |
+| Arquitectura | Transformer hibrido con mezcla de expertos (bailing_hybrid, MoE) |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits (esta build); el autor publica tambien builds de 8, 6 y 3 bits |
+| Tipos de cuantizacion | 4 bits (grupo 64, afin) en expertos enrutados y atencion; 8 bits (grupo 64, afin) en expertos compartidos, capa 0, embeddings y lm_head |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (formato afino de `mlx-lm`, `group_size=64`) |
+| Formato de pesos | safetensors (formato MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer hibrido con mezcla de expertos identificado en los tags como `bailing_hybrid`. La arquitectura incluye expertos enrutados (`switch_mlp`), expertos compartidos, una capa densa en la posicion 0, embeddings y una cabeza de lenguaje (`lm_head`). El modelo base es una variante "abliterated" de Ling-3.0-tiny, es decir, se ha eliminado o atenuado el comportamiento de rechazo mediante tecnicas de ablacion de direcciones en el espacio de activaciones.
+El modelo emplea una arquitectura hibrida identificada en los tags como bailing_hybrid, con mezcla de expertos (MoE). La model card no detalla la composicion exacta de capas, el numero de expertos ni el mecanismo de enrutamiento. La cuantizacion aplicada es selectiva: los pesos de los expertos enrutados y de la atencion se almacenan en 4 bits con grupo de 64 y escala afin, mientras que los componentes mas sensibles (expertos compartidos, capa 0, embeddings y lm_head) se conservan en 8 bits para limitar la perdida de precision.
 
-Sobre el proceso de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO) no se dispone de informacion en la documentacion proporcionada. La innovacion tecnica destacable de esta build es el metodo de cuantizacion: dos pasadas de Group-OBS con Hessiana completa mas un refinado exacto de escala y sesgo mediante Gauss-Seidel. Los expertos enrutados del MoE se cuantizan en 4 bits con grupo de 64 y esquema afino, mientras que la atencion, los expertos compartidos, la capa densa 0, los embeddings y `lm_head` se mantienen en 8 bits con el mismo tamano de grupo. El resultado es un artefacto de 4,93 GB que funciona con `mlx-lm` estandar sin sobrecarga de runtime personalizada.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El modelo base es una variante "abliterated" y "uncensored" de Ling-3.0-tiny, lo que implica que se ha modificado el comportamiento de rechazo del modelo original, pero la model card no describe el procedimiento seguido. La model card reporta una verificacion de rechazo nativa con 0/200 en HarmBench-200 y 0/200 en Alpaca-200.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (pipeline `text-generation`, tag `conversational`).
-- Razonamiento y respuesta a preguntas generales, heredado del modelo base Ling-3.0-tiny.
-- Comportamiento "uncensored": el modelo no aplica rechazos por defecto; el autor reporta 0/200 rechazos en HarmBench-200 y 0/200 en Alpaca-200 seguro.
-- Ejecucion nativa en Apple Silicon mediante `mlx-lm` con cuantizacion afina de 4 bits.
+- Generacion de texto conversacional en modo text-generation.
+- Razonamiento y generacion de codigo: capacidades inferidas de la arquitectura MoE del modelo base, aunque no se detallan en la model card.
 - Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
 - Capacidades multilingues: no disponible en la informacion proporcionada.
-- Capacidades especiales (vision, audio, modo thinking): no disponible en la informacion proporcionada.
+- Modo "sin censura": el proceso de abliteration elimina las respuestas de rechazo en los conjuntos de prueba evaluados (HarmBench-200 y Alpaca-200), lo que permite generar contenido que el modelo original rechazaria.
+- Capacidades especiales (vision, audio, thinking mode): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y rechazo: el modelo permite estudiar como responde un LLM sin mecanismos de rechazo ante prompts sensibles, util para analizar sesgos y comportamiento en entornos controlados de laboratorio.
-- Despliegue local en Mac con Apple Silicon: gracias a su tamano de 4,93 GB y al formato nativo de `mlx-lm`, se puede ejecutar en un MacBook con memoria unificada de 16 GB o superior sin GPU dedicada.
-- Generacion de texto creativo sin filtros: escritura de ficcion, guiones o narrativa que requiera contenido adulto o temas controvertidos, donde los filtros de rechazo resultan un obstaculo.
-- Prototipado rapido de aplicaciones conversacionales: la instalacion con `pip install -U mlx-lm` y un unico comando de generacion permite iterar sobre prompts y flujos conversacionales en local.
-- Evaluacion comparativa de tecnicas de cuantizacion: las builds de 3, 6 y 8 bits del mismo autor permiten medir el impacto de la precision en la calidad (KL) sobre un mismo modelo base.
-- Fine-tuning ligero o adaptacion posterior: al ser un modelo de 7,89 mil millones de parametros en formato safetensors estandar, se puede usar como punto de partida para LoRA o adaptadores sobre el modelo base completo.
-- Analisis de seguridad de modelos abliterated: util para equipos de seguridad que quieran evaluar la eficacia de las tecnicas de ablacion y los riesgos asociados.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el comportamiento de un modelo sin mecanismos de rechazo, comparando sus respuestas con las del modelo base alineado en tareas de evaluacion de seguridad como HarmBench.
+- Inferencia local en Apple Silicon: al estar cuantizado en 4 bits para MLX, puede ejecutarse en Macs con memoria unificada mediante mlx-lm, lo que facilita prototipado y experimentacion sin GPU dedicada.
+- Generacion de texto creativo sin restricciones: util para autores que necesitan explorar narrativas o dialogos que un modelo alineado rechazaria, siempre que se respeten las normas legales y eticas aplicables.
+- Evaluacion comparativa de cuantizaciones: el autor publica metricas KL frente al modelo BF16 en WikiText-2, Chat y Held-out, lo que permite usar esta variante como referencia para medir el impacto de la cuantizacion en la calidad.
+- Desarrollo de pipelines de generacion de texto en entornos con memoria limitada: el tamano de 4.93 GB permite cargar el modelo en equipos con 8-16 GB de memoria unificada, algo inviable con la version BF16.
+- Experimentacion con arquitecturas MoE hibridas: el modelo sirve como banco de pruebas para estudiar el comportamiento de una arquitectura bailing_hybrid cuantizada en tareas de generacion conversacional.
+- Fine-tuning o adaptacion posterior: al estar en formato MLX y con licencia MIT, puede servir de punto de partida para ajustes especificos en flujos de trabajo con mlx-lm.
 
 ## Benchmarks y rendimiento
 
-El autor publica metricas de divergencia KL frente al modelo BF16 de referencia (control self-KL de 0,000071), medidas en `mlx-lm 0.32.2` sobre WikiText-2 (80x512), Chat (37x512) y un conjunto Held-out (40x512):
+La model card incluye metricas de fidelidad de la cuantizacion frente al modelo abliterated en BF16, medidas en mlx-lm 0.32.2 sobre WikiText-2 (80x512), Chat (37x512) y Held-out (40x512). No se publican resultados de benchmarks estandar como MMLU, HumanEval o GSM8K.
 
-| Build | Tamano | KL WikiText-2 (top-1) | KL Chat (top-1) | KL Held-out (top-1) | KL medio | Respuestas correctas |
+| Build | Tamano | WikiText-2 KL (top-1) | Chat KL (top-1) | Held-out KL (top-1) | Mean KL | Ans |
 |---|---:|---:|---:|---:|---:|---:|
-| MLX 8-bit | 8,40 GB | 0,011413 (95,60%) | 0,005645 (96,87%) | 0,008291 (95,41%) | 0,008450 | 6/7 |
-| MLX 6-bit (OBS) | 6,67 GB | 0,016500 (94,57%) | 0,008454 (96,27%) | 0,011021 (94,92%) | 0,011992 | 6/7 |
-| MLX 4-bit (OBS) | 4,93 GB | 0,072991 (88,75%) | 0,032449 (92,34%) | 0,047182 (89,97%) | 0,050874 | 6/7 |
-| MLX 3-bit (OBS) | 4,06 GB | 0,199801 (81,86%) | 0,097943 (87,61%) | 0,137134 (83,28%) | 0,144959 | 6/7 |
+| MLX 8-bit | 8.40 GB | 0.011413 (95.60%) | 0.005645 (96.87%) | 0.008291 (95.41%) | 0.008450 | 6/7 |
+| MLX 6-bit | 6.67 GB | 0.016500 (94.57%) | 0.008454 (96.27%) | 0.011021 (94.92%) | 0.011992 | 6/7 |
+| MLX 4-bit | 4.93 GB | 0.072991 (88.75%) | 0.032449 (92.34%) | 0.047182 (89.97%) | 0.050874 | 6/7 |
+| MLX 3-bit | 4.06 GB | 0.199801 (81.86%) | 0.097943 (87.61%) | 0.137134 (83.28%) | 0.144959 | 6/7 |
 
-La build de 4 bits obtiene un KL medio de 0,050874, un 20,17 % mejor que el RTN estandar de `mlx-lm` del mismo tamano (0,063729). No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+La verificacion de rechazo nativa en 4 bits reporta 0/200 en HarmBench-200 y 0/200 en Alpaca-200. La model card advierte que las builds de 4 y 3 bits estan por debajo de 4.5 bpw y estan pensadas para entornos con memoria limitada.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada para inferencia: 4,93 GB de pesos en 4 bits; con overhead de runtime de `mlx-lm`, se recomienda un minimo de 8 GB de memoria unificada.
-- Hardware objetivo: Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra). El formato MLX no esta pensado para GPUs NVIDIA o AMD.
-- Cabe en GPU de consumo: si, en cualquier Mac con memoria unificada de 16 GB o mas; en 8 GB puede funcionar pero con margen ajustado.
-- Opciones de despliegue: `mlx-lm` (libreria nativa), con CLI `mlx_lm.generate`; no es compatible directamente con vLLM, llama.cpp, Ollama ni TGI sin conversion de formato.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/memoria estimada para inferencia: aproximadamente 4.93 GB de pesos en 4 bits, mas el overhead de la cache KV y el runtime de MLX; se recomienda al menos 8 GB de memoria unificada.
+- GPU recomendadas: Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) mediante MLX. No es compatible de forma nativa con GPU NVIDIA o AMD, ya que el formato es MLX.
+- Cabe en GPU de consumo: si, en equipos Mac con memoria unificada de 8 GB o superior.
+- Opciones de despliegue: mlx-lm (libreria oficial de MLX). No se indica soporte para vLLM, llama.cpp, Ollama ni TGI en la informacion proporcionada.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ling-3.0-tiny-Uncensored-MLX-4bit | 7,89 mil millones (MoE) | no disponible | 4 bits MLX | MIT | Hugging Face (MLX) |
-| Ling-3.0-tiny-Uncensored (BF16) | 7,89 mil millones (MoE) | no disponible | BF16 | MIT | Hugging Face |
-| Ling-3.0-tiny (base, sin abliterar) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Ling-3.0-tiny-Uncensored-MLX-4bit | no disponible | no disponible | 4 bits MLX (4.93 GB) | MIT | Hugging Face (MLX) |
+| Ling-3.0-tiny-Uncensored-MLX-8bit | no disponible | no disponible | 8 bits MLX (8.40 GB) | MIT | Hugging Face (MLX) |
+| Ling-3.0-tiny-Uncensored-MLX-6bit | no disponible | no disponible | 6 bits MLX (6.67 GB) | MIT | Hugging Face (MLX) |
+| Ling-3.0-tiny-Uncensored-MLX-3bit | no disponible | no disponible | 3 bits MLX (4.06 GB) | MIT | Hugging Face (MLX) |
 
-Las alternativas comparables dentro del mismo ecosistema son las otras builds del mismo autor (8, 6 y 3 bits) y el modelo base sin cuantizar. No se dispone de informacion sobre modelos competidores de tamano y arquitectura equivalentes en la documentacion proporcionada.
+Las alternativas directas son las otras cuantizaciones del mismo modelo base publicadas por el mismo autor. No se dispone de informacion sobre modelos comparables de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored" y "abliterated": no aplica rechazos por defecto, lo que implica riesgo de generar contenido danino, ilegal o eticamente cuestionable. No apto para despliegue publico sin moderacion externa.
-- La cuantizacion en 4 bits introduce una divergencia medible frente al BF16 (KL medio de 0,050874, precision top-1 de aproximadamente 88-92 % segun conjunto), con degradacion mayor en textos largos (WikiText-2).
-- Solo funciona en el ecosistema MLX (Apple Silicon); no es portable a CUDA, ROCm ni CPU generica sin conversion.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; no se han publicado evaluaciones especificas de fidelidad factual en la informacion disponible.
-- Idiomas soportados no documentados; se desconoce el rendimiento en castellano y otras lenguas distintas del ingles.
-- Longitud de contexto no documentada; no se puede garantizar el comportamiento en conversaciones de contexto largo.
-- Licencia MIT: permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo ni sobre el cumplimiento normativo en usos sensibles.
-- El repositorio registra 0 descargas en el momento de la consulta, por lo que no hay validacion independiente de las metricas reportadas por el autor.
+- Alucinacion: como todo modelo de lenguaje, puede generar contenido falso o incoherente; la cuantizacion en 4 bits incrementa la divergencia respecto al BF16 (KL medio de 0.050874 frente a 0.008450 en 8 bits).
+- Sesgos conocidos: no se documentan sesgos especificos en la model card; el proceso de abliteration puede alterar el comportamiento del modelo de formas no evaluadas.
+- Contenido sin censura: el modelo ha sido modificado para eliminar respuestas de rechazo, lo que implica riesgos legales y eticos si se usa en produccion sin filtros adicionales.
+- Limitaciones de contexto e idioma: no disponibles en la informacion proporcionada.
+- Restricciones de licencia: licencia MIT, que permite uso comercial, modificacion y redistribucion con atribucion.
+- Compatibilidad: el formato MLX solo funciona en Apple Silicon; no es desplegable directamente en infraestructura NVIDIA o en entornos Linux con GPU.
+- Caveat de produccion: la model card advierte que las builds de 4 y 3 bits estan por debajo de 4.5 bpw y estan destinadas a entornos con memoria limitada, con la consiguiente perdida de fidelidad.
+- El recuento de parametros no esta verificado y no debe usarse para inferir el tamano de los pesos ni la VRAM necesaria.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hletrd/Ling-3.0-tiny-Uncensored-MLX-4bit
-- Modelo base sin cuantizar: https://huggingface.co/hletrd/Ling-3.0-tiny-Uncensored
-- Libreria `mlx-lm`: https://github.com/ml-explore/mlx-lm
-- Framework MLX: https://github.com/ml-explore/mlx
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion proporcionada.
+- Modelo base: https://huggingface.co/hletrd/Ling-3.0-tiny-Uncensored
+- Cuantizacion MLX 8-bit: https://huggingface.co/hletrd/Ling-3.0-tiny-Uncensored-MLX-8bit
+- Cuantizacion MLX 6-bit: https://huggingface.co/hletrd/Ling-3.0-tiny-Uncensored-MLX-6bit
+- Cuantizacion MLX 3-bit: https://huggingface.co/hletrd/Ling-3.0-tiny-Uncensored-MLX-3bit
+- Benchmarks detallados: BENCHMARKS.md en el repositorio del modelo
+- Licencia: LICENSE y NOTICE en el repositorio del modelo

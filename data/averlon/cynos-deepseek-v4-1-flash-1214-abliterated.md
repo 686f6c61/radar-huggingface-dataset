@@ -2,93 +2,91 @@
 
 ## Resumen
 
-Cynos-DeepSeek-V4.1-Flash-1214-abliterated es una variante "abliterated" del modelo DeepSeek-V4.1-Flash-1214, publicada por el usuario Averlon en Hugging Face. La abliteración es una técnica de intervención sobre pesos que elimina la dirección de negativa en el espacio de activaciones, de modo que el modelo deja de rechazar peticiones que el modelo original filtraría. El resultado es un modelo orientado a generación de texto en inglés, etiquetado para casos de seguridad, ciberseguridad, red-team y pentest.
+Cynos-DeepSeek-V4.1-Flash-1214-abliterated es un ajuste fino (finetune) del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, publicado por el usuario Averlon en Hugging Face. Se trata de una variante "abliterated", es decir, con las capas de rechazo (refusal) suprimidas mediante tecnicas de abliteration, orientada a tareas de seguridad, ciberseguridad, red-team y pentesting. El modelo se distribuye en formato safetensors con cuantizacion de 8 bits (fp8) y requiere transformers como libreria de inferencia.
 
-El modelo base pertenece a la familia DeepSeek-V4.1 en su variante Flash, con arquitectura MoE (Mixture of Experts) según las etiquetas del repositorio. El repositorio ocupa 510,3 GB y se distribuye en formato safetensors con cuantización de 8 bits y fp8, compatible con la librería transformers y con endpoints compatibles. La licencia declarada es MIT, aunque el acceso está restringido (gated) y requiere aceptar condiciones en Hugging Face.
+El modelo pertenece a la familia DeepSeek V4.1 y emplea una arquitectura de mezcla de expertos (MoE), segun indican las etiquetas del repositorio (`moe`, `deepseek_v41`). El repositorio ocupa 510,3 GB, lo que sugiere un modelo de gran tamano, aunque el recuento de parametros no esta verificado y no debe inferirse de ese dato. El acceso esta restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargarlo.
 
-La relevancia de esta ficha radica en que se trata de un modelo derivado de un base reciente, con foco explícito en uso ofensivo/defensivo de seguridad y con la particularidad de haber sido modificado para reducir rechazos. No obstante, la información pública disponible en el repositorio es muy limitada: no se detallan parámetros, contexto ni benchmarks, por lo que muchos campos quedan como "no disponible".
+Su relevancia radica en que ofrece una alternativa sin filtros de rechazo para investigacion en seguridad ofensiva y evaluacion de robustez, con licencia MIT y soporte para endpoints compatibles. No obstante, el modelo solo declara soporte para ingles y cuenta con muy pocas descargas (21) y likes (4), lo que indica una adopcion incipiente y poca validacion comunitaria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), familia deepseek_v41 (según etiquetas) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit, fp8 (según etiquetas) |
-| Idiomas soportados | en (inglés) |
+| Arquitectura | Mezcla de expertos (MoE), familia DeepSeek V4.1 (`deepseek_v41`) |
+| Parametros totales | No disponible (recuento sin verificar; no inferir del tamano del repo) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 8-bit, fp8 |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
-| Tamano del repositorio | 510,3 GB |
 | Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1214 |
-| Acceso | Restringido (gated), requiere aceptar condiciones |
+| Acceso | Restringido (gated) |
 | Libreria | transformers |
 | Pipeline | text-generation |
+| Tamano del repositorio | 510,3 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada es MoE dentro de la familia deepseek_v41, lo que implica un transformer con capas de mezcla de expertos y activación dispersa. Sin embargo, el repositorio no publica el número de parámetros totales ni activos, ni la longitud de contexto, ni detalles sobre el dataset de entrenamiento del modelo base. Tampoco se documenta el proceso de RLHF, DPO o preentrenamiento.
+El modelo se basa en la arquitectura DeepSeek V4.1 con mezcla de expertos (MoE), tal como reflejan las etiquetas `deepseek_v41` y `moe`. El ajuste consiste en una variante "abliterated" del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, obtenida mediante tecnicas de abliteration que suprimen las direcciones de rechazo en los pesos del modelo. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO en el ajuste.
 
-La innovación técnica diferenciadora de esta variante es la abliteración: una modificación de pesos que busca anular la dirección de rechazo aprendida durante el ajuste de alineamiento. El repositorio no describe el método exacto empleado (por ejemplo, si se aplicó ortogonalización de pesos o edición de activaciones), ni el impacto cuantificado en capacidades o en tasas de rechazo. El modelo base referenciado es deepseek-ai/DeepSeek-V4.1-Flash-1214, y la ficha incluye una referencia al paper arXiv:2406.11717, aunque no se detalla su relación concreta con este modelo.
+La innovacion tecnica destacable es precisamente el proceso de abliteration, que permite al modelo responder a solicitudes que el modelo base rechazaria, lo que lo hace adecuado para investigacion en seguridad ofensiva. El repositorio incluye la etiqueta `arxiv:2406.11717`, que referencia un articulo relacionado con el metodo, aunque no se detalla en la informacion disponible como se aplico exactamente. Tampoco se dispone de datos sobre decodificacion especulativa, atencion lineal u otras optimizaciones de inferencia.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, según el pipeline declarado (text-generation).
-- Capacidades orientadas a seguridad: las etiquetas del repositorio incluyen security, cybersecurity, red-team y pentest, lo que sugiere un ajuste o uso previsto en tareas de análisis y pruebas de seguridad.
-- Comportamiento "abliterated": el modelo está modificado para reducir la tasa de rechazos ante peticiones que el base filtraría, lo que amplía el rango de respuestas generadas.
-- Compatibilidad con endpoints (etiqueta endpoints_compatible) y con la librería transformers.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: solo inglés declarado (en).
-- Capacidades especiales (modo thinking, visión, audio): no disponible en la información proporcionada.
+- Generacion de texto conversacional en ingles.
+- Capacidad de respuesta sin rechazo (abliterated) ante solicitudes que el modelo base filtraria.
+- Orientacion a tareas de ciberseguridad, red-team y pentesting, segun las etiquetas del repositorio.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
+- Soporte de inferencia mediante transformers con pesos en safetensors y cuantizacion fp8/8-bit.
+- No se dispone de informacion sobre soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento (thinking mode).
 
 ## Casos de uso
 
-- Red-team y evaluación de seguridad: el modelo puede emplearse para generar hipótesis de ataque, payloads de prueba o escenarios de amenaza en entornos controlados, aprovechando su orientación a cybersecurity y su reducción de rechazos para no bloquear consultas técnicas legítimas de seguridad.
-- Pentesting asistido: integrado en un pipeline de pruebas de penetración, el modelo puede redactar informes técnicos, sugerir vectores de explotación o resumir hallazgos de escaneos, siempre bajo supervisión humana y en entornos autorizados.
-- Análisis de código y revisión de seguridad: al ser un modelo de generación de texto compatible con transformers, puede revisar fragmentos de código en busca de patrones inseguros y proponer mitigaciones, aunque no se documenta un rendimiento específico en código.
-- Generación de documentación técnica de seguridad: el modelo puede producir descripciones de vulnerabilidades, guías de hardening o notas de remediación en inglés, aprovechando su foco declarado en security.
-- Investigación sobre alineamiento y abliteración: el modelo sirve como objeto de estudio para comparar el comportamiento del base frente a la variante abliterated, midiendo diferencias en tasas de rechazo y calidad de respuesta.
-- Asistente conversacional en inglés para dominios técnicos: con el pipeline text-generation y compatibilidad con endpoints, puede desplegarse como chatbot interno para consultas técnicas en inglés, con la cautela de que el acceso es gated y la licencia MIT debe verificarse frente al modelo base.
-- Simulación de adversarios en formación: en programas de concienciación en ciberseguridad, el modelo puede generar escenarios de phishing o ingeniería social simulados para entrenamiento, con las salvaguardas organizativas correspondientes.
+- Investigacion en seguridad ofensiva: el modelo puede emplearse para generar y evaluar payloads, tecnicas de explotacion y escenarios de ataque en entornos controlados de laboratorio, gracias a la supresion de rechazos que permite explorar respuestas que el modelo base bloquearia.
+- Red-team y pentesting autorizado: util como asistente para redactar informes de vulnerabilidades, sugerir vectores de ataque y documentar hallazgos en pruebas de penetracion con permiso explicito.
+- Evaluacion de robustez de modelos: sirve como referencia para comparar el comportamiento de un modelo abliterated frente al modelo base en tareas de seguridad, midiendo la tasa de rechazo y la calidad de las respuestas.
+- Formacion y concienciacion en seguridad: permite generar ejemplos realistas de tecnicas de ataque para cursos y simulaciones, siempre en entornos aislados.
+- Automatizacion de analisis de codigo con fines de auditoria: puede integrarse en pipelines de revision para identificar patrones vulnerables en codigo, aunque sin garantias de tool calling ni agentes.
+- Investigacion academica sobre alineacion y refusal: util para estudiar como la abliteration afecta a la utilidad, la seguridad y los sesgos del modelo en comparacion con el modelo base.
+- Generacion de texto conversacional en ingles: uso general de generacion de texto, limitado al idioma ingles y sin datos de contexto disponibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 510,3 GB en safetensors con cuantización de 8 bits y fp8, lo que sugiere requisitos de memoria muy elevados, pero no se confirma el tamaño real de parámetros ni la VRAM necesaria.
-- GPU recomendadas: no disponible en la información proporcionada. Por el tamaño del repositorio, es previsible que requiera GPUs de centro de datos (A100, H100) o configuraciones multi-GPU, pero no hay dato confirmado.
-- Cabe en GPU de consumo: no disponible; el tamaño del repositorio (510,3 GB) hace improbable que quepa en una GPU de consumo individual, pero no se confirma.
-- Opciones de despliegue: transformers (declarado) y endpoints compatibles (etiqueta endpoints_compatible). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 510,3 GB, lo que sugiere requisitos muy elevados, pero no se debe inferir el tamano de pesos ni la VRAM a partir de ese dato.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; el tamano del repositorio hace improbable que quepa en GPU de consumo sin cuantizacion agresiva, pero no hay datos confirmados.
+- Opciones de despliegue: transformers (libreria declarada) y endpoints compatibles; no se confirma soporte de vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Acceso | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Averlon/Cynos-DeepSeek-V4.1-Flash-1214-abliterated | no disponible | no disponible | MIT | Gated | Variante abliterated del base DeepSeek-V4.1-Flash-1214, foco en seguridad |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible | no disponible | no disponible | Modelo base referenciado en la ficha |
-| Otras variantes abliterated de modelos DeepSeek | no disponible | no disponible | variable | variable | No se dispone de datos concretos en la información proporcionada |
+| Cynos-DeepSeek-V4.1-Flash-1214-abliterated | No disponible | No disponible | No disponible | MIT | Gated, 21 descargas |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Otras variantes abliterated de la familia DeepSeek | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos suficientes para una comparativa numérica con alternativas de la misma categoría.
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas; la informacion proporcionada solo identifica el modelo base y no incluye especificaciones de modelos comparables.
 
 ## Limitaciones y advertencias
 
-- La abliteración elimina o reduce la dirección de rechazo, lo que puede aumentar la probabilidad de respuestas dañinas, sesgadas o inseguras; no debe desplegarse sin filtros adicionales en producción.
-- Riesgo de alucinación: no se documenta ninguna evaluación de fidelidad; como modelo generativo, puede producir contenido incorrecto, especialmente en dominios técnicos de seguridad.
-- Idiomas: solo se declara inglés (en); no hay soporte multilingüe confirmado, por lo que su uso en castellano no está garantizado.
-- Licencia MIT declarada, pero el modelo base es deepseek-ai/DeepSeek-V4.1-Flash-1214 y no se detallan las condiciones de la licencia del base; conviene verificar la compatibilidad antes de uso comercial.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que limita la distribución y el despliegue automatizado.
-- El repositorio es muy grande (510,3 GB) y no se documentan requisitos de hardware ni cuantizaciones alternativas (GGUF, AWQ, GPTQ), lo que dificulta el despliegue en entornos con recursos limitados.
-- No hay benchmarks publicados, por lo que no se puede evaluar el impacto de la abliteración en capacidades como razonamiento, código o matemáticas.
-- El modelo está etiquetado para red-team y pentest; su uso debe limitarse a entornos autorizados y con supervisión humana.
-- Fecha de creación y actualización en 2026; el modelo es muy reciente y la información pública es escasa, lo que aumenta el riesgo de comportamiento no caracterizado.
+- La abliteration suprime los rechazos de seguridad, lo que incrementa el riesgo de generar contenido danino, ilegal o eticamente problematico; debe usarse exclusivamente en entornos controlados y con autorizacion.
+- Riesgo de alucinacion no cuantificado; no hay benchmarks ni evaluaciones publicadas.
+- Soporte limitado al idioma ingles; no se declara multilinguismo.
+- La licencia MIT permite uso comercial, pero el acceso esta restringido (gated) y requiere aceptar condiciones en Hugging Face.
+- El recuento de parametros no esta verificado y no debe inferirse del tamano del repositorio (510,3 GB).
+- Adopcion muy baja (21 descargas, 4 likes) y sin validacion comunitaria ni evaluaciones independientes.
+- No se dispone de informacion sobre contexto maximo, tool calling, agentes ni capacidades multimodales, lo que limita su uso en produccion sin evaluacion previa.
+- El modelo base es un finetune de deepseek-ai/DeepSeek-V4.1-Flash-1214; los sesgos y limitaciones del base pueden persistir.
+- Fecha de creacion y actualizacion en 2026; no hay historial de mantenimiento ni soporte declarado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Averlon/Cynos-DeepSeek-V4.1-Flash-1214-abliterated
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Paper referenciado en las etiquetas: https://arxiv.org/abs/2406.11717
+- Articulo referenciado (arxiv:2406.11717): https://arxiv.org/abs/2406.11717

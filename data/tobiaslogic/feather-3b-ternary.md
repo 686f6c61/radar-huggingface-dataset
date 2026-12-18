@@ -2,109 +2,99 @@
 
 ## Resumen
 
-Feather-3B-Ternary es una cuantización ternaria extrema del modelo Nanbeige4.3-3B, publicada por el usuario TobiasLogic. Comprime los 4.169.800.704 parámetros del modelo original en un único archivo GGUF de 917 MB que incluye tokenizer, embeddings y cabeza de salida, y que puede ejecutarse completamente offline en CPU x86-64-v3 con AVX2, sin necesidad de Python ni GPU.
+Feather-3B-Ternary es una cuantización experimental en ternario del modelo Nanbeige4.3-3B, publicada por TobiasLogic. El objetivo del proyecto es comprimir un modelo de 3B parámetros en un GGUF de menos de 1 GB (concretamente 917 MB), incluyendo tokenizador, embeddings y cabeza de salida, manteniendo la mayor parte posible del rendimiento del modelo original.
 
-La propuesta es llevar el modelo a un régimen de 1,75 bits por peso mediante bloques PTQ1_0 de 28 bytes por cada 128 pesos, manteniendo 45 tensores de normalización en FP32 junto con escalas y datos del tokenizer. El autor distribuye un runner precompilado (derivado de ik_llama.cpp con parches propios) porque el modelo requiere rotaciones personalizadas y una tokenización que un cargador GGUF estándar puede no soportar.
+La relevancia de esta release radica en su enfoque de despliegue en hardware modesto: el modelo puede ejecutarse offline tanto en CPU x86-64 con AVX2 como en GPU NVIDIA, sin necesidad de Python, PyTorch ni CUDA Toolkit en el caso de la CPU. La cuantización ternaria reduce drásticamente el peso de los pesos, a costa de una pérdida de precisión medible frente al modelo base en BF16.
 
-Su relevancia radica en explorar el límite práctico de la compresión ternaria: el modelo retiene el 76,37% de la puntuación agregada del padre en BF16 según la evaluación propia del autor, con PIQA como tarea mejor preservada y GSM8K como la más degradada. Es un experimento de cuantización, no un modelo nuevo entrenado desde cero.
+Se trata de un proyecto de investigación en curso, no de un modelo listo para producción: el autor indica explícitamente que futuras versiones buscarán cerrar la brecha de precisión con el original, especialmente en matemáticas, seguimiento de instrucciones y traducción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivada de Nanbeige4.3-3B (no se detalla en la información disponible) |
-| Parámetros totales | 4.169.800.704 (metadatos del Hub) |
-| Parámetros activos | No aplica (no es MoE según la información disponible) |
-| Longitud de contexto | Hasta 2.048 tokens de entrada incluyendo plantilla; hasta 512 tokens nuevos por generación en el runner incluido |
-| Tipos de cuantización | Ternaria PTQ1_0 (28 bytes por bloque de 128 pesos, 1,75 bits/peso con overhead); 45 tensores de normalización en FP32 |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer (heredada de Nanbeige4.3-3B; no se detalla en la model card) |
+| Parametros totales | 4.169.800.704 (metadatos del Hub) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Hasta 2.048 tokens de entrada (incluyendo plantilla) y hasta 512 tokens nuevos según el runner incluido |
+| Tipos de cuantizacion | Ternaria (bloques PTQ1_0 empaquetados) en GGUF |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (archivo único de 917 MB con tokenizer, embeddings y cabeza de salida) |
+| Formato de pesos | GGUF (917 MB, incluye tokenizador, embeddings y cabeza de salida) |
 
 ## Arquitectura y entrenamiento
 
-Feather no es un modelo entrenado, sino una cuantización post-entrenamiento (PTQ) del modelo Nanbeige4.3-3B. La arquitectura subyacente es la del padre, un transformer de aproximadamente 4.170 millones de parámetros; la información disponible no detalla capas, cabezas de atención ni configuración interna. Nanbeige visita 22 bloques físicos dos veces, y Feather almacena 156 matrices en bloques PTQ1_0.
+El modelo es una cuantización de Nanbeige4.3-3B mediante pesos ternarios empaquetados en bloques PTQ1_0. La model card no detalla la arquitectura interna del modelo base ni el proceso de entrenamiento original (número de tokens, composición del dataset, uso de RLHF o DPO). Tampoco se especifica el método exacto de cuantización ternaria aplicado (por ejemplo, si se usó QAT o PTQ puro), más allá de la referencia a bloques PTQ1_0.
 
-El proceso de compresión se describe como iterativo: la ronda 23 partió de la ronda 18 y, con escalas y normas fijas, probó valores ternarios vecinos en ocho proyecciones de salida de atención, aceptando cambios solo cuando la reconstrucción mejoraba en ambas mitades de calibración. Ambas rondas obtuvieron 59/134 en el conjunto de desarrollo separado. No se informa del número de tokens de entrenamiento del modelo base, de la composición del dataset ni de si hubo RLHF o DPO.
-
-Como innovación técnica, el autor destaca las rotaciones personalizadas y la tokenización específica que el runner debe aplicar, motivo por el cual se distribuye un binario parcheado sobre una revisión fijada de ik_llama.cpp en lugar de confiar en un cargador GGUF genérico.
+Una innovación técnica destacable es que el runner incluido opera directamente sobre los bloques PTQ1_0 empaquetados, con un archivo `layout.json` que contiene los offsets y signos de rotación específicos de este GGUF. El modelo requiere rotaciones personalizadas y una tokenización propia que un cargador GGUF estándar puede no soportar, por lo que no es directamente compatible con llama.cpp, Ollama o vLLM sin adaptaciones. El runner CUDA incluye PTX compilado con CUDA Toolkit 12.1 (`compute_75`), y el runner CPU está optimizado para x86-64-v3 con AVX2.
 
 ## Capacidades
 
-- Generación de texto conversacional y de formato pregunta-respuesta, con pipeline `text-generation` y etiqueta `conversational`.
-- Razonamiento básico y respuesta a preguntas de conocimiento general, con retención desigual según la tarea (PIQA mejor preservada, GSM8K muy degradada).
-- Ejecución offline en CPU sin GPU ni Python, mediante el runner `feather.sh`.
-- Decodificación greedy en el runner incluido, con 1 a 32 hilos configurables y hasta 512 tokens nuevos.
-- Soporte multilingüe: no disponible; el autor documenta explícitamente un fallo de traducción en el que el modelo repite la frase en inglés.
-- Tool calling, function calling, modo thinking, visión y audio: no disponibles en la información proporcionada.
+- Generación de texto conversacional (pipeline `text-generation`, etiqueta `conversational`).
+- Razonamiento y respuesta a preguntas generales, con rendimiento medido en tareas como PIQA.
+- Capacidad matemática limitada: el autor señala que las matemáticas son la mayor pérdida de precisión frente al modelo base.
+- Traducción: el autor menciona la traducción como área a mejorar; en la demo se documenta una traducción al indonesio fallida.
+- Seguimiento de instrucciones: área identificada como mejorable en futuras versiones.
+- Ejecución offline en CPU o GPU NVIDIA mediante runners incluidos.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Inferencia offline en CPU sin GPU: el archivo de 917 MB y el runner precompilado permiten generar texto en equipos x86-64-v3 con AVX2 y Ubuntu 22.04 o similar, útil en entornos aislados sin red ni acelerador.
-- Evaluación de métodos de cuantización ternaria: el autor publica puntuaciones por tarea, tamaños de archivo y curvas de desarrollo (rondas 6 a 23), lo que convierte al modelo en un caso de estudio reproducible para investigar el compromiso entre compresión y precisión.
-- Clasificación y puntuación de continuaciones: las tareas tipo PIQA y HellaSwag, evaluadas por log-verosimilitud negativa por carácter, sugieren uso en selección entre candidatos de texto en lugar de generación libre.
-- Demostraciones educativas de cuantización: el repositorio incluye vídeo con salidas de CPU, transcripción y CSV de puntuaciones, adecuado para explicar qué se pierde al bajar a 1,75 bits por peso.
-- Procesamiento por lotes de prompts cortos en servidores sin GPU: el runner admite bucles de prompt línea a línea con recarga del modelo, útil para tareas de una sola frase como resúmenes o definiciones.
-- Prototipado de pipelines conversacionales con restricciones de memoria: con un pico medido de 950,7 MiB de RSS en una prueba corta, encaja en contenedores con límites de RAM estrictos, siempre que se acepte la pérdida de calidad frente al padre.
+- Inferencia local en CPU sin GPU: el runner CPU solo requiere Bash, curl, tar, sha256sum, libstdc++ y libgomp en un x86-64-v3 con AVX2, lo que permite desplegar el modelo en servidores sin acelerador gráfico ni Python.
+- Asistente conversacional offline en estaciones de trabajo: con 917 MB de pesos y prompts independientes que mantienen el modelo cargado entre consultas, es adecuado para entornos air-gapped donde no se puede usar un servicio en la nube.
+- Prototipado de investigación sobre cuantización ternaria: sirve como baseline reproducible para estudiar cuánto rendimiento se conserva al comprimir un modelo de 3B por debajo de 1 GB.
+- Evaluación de despliegue en GPU de gama media: el runner CUDA funciona en GPUs NVIDIA con compute capability 7.5 o superior (RTX 20 series en adelante) con unos 2 GB de VRAM libre para prompts cortos.
+- Respuestas cortas de baja latencia en Windows: el launcher `Feather.cmd` permite consultas puntuales con hasta 128 tokens nuevos por defecto, útil para preguntas factuales breves.
+- Benchmarking de pérdida de precisión por cuantización: la comparación documentada (459/816 frente a 601/816 del BF16) permite medir el impacto de la cuantización ternaria en tareas concretas como PIQA.
 
 ## Benchmarks y rendimiento
 
-El autor publica una evaluación propia sobre 816 preguntas muestreadas, no benchmarks completos. Cada pregunta cuenta igual, por lo que las muestras más grandes pesan más. ARC-Challenge y OpenBookQA usan verosimilitud de la letra de respuesta; PIQA y HellaSwag usan log-verosimilitud negativa por carácter; GSM8K usa el último número de una completación greedy limitada a 512 tokens.
+| Metrica | Feather-3B-Ternary | Nanbeige4.3-3B (BF16) |
+|---|---|---|
+| Preguntas correctas (muestra de 816) | 459 (56,25 %) | 601 (73,65 %) |
+| Porcentaje del score del padre | 76,37 % | 100 % (referencia) |
+| PIQA | Mejor tarea relativa (sin cifra publicada) | no disponible |
+| Matematicas | Mayor pérdida (sin cifra publicada) | no disponible |
 
-| Tarea | Feather | Padre BF16 |
-|---|---:|---:|
-| ARC-Challenge | 79/120 | 106/120 |
-| OpenBookQA | 73/120 | 101/120 |
-| PIQA | 168/256 | 185/256 |
-| HellaSwag | 123/256 | 156/256 |
-| GSM8K | 16/64 | 53/64 |
-| Total agregado | 459/816 (56,25%) | 601/816 (73,65%) |
-
-Feather alcanza el 76,37% de la puntuación agregada del padre. En GSM8K agotó el límite de 512 tokens 13 veces, frente a 2 del padre. En la comparación con otros archivos pequeños, Feather superó a Qwen3 0.6B Q8_0 (413/816) pero quedó por detrás de Qwen3 1.7B Q2_K (471/816) y Llama 3.2 1B Instruct Q4_K_M (494/816).
-
-En CPU, sobre un AMD EPYC 7702 con cuatro hilos y repacking de tensores, el build parcheado decodificó aproximadamente 9 tokens/s y alcanzó un pico de 950,7 MiB de RSS en una prueba corta (mediana de tres ejecuciones tras un calentamiento, 64 tokens de salida, excluyendo el primer token). El autor advierte que no es una estimación para portátiles ni un límite de RAM.
+El autor aclara que el 76,37 % es la proporción del score agrupado del modelo padre y no una medida de capacidad global. No se publican resultados desglosados por tarea (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo está pensado para ejecutarse en CPU.
-- RAM: pico medido de 950,7 MiB de RSS en una prueba corta; el autor recomienda dejar memoria extra para prompts largos y el sistema operativo.
-- CPU: x86-64-v3 con AVX2 (por ejemplo, AMD EPYC 7702); el runner acepta de 1 a 32 hilos.
-- GPU: no requerida. Para la evaluación de referencia se usó un runner de GPU que expandía las matrices ternarias a BF16.
-- Cabe en equipos de consumo: sí, en cualquier CPU moderna con AVX2; no se documenta soporte en GPU de consumo.
-- Despliegue: runner propio `feather.sh` con binario precompilado o compilación desde fuente sobre ik_llama.cpp (revisión fijada `bc40f75d218eaf8f4256ed5f8d9b87120e8ecb1b`) con OpenMP, CMake, Ninja y parches incluidos. No se garantiza compatibilidad con cargadores GGUF estándar como llama.cpp, Ollama, vLLM o TGI.
-- Latencia y throughput: aproximadamente 9 tokens/s en decodificación con 4 hilos en EPYC 7702; sin datos de latencia de prefill.
-- Dependencias: Bash, curl, tar, `sha256sum`, `libstdc++` y `libgomp` (paquete `libgomp1` en Ubuntu).
+- VRAM estimada: aproximadamente 2 GB de VRAM libre para prompts cortos en GPU NVIDIA; contextos más largos y la sobrecarga del driver pueden requerir más.
+- GPU recomendadas: NVIDIA con compute capability 7.5 o superior (RTX 20 series o posterior), con driver compatible con CUDA 12.1 PTX. La demo se grabó en una RTX 3090 con Linux. No se soportan GPU AMD ni Intel.
+- CPU: x86-64-v3 con AVX2 (Ubuntu 22.04 o similar), sin necesidad de GPU ni Python.
+- Despliegue: runners propios incluidos en el repositorio (`Feather.cmd` para Windows, `feather.sh` para CPU Linux, `feather.py` para CUDA Linux). No es compatible con cargadores GGUF estándar como llama.cpp, Ollama, vLLM o TGI sin adaptaciones, según advierte el autor.
+- Latencia y throughput: no se publican cifras concretas de latencia o throughput; los vídeos de demo están pausados para facilitar la lectura y no sirven como comparación de velocidad. El runner CPU usa 4 hilos por defecto (acepta de 1 a 32) y decodificación greedy.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Cuantización | Puntuación agregada (816 preguntas) | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| Feather-3B-Ternary | 4.169.800.704 | Ternaria PTQ1_0 (1,75 bits/peso) | 459/816 (56,25%) | Apache 2.0 | GGUF con runner propio |
-| Nanbeige4.3-3B (padre) | 4.169.800.704 | BF16 | 601/816 (73,65%) | Apache 2.0 | Hugging Face |
-| Qwen3 0.6B Q8_0 | No disponible | Q8_0 | 413/816 | No disponible | GGUF (bartowski) |
-| Qwen3 1.7B Q2_K | No disponible | Q2_K | 471/816 | No disponible | GGUF (bartowski) |
-| Llama 3.2 1B Instruct Q4_K_M | No disponible | Q4_K_M | 494/816 | No disponible | GGUF (bartowski) |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Feather-3B-Ternary | 4.169.800.704 (pesos completos); 917 MB en GGUF ternario | 2.048 entrada / 512 salida (runner incluido) | 56,25 % en muestra de 816 preguntas | Apache 2.0 | Hugging Face, runners propios |
+| Nanbeige4.3-3B (BF16) | ~3B (modelo base) | no disponible | 73,65 % en la misma muestra | no disponible en la información | Hugging Face |
+| Otras cuantizaciones ternarias de 3B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Las comparaciones proceden de la evaluación del autor; los formatos de chat y los runtimes difieren, y el runner de CPU empaquetado puede producir salidas distintas. Los márgenes pequeños deben interpretarse con cautela.
+No se dispone de datos de otros modelos ternarios comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Pérdida de precisión sustancial frente al padre: 56,25% frente a 73,65% en la evaluación agregada, con GSM8K como mayor caída (16/64 frente a 53/64).
-- Las puntuaciones son muestras personalizadas, no benchmarks completos; no deben presentarse como capacidades globales del modelo.
-- El runner incluido usa decodificación greedy y limita la entrada a 2.048 tokens y la salida a 512 tokens nuevos.
-- Requiere rotaciones personalizadas y tokenización específica: un cargador GGUF estándar puede no funcionar correctamente.
-- El modelo base no documenta idiomas soportados y el autor registra al menos un fallo de traducción con repetición de la frase en inglés.
-- Riesgo de alucinación no cuantificado en la información disponible; la degradación en razonamiento matemático sugiere mayor propensión a errores en tareas de varios pasos.
-- Sesgos conocidos: no disponibles.
-- Licencia Apache 2.0 para el modelo, con avisos MIT para el runtime y créditos a OpenBonsai en el archivo NOTICE; conviene revisar NOTICE antes de redistribuir.
-- La velocidad medida (≈9 tokens/s) corresponde a un servidor EPYC 7702 y no debe extrapolarse a portátiles.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria independiente.
+- Pérdida de precisión significativa: el modelo conserva el 76,37 % del score agrupado del padre en la muestra evaluada, con matemáticas como área más afectada.
+- Traducción poco fiable: la demo documenta explícitamente una traducción al indonesio fallida.
+- Seguimiento de instrucciones y matemáticas identificados por el autor como áreas a mejorar en futuras versiones.
+- Compatibilidad limitada: requiere los runners propios con rotaciones personalizadas y tokenización específica; un cargador GGUF estándar puede no funcionar.
+- Restricciones del runner: decodificación greedy, máximo 2.048 tokens de entrada y 512 de salida, prompts procesados secuencialmente (los prompts cortos funcionan mejor).
+- Cobertura de pruebas incompleta: la inferencia CUDA completa se probó en Linux, no en Windows nativo; el instalador de primera ejecución en Windows aún necesita una prueba nativa.
+- Sin soporte para GPU AMD o Intel en el launcher CUDA.
+- Licencia Apache 2.0: permite uso comercial, pero el estado experimental del proyecto y la falta de pruebas nativas en Windows desaconsejan su uso en producción sin validación previa.
+- Riesgo de alucinación: no se documenta evaluación específica; dado el nivel de compresión, debe asumirse un riesgo elevado en tareas factuales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/TobiasLogic/Feather-3B-Ternary
 - Modelo base Nanbeige4.3-3B: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
-- Revisión del modelo base usada: https://huggingface.co/Nanbeige/Nanbeige4.3-3B/tree/2840e39d4ab71e0b7fc34c9ee2b3acfcae134a12
-- Repositorio ik_llama.cpp (revisión fijada): https://github.com/ikawrakow/ik_llama.cpp/tree/bc40f75d218eaf8f4256ed5f8d9b87120e8ecb1b
-- Vídeo con salidas de ejemplo: https://huggingface.co/TobiasLogic/Feather-3B-Ternary/resolve/main/media/Feather-3B-Ternary.mp4
-- GGUF de referencia bartowski: https://huggingface.co/bartowski
+- Runner CUDA (Windows y Linux): https://huggingface.co/TobiasLogic/Feather-3B-Ternary/resolve/main/Feather-CUDA.zip?download=true
+- Runner CPU Linux: https://huggingface.co/TobiasLogic/Feather-3B-Ternary/resolve/main/feather.sh
+- Demo GPU: https://huggingface.co/TobiasLogic/Feather-3B-Ternary/resolve/main/media/Feather-CUDA.mp4
+- Demo CPU: https://huggingface.co/TobiasLogic/Feather-3B-Ternary/resolve/main/media/Feather-3B-Ternary.mp4
+- Transcripción GPU y tiempos: https://huggingface.co/TobiasLogic/Feather-3B-Ternary/blob/main/media/gpu-outputs.txt
+- Transcripción CPU: https://huggingface.co/TobiasLogic/Feather-3B-Ternary/blob/main/media/outputs.txt
+- Código CUDA y launcher: https://huggingface.co/TobiasLogic/Feather-3B-Ternary/tree/main/cuda

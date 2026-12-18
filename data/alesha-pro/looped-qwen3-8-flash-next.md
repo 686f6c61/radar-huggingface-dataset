@@ -2,102 +2,97 @@
 
 ## Resumen
 
-Looped-Qwen3.8-Flash-Next es un adaptador de profundidad recurrente (recurrent-depth adapter) entrenado sobre el modelo base congelado Qwen/Qwen3.8-Flash-Next, un Mixture of Experts de 125B parametros totales con 6B activos y 51.2B parametros adicionales de PLE. Lo desarrolla el usuario alesha-pro y se publica bajo licencia MIT. No se trata de un modelo completo, sino de una capa superpuesta de 268 MB en FP32 (70.2M parametros, el 0.056% del modelo base) que se aplica en tiempo de inferencia sin modificar un solo peso del checkpoint original.
+Looped-Qwen3.8-Flash-Next es un adaptador de profundidad recurrente (looped transformer) desarrollado por alesha-pro sobre el modelo base congelado Qwen/Qwen3.8-Flash-Next, un MoE de 125B parametros totales y 6B activos con 51.2B parametros adicionales de PLE. El adaptador introduce una capa de superposicion ("overlay") de 70.2M parametros en FP32 (268 MB, un 0.056% del modelo base) que permite reutilizar los bloques del transformer en multiples pasadas, aumentando la profundidad efectiva de forma configurable en tiempo de ejecucion (T = 1, 2 o 3) sin modificar ningun peso del modelo base.
 
-El problema que resuelve es el de aumentar la profundidad efectiva de un transformer congelado sin reentrenarlo: el adaptador introduce un mecanismo de "looping" que permite reutilizar las capas del modelo base varias veces (T = 1, 2 o 3 pasadas), de modo que con T=2 se obtienen 64 capas efectivas a partir de las 32 originales. Esto se traduce, segun la model card, en mejoras medibles en tareas de razonamiento y codigo, con una reduccion del 34.2% en tokens generados y un 85.7% en LiveCodeBench v6 en la evaluacion completa de 64k.
-
-La relevancia actual radica en que demuestra una via de escalado barata: en lugar de entrenar un modelo mayor, se entrena un adaptador minimo que se apila sobre pesos existentes y se puede activar o desactivar en tiempo de ejecucion segun la tarea. El repositorio incluye integracion con vLLM (fork propio), un motor CUDA llamado Strata, cuantizaciones GGUF y soporte de decodificacion especulativa DFlash2.
+La relevancia de esta tecnica reside en que ofrece un mecanismo de escalado de capacidad de razonamiento sin incrementar el numero de parametros ni reentrenar el modelo base: basta con aplicar el adaptador sobre los pesos originales y seleccionar el numero de pasadas. El proyecto se distribuye con licencia MIT, incluye soporte para vLLM (fork con arquitectura LoopedQwen4ExpForCausalLM) y para el motor CUDA Strata, y se acompana de un kit de cuantizacion GGUF (GSQ-RCO) orientado a GPUs de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador de profundidad recurrente (looped-transformer) sobre base MoE Qwen3.8-Flash-Next |
-| Parametros totales | 70.2M en el adaptador (0.056% del base); base: 125B totales + 51.2B PLE |
-| Parametros activos | 6B en el modelo base (MoE 125B-A6B) |
-| Longitud de contexto | 65.536 tokens (64k) en evaluacion; 32.768 tokens (32k) en configuracion consumer con Strata |
-| Tipos de cuantizacion | FP32 (adaptador); base en FP8, GGUF IQ3_S, IQ2_XS, IQ3_XXS, Q2_0, UD-IQ4_XS |
-| Idiomas soportados | no disponible |
+| Arquitectura | Looped transformer (recurrent-depth) sobre base MoE Qwen3.8-Flash-Next |
+| Parametros totales | 70.2M en el adaptador (0.056% del base); base: 125B-A6B + 51.2B PLE |
+| Parametros activos | 6B (base MoE); adaptador: 70.2M |
+| Longitud de contexto | Hasta 65.536 tokens (evaluacion 64k); 32.768 en configuracion consumer |
+| Tipos de cuantizacion | GGUF: IQ3_S, IQ2_XS, IQ3_XXS, Q2_0, UD-IQ4_XS; FP8 en datacenter |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (ckpt_final.safetensors + ckpt_final.json); base en GGUF y FP8 |
+| Formato de pesos | Safetensors (adaptador, 268 MB FP32) y GGUF (base cuantizado) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador implementa una arquitectura de transformer con profundidad recurrente: en lugar de anadir capas nuevas, se reinyecta la salida de las capas existentes del modelo base congelado a traves de un modulo ligero entrenado, de forma que el mismo bloque de capas se recorre T veces. La model card indica que el checkpoint final corresponde a un entrenamiento en dos etapas con RLVR (Stage 2 RLVR ckpt_final) y que el adaptador se aplica como overlay puro sin editar pesos del base. El parametro omega (ω) controla la mezcla de la senal recurrente y en la evaluacion principal se fija a 0.0.
+El adaptador implementa una arquitectura de profundidad recurrente ("looped transformer") sobre el modelo base congelado. En lugar de anadir capas nuevas, el adaptador introduce una superposicion de 70.2M parametros que se aplica en cada pasada del transformer, de modo que el modelo puede ejecutar T = 1, 2 o 3 pasadas sobre los mismos bloques, duplicando o triplicando la profundidad efectiva (por ejemplo, T=2 con 32 capas equivale a 64 capas efectivas). El adaptador se entrena en una etapa de RLVR (Reinforcement Learning with Verifiable Rewards) de Stage 2, segun se indica en la model card, y no requiere modificar los pesos del base, que permanecen 100% congelados.
 
-El entrenamiento se realizo sobre el checkpoint Qwen3.8-Flash-Next, que combina un backbone MoE de 125B parametros totales y 6B activos con 51.2B parametros de PLE (probablemente "Parallel Layer Expansion" o similar, no se detalla en la informacion disponible). No se especifica el numero de tokens de entrenamiento, la composicion del dataset ni los detalles del pipeline de RLHF/DPO mas alla de la mencion a RLVR. La innovacion tecnica destacable es la posibilidad de conmutar la profundidad en tiempo de ejecucion (T=1 para comportamiento identico al base, T=2 o T=3 para mayor profundidad efectiva) sin recargar pesos, combinada con decodificacion especulativa DFlash2 y soporte de MTP (multi-token prediction).
+La model card menciona tambien el soporte de decodificacion especulativa mediante DFlash2 (draft model cuantizado q4_0-selq4) y la integracion con vLLM 0.34+ mediante la arquitectura LoopedQwen4ExpForCausalLM, con parametros de control como VLLM_LOOPED_NUM_PASSES y VLLM_LOOPED_CD_OMEGA (omega = 0.0 en la evaluacion publicada). No se dispone de informacion detallada sobre el dataset de entrenamiento, el numero de tokens utilizados ni la composicion del mismo.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo "thinking" oficial de Qwen3.8 (sampling con temperature=1.0, top_p=0.95, top_k=20).
-- Generacion de codigo: evaluado en LiveCodeBench v6 con un 85.7% de acierto en la configuracion FP8 de 64k.
-- Razonamiento multi-paso mediante profundidad recurrente: con T=2 el modelo puede reutilizar capas para refinar representaciones intermedias.
-- Soporte de tool calling / function calling heredado del modelo base Qwen3.8-Flash-Next (no se detalla en la model card, pero es una capacidad estandar de la familia Qwen3.8).
-- Soporte de agentes y razonamiento multi-paso, con integracion en vLLM para servir como endpoint OpenAI-compatible.
+- Generacion de texto y razonamiento con profundidad efectiva configurable en tiempo de ejecucion (T = 1, 2, 3).
+- Modo thinking nativo del modelo base Qwen3.8, con muestreo oficial de Qwen3.8 para tareas de razonamiento.
+- Generacion de codigo: la evaluacion publicada incluye LiveCodeBench v6 con un 85.7% en el modelo base FP8.
+- Soporte de decodificacion especulativa con DFlash2 para acelerar la inferencia.
+- Compatibilidad con cuantizacion GGUF (IQ3_S, IQ2_XS, IQ3_XXS, Q2_0) para despliegue en GPUs de consumo.
+- Soporte de tool calling y agentes: heredado del modelo base Qwen3.8-Flash-Next (no detallado en la model card).
 - Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Decodificacion especulativa DFlash2 con draft model dedicado (qwen3.8-flash-next-dflash2.q4_0-selq4.pack), con `--spec 4` y `--draft-conf 0.5`.
-- Conmutacion de profundidad en runtime (T=1/2/3) y modo "uncensored" opcional mediante vector de proyeccion de rechazo (480 KB) en el kit GSQ-RCO.
 
 ## Casos de uso
 
-- Generacion de codigo en produccion: el adaptador se integra en vLLM 0.34+ sobre el checkpoint FP8 y sirve como endpoint OpenAI-compatible con 64k de contexto, adecuado para pipelines de CI/CD que necesitan generar y revisar parches con contexto de repositorio amplio.
-- Razonamiento con presupuesto de tokens ajustado: la evaluacion reporta una reduccion del 34.2% en tokens generados con T=2 frente a T=1, lo que lo hace util en entornos donde el coste por token es critico (APIs de pago, batch offline).
-- Despliegue en GPU de consumo: con el kit GSQ-RCO (IQ3_S) y Strata en una RTX 3090 de 24 GB mas offload a RAM, se puede ejecutar el modelo completo en hardware consumer, util para prototipado e investigacion sin acceso a datacenter.
-- Investigacion sobre profundidad recurrente: el adaptador es un caso de estudio reproducible para experimentar con looped transformers sobre un base congelado, con codigo abierto en el fork de Strata.
-- Atencion al cliente automatizada: con 32k-64k de contexto y modo thinking, puede gestionar conversaciones multi-turno con historial largo y documentacion de soporte inyectada.
-- Evaluacion comparativa de tecnicas de escalado: sirve como baseline para medir si el looping supera a otras tecnicas (decodificacion especulativa sola, MTP, cuantizacion agresiva) en la misma tarea.
-- Generacion asistida con modo "uncensored": el kit GSQ-RCO con vector de rechazo permite desactivar proyecciones de rechazo en capas 4-44, util para investigacion sobre alineamiento y robustez.
+- Razonamiento de multiples pasos en produccion: configurando T=2 o T=3 en tiempo de ejecucion, el modelo reutiliza los bloques del transformer para profundizar el razonamiento sin cargar un modelo mas grande, lo que resulta adecuado para tareas de analisis complejo con presupuesto de VRAM limitado.
+- Generacion de codigo asistida en pipelines de CI/CD: el modelo base evaluado en LiveCodeBench v6 (85.7%) y la integracion con vLLM permiten desplegar un endpoint de generacion de codigo con decodificacion especulativa DFlash2 para reducir latencia.
+- Despliegue en GPU de consumo: con el kit GGUF GSQ-RCO (IQ3_S, IQ2_XS, IQ3_XXS, Q2_0) y el motor Strata, el modelo cabe en una unica RTX 3090 de 24 GB con offload a RAM, lo que habilita inferencia local de un MoE de 125B.
+- Evaluacion de investigacion sobre profundidad recurrente: el adaptador de 268 MB permite experimentar con T=1/2/3 sobre el mismo checkpoint base congelado, facilitando estudios controlados de escalado por profundidad frente a escalado por parametros.
+- Servicio de inferencia en datacenter con vLLM: sobre H200 con pesos FP8 y vLLM 0.34+, el fork LoopedQwen4ExpForCausalLM expone el adaptador como variable de entorno, integrable en infraestructura de serving existente.
+- Atencion al cliente o asistentes multi-turno: la ventana de contexto de hasta 65.536 tokens permite mantener conversaciones largas con historial extenso, aunque no hay datos publicados especificos de calidad conversacional.
+- Aceleracion mediante decodificacion especulativa: el uso de DFlash2 con draft model cuantizado q4_0-selq4 y --spec 4 permite alcanzar 92.1 tok/s en RTX 3090 segun las mediciones de la model card.
 
 ## Benchmarks y rendimiento
 
-Evaluacion pareada completa de 64k con vLLM 0.34.0 FP8 sobre H200, 731 items, comparando base congelado (Stock T=1) frente a adaptador (Looped T=2, ω=0.0), max_tokens=65.536:
+Datos publicados en la model card (evaluacion pareada de 731 items, vLLM 0.34.0 FP8 sobre H200, max_tokens = 65.536):
 
-| Metrica | Stock T=1 | Looped T=2 |
-|---|---|---|
-| LiveCodeBench v6 | no disponible | 85.7% |
-| Reduccion de tokens generados | linea base | -34.2% |
-| Throughput en RTX 3090 (UD-IQ4_XS + DFlash2) | no disponible | 92.1 tok/s |
-| Precisión DFlash2 en RTX 3090 | no disponible | 88.5% |
+| Metrica | Valor |
+|---|---|
+| LiveCodeBench v6 (base FP8, 64k) | 85.7% |
+| Reduccion de tokens | -34.2% |
+| Throughput en RTX 3090 (UD-IQ4_XS + DFlash2) | 92.1 tok/s |
+| Porcentaje asociado a DFlash2 en RTX 3090 | 88.5% |
 
-No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar. Los datos de la tabla anterior son los unicos reportados en la model card.
+La model card menciona una evaluacion pareada completa de 64k comparando Stock T=1 frente a Stage 2 RLVR ckpt_final (Looped T=2, omega=0.0), pero los resultados desglosados de esa comparacion no se incluyen en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador ocupa 268 MB en FP32; el modelo base requiere aproximadamente 125B parametros en el formato elegido. En FP8 (H200) se necesita un acelerador de datacenter con al menos 80 GB. En GGUF IQ3_S se puede ejecutar en 1x RTX 3090 (24 GB) con offload a RAM.
-- GPU recomendadas: H200 para FP8 con vLLM 0.34+; RTX 3090 (1x o 2x con `--gpu 0,1 --layer-split auto`) para el kit consumer con Strata; A100 no mencionada explicitamente pero compatible por VRAM.
-- Cabe en GPU consumer: si, en RTX 3090 de 24 GB con cuantizacion IQ3_S o UD-IQ4_XS y offload parcial a RAM.
-- Opciones de despliegue: vLLM 0.34+ (fork `vllm_looped_qwen38`), motor Strata (fork CUDA con `--loop-adapter`), llama.cpp no mencionado explicitamente pero el formato GGUF es compatible, Ollama no mencionado.
-- Latencia y throughput: 92.1 tok/s en RTX 3090 con UD-IQ4_XS y DFlash2; 88.5% de precision en decodificacion especulativa. No se reporta latencia en H200.
+- VRAM estimada para inferencia: el adaptador ocupa 268 MB en FP32; el modelo base de 125B-A6B requiere cuantizacion para GPUs de consumo. Con IQ3_S cabe en 1x RTX 3090 (24 GB) con offload a RAM; con UD-IQ4_XS se recomienda 1x o 2x RTX 3090 con --layer-split auto.
+- GPU recomendadas: H200 para FP8 en datacenter con vLLM 0.34+; RTX 3090 para el kit consumer con Strata.
+- Cabe en GPU de consumo: si, en RTX 3090 (24 GB) con cuantizacion IQ3_S o UD-IQ4_XS y offload parcial a RAM.
+- Opciones de despliegue: vLLM 0.34+ (fork Strata con arquitectura LoopedQwen4ExpForCausalLM), motor CUDA Strata (rama feat/looped-qwen4exp), GGUF con cuantizaciones GSQ-RCO.
+- Latencia y throughput estimados: 92.1 tok/s en RTX 3090 con UD-IQ4_XS y DFlash2; no se dispone de datos de latencia para otras configuraciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Looped-Qwen3.8-Flash-Next (adaptador) | 70.2M sobre base 125B-A6B | 64k | MIT | Hugging Face, 0 descargas, 196 likes |
-| Qwen3.8-Flash-Next (base) | 125B totales, 6B activos + 51.2B PLE | 64k (no confirmado) | no disponible en la informacion | Hugging Face (Qwen) |
-| Qwen3.8-Flash-Next-FP8 | 125B en FP8 | 64k | no disponible | Hugging Face (Qwen) |
-| Qwen3.8-Flash-Next-abliterated-GSQ-RCO-Strata-GGUF | 125B en GGUF | 32k en Strata | MIT (kit) | Hugging Face (alesha-pro) |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Looped-Qwen3.8-Flash-Next | 70.2M adaptador + 125B-A6B base | 64k | 85.7% LiveCodeBench v6 (base FP8) | MIT | Hugging Face |
+| Qwen/Qwen3.8-Flash-Next | 125B-A6B + 51.2B PLE | 64k | Referencia base | No disponible | Hugging Face |
+| Qwen/Qwen3.8-Flash-Next-FP8 | 125B-A6B + 51.2B PLE | 64k | 85.7% LiveCodeBench v6 | No disponible | Hugging Face |
+| alesha-pro/Qwen3.8-Flash-Next-abliterated-GSQ-RCO-Strata-GGUF | 125B-A6B (GGUF) | 32k en consumer | No disponible | No disponible | Hugging Face |
 
-No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a parametros, contexto, licencia y disponibilidad.
+No se dispone de datos de benchmarks comparativos con modelos de otras familias en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador no es un modelo autonomo: requiere descargar el checkpoint base Qwen3.8-Flash-Next (125B) y el runtime adecuado (Strata o el fork de vLLM). El repo de 0.3 GB solo contiene el overlay.
-- La licencia MIT del adaptador no cubre necesariamente el modelo base; hay que verificar la licencia de Qwen3.8-Flash-Next para uso comercial.
-- El modo "uncensored" del kit GSQ-RCO desactiva proyecciones de rechazo, lo que puede producir contenido no filtrado; no apto para produccion sin moderacion adicional.
-- Riesgo de alucinacion: no se reportan evaluaciones de factualidad ni de calibracion en la model card.
-- Idiomas soportados no documentados; el comportamiento multilingue depende enteramente del base y no ha sido evaluado con el adaptador.
-- El rendimiento reportado (85.7% en LiveCodeBench v6) corresponde a una unica evaluacion con sampling especifico (temperature=1.0, top_p=0.95, top_k=20) y no es directamente comparable con otras configuraciones.
-- El adaptador tiene 0 descargas en el momento de la ficha, lo que sugiere poca validacion externa; los 196 likes no implican uso en produccion.
-- La integracion con vLLM requiere un fork no oficial (`feat/looped-qwen4exp`), lo que anade riesgo de mantenimiento y compatibilidad con versiones futuras.
-- El contexto maximo en consumer con Strata se limita a 32.768 tokens, la mitad que en la evaluacion de datacenter.
+- El adaptador solo es compatible con el modelo base Qwen/Qwen3.8-Flash-Next; no es un modelo autonomo y requiere descargar los pesos base por separado.
+- La ventana de contexto en configuracion consumer se limita a 32.768 tokens (frente a 65.536 en datacenter), lo que restringe el historial en despliegues locales.
+- El modo thinking del modelo base puede degradar la calidad en prompts directos no-thinking; la model card recomienda --loop-passes 1 para comportamiento stock T=1.
+- Los datos de evaluacion publicados corresponden a FP8 en H200; el rendimiento en cuantizaciones GGUF de baja precision (IQ2_XS, Q2_0) puede degradarse y no se han publicado metricas especificas.
+- El kit "uncensored" GSQ-RCO incluye un vector de proyeccion de rechazo de 480 KB que modifica el comportamiento de seguridad del modelo base; su uso en produccion requiere evaluacion de riesgos.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni datos de entrenamiento del adaptador.
+- El modelo base tiene 125B parametros; el despliegue en GPU de consumo depende de offload a RAM y de cuantizaciones agresivas, con impacto en latencia y calidad.
+- La licencia MIT del adaptador no cubre necesariamente los terminos de uso de los pesos base de Qwen, que deben verificarse por separado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/alesha-pro/Looped-Qwen3.8-Flash-Next
-- Codigo (Strata + vLLM): https://github.com/alesha-pro/Strata/tree/feat/looped-qwen4exp
-- Kit uncensored GSQ-RCO Strata GGUF: https://huggingface.co/alesha-pro/Qwen3.8-Flash-Next-abliterated-GSQ-RCO-Strata-GGUF
+- Hugging Face: https://huggingface.co/alesha-pro/Looped-Qwen3.8-Flash-Next
+- Repositorio de codigo (Strata + vLLM): https://github.com/alesha-pro/Strata/tree/feat/looped-qwen4exp
+- Kit GSQ-RCO GGUF: https://huggingface.co/alesha-pro/Qwen3.8-Flash-Next-abliterated-GSQ-RCO-Strata-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Base en FP8: https://huggingface.co/Qwen/Qwen3.8-Flash-Next-FP8
-- Base en GGUF (Unsloth): https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF
-- Variante optimizada MTPLX: https://huggingface.co/Youssofal/Qwen3.8-Flash-Next-MTPLX-Optimized-Speed
+- Pesos FP8 del base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next-FP8
+- Pesos GGUF Unsloth: https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF

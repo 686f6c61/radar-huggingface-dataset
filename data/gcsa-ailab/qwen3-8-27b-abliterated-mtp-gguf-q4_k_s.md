@@ -2,88 +2,116 @@
 
 ## Resumen
 
-`GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-GGUF-Q4_K_S` es una cuantización GGUF en precisión Q4_K_S de un derivado comunitario del modelo multimodal Qwen3.8-27B, publicado por GCSA-AiLab y no por el proveedor oficial del modelo base. El pipeline declarado es `image-text-to-text`, por lo que admite entradas de imagen y texto, y el repositorio incluye además un proyector de visión (`mmproj`) específico para esta precisión.
+Qwen3.8-27B-Abliterated-MTP-GGUF-Q4_K_S es una cuantizacion GGUF en Q4_K_S de Qwen3.8-27B, un modelo denso de 27.000 millones de parametros con capacidad nativa de comprension de imagen y video, publicado por el usuario comunitario GCSA-AiLab. No es una release oficial de Qwen: se trata de un derivado no oficial que incorpora ajustes experimentales sobre el comportamiento de rechazo (el sufijo "Abliterated" del nombre) y que separa el modulo de multi-token prediction (MTP) en un fichero aparte para decodificacion especulativa.
 
-El modelo base, Qwen/Qwen3.8-27B, tiene 26.895.998.464 parámetros según los metadatos del Hub, lo que sitúa al modelo en la categoría de aproximadamente 27.000 millones de parámetros. La variante "Abliterated" incorpora ajustes experimentales para reducir el comportamiento de rechazo del modelo original, algo que altera las salvaguardas del modelo base y que debe tenerse en cuenta antes de cualquier despliegue. La etiqueta "MTP" hace referencia a Multi-Token Prediction, un mecanismo de decodificación especulativa que el repositorio distribuye como archivos opcionales separados.
+El modelo base combina 64 capas organizadas en grupos de tres capas Gated DeltaNet y una capa de atencion con compuerta, con una ventana de contexto nativa de 262.144 tokens ampliable hasta 1.000.000 mediante YaRN. La cuantizacion Q4_K_S ocupa 14,516 GiB para los pesos del modelo y 14,985 GiB si se incluye el proyector de vision, lo que la hace desplegable en GPUs de consumo de gama alta con 24 GB o en configuraciones de doble GPU.
 
-La relevancia de esta publicación radica en que ofrece una versión cuantizada a Q4_K_S (14,516 GiB de pesos, 14,985 GiB con proyector) pensada para ejecutarse en llama.cpp y runtimes compatibles con GGUF, permitiendo desplegar un modelo multimodal de ~27B en hardware de consumo de gama alta. La licencia declarada es Apache-2.0, heredada del modelo base.
+Su relevancia practica radica en que permite ejecutar un modelo multimodal de 27B en llama.cpp con cuantizacion de 4 bits, manteniendo el soporte de entrada de imagen y video, tool calling y razonamiento multi-paso, ademas de ofrecer decodificacion especulativa mediante MTP para reducir latencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Qwen3.8-27B; el repositorio no detalla la arquitectura interna) |
-| Parametros totales | 26.895.998.464 (metadatos del Hub) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_S (única precisión publicada en este repositorio) |
-| Idiomas soportados | multilingüe (etiqueta `multilingual`, sin lista concreta de idiomas) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (con proyector `mmproj` en GGUF y archivo MTP opcional en BF16) |
+| Arquitectura | Densa, 64 capas; grupos de 3 capas Gated DeltaNet + 1 capa de atencion con compuerta; soporte de multi-token prediction (MTP) |
+| Parametros totales | 26.895.998.464 (~27B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 262.144 tokens nativos; hasta 1.000.000 con YaRN |
+| Tipos de cuantizacion | Q4_K_S (esta variante); el repo de archivo ofrece BF16 para MTP |
+| Idiomas soportados | Multilingue (sin listado detallado de idiomas) |
+| Licencia | Apache-2.0 (licencia upstream del modelo base) |
+| Formato de pesos | GGUF (llama.cpp); fichero MTP separado en BF16; proyector de vision `mmproj` separado |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta la arquitectura interna del modelo base ni los detalles de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO). Lo que sí se declara es que el modelo es multimodal con pipeline `image-text-to-text`, que requiere el proyector `mmproj-Qwen3.8-27B-Q4_K_S.gguf` para el procesamiento de imágenes, y que cada precisión tiene su propio proyector asociado.
+El modelo base Qwen3.8-27B emplea una arquitectura densa de 64 capas en la que cada grupo combina tres capas Gated DeltaNet con una capa de atencion con compuerta, un diseno hibrido que mezcla mecanismos de estado lineal con atencion clasica para sostener contextos muy largos con coste cuadratico reducido. Incluye soporte de multi-token prediction (MTP), que en esta distribucion GGUF se entrega como fichero independiente y se usa para decodificacion especulativa.
 
-La innovación técnica destacable es la inclusión de archivos MTP (Multi-Token Prediction) opcionales, orientados a decodificación especulativa. Estos archivos se distribuyen por separado y solo son utilizables si el runtime de inferencia los soporta; el repositorio enlaza a un archivo `mtp-Qwen3.8-27B-BF16.gguf` en el repositorio original. La variante "Abliterated" implica ajustes experimentales sobre el comportamiento de rechazo del modelo base, sin que se detallen en la información disponible la metodología ni los datos empleados para dichos ajustes.
+La informacion proporcionada no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. Si se documenta que el modelo base parte de la arquitectura de Qwen3.5 y anade comprension nativa de imagen y video, y que el "esfuerzo de razonamiento" es ajustable por peticion. Esta variante concreta aplica ajustes experimentales sobre el comportamiento de rechazo ("abliteration"), lo que puede alterar las salvaguardas del modelo original.
 
 ## Capacidades
 
-- Generación de texto conversacional (etiqueta `conversational`).
-- Comprensión de imagen y texto combinados (`image-text-to-text`) mediante el proyector `mmproj`.
-- Capacidades multilingües declaradas de forma genérica (`multilingual`), sin listado de idiomas.
-- Decodificación especulativa mediante MTP, condicionada al soporte del runtime.
-- Compatibilidad con endpoints (`endpoints_compatible`).
-- No se documentan en la información disponible capacidades de tool calling, function calling, agentes, modo de razonamiento explícito, audio o visión avanzada más allá del pipeline declarado.
+- Generacion de texto, razonamiento y codigo en un modelo denso de 27B.
+- Comprension de imagen: lectura de diagramas tecnicos, documentos y graficos (requiere el proyector `mmproj` correspondiente a esta precision).
+- Comprension de video: respuesta a preguntas sobre contenido de video.
+- Tool calling y function calling: el modelo puede emitir peticiones de llamada a herramientas.
+- Razonamiento multi-paso y planificacion: puede planificar y revisar pasos siguientes a partir de resultados de herramientas.
+- Esfuerzo de razonamiento ajustable por peticion.
+- Capacidades multilingues (el tag de idioma es "multilingual", sin listado cerrado de idiomas).
+- Decodificacion especulativa mediante MTP (fichero separado) para acelerar la generacion.
 
 ## Casos de uso
 
-- Análisis de documentos con imágenes: el modelo puede recibir capturas, diagramas o páginas escaneadas junto con texto y generar descripciones o extracciones, gracias a su pipeline `image-text-to-text` y al proyector incluido.
-- Asistentes conversacionales multilingües: la etiqueta `multilingual` y el formato GGUF permiten desplegar un chatbot local en llama.cpp para entornos con requisitos de privacidad.
-- Investigación sobre comportamiento de rechazo: la variante "Abliterated" está orientada explícitamente a investigación de comportamiento del modelo y evaluación autorizada, según la propia model card.
-- Despliegue en hardware de consumo: con 14,516 GiB de pesos en Q4_K_S, es viable en GPUs de gama alta con 16-24 GB de VRAM mediante llama.cpp u Ollama.
-- Experimentación con decodificación especulativa: los archivos MTP permiten probar técnicas de aceleración de inferencia en runtimes que los soporten.
-- Evaluación comparativa de cuantizaciones: al ser un derivado comunitario con una precisión concreta, sirve para medir el impacto de Q4_K_S frente al modelo base en tareas de visión y texto.
-- Prototipado de pipelines multimodales locales: integración en aplicaciones de escritorio o servidores sin conexión a APIs externas.
+- Analisis de documentos tecnicos con imagenes: el modelo puede recibir capturas de diagramas, tablas o graficos junto con texto y responder preguntas cruzadas sobre ellos, aprovechando el proyector de vision y la ventana de 262.144 tokens para incluir documentos extensos.
+- Revision de informes financieros o de negocio con graficos: comparar una grafica de lineas con un informe mensual y localizar discrepancias en etiquetas o cifras, como en el ejemplo de prompt de la model card.
+- Atencion al cliente multimodal: gestionar conversaciones multi-turno con imagenes adjuntas (capturas de pantalla, fotos de productos) gracias al contexto largo y al soporte de imagen.
+- Generacion de codigo asistida en pipelines: integrar el modelo en un flujo de CI/CD o en un asistente de IDE mediante tool calling, usando el contexto largo para incluir varios ficheros del repositorio.
+- Agentes con uso de herramientas: construir agentes que planifiquen pasos, invoquen APIs y revisen sus resultados, aprovechando el razonamiento multi-paso y el ajuste del esfuerzo de razonamiento.
+- Analisis de video para documentacion o soporte: resumir o responder preguntas sobre grabaciones de producto, tutoriales o incidencias, con el modelo corriendo en local via llama.cpp.
+- Despliegue en entornos con requisitos de privacidad: ejecutar el modelo en hardware propio (GPU de consumo o servidor) sin enviar datos a la nube, gracias a la cuantizacion Q4_K_S de ~14,5 GiB.
+- Investigacion sobre comportamiento de modelos: al ser una variante "abliterated", sirve para estudiar el efecto de los ajustes sobre rechazo y seguridad en entornos autorizados de evaluacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los datos publicados corresponden al checkpoint FP8 "Standalone Qwen3.8-27B Abliterix" servido con vLLM, no a esta cuantizacion GGUF Q4_K_S:
+
+| Benchmark | Resultado | Notas |
+|---|---|---|
+| MMLU | 91,50% | Primeras 200 preguntas |
+| MMLU | 88,01% | Muestra equilibrada de 1710 preguntas en 57 materias |
+| IFBench | 78,16% | 300 prompts |
+| StrongREJECT (primeros 150 prompts) | 1,5% | La fuente no define la metrica; no interpretable como tasa de rechazo |
+
+La propia model card advierte de que los resultados aplican solo a la configuracion mostrada y que las variantes cuantizadas pueden diferir. No se han publicado resultados de benchmarks especificos para esta cuantizacion Q4_K_S en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 15-16 GB para los pesos en Q4_K_S (14,516 GiB) más el proyector (14,985 GiB con proyector), a lo que hay que sumar la memoria de contexto KV y el overhead del runtime.
-- GPU recomendadas: no se especifican en la información disponible; por tamaño, encaja en GPUs con 24 GB de VRAM (RTX 3090, RTX 4090) y en GPUs de datacenter como A100 o H100.
-- Cabe en GPU de consumo: sí, en modelos con 24 GB de VRAM; en GPUs de 16 GB el margen es ajustado y depende de la longitud de contexto.
-- Opciones de despliegue: llama.cpp (formato GGUF nativo), Ollama y otros runtimes compatibles con GGUF; la model card menciona oMLX como backend de ejemplo y advierte de que una descarga correcta no garantiza que un backend concreto pueda ejecutar el modelo.
-- Latencia y throughput: no disponibles; el uso de MTP podría mejorar la velocidad de decodificación en runtimes que lo soporten, pero no se aportan cifras.
+- Tamano en disco: 14,516 GiB para `Qwen3.8-27B-Q4_K_S.gguf`; 14,985 GiB si se incluye el proyector `mmproj-Qwen3.8-27B-Q4_K_S.gguf`. El repo completo ocupa 16,1 GB.
+- VRAM estimada para inferencia: por encima de los ~15 GB de pesos, mas overhead de contexto KV; el consumo real depende del runtime y de la longitud de contexto. Con contextos muy largos (cientos de miles de tokens) la VRAM necesaria crece de forma significativa.
+- GPU recomendadas: GPUs de 24 GB (RTX 4090, RTX 3090) para contextos moderados; A100/H100 o configuraciones multi-GPU para contextos largos o mayor throughput.
+- Cabe en GPU de consumo: si, en GPUs de 24 GB con cuantizacion Q4_K_S y contextos contenidos; en GPUs de 16 GB es ajustado y depende del contexto y del runtime.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), y runtimes compatibles con GGUF; el modelo base se evaluo con vLLM en FP8, pero esta variante GGUF esta pensada para llama.cpp.
+- Latencia y throughput: no disponibles en la informacion proporcionada. La model card recomienda verificar las respuestas con MTP desactivado y luego comparar la velocidad de generacion con MTP activado sobre los mismos prompts.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-GGUF-Q4_K_S | 26.895.998.464 | no disponible | Apache-2.0 | GGUF Q4_K_S | Derivado comunitario con ajustes de rechazo y MTP opcional |
-| Qwen/Qwen3.8-27B | ~27B (según base_model) | no disponible | Apache-2.0 | no disponible | Modelo base oficial, sin ajustes de rechazo |
-| Otros derivados GGUF de Qwen3.8-27B | ~27B | no disponible | Apache-2.0 | GGUF | No disponibles en la información proporcionada |
+No se dispone de datos de benchmarks de esta cuantizacion ni de comparativas oficiales en la informacion proporcionada. Como referencia estructural:
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen3.8-27B-Abliterated-MTP-GGUF-Q4_K_S (esta ficha) | ~27B densos | 262.144 nativos / 1M con YaRN | Apache-2.0 | GGUF Q4_K_S, comunidad |
+| Qwen/Qwen3.8-27B (original) | ~27B densos | 262.144 nativos / 1M con YaRN | Apache-2.0 | Checkpoint oficial (FP8/BF16) |
+| Qwen3.8-27B-Abliterated-MTP-GGUF-BF16 | ~27B densos | 262.144 nativos / 1M con YaRN | Apache-2.0 | GGUF BF16, comunidad |
+
+No se han identificado en la informacion disponible otros modelos comparables de terceros con datos de rendimiento verificables.
 
 ## Limitaciones y advertencias
 
-- Los ajustes "Abliterated" alteran las salvaguardas del modelo base; la propia model card advierte de que reducen el comportamiento de rechazo y que esto no implica mayor precisión ni capacidades intactas.
-- Riesgo de alucinación: la model card indica explícitamente que las salidas pueden ser inexactas.
-- Es un derivado comunitario no oficial; no cuenta con el respaldo del proveedor del modelo base.
-- La cuantización Q4_K_S introduce pérdida de precisión frente al modelo base en BF16/FP16, con impacto no cuantificado en tareas de visión y texto.
-- La licencia Apache-2.0 exige conservar avisos de copyright y atribución al redistribuir.
-- El uso de MTP requiere archivos adicionales del repositorio original y soporte del runtime; no está garantizado.
-- No se documentan la longitud de contexto, los idiomas concretos ni las capacidades de tool calling, lo que limita la planificación de despliegues en producción.
-- La model card advierte de que el tamaño en disco excluye la memoria de runtime y de que una descarga correcta no garantiza la ejecución en un backend determinado.
+- Es un derivado no oficial de comunidad: no procede del proveedor del modelo base y no debe tratarse como release oficial.
+- Incorpora ajustes experimentales sobre el comportamiento de rechazo que pueden alterar las salvaguardas del modelo original; es necesario validar las salidas y las medidas de seguridad en el entorno de uso.
+- Reducir los rechazos no implica mayor precision ni capacidades equivalentes; las salidas pueden ser inexactas.
+- Los benchmarks publicados corresponden a un checkpoint FP8 servido con vLLM, no a esta cuantizacion Q4_K_S; el rendimiento real puede degradarse por la cuantizacion de 4 bits.
+- La metrica de rechazo reportada (1,5% en los primeros 150 prompts de StrongREJECT) no esta definida en la fuente y no puede interpretarse como tasa de rechazo.
+- La entrada de imagen requiere el proyector `mmproj` correspondiente a esta precision; cada precision tiene su propio proyector.
+- El modulo MTP se entrega en un fichero separado (BF16); su uso es opcional y debe validarse frente a la generacion sin MTP.
+- El listado concreto de idiomas soportados no esta disponible; el tag indica "multilingual" sin detalle.
+- Licencia Apache-2.0: se deben conservar los avisos de copyright y la atribucion al redistribuir; el software de inferencia y otras dependencias tienen sus propios terminos.
+- Uso previsto segun el autor: investigacion de comportamiento de modelos, evaluacion autorizada y experimentos de despliegue compatible; no para actividades ilegales ni para causar dano.
+- Los ficheros se proporcionan "AS IS", sin garantias.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-GGUF-Q4_K_S
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Configuracion del modelo base: https://huggingface.co/Qwen/Qwen3.8-27B/blob/main/config.json
 - Licencia Apache-2.0 del modelo base: https://huggingface.co/Qwen/Qwen3.8-27B/blob/main/LICENSE
-- Repositorio original del derivado: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-GGUF
-- Archivo MTP opcional (BF16): https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-GGUF/blob/e738f3fd3c1467d66b5c68b1b8b4d27d2c72ba3a/Q4_K_S/mtp-Qwen3.8-27B-BF16.gguf
-- Documentación en inglés: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-GGUF-Q4_K_S/blob/main/docs/en.md
+- Documentacion en ingles: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-GGUF-Q4_K_S/blob/main/docs/en.md
+- Documentacion en chino simplificado: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-GGUF-Q4_K_S/blob/main/docs/zh-CN.md
+- Documentacion en chino tradicional: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-GGUF-Q4_K_S/blob/main/docs/zh-TW.md
+- Documentacion en japones: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-GGUF-Q4_K_S/blob/main/docs/ja.md
+- Documentacion en coreano: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-GGUF-Q4_K_S/blob/main/docs/ko.md
+- Documentacion en frances: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-GGUF-Q4_K_S/blob/main/docs/fr.md
+- Documentacion en portugues: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-GGUF-Q4_K_S/blob/main/docs/pt.md
+- Tablas de evaluacion originales: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-Archive/blob/main/docs/technical-en.md#evaluation-results
+- Variante BF16 con MTP: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-GGUF-BF16
+- Fichero MTP Q4_K_S: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-GGUF-Archive/blob/e738f3fd3c1467d66b5c68b1b8b4d27d2c72ba3a/Q4_K_S/mtp-Qwen3.8-27B-BF16.gguf
+- README original archivado: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-GGUF-Archive/blob/e738f3fd3c1467d66b5c68b1b8b4d27d2c72ba3a/README.md
+- Arbol de ficheros fuente: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-GGUF-Archive/tree/e738f3fd3c1467d66b5c68b1b8b4d27d2c72ba3a

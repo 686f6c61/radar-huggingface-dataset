@@ -2,98 +2,100 @@
 
 ## Resumen
 
-nl2jq Qwen3.5-2B es un ajuste fino (fine-tune) del modelo base Qwen/Qwen3.5-2B-Base, desarrollado por MartinSumera, cuyo objetivo es traducir peticiones en lenguaje natural sobre un documento JSON a un programa jq ejecutable. El modelo no recibe el documento completo, sino un "indice de rutas" (path index) con la estructura del documento y algunos valores de muestra, y devuelve un unico programa jq o una linea `CLARIFY:` cuando la peticion es ambigua. Es la pieza que impulsa el proyecto jsontalk, que ejecuta el modelo completamente en el navegador.
+nl2jq-Qwen3.5-2B-GGUF es un ajuste fino (LoRA fusionado sobre los pesos base) de Qwen/Qwen3.5-2B-Base, publicado por el usuario MartinSumera. Su proposito es traducir peticiones en lenguaje natural sobre un documento JSON a un unico programa `jq` valido, sin explicaciones ni envoltorios. El modelo no recibe el documento completo, sino un indice de rutas (`path index`) con la estructura y algunos valores de ejemplo, y devuelve o bien el programa `jq` o una linea `CLARIFY:` cuando la peticion es ambigua.
 
-Tecnicamente se trata de un fine-tune LoRA fusionado sobre los pesos base, cuantizado a GGUF Q4_K_M (unos 1,27 GB) y dividido en tres shards de como maximo 512 MB para facilitar su carga en entornos web (wllama) y en llama.cpp. El modelo cuenta con 1.881.825.088 parametros reales (segun safetensors del repo) y esta orientado exclusivamente al ingles.
+El modelo se distribuye unicamente en formato GGUF cuantizado a Q4_K_M (aproximadamente 1,27 GB), dividido en tres shards de como maximo 512 MB para facilitar su carga en entornos con memoria limitada, incluido el navegador mediante wllama. Es el motor que impulsa el proyecto jsontalk, una aplicacion que ejecuta el modelo integramente en el cliente. Con 1.881.825.088 parametros (aproximadamente 1,88 mil millones) y licencia Apache 2.0, es una pieza pequena y especializada, no un modelo de proposito general.
 
-Su relevancia actual radica en dos factores: por un lado, demuestra que un modelo de menos de 2B parametros puede resolver una tarea de traduccion estructurada (NL a DSL) con una precision alta cuando se le entrena con datos especificos y se le restringe la decodificacion mediante una gramatica GBNF; por otro, su tamano y formato permiten inferencia local en navegador, lo que lo convierte en un caso de estudio interesante para despliegues edge sin GPU.
+Su relevancia actual radica en el nicho: la generacion de `jq` es una tarea con sintaxis estricta y poco representada en modelos generalistas, y este ajuste ofrece una alternativa local, sin dependencia de API, para tareas de consulta y transformacion de JSON. El autor mantiene varias versiones de entrenamiento (steps 4 a 7) con evaluaciones comparativas publicadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5-2B-Base); no se detalla la variante exacta en la informacion disponible |
-| Parametros totales | 1.881.825.088 (1,88B) |
-| Parametros activos | no disponible (no es un modelo MoE segun la informacion) |
+| Arquitectura | no disponible (derivada de Qwen/Qwen3.5-2B-Base; transformer) |
+| Parametros totales | 1.881.825.088 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (unica publicada, ~1,27 GB) |
+| Tipos de cuantizacion | GGUF Q4_K_M (unica cuantizacion publicada) |
 | Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (tres shards de maximo 512 MB) |
+| Formato de pesos | GGUF (tres shards de hasta 512 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-2B-Base (propiedad de Alibaba Cloud, licencia Apache 2.0) y se ha ajustado mediante LoRA especificamente para la generacion de programas jq, fusionando despues los adaptadores en los pesos base. La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO; unicamente se indica que existen varias versiones de entrenamiento (steps 4, 5 y 6), siendo la step 6 la actual, entrenada contra jq 1.8.2 con mayor cobertura de builtins y tareas mas dificiles.
+El modelo parte de Qwen/Qwen3.5-2B-Base y se ha ajustado mediante LoRA para la generacion de programas `jq`, con los adaptadores fusionados en los pesos base. No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO. El ajuste se realizo en varias iteraciones (steps 4 a 7); las versiones 6 y 7 eliminan la linea `Target jq version` del mensaje de sistema y apuntan a jq 1.8.2, mientras que las versiones 4 y 5 se entrenaron con la linea `- Target jq version 1.7.1.` y requieren conservarla en la ejecucion.
 
-Una innovacion tecnica destacable es el uso de decodificacion restringida por gramatica GBNF: en la evaluacion de la step 6 se empleo un modo `syntax` que solo permite builtins reales de jq 1.8.2 con sus recuentos de argumentos correctos. Las versiones step 4 y 5 incluian ademas una gramatica que limitaba las claves de objeto a las presentes en el documento. El prompt del sistema exige que el modelo generalice (no hardcodee valores del indice) y que emita `CLARIFY:` ante ambiguedades reales en lugar de adivinar. El modelo se usa con la plantilla de chat de Qwen con `enable_thinking: false`.
+El prompt utiliza la plantilla de chat con el modo de razonamiento desactivado (`enable_thinking: false`). El mensaje de sistema instruye al modelo a emitir exclusivamente el texto del programa `jq`, sin explicaciones ni bloques de codigo, y a responder `CLARIFY: <pregunta>` cuando la peticion sea genuinamente ambigua. El mensaje de usuario contiene un indice de rutas del documento JSON (tipo, cardinalidad de arrays, valores de ejemplo) seguido de la peticion. Las evaluaciones de los steps 6 y 7 se realizaron con decodificacion greedy bajo una gramatica GBNF que restringe los builtins permitidos de jq 1.8.2 y su numero de argumentos; las versiones 4 y 5 incluian ademas una gramatica que limitaba las claves de objeto a las presentes en el documento.
 
 ## Capacidades
 
-- Generacion de programas jq a partir de peticiones en lenguaje natural sobre documentos JSON.
-- Razonamiento sobre la estructura de un documento JSON representada como indice de rutas (tipos, arrays con conteo y valores de muestra).
-- Generalizacion: el programa generado debe funcionar sobre otros documentos de la misma forma con valores distintos.
-- Deteccion de ambiguedad mediante la respuesta `CLARIFY: <pregunta corta>`.
-- Salida estrictamente limitada al texto del programa jq (sin explicaciones, sin bloques de codigo, sin comillas de shell).
-- Compatibilidad con decodificacion restringida por gramatica GBNF para limitar la salida a builtins validos de jq 1.8.2.
-- Soporte de inferencia en navegador mediante wllama, y en llama.cpp/llama-server.
-- No dispone de capacidades de vision, audio, tool calling generico ni agentes multi-paso segun la informacion disponible.
+- Generacion de programas `jq` a partir de peticiones en lenguaje natural sobre JSON.
+- Generacion de codigo restringida a un dominio (jq), con salida en texto plano sin explicaciones.
+- Deteccion de ambiguedad y emision de preguntas aclaratorias mediante el prefijo `CLARIFY:`.
+- Razonamiento sobre la estructura de un documento JSON a partir de un indice de rutas, sin acceso al documento completo.
+- Generalizacion a documentos con la misma forma pero valores distintos (el prompt prohibe fijar valores del indice).
+- Capacidad conversacional segun los tags del Hub (`conversational`), con plantilla de chat.
+- No se documentan capacidades de tool calling, agentes, vision, audio ni multilingues mas alla del ingles.
 
 ## Casos de uso
 
-- Consulta interactiva de JSON en el navegador: el modelo permite a un usuario escribir "muestra solo los usuarios activos" y obtener el jq equivalente, ejecutandose localmente gracias al formato GGUF y a wllama, sin enviar datos a un servidor.
-- Asistente integrado en herramientas de linea de comandos: un CLI podria invocar el modelo para traducir peticiones a jq y ejecutar el resultado con `jq -c '<program>'`, reduciendo la curva de aprendizaje de jq.
-- Generacion de pipelines de transformacion de datos: en ETL ligero, el modelo puede producir filtros y proyecciones jq a partir de descripciones en lenguaje natural sobre la forma del documento.
-- Educacion y documentacion: como ejemplo didactico de traduccion NL a DSL con modelos pequenos y decodificacion restringida por gramatica.
-- Prototipado de agentes que operan sobre JSON: el modelo actua como componente especializado que convierte instrucciones en operaciones ejecutables, delegando la orquestacion a otro sistema.
-- Despliegue edge o en dispositivos con recursos limitados: con ~1,27 GB en Q4_K_M y 1,88B parametros, es viable en portatiles y entornos sin GPU dedicada.
-- Deteccion de ambiguedad en interfaces conversacionales: el mecanismo `CLARIFY:` permite construir flujos que pidan aclaracion antes de ejecutar una transformacion potencialmente destructiva.
+- Consulta interactiva de JSON en el navegador: el modelo se ejecuta integramente en el cliente (via wllama) para traducir peticiones de usuario a `jq` sin enviar datos a servidores, gracias a su tamano reducido (Q4_K_M de 1,27 GB) y a la division en shards para carga progresiva.
+- Automatizacion de pipelines de datos: generacion de filtros `jq` a partir de descripciones en lenguaje natural para transformar ficheros JSON en procesos ETL o scripts de shell, ejecutados con `jq -c '<program>'`.
+- Asistentes para desarrolladores en herramientas de linea de comandos: integracion con `llama-server --jinja` para ofrecer un comando que traduzca peticiones a `jq` y las ejecute sobre el fichero indicado.
+- Generacion de expresiones para APIs de consulta JSON: construccion de filtros y proyecciones sobre respuestas JSON de servicios web sin escribir la sintaxis manualmente.
+- Sistemas de preguntas aclaratorias: cuando la peticion es ambigua, el modelo devuelve `CLARIFY:` con una pregunta corta, lo que permite construir interfaces conversacionales que resuelven la ambiguedad antes de ejecutar el programa.
+- Evaluacion y benchmarking de generacion de codigo en dominio especifico: el modelo sirve como referencia para medir la precision de sintesis de `jq` bajo restricciones gramaticales (GBNF) en tareas de dificultad creciente.
+- Despliegue en entornos con recursos limitados: al caber en CPU y en GPUs de consumo, permite ofrecer funcionalidad de traduccion NL a `jq` en dispositivos sin acelerador dedicado.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor comparando step 5 y step 6 (decodificacion greedy, Q4_K_M, jq 1.8.2, mismas tareas):
+Los datos publicados por el autor comparan las versiones de entrenamiento bajo decodificacion greedy, cuantizacion Q4_K_M y jq 1.8.2.
+
+Step 6 frente a step 5:
 
 | Suite | Tareas | Step 5 | Step 6 |
 |---|---:|---:|---:|
-| nl2jq-bench test | 400 | 0,730 | 0,877 |
-| jq feature probe (todos los grupos) | 378 | 0,209 | 0,558 |
-| hard tasks | 220 | 0,209 | 0,545 |
-| real user requests | 60 | 0,350 | 0,817 |
-| product eval P0 (pooled) | 164 | 0,939 | 0,939 |
+| nl2jq-bench test | 400 | 0.730 | 0.877 |
+| jq feature probe (todos los grupos) | 378 | 0.209 | 0.558 |
+| hard tasks | 220 | 0.209 | 0.545 |
+| real user requests | 60 | 0.350 | 0.817 |
+| product eval P0 (pooled) | 164 | 0.939 | 0.939 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Step 7 frente a step 6:
+
+| Suite | Tareas | Step 6 | Step 7 |
+|---|---:|---:|---:|
+| simulated user requests, judged | 299 | 0.328 | 0.431 |
+| nl2jq-bench test | 400 | 0.877 | 0.902 |
+| jq feature probe (todos los grupos) | 378 | 0.558 | 0.563 |
+| hard tasks | 220 | 0.545 | 0.595 |
+| real user requests | 60 | 0.817 | 0.767 |
+| product eval P0 (pooled) | 164 | 0.939 | 0.927 |
+
+El autor senala que el step 7 incorpora filas de entrenamiento escritas como las personas redactan peticiones (cortas, informales y con varias partes), hace menos preguntas innecesarias y es ligeramente peor detectando peticiones realmente ambiguas. No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,3-1,5 GB con Q4_K_M (pesos ~1,27 GB mas overhead de contexto).
-- Cabe en GPU consumer de gama baja y media (por ejemplo, GTX 1650 4 GB, RTX 3050 6 GB, RTX 4060 8 GB); tambien es viable en CPU.
-- Ejecucion en navegador mediante wllama, cargando los tres shards desde el primer archivo.
-- Opciones de despliegue: llama.cpp / llama-server (ejemplo del autor: `llama-server -m nl2jq-qwen35-2000m-step6-final-q4_k_m-00001-of-00003.gguf --jinja`), wllama, y cualquier runtime compatible con GGUF.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 1,27 GB con la cuantizacion Q4_K_M publicada, mas la sobrecarga de contexto y del servidor de inferencia.
+- GPU recomendadas: no se especifican en la informacion disponible; por tamano, cualquier GPU con 2 GB o mas de VRAM es suficiente, incluidas GPUs de consumo como RTX 3060, RTX 4060 o superiores.
+- Cabe en GPU de consumo y en CPU; el proyecto jsontalk lo ejecuta en el navegador mediante wllama.
+- Opciones de despliegue: llama.cpp (el ejemplo de la model card usa `llama-server -m nl2jq-qwen35-2000m-step7-final-q4_k_m-00001-of-00003.gguf --jinja`), wllama y cualquier runtime compatible con GGUF. El conjunto se carga desde el primer shard.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Formato |
-|---|---|---|---|---|---|
-| nl2jq Qwen3.5-2B (este) | 1,88B | no disponible | NL a jq (fine-tune especializado) | Apache 2.0 | GGUF Q4_K_M |
-| Qwen/Qwen3.5-2B-Base | ~2B | no disponible | Modelo base generalista | Apache 2.0 | safetensors |
-| Modelos generalistas de ~2B (p. ej. familia Qwen 2B) | ~2B | no disponible | Generacion de texto general | variable | multiples |
-
-No se dispone de datos de benchmarks comparativos con otros modelos especializados en NL a jq en la informacion proporcionada.
+No se dispone de datos de modelos comparables en la informacion proporcionada. Como referencia estructural, el modelo base Qwen/Qwen3.5-2B-Base comparte arquitectura y licencia Apache 2.0, pero no esta especializado en `jq` ni se distribuye en GGUF Q4_K_M dividido en shards. No hay datos publicados que permitan comparar rendimiento frente a otros modelos de generacion de `jq`.
 
 ## Limitaciones y advertencias
 
-- Entrenado y evaluado exclusivamente en ingles; no hay evidencia de soporte multilingue.
-- Alto riesgo de alucinacion fuera del dominio jq/JSON; no debe usarse como modelo generalista.
-- La calidad depende de la version de jq: step 6 apunta a jq 1.8.2; steps 4 y 5 requieren la linea `- Target jq version 1.7.1.` en el prompt del sistema.
-- El modelo no ve el documento real, solo el indice de rutas; peticiones que dependan de valores concretos pueden requerir aclaracion o fallar.
-- El uso de gramatica GBNF es parte del flujo de evaluacion; sin ella, la tasa de salidas invalidas puede aumentar.
-- Licencia Apache 2.0 permite uso comercial, pero el autor aclara que es un fine-tune independiente no revisado ni respaldado por Alibaba Cloud ni el equipo de Qwen.
-- No se documentan sesgos especificos ni evaluaciones de seguridad.
-- El repo tiene pocas descargas (177) y ningun like, lo que sugiere adopcion limitada y menor validacion comunitaria.
+- Sesgos conocidos: no disponibles; al estar entrenado solo en ingles, el rendimiento en otros idiomas no esta documentado.
+- Riesgo de alucinacion: el modelo puede emitir programas `jq` sintacticamente validos pero semanticamente incorrectos; el autor recomienda evaluar con la gramatica GBNF y con documentos de la misma forma pero valores distintos.
+- Limitaciones de contexto e idioma: la longitud de contexto no esta publicada y el unico idioma soportado es el ingles.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor aclara que es un ajuste independiente no revisado ni respaldado por Alibaba Cloud ni por el equipo de Qwen.
+- Caveats para produccion: el modelo no ve el documento completo, solo un indice de rutas; la calidad depende de que ese indice sea representativo. Las versiones 4 y 5 requieren mantener la linea `- Target jq version 1.7.1.` en el mensaje de sistema. El step 7 es ligeramente peor que el step 6 en deteccion de ambiguedad y en `real user requests` (0,767 frente a 0,817). El unico formato publicado es GGUF Q4_K_M, sin versiones en safetensors ni otras cuantizaciones. Las evaluaciones se realizaron con decodificacion greedy y gramatica restringida, por lo que el rendimiento sin esas restricciones no esta documentado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MartinSumera/nl2jq-Qwen3.5-2B-GGUF
+- Aplicacion jsontalk: https://jsontalk.pages.dev
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B-Base
-- Proyecto jsontalk: https://jsontalk.pages.dev
-- Documentacion de jq: https://jqlang.github.io/jq/

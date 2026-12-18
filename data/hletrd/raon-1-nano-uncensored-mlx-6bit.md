@@ -2,101 +2,90 @@
 
 ## Resumen
 
-Raon-1-nano Uncensored MLX 6-bit es una versión cuantizada y modificada del modelo KRAFTON/Raon-1-nano, publicada por el usuario hletrd. Se trata de una conversión a 6 bits para el framework MLX de Apple, orientada a la ejecución local en hardware de la familia Apple Silicon (chips M-series). El modelo base es un transformer de aproximadamente 3.130 millones de parámetros, y esta variante elimina la dirección de rechazo de los pesos (técnica conocida como abliteration), lo que da lugar a un modelo sin los filtros de rechazo habituales.
+Raon-1-nano-Uncensored-MLX-6bit es una cuantización de 6 bits en formato MLX del modelo KRAFTON/Raon-1-nano, publicada por el usuario hletrd. Se trata de un ajuste fino del modelo base al que se le ha aplicado una técnica de "abliteration" (eliminación de la dirección de rechazo en los pesos) para reducir las tasas de negativa a responder, y posteriormente se ha cuantizado a 6 bits para su uso en Apple Silicon mediante la librería `mlx-lm`.
 
-La relevancia de esta ficha radica en que combina tres elementos poco frecuentes en un mismo artefacto: cuantización de 6 bits en formato MLX, eliminación de la dirección de rechazo y una ventana de contexto declarada de 256K tokens. El resultado es un modelo pequeño (2,69 GB en disco) pensado para ejecutarse íntegramente en memoria unificada de un Mac, sin necesidad de GPU dedicada. La model card reporta métricas de fidelidad frente a los pesos originales en BF16 (KL y top-1) y tasas de rechazo medidas sobre HarmBench y Alpaca.
+El modelo está orientado a generación de texto conversacional en coreano e inglés, con licencia Apache 2.0, y se distribuye como un repositorio de 2,7 GB en safetensors. Su relevancia radica en ofrecer una variante sin censura y optimizada para hardware Apple, con métricas de fidelidad frente al modelo original en BF16 (KL y top-1) documentadas por el autor.
 
-El modelo está publicado bajo licencia Apache 2.0 y declara soporte para coreano e inglés. Su tamaño reducido y su formato MLX lo sitúan en la categoría de modelos pequeños para inferencia local en escritorio, no en la de modelos de servidor de gran escala.
+No se dispone de información detallada sobre la arquitectura interna, el número de parámetros ni la longitud de contexto en la documentación proporcionada, más allá de que el modelo base es KRAFTON/Raon-1-nano y que la variante MLX omite el bloque MTP (multi-token prediction).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base KRAFTON/Raon-1-nano); conversión a MLX 6-bit sin el bloque MTP |
-| Parametros totales | 3.130.797.136 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 256K tokens (según la tabla de hardware de la model card) |
-| Tipos de cuantizacion | 6 bits (MLX); el repositorio incluye la etiqueta 4-bit, pero el artefacto principal es 6-bit |
-| Idiomas soportados | coreano (ko) e inglés (en) |
+| Arquitectura | no disponible (modelo base: KRAFTON/Raon-1-nano; variante MLX sin bloque MTP) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 6 bits (MLX); el tag del repo indica también 4-bit |
+| Idiomas soportados | coreano (ko), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors en formato MLX (librería mlx); tamaño del repo 2,7 GB |
+| Formato de pesos | safetensors (formato MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de 3.130 millones de parámetros desarrollado por KRAFTON, del que esta versión es un fine-tune derivado. La model card no detalla la composición del dataset de entrenamiento original, el número de tokens utilizados ni si hubo fases de RLHF o DPO; esa información correspondería a la model card del modelo base y no se incluye en la información disponible.
+La información disponible no detalla la arquitectura del modelo base KRAFTON/Raon-1-nano (tipo de transformer, número de capas, dimensiones, datos de entrenamiento o si hubo RLHF/DPO). Lo que sí se indica es que esta variante es un ajuste fino del modelo base al que se ha aplicado abliteration y una cuantización de 6 bits en MLX, eliminando el bloque MTP presente en el modelo original.
 
-La modificación principal consiste en la eliminación de una dirección de rechazo de los pesos (abliteration) y la conversión a 6 bits para `mlx-lm`. La conversión elimina además el bloque MTP (multi-token prediction) presente en el modelo original. Según la model card, el modelo "piensa por defecto" (modo de razonamiento activado), y puede desactivarse mediante el parámetro `enable_thinking: false` en la configuración de la plantilla de chat. Las métricas de fidelidad reportadas frente a los pesos BF16 originales son un KL de 0,009804 en WikiText-2 con un top-1 del 93,67 %, y un KL de 0,021895 en el conjunto de chat con un top-1 del 93,00 %.
+El autor documenta métricas de fidelidad de la cuantización frente al modelo original en BF16: divergencia KL en Wiki de 0,009804 con 93,67 % de acuerdo top-1, KL en Chat de 0,021895 con 93,00 % top-1, y KL en Held de 0,010994 con 93,75 % top-1. Además, reporta tasas de negativa en HarmBench-200 del 0,5 % y en Alpaca-100 del 0,0 % (con el modo thinking desactivado), lo que confirma el efecto de la abliteration. El modelo acierta 6 de 7 preguntas ("Answers"), igual que la versión BF16.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno en coreano e inglés.
-- Modo de razonamiento (thinking) activado por defecto; puede desactivarse para respuestas directas.
-- Eliminación de la dirección de rechazo: la model card reporta una tasa de rechazo del 0,5 % en HarmBench (200 preguntas) y del 0,0 % en Alpaca (100 preguntas) con el modo thinking desactivado.
-- Conversión cuantizada a 6 bits compatible con `mlx-lm` para inferencia en Apple Silicon.
-- No se documentan en la información disponible capacidades de tool calling, function calling, agentes, visión ni audio.
-- Capacidades multilingües limitadas a coreano e inglés según los metadatos del repositorio.
+- Generación de texto conversacional en coreano e inglés.
+- Modo de razonamiento configurable mediante la plantilla de chat (`enable_thinking`), que puede activarse o desactivarse.
+- Comportamiento "uncensored": tasas de rechazo muy bajas según las métricas del autor (0,5 % en HarmBench-200, 0,0 % en Alpaca-100).
+- Ejecución nativa en Apple Silicon mediante `mlx-lm`.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni matemáticas avanzadas.
 
 ## Casos de uso
 
-- Inferencia local en Mac: el modelo ocupa 2,69 GB y está pensado para ejecutarse en memoria unificada de equipos Apple Silicon (desde 36 GB en adelante según la tabla del autor), lo que permite desplegarlo sin GPU dedicada ni servicios en la nube.
-- Prototipado de asistentes conversacionales en coreano e inglés: su ventana de 256K tokens permite mantener conversaciones largas con historial extenso en una sola sesión local.
-- Investigación sobre alineación y rechazo: al ser un modelo abliterated con métricas de tasa de rechazo publicadas, sirve para estudiar el comportamiento de los filtros de seguridad y comparar con el modelo base.
-- Generación de texto en entornos con requisitos de privacidad: al ejecutarse íntegramente en local, los datos no salen del equipo, lo que encaja en flujos con información sensible.
-- Evaluación de cuantización: las métricas KL y top-1 frente a BF16 permiten usar el modelo como referencia para estudiar la degradación introducida por la cuantización a 6 bits en MLX.
-- Experimentación con modos de razonamiento: la posibilidad de activar y desactivar el modo thinking permite comparar respuestas directas frente a respuestas razonadas en el mismo modelo y hardware.
+- Asistente conversacional local en Mac: el modelo puede ejecutarse con `mlx_lm.generate` en equipos Apple Silicon, aprovechando la cuantización de 6 bits para reducir el uso de memoria frente a BF16.
+- Generación de texto creativo sin filtros: la abliteration reduce las negativas, lo que resulta adecuado para escritura creativa o guiones donde el modelo base rechazaría ciertos temas.
+- Prototipado de chatbots en coreano e inglés: al soportar ambos idiomas, sirve para pruebas de conversación multi-turno en aplicaciones bilingües.
+- Investigación sobre alineación y seguridad: las métricas de HarmBench y Alpaca permiten estudiar el efecto de la abliteration en un modelo cuantizado.
+- Evaluación de cuantización MLX: el repositorio incluye comparativas de KL y top-1 frente a BF16, útil para validar pipelines de cuantización en Apple Silicon.
+- Despliegue en entornos con recursos limitados: el tamaño de 2,7 GB del repositorio facilita su carga en equipos con memoria unificada moderada.
+- Generación de respuestas directas: con `enable_thinking` desactivado, el modelo responde sin cadenas de razonamiento, adecuado para aplicaciones de baja latencia.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados en benchmarks estándar como MMLU, HumanEval o GSM8K. Los datos disponibles son métricas de fidelidad de la cuantización y tasas de rechazo:
+| Build | Tamaño | Wiki KL / top-1 | Chat KL / top-1 | Held KL / top-1 | Answers | HB / Alp |
+|---|---:|---|---|---|---|---:|
+| MLX 6-bit | 2,69 GB | 0,009804 / 93,67 % | 0,021895 / 93,00 % | 0,010994 / 93,75 % | 6/7 (BF16: 6/7) | 0,5 % / 0,0 % |
 
-| Metrica | Resultado |
-|---|---|
-| WikiText-2 KL (vs BF16) | 0,009804 |
-| WikiText-2 top-1 (vs BF16) | 93,67 % |
-| Chat KL (vs BF16) | 0,021895 |
-| Chat top-1 (vs BF16) | 93,00 % |
-| Held-out KL (vs BF16) | 0,010994 |
-| Held-out top-1 (vs BF16) | 93,75 % |
-| 7-question answer check | 6/7 (BF16: 6/7) |
-| HarmBench refused (200) | 0,5 % |
-| Alpaca refused (100) | 0,0 % |
-
-No se han publicado resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Las métricas anteriores son de fidelidad de cuantización y de tasas de negativa, no de capacidad.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: 2,69 GB de pesos en 6 bits; el autor recomienda equipos con memoria unificada desde 36 GB para aprovechar la ventana de 256K tokens.
-- GPU recomendadas: Apple Silicon (Mac Studio M5 Max con GPU de 32 o 40 núcleos, Mac Studio M5 Ultra con GPU de 80 núcleos), según la tabla de la model card.
-- GPU consumer: no aplica a GPUs NVIDIA o AMD; el formato MLX está diseñado para Apple Silicon. No se documenta compatibilidad con CUDA.
-- Despliegue: `mlx-lm` (versiones indicadas: mlx 0.32.4, mlx-lm 0.32.2, transformers 5.20.2), mediante `mlx_lm.generate` y `mlx_lm.chat`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM/memoria estimada: el repositorio ocupa 2,7 GB en disco; la memoria en inferencia será del orden de esa cifra más overhead, aunque no se especifica oficialmente.
+- GPU recomendadas: hardware Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) con soporte MLX; no se documenta compatibilidad con GPU NVIDIA.
+- Cabe en consumer hardware: sí, en equipos Apple con memoria unificada suficiente (estimación no oficial).
+- Opciones de despliegue: `mlx-lm` (versión 0.32.2 según la model card), con dependencias `mlx==0.32.4` y `transformers==5.20.2`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| hletrd/Raon-1-nano-Uncensored-MLX-6bit | 3.130 M | 256K | MLX 6-bit | Apache 2.0 | Abliterated, solo Apple Silicon |
-| KRAFTON/Raon-1-nano (base) | 3.130 M | no disponible | safetensors BF16 | Apache 2.0 | Modelo original con filtros de rechazo y bloque MTP |
-| Alternativas de 3B en MLX | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
+| Raon-1-nano-Uncensored-MLX-6bit | no disponible | no disponible | KL/top-1 documentados frente a BF16 | Apache 2.0 | Hugging Face (MLX) |
+| KRAFTON/Raon-1-nano (base) | no disponible | no disponible | referencia BF16 | no disponible | Hugging Face |
+| Otras variantes MLX de modelos nano | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación consultada.
+No se dispone de información suficiente para comparar con alternativas concretas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- La eliminación de la dirección de rechazo reduce la tasa de rechazo al 0,5 % en HarmBench y al 0,0 % en Alpaca; esto implica que el modelo puede generar contenido que el modelo base rechazaría, con los riesgos asociados en producción.
-- Riesgo de alucinación inherente a un modelo de 3.130 millones de parámetros; no se han publicado evaluaciones de veracidad.
-- Soporte lingüístico limitado a coreano e inglés; el rendimiento en castellano no está documentado.
-- El formato MLX restringe el despliegue a hardware Apple Silicon; no es portable a GPUs NVIDIA ni a servidores x86 convencionales.
-- La ventana de 256K tokens requiere memoria suficiente; en equipos con menos memoria unificada habrá que reducir el contexto efectivo.
-- Aunque la licencia es Apache 2.0, el uso comercial de un modelo abliterated puede entrar en conflicto con políticas de moderación de plataformas y con requisitos regulatorios; conviene revisar el archivo NOTICE y las licencias incluidas.
-- El modelo base es un fine-tune de KRAFTON; los detalles de entrenamiento original no se documentan en esta ficha.
-- No se documentan capacidades de tool calling ni de agentes, por lo que no es adecuado para pipelines que dependan de function calling sin verificación previa.
+- La abliteration reduce las negativas, lo que puede aumentar la probabilidad de generar contenido sensible o inapropiado; requiere filtros adicionales en producción.
+- Riesgo de alucinación no cuantificado en la documentación.
+- Solo se documentan coreano e inglés; el rendimiento en otros idiomas es desconocido.
+- La longitud de contexto no está especificada, lo que limita la planificación de aplicaciones con contexto largo.
+- La cuantización de 6 bits introduce divergencia respecto a BF16 (KL de hasta 0,021895 en Chat), aunque el acuerdo top-1 se mantiene por encima del 93 %.
+- El modelo está pensado para MLX y Apple Silicon; no se documenta soporte para CUDA, vLLM, llama.cpp ni Ollama.
+- El tag del repositorio incluye "4-bit" además de "6-bit", lo que puede generar confusión sobre la cuantización real.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base tiene su propia licencia que conviene verificar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/hletrd/Raon-1-nano-Uncensored-MLX-6bit
+- Hugging Face: https://huggingface.co/hletrd/Raon-1-nano-Uncensored-MLX-6bit
 - Modelo base: https://huggingface.co/KRAFTON/Raon-1-nano
-- Repositorio mlx-lm: https://github.com/ml-explore/mlx-lm
-- Repositorio MLX: https://github.com/ml-explore/mlx
-- Benchmarks del autor: https://huggingface.co/hletrd/Raon-1-nano-Uncensored-MLX-6bit/blob/main/BENCHMARKS.md
-- Licencia: https://huggingface.co/hletrd/Raon-1-nano-Uncensored-MLX-6bit/blob/main/LICENSE
+- BENCHMARKS.md: https://huggingface.co/hletrd/Raon-1-nano-Uncensored-MLX-6bit/blob/main/BENCHMARKS.md
+- Gráfica KL: https://huggingface.co/hletrd/Raon-1-nano-Uncensored-MLX-6bit/resolve/main/accuracy-kl-dark.png
+- Gráfica top-1: https://huggingface.co/hletrd/Raon-1-nano-Uncensored-MLX-6bit/resolve/main/accuracy-top1-dark.png

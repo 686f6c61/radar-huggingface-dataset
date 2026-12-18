@@ -2,52 +2,51 @@
 
 ## Resumen
 
-Omni-H3-AV es un conjunto de adaptadores y checkpoints de restauración de audio y vídeo desarrollado por Zihao He y Songhua Liu, del School of Artificial Intelligence de la Shanghai Jiao Tong University. No es un modelo base autónomo, sino una colección de cuatro pesos especializados (dos LoRA de rango 128, un refinador VAE 3D y una red BandSplitGridNet) que se aplican sobre el modelo fundacional MiniMax-H3 para realizar tareas de restauración audiovisual: superresolución, colorización, eliminación de ruido y recuperación de audio degradado.
+Omni-H3-AV es un conjunto de adaptadores y checkpoints de restauración audio-video publicado por Zihao He y Songhua Liu (School of Artificial Intelligence, Shanghai Jiao Tong University) bajo el identificador RedRoman/Omni-H3-AV. No es un modelo fundacional propio, sino un conjunto de LoRAs y refinadores entrenados sobre el modelo base MiniMaxAI/MiniMax-H3 (denominado Open-H3 en la documentación) para realizar restauración universal de vídeo y audio: superresolución, colorización, restauración de audio y procesamiento conjunto audio-vídeo.
 
-El modelo se apoya en una arquitectura de diffusion transformer (DiT) heredada de MiniMax-H3, con una rama visual y otra de audio, más un VAE de vídeo 3D y un vocoder BigVGAN. La propuesta diferencial es el escalado de la restauración a horizontes "infinitos" mediante componentes sin entrenamiento adicional (un motor de streaming PhaseLock-NativeMask, un ShotMemoryBank, una compuerta Dual-Route semántico-física y un Tonal-Notch Music Guard), lo que permite procesar secuencias largas sin reentrenar.
+El repositorio incluye cuatro checkpoints en formato safetensors con precisión original de evaluación: un LoRA visual de etapa 1 (r=128, 596,4 M de parámetros, F32), un refinador VAE de vídeo 3D opcional de etapa 2 (471.539 parámetros, F32), una red BandSplitGridNet de audio de etapa 1 (24,7 M de parámetros, F32, 24 bandas, 32 kHz) y un LoRA de audio de etapa 2 (r=128, 596,4 M de parámetros, BF16, 40 Hz). El tamaño total del repositorio es de 3,7 GB.
 
-Es relevante ahora porque aborda de forma conjunta la restauración de vídeo y audio en un único pipeline, un problema habitualmente tratado por separado, y porque publica los pesos en safetensors con hashes SHA-256 verificables, lo que facilita la reproducibilidad bit a bit. El repositorio ocupa 1,3 GB y se distribuye bajo licencia MIT, aunque depende de pesos externos que no se redistribuyen.
+Su relevancia radica en que propone un pipeline de restauración audio-vídeo escalable a horizontes largos ("infinite horizons") mediante componentes training-free como el motor de streaming PhaseLock-NativeMask (3×17), ShotMemoryBank, una puerta Dual-Route semántico-física y un Tonal-Notch Music Guard, todo ello bajo licencia MIT. El modelo requiere descargar por separado el modelo base Open-H3, un slice de refinador pre-mergeado y un clasificador de audio AudioSet AST.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion transformer (DiT) con ramas visual y de audio sobre MiniMax-H3; incluye VAE de vídeo 3D, VAE de audio y vocoder BigVGAN |
-| Parametros totales | 596.377.600 (LoRA visual r=128) + 596.377.600 (LoRA audio r=128) + 24.679.242 (BandSplitGridNet) + 471.539 (refinador VAE 3D); los pesos base de MiniMax-H3 no se incluyen |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el motor de streaming PhaseLock-NativeMask está diseñado para secuencias largas, sin cifra publicada) |
-| Tipos de cuantizacion | no disponible; los checkpoints se distribuyen en F32 y BF16 |
-| Idiomas soportados | no disponible (modelo audiovisual, no centrado en texto) |
+| Arquitectura | Diffusion Transformer (DiT) visual y de audio, con LoRA y refinador VAE 3D; red BandSplitGridNet para audio |
+| Parametros totales | No disponible como modelo único; los adaptadores suman aproximadamente 1.218 M de parámetros (596,4 M visual LoRA + 471.539 refinador + 24,7 M audio BandSplitGridNet + 596,4 M audio LoRA) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (checkpoints en F32 y BF16) |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Omni-H3-AV se construye sobre el modelo fundacional MiniMax-H3 (Open-H3), del que hereda el Video DiT, el Audio DiT, el VAE de vídeo 3D, el VAE de audio y el vocoder BigVGAN. Sobre esa base se entrenan dos LoRA de rango 128 (una para la rama visual y otra para la de audio), un refinador VAE 3D opcional (`BoundedVideoVAERefiner3D`, con cota `|ΔI|≤0.25` y `α=0.35`) y una red BandSplitGridNet de 24 bandas a 32 kHz para el tratamiento del audio. Los LoRA se entrenaron sobre una rebanada del refinador de rango 384 (`ranks 0:384` de Open-H3-Regenerate-2K) fusionada en los pesos del DiT base.
+Omni-H3-AV se construye sobre el modelo base Open-H3 (MiniMaxAI/MiniMax-H3), que aporta el Video DiT, el Audio DiT, el VAE de vídeo 3D, el VAE de audio y el vocoder BigVGAN. Sobre esa base se entrenan cuatro módulos: un LoRA visual de rango 128 (etapa 1, CFG=1.0, 28 pasos), un refinador BoundedVideoVAERefiner3D opcional de etapa 2 (con restricción |ΔI|≤0.25 y α=0.35), una red BandSplitGridNet de audio (24 bandas, 32 kHz) y un LoRA de audio de rango 128 (etapa 2, 40 Hz, 24 pasos, σ_start∈[0.40,0.75]). Los LoRAs se entrenaron sobre Open-H3 con el slice de refinador de rango 384 (ranks 0:384 de Efficient-Large-Model/Open-H3-Regenerate-2K) fusionado en los pesos base del DiT.
 
-El pipeline se organiza en dos etapas: una primera de restauración visual y de audio mediante los LoRA y la BandSplitGridNet, y una segunda opcional de refinado con el VAE 3D. La innovación principal no reside en los pesos, sino en los componentes sin entrenamiento que acompañan al modelo: el motor de streaming PhaseLock-NativeMask (3×17), el ShotMemoryBank para mantener coherencia entre planos, una compuerta Dual-Route semántico-física que utiliza un clasificador AudioSet AST congelado para vetar audio incoherente, y un Tonal-Notch Music Guard para preservar la música. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO.
+La innovación técnica destacable es el conjunto de componentes training-free que no requieren pesos adicionales: el motor de streaming PhaseLock-NativeMask (3×17) para procesar vídeo de forma indefinida, el ShotMemoryBank para coherencia entre planos, una puerta Dual-Route semántico-física que utiliza un clasificador AudioSet AST congelado para vetar modalidades, y un Tonal-Notch Music Guard para proteger contenido musical. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO.
 
 ## Capacidades
 
-- Restauración de vídeo: superresolución, eliminación de ruido, corrección de artefactos de compresión y colorización.
-- Restauración de audio: reducción de ruido, recuperación de bandas perdidas y mejora de calidad mediante BandSplitGridNet a 32 kHz.
-- Procesamiento conjunto de audio y vídeo en un mismo pipeline, con coherencia entre ambas modalidades.
-- Procesamiento de secuencias largas mediante el motor de streaming PhaseLock-NativeMask, orientado a horizontes extensos.
-- Coherencia entre planos gracias al ShotMemoryBank.
-- Control de coherencia semántica del audio mediante la compuerta Dual-Route con clasificador AudioSet AST.
-- Preservación de contenido musical mediante Tonal-Notch Music Guard.
-- Refinado opcional de la salida visual con el VAE 3D (`BoundedVideoVAERefiner3D`).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni generación de texto.
+- Restauración de vídeo: superresolución, colorización y restauración general de vídeo mediante el LoRA visual y el refinador VAE 3D.
+- Restauración de audio: procesamiento de audio a 32 kHz con 24 bandas mediante BandSplitGridNet y el LoRA de audio a 40 Hz.
+- Restauración conjunta audio-vídeo: pipeline unificado que sincroniza y restaura ambas modalidades.
+- Streaming de horizonte largo: el motor PhaseLock-NativeMask (3×17) permite procesar secuencias de vídeo de duración indefinida.
+- Coherencia entre planos: ShotMemoryBank mantiene consistencia temporal en secuencias con múltiples planos.
+- Protección de contenido musical: Tonal-Notch Music Guard evita degradar audio musical.
+- Veto semántico-físico: la puerta Dual-Route con clasificador AudioSet AST decide qué modalidades procesar.
+- Generación por difusión: los DiT subyacentes operan con pasos de difusión configurables (28 pasos en visual, 24 en audio).
 
 ## Casos de uso
 
-- Restauración de archivo audiovisual: recuperación de grabaciones antiguas o degradadas combinando superresolución, colorización y limpieza de audio en un solo paso, aprovechando que el modelo trata ambas modalidades de forma conjunta.
-- Remasterización de material de cine o televisión: el refinador VAE 3D opcional permite un segundo pase de mejora visual con cota de cambio (`|ΔI|≤0.25`) para evitar artefactos agresivos.
-- Limpieza de audio en producciones musicales: el Tonal-Notch Music Guard y la BandSplitGridNet permiten reducir ruido preservando la música, útil en postproducción.
-- Recuperación de vídeo doméstico o de vigilancia: el motor de streaming permite procesar secuencias largas sin cortes, manteniendo coherencia entre planos mediante ShotMemoryBank.
-- Mejora de material para plataformas de streaming: superresolución y reducción de artefactos de compresión para catálogos con bitrates bajos.
-- Investigación en restauración multimodal: al publicarse los pesos con hashes verificables y licencia MIT, sirve como base reproducible para experimentos de restauración audio-vídeo.
-- Preprocesado para pipelines de visión por computador: mejorar la calidad de vídeo de entrada antes de tareas de detección o segmentación.
+- Restauración de archivo audiovisual histórico: el pipeline permite superresolver y colorizar grabaciones antiguas de vídeo mientras restaura simultáneamente la pista de audio a 32 kHz, con el refinador VAE 3D controlando la fidelidad de color (|ΔI|≤0.25).
+- Mejora de vídeo de vigilancia o baja calidad: el LoRA visual de etapa 1 con CFG=1.0 y 28 pasos puede aplicarse a grabaciones de cámaras de baja resolución para superresolución, y el motor PhaseLock-NativeMask permite procesar streams largos sin cortes.
+- Postproducción de cine y televisión: el ShotMemoryBank mantiene coherencia entre planos al restaurar secuencias con múltiples cortes, y el Tonal-Notch Music Guard protege las bandas musicales de la degradación durante la restauración de audio.
+- Restauración de audio para podcast y música: BandSplitGridNet con 24 bandas y 32 kHz restaura grabaciones degradadas, y la puerta Dual-Route con AudioSet AST evita procesar contenido que no necesita restauración.
+- Digitalización de fondos fílmicos: el pipeline audio-vídeo conjunto restaura tanto la imagen como la banda sonora de películas antiguas en una sola pasada, con el refinador VAE 3D opcional para ajuste fino de color.
+- Procesamiento de vídeo en streaming de larga duración: el motor PhaseLock-NativeMask (3×17) permite restaurar transmisiones o grabaciones de horas sin necesidad de segmentar manualmente, manteniendo coherencia temporal.
+- Mejora de contenido generado por IA: los LoRAs de rango 128 sobre Open-H3 pueden aplicarse a vídeos y audios sintéticos para corregir artefactos de difusión y mejorar la calidad final.
 
 ## Benchmarks y rendimiento
 
@@ -55,38 +54,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Los LoRA suman aproximadamente 3,3 GB en sus dtypes originales (2,22 GiB en F32 para el visual y 1,11 GiB en BF16 para el de audio), a lo que hay que añadir los pesos base de MiniMax-H3, no incluidos en el repositorio.
-- GPU recomendadas: no disponible en la información proporcionada; por el tamaño del modelo base y el procesamiento de vídeo, se requerirían GPU de datacenter (A100, H100) o equivalentes, aunque no se confirma.
-- Compatibilidad con GPU de consumo: no confirmada; el refinador VAE 3D y la BandSplitGridNet son ligeros, pero el DiT base condiciona el requisito.
-- Opciones de despliegue: el repositorio incluye un CLI propio (`python3 -m omni_h3_av.cli verify-safetensors`) y se distribuye como paquete instalable con `pip install -e .`; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita. Los adaptadores suman aproximadamente 1.218 M de parámetros; el LoRA visual en F32 ocupa 2,22 GiB, el LoRA de audio en BF16 ocupa 1,11 GiB, BandSplitGridNet 94,19 MiB y el refinador 1,80 MiB. A esto hay que añadir la VRAM del modelo base Open-H3 (Video DiT, Audio DiT, VAE de vídeo 3D, VAE de audio y vocoder BigVGAN), cuyo tamaño no se especifica en la información disponible.
+- GPU recomendadas: no disponible en la información proporcionada. Dado que el modelo base es un DiT de vídeo y audio, se requiere una GPU con suficiente VRAM para cargar el modelo base completo más los adaptadores.
+- Cabe en consumer GPU: no disponible; depende del tamaño del modelo base Open-H3, que no se detalla.
+- Opciones de despliegue: el repositorio proporciona una CLI propia (`python3 -m omni_h3_av.cli verify-safetensors --weights-dir weights/`) y código en GitHub. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Omni-H3-AV | Adaptadores sobre DiT audiovisual | ~1,2 mil millones (suma de adaptadores) | no disponible | MIT | Pesos en Hugging Face, base externa |
-| MiniMax-H3 (base) | DiT audiovisual fundacional | no disponible | no disponible | según modelo base | Hugging Face (MiniMaxAI) |
-| Open-H3-Regenerate-2K | Rebanada de refinador | rango 384 | no disponible | no disponible | Hugging Face (Efficient-Large-Model) |
-
-No se dispone de datos de rendimiento comparativo con alternativas de restauración audiovisual en la información proporcionada.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Omni-H3-AV es un conjunto de adaptadores de restauración audio-vídeo sobre Open-H3, y no se han incluido datos de alternativas de la misma categoría (restauración de vídeo/audio con DiT) en la información disponible.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: requiere descargar los pesos base de MiniMax-H3, la rebanada del refinador de rango 384 y el clasificador AudioSet AST, que no se redistribuyen en este repositorio.
-- Los LoRA se entrenaron sobre una base con la rebanada del refinador fusionada; usarlos sobre la base sin esa fusión puede degradar los resultados.
-- No se documentan sesgos conocidos, pero al ser un modelo audiovisual entrenado sobre datos no especificados, puede reproducir sesgos presentes en ellos.
-- Riesgo de alucinación visual y de audio: la restauración generativa puede inventar detalles no presentes en la fuente original.
-- No se especifican los idiomas ni la composición del dataset de entrenamiento, lo que limita la evaluación de cobertura.
-- La licencia MIT permite uso comercial, pero las dependencias externas (MiniMax-H3, Open-H3-Regenerate-2K, AST) tienen sus propias licencias que deben verificarse por separado.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y la publicación es reciente (diciembre de 2026), por lo que no hay validación comunitaria.
-- No se han publicado benchmarks, lo que impide comparar su rendimiento real con alternativas.
+- Requiere dependencias externas no redistribuidas: el modelo base MiniMaxAI/MiniMax-H3 (Video DiT, Audio DiT, VAE 3D, VAE de audio, BigVGAN), el slice de refinador pre-mergeado `open_regen_2k_refiner_rank384_bf16.safetensors` de Efficient-Large-Model/Open-H3-Regenerate-2K y el clasificador AudioSet AST de MIT/ast-finetuned-audioset-10-10-0.4593. Sin ellos los adaptadores no son funcionales.
+- Los LoRAs se entrenaron sobre Open-H3 con el slice de refinador de rango 384 fusionado en los pesos base; usar los adaptadores sin ese merge puede degradar la calidad.
+- No se dispone de información sobre sesgos conocidos, riesgo de alucinación, limitaciones de contexto o idioma.
+- La licencia MIT permite uso comercial, pero las dependencias externas (modelo base Open-H3, refinador y clasificador AudioSet) tienen sus propias licencias que deben verificarse por separado.
+- El repositorio tiene 0 descargas y 2 likes en el momento de la consulta, lo que indica que es un modelo recién publicado y poco validado por la comunidad.
+- No se han publicado benchmarks que permitan verificar el rendimiento real del pipeline.
+- El refinador VAE 3D de etapa 2 es opcional y aplica una restricción de cambio de intensidad (|ΔI|≤0.25) que puede limitar la magnitud de la colorización o restauración.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/RedRoman/Omni-H3-AV
-- Código: https://github.com/RedRoman/Omni-H3-AV
-- Página del proyecto: https://redroman.github.io/Omni-H3-AV/
+- Paper (arXiv): https://arxiv.org/abs/2612.10365
+- Código (GitHub): https://github.com/RedRoman/Omni-H3-AV
+- Project Page (demos interactivas): https://redroman.github.io/Omni-H3-AV/
 - Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- Refinador de base: https://huggingface.co/Efficient-Large-Model/Open-H3-Regenerate-2K
+- Refinador base: https://huggingface.co/Efficient-Large-Model/Open-H3-Regenerate-2K
 - Clasificador AudioSet AST: https://huggingface.co/MIT/ast-finetuned-audioset-10-10-0.4593

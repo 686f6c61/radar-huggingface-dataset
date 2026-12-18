@@ -5,7 +5,7 @@
   "author": "goekhankoese",
   "url": "https://huggingface.co/goekhankoese/bienenelfe-mini-injection-guard-de",
   "created_at": "2026-12-14T22:09:14.000Z",
-  "updated_at": "2026-12-14T22:09:34.000Z",
+  "updated_at": "2026-12-17T14:32:46.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 19,
+  "downloads_30d": 32,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

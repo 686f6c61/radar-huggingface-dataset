@@ -19,7 +19,7 @@
     "libosmos",
     "iq2_xxs",
     "base_model:MicaQuant/DeepSeek-V4.1-Flash-1214-DSpark-MRE",
-    "base_model:finetune:MicaQuant/DeepSeek-V4.1-Flash-1214-DSpark-MRE",
+    "base_model:drafter:MicaQuant/DeepSeek-V4.1-Flash-1214-DSpark-MRE",
     "license:mit",
     "region:us"
   ],

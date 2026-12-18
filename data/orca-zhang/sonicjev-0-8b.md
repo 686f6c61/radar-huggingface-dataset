@@ -2,94 +2,120 @@
 
 ## Resumen
 
-SonicJev-0.8B es un modelo de decisión multimodal y enrutamiento de herramientas (tool routing) de tamaño ultra reducido, desarrollado por el usuario orca-zhang y publicado bajo licencia Apache 2.0. Se obtiene mediante destilación del modelo Cloudflare/clef-2 (57B de parámetros) sobre un backbone Qwen3.5-0.8B, y se distribuye comprimido con la técnica propietaria ARQ (Sensitivity-Guided Mixed-Precision Quantization) en formato GGUF.
+SonicJev-0.8B es un modelo de decisión y enrutamiento de herramientas (tool-routing) multimodal desarrollado por orca-zhang, obtenido mediante destilación del modelo Cloudflare/clef-2 (57B) sobre el modelo base Qwen/Qwen3.5-0.8B. Su propósito es sustituir la generación autoregresiva de tokens (JSON o prosa) por una lectura lineal de 24 vías en una única pasada (`tool-route.json`), de modo que el modelo evalúa texto, estado estructurado, imágenes y vídeo de varios fotogramas y devuelve probabilidades calibradas sin latencia de decodificación.
 
-El modelo está diseñado para ejecutarse en entornos de borde (edge AI) y realizar una única pasada de inferencia para tomar decisiones de enrutamiento de herramientas o clasificación multimodal, en lugar de generar texto libre extenso. Con 752 millones de parámetros totales y un archivo GGUF de 448,2 MiB (más 195,5 MiB para el proyector multimodal `mmproj`), es relevante ahora por su extrema compacidad y su enfoque en tareas de decisión estructurada, donde modelos mucho mayores resultarían sobredimensionados.
+El modelo se distribuye en formato GGUF cuantizado con la técnica SLIM-Q (Sensitivity- and Layer-Informed Mixed Quantization), que combina la energía de activación de `imatrix` con priors de sensibilidad arquitectónica para comprimir los pesos a IQ3_XS/IQ4_XS sin degradar la calibración de la salida. El checkpoint de 0.8B ocupa 427,5 MiB en IQ3_XS (más 195,5 MiB de `mmproj`) y funciona sobre `llama.cpp` y `llama-server` sin parches de runtime personalizados.
 
-La serie SonicJev incluye también variantes de 2B y 4B con el mismo propósito, todas destiladas desde clef-2 y cuantizadas con ARQ. La información disponible no detalla la longitud de contexto ni los idiomas soportados.
+Es relevante porque demuestra que tareas de enrutamiento de herramientas, clasificación y guardrails pueden resolverse en una sola pasada con un modelo sub-1000M, con latencias de 17,19 ms por petición en una RTX 4060 y 169,9 ms en CPU de 8 hilos, manteniendo el 100 % de acierto en los benchmarks de visión y razonamiento temporal de vídeo del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal sobre backbone Qwen3.5 (destilado de Cloudflare/clef-2) |
-| Parametros totales | 752.393.024 (aproximadamente 0,8B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer multimodal derivado de Qwen3.5-0.8B, con cabeza de lectura lineal de 24 vías (single-pass readout) |
+| Parametros totales | 752.393.024 (metadatos del Hub) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | ARQ IQ3_XS (plan de 3,55 bpw); GGUF |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | IQ3_XS, IQ4_XS (SLIM-Q con imatrix); GGUF |
+| Idiomas soportados | en, zh (según model card); evaluación zero-shot en 20 idiomas con `sib200` |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (modelo principal y `mmproj` para visión en f16) |
+| Formato de pesos | safetensors (transformers) y GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de un backbone Qwen3.5-0.8B y se destila desde Cloudflare/clef-2, un modelo de 57B de parámetros, para especializarlo en tareas de decisión multimodal y enrutamiento de herramientas. La destilación busca transferir la capacidad de decisión del modelo docente a un estudiante mucho más pequeño, orientado a una única pasada de inferencia (single-pass) en lugar de generación autoregresiva larga.
+El modelo parte de Qwen/Qwen3.5-0.8B y se afina mediante destilación supervisada con las distribuciones de probabilidad suaves de Cloudflare/clef-2 (57B) en cuatro dominios: enrutamiento de herramientas, clasificación general y guardrails, clasificación visual y razonamiento temporal sobre vídeo de 4 fotogramas. En lugar de generar tokens, la cabeza de lectura lineal de 24 vías produce probabilidades calibradas en un único forward pass, eliminando la latencia asociada a la decodificación token a token.
 
-La compresión se realiza mediante ARQ (Sensitivity-Guided Mixed-Precision Quantization), una técnica que asigna precisión de forma guiada por sensibilidad por capa o tensor, con un plan objetivo de 3,55 bits por peso (IQ3_XS) para la variante de 0,8B. El modelo incorpora un proyector multimodal (`mmproj`) separado en precisión f16 para el procesamiento de imágenes. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
+La compresión se realiza con SLIM-Q, que usa la energía de activación calculada con `imatrix` junto con priors de sensibilidad por capa (`scripts/auto_quant_plan.py`) para asignar cuantizaciones mixtas (IQ4_XS, IQ3_XS, IQ2_XS) preservando la calibración de la cabeza de lectura. El resultado es un GGUF compatible con el formato upstream `qwen35`, ejecutable en `llama.cpp` y `llama-server` sin modificaciones del runtime. El repositorio incluye además un proyector multimodal (`mmproj`) para el procesamiento de imagen y vídeo.
 
 ## Capacidades
 
-- Enrutamiento de herramientas (tool routing): selección de la herramienta o acción adecuada en una única pasada de inferencia.
-- Decisión multimodal: clasificación y toma de decisiones sobre entradas que combinan texto e imagen (evaluado en `beans` y `cifar10`).
-- Decisión general sobre texto: clasificación de tareas de texto (evaluado en `ag_news` y `sst2`).
-- Modo conversacional: la etiqueta `conversational` figura entre las etiquetas del modelo.
-- Compatibilidad con endpoints: etiqueta `endpoints_compatible` en el Hub.
-- Ejecución en borde (edge AI): pensado para despliegue en dispositivos con recursos limitados.
-- No se documentan capacidades de generación de código, matemáticas avanzadas ni agentes multi-paso en la información disponible.
+- Enrutamiento de herramientas (tool-routing) en una sola pasada con 24 vías de salida y probabilidades calibradas.
+- Clasificación general y guardrails (evaluado en AG News, SST-2, BBH, Financial PhraseBank, JudgeBench, RAGTruth, WinoGrande, Banking77, MASSIVE 1.1 y DAIR Emotion).
+- Clasificación de imagen (evaluado en beans y CIFAR-10).
+- Razonamiento temporal sobre vídeo de 4 fotogramas.
+- Procesamiento multimodal de texto e imagen (pipeline `image-text-to-text`).
+- Capacidades multilingües: inglés y chino declarados; 93,0 % de precisión zero-shot en `sib200` sobre 20 idiomas en el checkpoint de 0.8B.
+- Compatibilidad con `llama.cpp`, `llama-server` y endpoints compatibles con la API de Hugging Face.
+- No se documenta soporte explícito de tool calling generativo, agentes multi-paso ni modo de razonamiento extendido; la función principal es la decisión y el enrutamiento, no la generación de texto libre.
 
 ## Casos de uso
 
-- Enrutamiento de herramientas en asistentes locales: el modelo recibe la consulta del usuario y decide qué herramienta invocar en una sola pasada, lo que reduce la latencia frente a modelos generativos de mayor tamaño en dispositivos de borde.
-- Clasificación de tickets de soporte: con una ventana de decisión compacta, puede categorizar incidencias entrantes (por ejemplo, en tareas similares a `ag_news`/`sst2`) antes de escalarlas a un modelo mayor.
-- Filtrado multimodal en cámaras o dispositivos IoT: el proyector `mmproj` permite clasificar imágenes (como en `beans`/`cifar10`) en el propio dispositivo sin enviar datos a la nube.
-- Pre-enrutado en pipelines de agentes: actuar como primera capa que decide si una petición requiere visión, texto o una herramienta concreta, derivando después al modelo especializado correspondiente.
-- Asistente de voz o chat en dispositivos con poca VRAM: al ocupar 448,2 MiB en GGUF IQ3_XS, cabe en GPUs de consumo y en equipos embebidos para decisiones rápidas de conversación.
-- Moderación o triaje de contenido: clasificación rápida de texto e imagen en servidores de borde para decidir si un contenido pasa a revisión humana o a un modelo mayor.
-- Servicio de inferencia ligero con `llama-server`: despliegue mediante `llama.cpp` con modo `--embedding` para servir decisiones a baja latencia en una red interna.
+- Enrutamiento de herramientas en asistentes: el modelo recibe el texto del usuario y el estado estructurado de la conversación y devuelve, en una sola pasada, la distribución de probabilidad sobre 24 herramientas candidatas, con 17,19 ms de latencia en RTX 4060, lo que permite integrarlo como paso previo a un LLM generador.
+- Guardrails y moderación de contenido: clasificación de entradas de usuario en categorías de riesgo con el conjunto de benchmarks de guardrails (RAGTruth, JudgeBench), aprovechando la salida calibrada para fijar umbrales de rechazo.
+- Triaje de imágenes en pipelines de visión: clasificación de imágenes en beans y CIFAR-10 con 20/20 aciertos en el checkpoint de 0.8B, útil como filtro previo antes de invocar un modelo de visión mayor.
+- Análisis temporal de vídeo de baja latencia: evaluación de 4 fotogramas por petición con 20/20 en el benchmark de razonamiento temporal, adecuado para detección de eventos en cámaras o clips cortos.
+- Clasificación de tickets y correo entrante: uso de la cabeza de 24 vías para asignar categorías (Banking77, AG News) en servicios de atención al cliente con requisitos de latencia estrictos.
+- Detección de emociones y análisis de sentimiento: evaluación en DAIR Emotion (82,0 % en el checkpoint de 0.8B) y Financial PhraseBank para moderación y análisis de opiniones.
+- Despliegue en dispositivos de borde: el GGUF IQ4_XS de 495,0 MiB cabe en CPU de 8 hilos con 169,9 ms por petición, lo que permite ejecutar el enrutador localmente sin GPU.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos por el autor en benchmarks no vistos (held-out), según la model card:
+Resultados publicados por el autor para SonicJev-0.8B (IQ3_XS salvo indicación):
 
-| Modelo | Base | Cuantización ARQ | Tamano GGUF | Tamano `mmproj` | Tool-Route (`eval.json`) | Decisión general (`ag_news`+`sst2`) | Decisión visual (`beans`+`cifar10`) |
-|---|---|---|---|---|---|---|---|
-| SonicJev-0.8B | Qwen3.5-0.8B | ARQ IQ3_XS (plan 3,55 bpw) | 448,2 MiB | 195,5 MiB | 6/11 (54,5%) | 17/20 (85,0%) | 20/20 (100,0%) |
-| SonicJev-2B | Qwen3.5-2B | ARQ IQ2_XS (plan 2,75 bpw) | 902,5 MiB | 637,3 MiB | 7/11 (63,6%) | 16/20 (80,0%) | 19/20 (95,0%) |
-| SonicJev-4B | Qwen3.5-4B | ARQ IQ2_XS (plan 2,65 bpw) | 1784,1 MiB | 641,3 MiB | 7/11 (63,6%) | 15/20 (75,0%) | 19/20 (95,0%) |
+| Benchmark | SonicJev-0.8B | SonicJev-2B | SonicJev-4B | SonicJev-9B | SonicJev-27B |
+|---|---|---|---|---|---|
+| Tool-Route (`eval.json`) | 7/11 (63,6 %) | 9/11 (81,8 %) | 10/11 (90,9 %) | 11/11 (100 %) | 11/11 (100 %) |
+| General (`ag_news`+`sst2`) | 16/20 (80,0 %) | 18/20 (90,0 %) | 19/20 (95,0 %) | 20/20 (100 %) | 19/20 (95,0 %) |
+| Vision (`beans`+`cifar10`) | 20/20 (100 %) | 19/20 (95,0 %) | 19/20 (95,0 %) | 20/20 (100 %) | 20/20 (100 %) |
+| Video Temporal (4-frame) | 20/20 (100 %) | 20/20 (100 %) | 20/20 (100 %) | 20/20 (100 %) | 20/20 (100 %) |
+| BBH | 45,8 % | 60,4 % | 54,2 % | 64,6 % | 72,9 % |
+| Financial PhraseBank | 32,0 % | 48,0 % | 62,0 % | 62,0 % | 74,0 % |
+| JudgeBench | 44,0 % | 70,0 % | 74,0 % | 80,0 % | 72,0 % |
+| RAGTruth | 38,0 % | 44,0 % | 38,0 % | 40,0 % | 68,0 % |
+| WinoGrande | 50,0 % | 52,0 % | 62,0 % | 66,0 % | 82,0 % |
+| JevBench (hard) | 26,0 % | 22,0 % | 24,0 % | 24,0 % | 34,0 % |
+| Banking77 | 32,0 % | 42,0 % | 22,0 % | 22,0 % | 34,0 % |
+| MASSIVE 1.1 | 56,0 % | 54,0 % | 72,0 % | 84,0 % | 88,0 % |
+| AG News | 90,0 % | 98,0 % | 94,0 % | 98,0 % | 98,0 % |
+| DAIR Emotion | 82,0 % | 46,0 % | 60,0 % | 62,0 % | 68,0 % |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los tamaños de muestra de las evaluaciones son reducidos (11 y 20 ejemplos por tarea), por lo que los porcentajes deben interpretarse con cautela.
+Rendimiento y latencia:
+
+| Metrica | SonicJev-0.8B |
+|---|---|
+| Throughput L4 (`pp256/tg32`) | 18.107,5 / 297,9 tok/s |
+| Throughput A100 (`pp256/tg32`) | 12.635,3 / 475,0 tok/s |
+| Latencia CPU 8 hilos `p50` (IQ4_XS) | 169,9 ms/peticion |
+| Latencia RTX 4060 CUDA `p50` (IQ4_XS) | 17,19 ms/peticion |
+| Precisión zero-shot `sib200` (20 idiomas) | 93,0 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el GGUF principal ocupa 448,2 MiB y el `mmproj` 195,5 MiB; con overhead de contexto y buffers de inferencia, el consumo total es de aproximadamente 1 GB o menos en modo texto y algo más con visión.
-- GPU recomendadas: cualquier GPU de consumo moderna con al menos 2 GB de VRAM es suficiente; también cabe en CPU mediante `llama.cpp`.
-- Cabe en GPU de consumo: sí, en modelos como RTX 3060, RTX 4060, RTX 4090 o incluso GPUs integradas con suficiente memoria compartida.
-- Opciones de despliegue: `llama.cpp` (incluido `llama-server` con `--mmproj` y `--embedding`), y presumiblemente cualquier runtime compatible con GGUF; no se documentan vLLM, TGI ni Ollama en la información disponible.
-- Latencia y throughput estimados: no disponibles. El diseño de una única pasada de inferencia sugiere baja latencia, pero no se aportan cifras.
+- VRAM para inferencia: 427,5 MiB de pesos en IQ3_XS más 195,5 MiB de `mmproj` (unos 623 MiB en total); en IQ4_XS el disco ocupa 495,0 MiB.
+- GPU recomendadas: RTX 4060 (17,19 ms por petición), L4 (18.107,5 tok/s de preprocesado y 297,9 tok/s de generación), A100 (12.635,3 / 475,0 tok/s).
+- Cabe holgadamente en cualquier GPU de consumo con 1 GB de VRAM o más; también funciona en CPU de 8 hilos a 169,9 ms por petición.
+- Despliegue: `llama.cpp`, `llama-server` (formato GGUF upstream `qwen35`), `transformers` con safetensors y endpoints compatibles con la API de Hugging Face.
+- No se proporcionan datos de latencia para vLLM, TGI u Ollama en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (tool-route) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SonicJev-0.8B | 752M | no disponible | 6/11 (54,5%) | Apache 2.0 | Hugging Face (GGUF) |
-| SonicJev-2B | no disponible (variante 2B) | no disponible | 7/11 (63,6%) | Apache 2.0 | Hugging Face (GGUF) |
-| SonicJev-4B | no disponible (variante 4B) | no disponible | 7/11 (63,6%) | Apache 2.0 | Hugging Face (GGUF) |
-| Cloudflare/clef-2 (docente) | 57B | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Tool-Route | Vision | Video temporal | Licencia | Formato |
+|---|---|---|---|---|---|---|---|
+| SonicJev-0.8B | 752 M | no disponible | 7/11 (63,6 %) | 20/20 | 20/20 | Apache 2.0 | safetensors, GGUF |
+| SonicJev-2B | no disponible | no disponible | 9/11 (81,8 %) | 19/20 | 20/20 | Apache 2.0 | GGUF |
+| SonicJev-4B | no disponible | no disponible | 10/11 (90,9 %) | 19/20 | 20/20 | Apache 2.0 | GGUF |
+| Original Jev (Cloudflare/clef-2, 57B) | 57 B | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de modelos comparables de otras familias en la información proporcionada.
+El modelo base Qwen/Qwen3.5-0.8B no dispone de benchmarks comparables en la información proporcionada. En la comparativa interna de la familia SonicJev, el checkpoint de 0.8B es el más rápido (1,00× frente a 1,44×–1,93× de latencia de los modelos superiores) pero el que menor precisión obtiene en Tool-Route y en la mayoría de los benchmarks de decisión; en visión y vídeo temporal iguala o supera a los modelos mayores.
 
 ## Limitaciones y advertencias
 
-- Rendimiento limitado en enrutamiento de herramientas: 6/11 (54,5%) en `eval.json`, lo que indica que falla en casi la mitad de los casos de prueba.
-- Evaluaciones con muestras muy pequeñas (11 y 20 ejemplos), por lo que la fiabilidad estadística de los porcentajes es baja.
-- No se documentan sesgos conocidos, pero al derivar de un backbone Qwen3.5 y de un docente de 57B, puede heredar sesgos de ambos.
-- Riesgo de alucinación en tareas fuera del dominio de decisión para el que fue destilado; no está pensado para generación de texto libre extensa.
-- Longitud de contexto e idiomas soportados no disponibles, lo que impide garantizar su comportamiento en conversaciones largas o en castellano.
-- La cuantización agresiva (IQ3_XS, 3,55 bpw) puede degradar la precisión frente al modelo sin cuantizar; no se ofrecen métricas de la versión f16.
-- Licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las obligaciones de atribución y las condiciones del modelo docente original (clef-2), cuya licencia no se detalla.
-- El modelo tiene 0 descargas y 0 likes en el Hub en el momento de la consulta, sin validación independiente de la comunidad.
+- El modelo está diseñado como clasificador/enrutador de una sola pasada, no como generador de texto libre; no se documenta su calidad en generación conversacional abierta.
+- Precisión limitada en tareas de razonamiento complejo: BBH 45,8 %, JevBench 26,0 %, RAGTruth 38,0 % y Banking77 32,0 % en el checkpoint de 0.8B.
+- El rendimiento es muy sensible al dominio: DAIR Emotion alcanza 82,0 % mientras que Financial PhraseBank cae al 32,0 %.
+- La cuantización IQ3_XS puede degradar la calibración de la salida; el autor recomienda SLIM-Q para preservarla, pero no se ofrecen garantías formales.
+- Idiomas declarados: inglés y chino; el resto del soporte multilingüe se limita a la evaluación zero-shot en `sib200`.
+- La longitud de contexto no está documentada, lo que impide planificar despliegues con entradas largas.
+- Licencia Apache 2.0: permite uso comercial, pero se debe conservar el aviso de licencia y la atribución.
+- Riesgo de alucinación no evaluado en la información disponible; al tratarse de un modelo de decisión, el riesgo se traslada a la calibración de las probabilidades de salida.
+- El modelo está destilado de Cloudflare/clef-2 (57B); las condiciones de uso de ese modelo origen no se detallan en la información proporcionada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/orca-zhang/SonicJev-0.8B
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.
+- Repositorio GitHub: https://github.com/orca-zhang/SonicJev
+- README en chino: https://github.com/orca-zhang/SonicJev/blob/master/README_zh.md
+- Licencia: https://github.com/orca-zhang/SonicJev/blob/master/LICENSE
+- Modelo hermano en Hugging Face: https://huggingface.co/orca-zhang/SonicJev-2B
+- ModelScope: https://modelscope.cn/models/orcazhang/SonicJev-2B
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B

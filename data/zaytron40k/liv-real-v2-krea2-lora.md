@@ -2,78 +2,81 @@
 
 ## Resumen
 
-liv-real-v2-krea2-lora es un LoRA de personaje para el modelo de generación de imágenes Krea 2, desarrollado por el usuario Zaytron40k. Se trata de un adaptador de bajo rango entrenado sobre el checkpoint RAW de Krea 2 (un transformer de difusión de 12B parámetros) y pensado para su uso en inferencia sobre la variante Turbo del mismo modelo. Su función es fijar la identidad visual de un personaje concreto, activado mediante la cadena de disparo `l1v woman`, que se antepone al prompt de generación.
+liv-real-v2-krea2-lora es un LoRA de personaje (character LoRA) para el modelo de generacion de imagenes Krea 2, desarrollado por el usuario Zaytron40k. Se trata de un adaptador de bajo rango entrenado sobre el modelo base `krea/Krea-2-Raw` (un DiT de 12.000 millones de parametros) mediante Musubi Tuner, y esta pensado para su uso en inferencia sobre Krea 2 Turbo. Su funcion es fijar la identidad visual de un personaje concreto, activado mediante la frase disparadora `l1v woman`, de modo que el modelo base genere representaciones coherentes de ese personaje en distintas poses, emociones y vestimentas.
 
-El adaptador se entrenó con Musubi Tuner usando la implementación `networks.lora_krea2`, con rango 24 y alpha 24, sobre un conjunto de 50 fotogramas de 1 megapíxel seleccionados de renders aprobados de la serie LivRealistic. El estado del proyecto es "entrenamiento en progreso": solo se han publicado dos checkpoints intermedios (épocas 2 y 4 de un total de 12), por lo que no debe considerarse una versión final.
+El LoRA emplea rango y alpha de 24, se entreno en precision bf16 con 1200 pasos repartidos en 12 epocas sobre un dataset de 50 imagenes a 1 MP con captions en prosa natural, y el repositorio ocupa 2,1 GB. Es relevante ahora porque demuestra el flujo tipico de personalizacion de modelos de difusion de ultima generacion: adaptadores pequenos que se apilan sobre checkpoints grandes para especializar la generacion sin reentrenar el modelo completo.
 
-Es relevante ahora como ejemplo de flujo de trabajo de ajuste fino ligero sobre modelos de difusión de gran tamaño: un LoRA de 0,7 GB permite personalizar un modelo base de 12B sin reentrenar ni redistribuir los pesos completos. No obstante, su utilidad práctica es limitada fuera del ecosistema Krea 2 y su licencia no está declarada.
+La informacion disponible es limitada: no se publican benchmarks, licencia ni idiomas soportados, y el modelo tiene 0 descargas y 0 likes en el momento de la consulta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer de difusión (DiT) Krea 2; adaptador de bajo rango (rank 24) |
-| Parámetros totales | No disponible (el modelo base es de 12B; el adaptador LoRA no declara recuento) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo text-to-image; no aplica ventana de contexto de texto) |
-| Tipos de cuantización | No disponible; entrenado en bf16, SDPA |
-| Idiomas soportados | No disponible (los prompts de entrenamiento están en inglés, en prosa natural) |
+| Arquitectura | LoRA sobre DiT (Diffusion Transformer) de 12B, base `krea/Krea-2-Raw` |
+| Parametros totales | No disponible (LoRA de rango 24, alpha 24; el modelo base tiene 12B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo text-to-image; depende del encoder de texto del modelo base) |
+| Tipos de cuantizacion | No disponible (entrenado en bf16; cuantizaciones dependen del runtime del modelo base) |
+| Idiomas soportados | No disponible (los captions de entrenamiento estan en ingles) |
 | Licencia | No disponible |
-| Formato de pesos | safetensors (repo de 0,7 GB; el modelo base referencia `raw.safetensors`) |
+| Formato de pesos | safetensors (adaptador LoRA; el repo pesa 2,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Krea 2, un transformer de difusión (DiT) de 12B parámetros. El LoRA tiene rango y dimensión 24 con alpha 24, y se entrenó con Musubi Tuner mediante la red `networks.lora_krea2`. La optimización usó AdamW de 8 bits con learning rate 1e-4, precisión bf16 y atención SDPA. El muestreo de timesteps emplea `krea2_shift` con `weighting_scheme none`.
+El adaptador se entrena sobre Krea 2 Raw, un Diffusion Transformer de 12.000 millones de parametros (`raw.safetensors`), usando Musubi Tuner con el modulo `networks.lora_krea2`. La configuracion del LoRA es rango/dim 24 y alpha 24, optimizador adamw8bit con tasa de aprendizaje 1e-4, precision bf16 y atencion SDPA. El muestreo de timesteps usa `krea2_shift` con `weighting_scheme none`.
 
-El dataset de la versión 1 consta de 50 fotogramas de 1 MP escogidos al azar entre los fotogramas aprobados de los conjuntos de revisión de LivRealistic, generados con renders de dos pasadas (seedream-v5.5) a partir de referencias de cara y cuerpo del personaje. Las leyendas se redactaron en prosa natural: la emoción se tomó del prompt del render y el resto de la imagen; se describen ropa y joyería (excepto pendientes y gafas, que quedaron integrados en el modelo). El entrenamiento usó batch 1, buckets de 1024, `num_repeats` 2, semilla 42 y una programación de 12 épocas (1200 pasos) con guardado cada 2 épocas. Se ejecutó sin `--gradient_checkpointing` y con `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`.
+El dataset de la version 1 consta de 50 fotogramas seleccionados aleatoriamente de los conjuntos de revision de LivRealistic (renders de dos pasadas con seedream-v5.5 usando referencias de cara y cuerpo del personaje), a 1 MP. Los captions estan en prosa natural: la emocion se toma del prompt del render y el resto de la imagen, con descripcion de ropa y joyeria (excepto pendientes y gafas, que estan "baked"). El entrenamiento uso batch 1, buckets de 1024, `num_repeats` 2, y un schedule de 12 epocas (1200 pasos) con guardado cada 2 epocas y semilla 42. Se ejecuto sin `--gradient_checkpointing` y con `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`. La perdida media por checkpoint oscila entre 0,0507 y 0,0599, con valor final 0,0541; el autor advierte que en flow-matching la perdida es casi plana y que el checkpoint debe elegirse visualmente.
 
 ## Capacidades
 
-- Generación de imágenes de personaje condicionada por texto, fijando la identidad de un sujeto concreto mediante el trigger `l1v woman`.
-- Control de atributos secundarios vía prompt: emoción, ropa y joyería están descritos en las leyendas de entrenamiento y por tanto son modulables.
-- Composición con otros LoRA: la model card recomienda apilarlo sobre el LoRA de estilo de la "casa".
-- Inferencia prevista sobre Krea 2 Turbo (entrenado sobre Krea 2 RAW), lo que sugiere compatibilidad con el modo de pocos pasos de la variante Turbo.
-- No se declaran capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio ni multilingüismo.
+- Generacion de imagenes de un personaje concreto (text-to-image) condicionada por la frase disparadora `l1v woman`.
+- Personalizacion de identidad: reproduce cara y cuerpo del personaje a partir de las referencias usadas en el dataset.
+- Control de emociones mediante captions en prosa natural (la emocion se deriva del prompt del render).
+- Descripcion de vestimenta y joyeria en los captions, lo que permite variar ropa en la generacion.
+- Apilamiento con otros LoRA: el autor recomienda combinarlo sobre el LoRA de estilo ("house style LoRA").
+- Disenado para inferencia sobre Krea 2 Turbo, aunque se entrena sobre Krea 2 Raw.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision, audio ni multilingues (es un modelo de generacion de imagenes).
 
 ## Casos de uso
 
-- Creación de personajes consistentes para cómic o narrativa visual: el LoRA mantiene la identidad facial y corporal del sujeto entre viñetas, ya que se entrenó con referencias de cara y cuerpo.
-- Previsualización de vestuario y estilismo: al estar la ropa y la joyería descritas en las leyendas, se pueden generar variaciones de atuendo sobre el mismo personaje.
-- Ilustración de marca o mascota virtual: permite producir un personaje recurrente para campañas sin reentrenar el modelo base en cada iteración.
-- Prototipado de arte conceptual en estudios pequeños: un adaptador de 0,7 GB se puede cargar y descargar rápido sobre el modelo base en máquinas con una sola GPU.
-- Generación de retratos expresivos: la emoción se incorporó al entrenamiento desde el prompt del render, por lo que el prompt puede dirigir la expresión del personaje.
-- Integración en pipelines de generación por lotes: al ser un LoRA estándar en safetensors, se puede encadenar con otros adaptadores (por ejemplo, el LoRA de estilo recomendado) en flujos automatizados de text-to-image.
+- Generacion consistente de un personaje para proyectos creativos: el LoRA fija la identidad de `l1v woman` y permite generar la misma persona en distintas escenas y poses sin reentrenar el modelo base.
+- Creacion de ilustraciones y arte conceptual: al apilarse sobre el LoRA de estilo recomendado, se obtiene un personaje coherente con una estetica concreta, util para storyboards o concept art.
+- Produccion de variaciones de vestuario: como los captions describen ropa y joyeria, el modelo puede generar al personaje con atuendos distintos manteniendo su identidad.
+- Retratos y avatares personalizados: la especializacion en cara y cuerpo permite generar retratos del personaje en distintos estados emocionales.
+- Prototipado rapido de contenido para redes o marketing: el LoRA reduce el coste de mantener consistencia visual de un personaje en multiples piezas graficas.
+- Experimentacion en investigacion sobre personalizacion de modelos de difusion: sirve como caso de estudio de entrenamiento de LoRA de rango 24 sobre un DiT de 12B con Musubi Tuner.
+- Integracion en pipelines de generacion de imagenes: al ser un adaptador safetensors, puede cargarse en runtimes compatibles con Krea 2 para flujos automatizados de generacion por lotes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo aporta la pérdida media móvil por checkpoint (`avr_loss` 0,0599 en la época 2 y 0,0597 en la época 4) y advierte de que, al tratarse de flow-matching, esa métrica es casi plana y la selección del checkpoint debe hacerse visualmente.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta la perdida media por checkpoint del entrenamiento (avr_loss entre 0,0507 y 0,0599), que no constituye una evaluacion de calidad generativa.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; depende del modelo base Krea 2 (12B DiT) y de la precisión de carga. El adaptador en sí ocupa 0,7 GB.
-- GPU recomendadas: no disponible en la información proporcionada; por el tamaño del modelo base se intuye necesidad de GPU de datacenter o de gama alta con suficiente VRAM, pero no hay cifras confirmadas.
-- ¿Cabe en GPU de consumo? No confirmado. El entrenamiento se ejecutó sin gradient checkpointing y con `expandable_segments`, lo que sugiere un ajuste de memoria agresivo, pero no se indica la GPU empleada.
-- Opciones de despliegue: no se documentan (no se mencionan vLLM, llama.cpp, Ollama ni TGI; son herramientas de texto y no aplican a un modelo de difusión). El ecosistema declarado es Musubi Tuner para entrenamiento.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita. El adaptador pesa 2,1 GB, pero la inferencia requiere cargar el modelo base Krea 2 (12B parametros), por lo que la VRAM dominante es la del checkpoint base, no la del LoRA.
+- GPU recomendadas: no disponibles en la informacion proporcionada; por el tamano del modelo base (12B DiT), se requiere una GPU de gama alta con suficiente VRAM para el checkpoint completo.
+- Cabe en consumer GPU: no disponible; depende del modelo base y de la cuantizacion empleada, no documentada.
+- Opciones de despliegue: Musubi Tuner (entrenamiento), y runtimes compatibles con Krea 2 para inferencia; no se detallan otras opciones como vLLM, llama.cpp, Ollama o TGI (no aplican a un modelo text-to-image).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye otros LoRA de personaje para Krea 2 ni datos de rendimiento que permitan una comparación rigurosa.
+No disponible. No se han proporcionado datos de otros LoRA de personaje para Krea 2 ni de modelos comparables con los que establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Estado "entrenamiento en progreso": solo hay checkpoints de las épocas 2 y 4 de 12; el resultado puede ser inestable o incompleto.
-- La licencia no está declarada, lo que impide confirmar si se permite uso comercial del adaptador.
-- El modelo base Krea 2 tiene su propia licencia, que condiciona cualquier uso derivado; no se detalla en la información disponible.
-- La selección de checkpoint debe hacerse visualmente porque la pérdida es casi plana; no hay una métrica objetiva de calidad.
-- Dataset muy pequeño (50 imágenes), lo que aumenta el riesgo de sobreajuste a poses, fondos o iluminación presentes en los renders originales.
-- Riesgo de alucinación visual: como todo modelo generativo de imágenes, puede producir anatomía, manos o accesorios incoherentes.
-- Idiomas no declarados; las leyendas de entrenamiento están en inglés, por lo que los prompts en otros idiomas pueden funcionar peor.
-- Dependencia del trigger exacto `l1v woman`: sin él, el personaje probablemente no se active.
-- No hay información sobre sesgos demográficos ni sobre el contenido de los renders de origen.
+- Licencia no disponible: no se especifican condiciones de uso, incluido el uso comercial, por lo que debe consultarse con el autor antes de un despliegue productivo.
+- Dataset muy pequeno (50 imagenes a 1 MP): el LoRA puede sobreajustarse al personaje y mostrar poca diversidad en poses, iluminacion o fondos.
+- Entrenado sobre Krea 2 Raw pero recomendado para inferencia sobre Krea 2 Turbo: la transferencia entre variantes puede afectar a la fidelidad del personaje.
+- La perdida de flow-matching es casi plana, por lo que el checkpoint final no es necesariamente el mejor; el autor recomienda seleccion visual.
+- Riesgo de sesgos y de alucinacion visual no documentado; al ser un LoRA de personaje, puede reproducir sesgos presentes en el dataset de renders de origen.
+- Idiomas no disponibles: los captions estan en ingles, lo que puede limitar la calidad de prompts en otros idiomas.
+- Dependencia de la frase disparadora `l1v woman`: sin ella, la identidad del personaje no se activa de forma fiable.
+- Repositorio sin descargas ni likes en el momento de la consulta: no hay evidencia publica de validacion por la comunidad.
+- El autor menciona elementos "baked" (pendientes y gafas) que no se describen en los captions, lo que puede limitar el control sobre esos accesorios.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Zaytron40k/liv-real-v2-krea2-lora
 - Modelo base: https://huggingface.co/krea/Krea-2-Raw
-- Musubi Tuner (herramienta de entrenamiento citada): no disponible en la información proporcionada.
+- Musubi Tuner (herramienta de entrenamiento citada): no se proporciona enlace en la informacion disponible.

@@ -2,94 +2,102 @@
 
 ## Resumen
 
-AmphionLive-1.0-4B-MLX-4bit es una distribución cuantizada en formato MLX del modelo AmphionLive-1.0-4B, un sistema de audio a audio (audio-to-audio) de tipo full-duplex desarrollado por AmphionLive. El paquete está pensado para ejecutar conversaciones de voz en tiempo real sobre Apple Silicon, combinando un modelo de lenguaje "Thinker" de 4B parámetros derivado de Qwen3-4B con un modelo "Talker" basado en Dots TTS SOAR y un codificador de audio en streaming de NVIDIA (Nemotron 3.5 ASR streaming 0.6B).
+AmphionLive-1.0-4B-MLX-4bit es la variante cuantizada en 4 bits para Apple Silicon (formato MLX) de AmphionLive-1.0-4B, un agente de interaccion por voz full-duplex de codigo abierto desarrollado por AmphionLive y el Amphion Team. El modelo escucha en tramas de 80 ms mientras habla, lo que permite que el usuario interrumpa a mitad de respuesta, una capacidad que lo diferencia de los pipelines clasicos de ASR + LLM + TTS en cascada. La arquitectura combina un "Thinker" basado en Qwen3-4B, un "Dots Talker" derivado de Dots TTS SOAR y un encoder de audio en streaming de NVIDIA Nemotron (0.6B), todo empaquetado en un unico bundle de 7,8 GB.
 
-La relevancia de esta ficha radica en que se trata de un bundle de inferencia local: cuantiza a 4 bits afín (group size 64) los modelos de lenguaje Thinker y Talker, mantiene las cabezas dúplex sin cuantizar y empaqueta los componentes acústicos y de condicionamiento de voz. El resultado ocupa 7,8 GB en el repositorio y se ejecuta mediante la librería MLX, lo que permite sesiones de voz offline en Macs con chip de Apple.
+Esta variante aplica cuantizacion afina de 4 bits (group size 64) a los modelos de lenguaje Thinker y Dots Talker, manteniendo sin cuantizar las cabezas duplex, el encoder Nemotron y los componentes acusticos y de condicionamiento de voz. El objetivo es ejecutar el sistema completo en un Mac con Apple Silicon y 16 GB de memoria unificada, lo que abre la interaccion por voz full-duplex a hardware de consumo en lugar de requerir GPUs de centro de datos.
 
-La licencia es Apache 2.0 para las contribuciones de AmphionLive, con componentes heredados bajo Apache 2.0 (Qwen3-4B, Dots TTS SOAR), MIT (plantilla de chat de Xiaomi MiMo) y OpenMDW-1.1 (codificador Nemotron). No se han publicado datos sobre idiomas soportados ni resultados de benchmarks en la información disponible.
+La relevancia actual radica en que el modelo es multilingue, de licencia Apache 2.0 (con componentes de terceros bajo licencias permisivas) y publica junto a la documentacion un paper en arXiv, el dataset EmiliaDuplex y checkpoints alternativos de 1.7B y 9B, lo que facilita tanto la investigacion reproducible como el despliegue local en aplicaciones de voz en tiempo real.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Sistema full-duplex compuesto: Thinker (LLM basado en Qwen3-4B) + Talker (Dots TTS SOAR) + cabezas dúplex + codificador de audio Nemotron streaming |
-| Parámetros totales | 4B en el modelo base AmphionLive-1.0-4B (el bundle añade Talker y codificador; el tamaño exacto agregado no está disponible) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Thinker (Qwen3-4B) + Dots Talker (derivado de Dots TTS SOAR) + encoder de audio streaming NVIDIA Nemotron 0.6B + cabezas duplex |
+| Parametros totales | 4B (backbone Thinker); tamano completo del bundle no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | MLX affine 4-bit con group size 64 (Thinker y Talker); cabezas dúplex sin cuantizar |
-| Idiomas soportados | no disponible (el ejemplo de la model card usa `--lang zh`) |
-| Licencia | Apache 2.0 (contribuciones AmphionLive); componentes: Apache 2.0 (Qwen3-4B, Dots TTS SOAR), MIT (plantilla MiMo), OpenMDW-1.1 (codificador Nemotron) |
-| Formato de pesos | safetensors (MLX, 4-bit) |
+| Tipos de cuantizacion | MLX 4-bit (cuantizacion afina, group size 64) para Thinker y Dots Talker; cabezas duplex, encoder y componentes acusticos sin cuantizar |
+| Idiomas soportados | multilingue (idiomas concretos no disponibles; el ejemplo de ejecucion usa `--lang en`) |
+| Licencia | Apache 2.0 (Qwen3-4B Apache 2.0; plantilla de chat Xiaomi MiMo MIT; Dots TTS SOAR Apache 2.0; encoder Nemotron OpenMDW-1.1) |
+| Formato de pesos | MLX safetensors (repo de 7,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-El sistema se organiza en varios módulos acoplados. El componente de razonamiento y diálogo es el "Thinker", un LLM de 4B parámetros cuyo backbone es Qwen3-4B, cuantizado a 4 bits afín con group size 64. El componente de síntesis de voz es el "Talker", derivado de Dots TTS SOAR y también cuantizado a 4 bits, con un backend de ejecución `dots` que permite funcionar offline tras la instalación. A ello se suman cabezas dúplex que se mantienen sin cuantizar para preservar el comportamiento full-duplex, un codificador de audio en streaming de NVIDIA (Nemotron 3.5 ASR streaming 0.6B) y los componentes acústicos y de condicionamiento de voz de Dots.
+AmphionLive-1.0 es un sistema de interaccion por voz full-duplex en el que el modelo recibe audio de entrada en tramas de 80 ms de forma continua, incluso mientras genera audio de salida. El componente Thinker (backbone Qwen3-4B) procesa el flujo de entrada y decide la respuesta; el Dots Talker, derivado de Dots TTS SOAR, sintetiza la voz de salida; y un encoder de audio en streaming de NVIDIA Nemotron (0.6B) convierte el audio en representaciones para el modelo. Las cabezas duplex gestionan el solapamiento entre escucha y habla, habilitando la interrupcion a mitad de respuesta.
 
-El diseño full-duplex implica que el sistema puede procesar entrada de audio y generar salida de audio de forma concurrente, lo que habilita interacción conversacional de baja latencia. La plantilla de chat proviene de Xiaomi MiMo (bajo términos MIT). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en esta distribución.
+En esta variante MLX-4bit, los dos modelos de lenguaje (Thinker y Dots Talker) se cuantizan a 4 bits con group size 64, mientras que las cabezas duplex, el encoder Nemotron y los componentes acusticos y de condicionamiento de voz se mantienen en su precision original. El modelo base es AmphionLive-1.0-4B en BF16. No se dispone en la informacion proporcionada de datos sobre numero de tokens de entrenamiento, composicion del dataset (mas alla de la existencia de EmiliaDuplex y EmiliaDuplex-Compact), ni tecnicas de alineacion como RLHF o DPO.
 
 ## Capacidades
 
-- Conversión de audio a audio en tiempo real con comportamiento full-duplex: entrada y salida de voz simultáneas.
-- Razonamiento y generación de lenguaje a través del Thinker de 4B parámetros (base Qwen3-4B).
-- Síntesis de voz mediante el Talker derivado de Dots TTS SOAR, con condicionamiento de voz (por ejemplo, la voz `serena` en el ejemplo de la model card).
-- Reconocimiento de voz en streaming mediante el codificador NVIDIA Nemotron 3.5 ASR streaming 0.6B.
-- Ejecución offline tras la instalación y descarga del bundle.
-- Servicio local por WebSocket e inferencia a WAV según la guía para Mac.
-- Capacidades multilingües: no disponibles en la información proporcionada (el ejemplo usa chino, `--lang zh`).
-- Tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
+- Interaccion por voz full-duplex: escucha en tramas de 80 ms mientras habla, permitiendo interrupciones del usuario a mitad de respuesta.
+- Audio-to-audio: entrada de audio y salida de audio sintetizado, con backend de Talker configurable (`mlx-audio` o `dots`).
+- Multilingue: soporta multiples idiomas (concretos no disponibles; el ejemplo de ejecucion usa ingles).
+- Streaming en tiempo real: disenado para sesiones de microfono en vivo, no solo inferencia sobre audio grabado.
+- Condicionamiento de voz: incluye componentes de condicionamiento de voz y seleccion de voz (ejemplo: `--voice serena`).
+- Despliegue local en Apple Silicon: runtime MLX para macOS 14 o posterior.
+- Servicio WebSocket y inferencia sobre WAV: la documentacion menciona opciones de serving por WebSocket e inferencia sobre audio grabado.
+- No se indica en la informacion disponible soporte de tool calling, function calling ni razonamiento multi-paso explicito mas alla del backbone Qwen3-4B.
 
 ## Casos de uso
 
-- Asistentes de voz locales en Mac: el bundle permite levantar una sesión de voz con `python mac/live.py` sobre Apple Silicon, sin conexión a servicios en la nube, lo que resulta adecuado para entornos con requisitos de privacidad.
-- Atención al cliente por voz en tiempo real: el modo full-duplex permite interrupciones y respuestas solapadas, mejorando la naturalidad de conversaciones multi-turno frente a sistemas por turnos.
-- Transcripción y respuesta hablada en streaming: el codificador Nemotron procesa audio en streaming y el Talker sintetiza la respuesta, útil para subtitulado o asistencia en vivo.
-- Prototipado de interfaces conversacionales: el servidor WebSocket local facilita integrar el modelo en aplicaciones de escritorio o web para pruebas de UX de voz.
-- Investigación en interacción full-duplex: el bundle expone por separado Thinker, Talker, cabezas dúplex y codificador, lo que permite estudiar el comportamiento de cada módulo.
-- Generación de audio a partir de audio para pipelines de contenido: la inferencia a WAV permite producir clips de voz condicionados por una voz de referencia para demos o material de formación.
-- Desarrollo y evaluación en hardware de consumo Apple: al estar cuantizado a 4 bits y ocupar 7,8 GB, permite experimentar con un sistema de voz completo en un Mac sin GPU dedicada.
+- Asistente de voz local en Mac: ejecutar un asistente conversacional full-duplex en un Mac con 16 GB de memoria unificada, usando el bundle MLX-4bit y el runtime de macOS, sin depender de la nube.
+- Atencion al cliente con interrupciones: el modelo permite que el usuario interrumpa a mitad de respuesta gracias a la escucha continua en tramas de 80 ms, lo que mejora la naturalidad en conversaciones multi-turno.
+- Prototipado de agentes de voz en investigacion: usar el checkpoint cuantizado para experimentar con interaccion full-duplex en un portatil Apple Silicon antes de escalar a los checkpoints de 1.7B o 9B.
+- Transcripcion y respuesta en streaming: combinar el encoder Nemotron en streaming con el Thinker para procesar audio de microfono en vivo y generar respuestas habladas con baja latencia percibida.
+- Evaluacion de datasets de voz duplex: utilizar el modelo junto con EmiliaDuplex o EmiliaDuplex-Compact para reproducir experimentos del paper y comparar variantes de cuantizacion.
+- Demos interactivas y experiencias en vivo: el proyecto publica una pagina de demo y una experiencia en vivo (`amphionlive.github.io`), y el bundle permite ejecutar sesiones de microfono locales para demostraciones.
+- Inferencia offline sobre grabaciones: con `--talker-backend dots` se puede ejecutar el Talker incluido completamente offline tras la configuracion inicial, util para procesar audio grabado en entornos sin red.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/espacio: el repositorio ocupa 7,8 GB; se requiere al menos ese espacio en disco, más margen para la ejecución.
-- Plataforma: Apple Silicon (Mac) con la librería MLX; el runtime se instala con `bash mac/install.sh`.
-- GPU dedicadas (A100, H100, RTX 4090): no disponibles; el bundle está orientado a MLX y Apple Silicon, no a CUDA.
-- Cabe en GPU de consumo: no se indica compatibilidad con GPU NVIDIA; el objetivo es Mac con chip de Apple. La memoria unificada necesaria no está especificada.
-- Opciones de despliegue: MLX mediante el runtime de AmphionLive (`mac/live.py`), servidor WebSocket local y salida a WAV según la guía para Mac. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- Memoria unificada: al menos 16 GB en Apple Silicon (requisito indicado por el autor para el bundle de 4B).
+- Sistema operativo: macOS 14 o posterior.
+- Tamano del repo: 7,8 GB (bundle MLX-4bit).
+- GPU recomendadas: Apple Silicon con 16 GB o mas de memoria unificada; no se indican GPUs NVIDIA/AMD para esta variante MLX.
+- Cabe en GPU de consumo: si, en Macs Apple Silicon con 16 GB de memoria unificada; el autor lo describe como el punto de partida recomendado para un Mac de 16 GB.
+- Opciones de despliegue: runtime MLX (`mac/install.sh`, `mac/live.py`), backend `mlx-audio` (descarga pesos Qwen3-TTS en el primer uso) o backend `dots` (Talker incluido, totalmente offline tras la configuracion); serving por WebSocket e inferencia sobre WAV segun la documentacion.
+- Latencia y throughput: no disponibles; el autor recomienda `mlx-audio` para llamadas en vivo en chips mas lentos o ejecutar el Talker incluido sobre audio grabado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Full-duplex | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Full-duplex | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AmphionLive-1.0-4B-MLX-4bit | 4B (Thinker) + Talker + codificador | no disponible | Sí | Apache 2.0 (con componentes MIT y OpenMDW-1.1) | Hugging Face, MLX |
-| AmphionLive-1.0-4B (base) | 4B | no disponible | Sí | Apache 2.0 | Hugging Face |
-| Qwen3-4B | 4B | no disponible | No | Apache 2.0 | Hugging Face |
-| Dots TTS SOAR | no disponible | no disponible | No | Apache 2.0 | Hugging Face |
+| AmphionLive-1.0-4B-MLX-4bit | 4B (Thinker) | no disponible | Si (tramas de 80 ms) | Apache 2.0 (con componentes de terceros) | Hugging Face, MLX |
+| AmphionLive-1.0-1.7B-MLX-4bit | 1,7B (Thinker) | no disponible | Si | Apache 2.0 | Hugging Face, MLX |
+| AmphionLive-1.0-9B-MLX-4bit | 9B (Thinker) | no disponible | Si | Apache 2.0 | Hugging Face, MLX |
+| AmphionLive-1.0-4B (BF16) | 4B (Thinker) | no disponible | Si | Apache 2.0 | Hugging Face, BF16 |
 
-La comparación con alternativas de audio a audio full-duplex de la misma categoría no está disponible en la información proporcionada.
+No se dispone en la informacion proporcionada de comparativas con modelos externos de la misma categoria (por ejemplo, otros sistemas de voz full-duplex); los unicos modelos comparables documentados son las otras variantes de AmphionLive.
 
 ## Limitaciones y advertencias
 
-- Solo se ha validado el flujo de ejecución en Apple Silicon con MLX; no hay indicios de soporte para CUDA u otras plataformas en esta distribución.
-- La cuantización a 4 bits del Thinker y del Talker puede degradar la calidad frente al modelo base sin cuantizar; no se han publicado métricas que cuantifiquen esa pérdida.
-- No se especifican los idiomas soportados; el ejemplo de la model card usa `--lang zh`, por lo que el rendimiento en castellano no está garantizado.
-- No hay datos sobre sesgos, tasa de alucinación ni robustez en dominios específicos.
-- La licencia Apache 2.0 aplica a las contribuciones de AmphionLive, pero el bundle incorpora componentes con licencias distintas (MIT para la plantilla MiMo, OpenMDW-1.1 para el codificador Nemotron); es necesario revisar cada licencia antes de uso comercial.
-- El Talker requiere el backend `dots` y funciona offline solo tras la instalación y descarga completas.
-- El tamaño del repositorio (7,8 GB) y la dependencia de un entorno Python dedicado pueden complicar el despliegue en producción.
-- No se dispone de información sobre límites de longitud de contexto, lo que impide planificar conversaciones largas con garantías.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no se documenta en la informacion disponible; al ser un sistema de voz generativa, existe riesgo de respuestas incorrectas o inventadas, pero no hay datos especificos.
+- Limitaciones de contexto o idioma: la longitud de contexto no esta disponible y los idiomas concretos soportados no se detallan; el ejemplo de ejecucion usa ingles.
+- Restricciones de licencia: los pesos de AmphionLive son Apache 2.0, pero el bundle incluye componentes con licencias propias: Qwen3-4B (Apache 2.0), plantilla de chat Xiaomi MiMo (MIT), Dots TTS SOAR (Apache 2.0) y encoder NVIDIA Nemotron (OpenMDW-1.1). Es necesario revisar y cumplir cada una en uso comercial.
+- Dependencia de hardware: esta variante MLX-4bit esta pensada para Apple Silicon y macOS 14+; no es directamente desplegable en GPUs NVIDIA/AMD.
+- Dependencia de backend: el backend `mlx-audio` descarga pesos Qwen3-TTS en el primer uso, lo que requiere red; solo el backend `dots` es completamente offline tras la configuracion.
+- Rendimiento en chips lentos: el autor advierte que en chips mas lentos conviene usar `mlx-audio` para llamadas en vivo o ejecutar el Talker incluido sobre audio grabado, lo que sugiere limitaciones de latencia en hardware modesto.
+- Repo reciente y con pocas interacciones: 0 descargas y 1 like en el momento de la consulta; la madurez de la comunidad y el soporte aun no estan contrastados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AmphionLive/AmphionLive-1.0-4B-MLX-4bit
-- Modelo base: https://huggingface.co/AmphionLive/AmphionLive-1.0-4B
-- Repositorio del Thinker y cabezas dúplex: https://huggingface.co/AmphionLive/AmphionLive-1.0-4B/tree/4c17c7b05e2203c59dd33eb7e40723a414b78c6c
-- Talker Dots: https://huggingface.co/AmphionLive/AmphionLive-1.0-Talker/tree/9b3d91e0f596f7812e2c07421f0244efaf21330e
-- Codificador NVIDIA Nemotron streaming: https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b/tree/ea30d66debe3740a08b573244286791d423d6b3e
+- Modelo base (BF16 Thinker): https://huggingface.co/AmphionLive/AmphionLive-1.0-4B
+- Paper en arXiv: https://arxiv.org/abs/2612.13684
+- Paper en Hugging Face: https://huggingface.co/papers/2612.13684
+- Repositorio GitHub: https://github.com/AmphionTeam/AmphionLive
+- Guia de configuracion en Mac: https://github.com/AmphionTeam/AmphionLive/blob/main/mac/README.md
+- Dataset EmiliaDuplex: https://huggingface.co/datasets/AmphionLive/EmiliaDuplex
+- Dataset EmiliaDuplex-Compact: https://huggingface.co/datasets/AmphionLive/EmiliaDuplex-Compact
+- Pagina de demo de EmiliaDuplex: https://emiliaduplex.github.io/
+- Experiencia en vivo: https://amphionlive.github.io/
+- Variante 1.7B MLX-4bit: https://huggingface.co/AmphionLive/AmphionLive-1.0-1.7B-MLX-4bit
+- Variante 9B MLX-4bit: https://huggingface.co/AmphionLive/AmphionLive-1.0-9B-MLX-4bit
+- Checkpoint del Talker: https://huggingface.co/AmphionLive/AmphionLive-1.0-Talker
+- Encoder NVIDIA Nemotron: https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b
 - Dots TTS SOAR: https://huggingface.co/dots-studio/dots.tts-soar
-- Guía para Mac: https://github.com/AmphionTeam/AmphionLive/blob/main/mac/README.md

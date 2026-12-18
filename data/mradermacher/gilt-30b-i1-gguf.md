@@ -2,89 +2,92 @@
 
 ## Resumen
 
-Gilt-30B-i1-GGUF es la colección de cuantizaciones GGUF, generadas con el método imatrix (i1), del modelo Gilt-30B de meepen. Se trata de un modelo de lenguaje de aproximadamente 27.850 millones de parámetros (etiquetado como 30B) afinado para roleplay, escritura creativa y prosa, con ajuste DPO y variantes "abliterated"/"uncensored" que eliminan las capas de rechazo del modelo base. La versión cuantizada la publica mradermacher, un autor conocido por producir cuantizaciones GGUF optimizadas para ejecución local con llama.cpp.
+Gilt-30B-i1-GGUF es una colección de cuantizaciones en formato GGUF del modelo Gilt-30B, publicada por el usuario mradermacher. El modelo original, desarrollado por meepen, es un modelo de lenguaje de aproximadamente 27.850 millones de parámetros orientado a escritura creativa, prosa y roleplay, con ajuste mediante DPO y un proceso de "abliteration" o decensurado que elimina las capas de rechazo del modelo base.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de ~28B parámetros en hardware de consumo mediante cuantizaciones de 10,8 a 16,2 GB, manteniendo la licencia Apache 2.0 del modelo base. Los tags indican soporte multilingüe (inglés, francés, italiano, japonés, coreano y ruso) y compatibilidad con vLLM y endpoints compatibles con la API de OpenAI, aunque no se dispone de información sobre arquitectura interna, contexto máximo ni datos de entrenamiento en la documentación proporcionada.
+La versión i1-GGUF utiliza cuantización con matriz de importancia (imatrix) para preservar la calidad en niveles de compresión bajos, ofreciendo desde cuantizaciones de 6,6 GB (IQ1_S) hasta 23,0 GB (Q6_K). La model card indica que se trata de un modelo con capacidad de visión, cuyos archivos mmproj se distribuyen en el repositorio estático del autor.
+
+Es relevante para desarrolladores e investigadores que necesitan ejecutar modelos de 30B en hardware de consumo o servidores modestos, o que buscan un modelo sin restricciones de contenido para generación creativa, manteniendo la licencia Apache 2.0 del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (transformer, inferido por el formato de pesos y la librería transformers) |
-| Parametros totales | 27.854.794.240 (≈27,85B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF imatrix (i1): Q2_K, IQ3_XXS, IQ3_M, Q4_K_S, entre otras (la lista completa de quants incluye Q2_K_S, IQ2_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ1_M, IQ1_S, IQ3_XS, IQ3_S, IQ3_M, IQ3_L, IQ4_XS, small-IQ4_NL, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K) |
+| Arquitectura | Transformer (no se especifica variante concreta) |
+| Parametros totales | 27.854.794.240 (~27,85B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (todas con imatrix i1) |
 | Idiomas soportados | en, fr, it, ja, ko, ru |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantizaciones i1); pesos originales en safetensors en el modelo base meepen/Gilt-30B |
+| Formato de pesos | GGUF (cuantizado); el modelo base en safetensors/transformers |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna del modelo base meepen/Gilt-30B en la documentación proporcionada. Los metadatos indican que se trata de un modelo de aproximadamente 27,85B parámetros, con pesos en formato transformers y etiquetas que apuntan a un transformer denso (no se indica MoE). El modelo ha sido afinado con DPO (Direct Preference Optimization) y sometido a un proceso de "abliteration" para eliminar los mecanismos de rechazo, según los tags `dpo`, `abliterated`, `uncensored` y `decensored`. También aparecen los tags `muse-glimmer` y `gleam`, que sugieren una relación con el ecosistema de modelos Muse/Glimmer, aunque no se especifica su significado exacto.
+La model card no detalla la arquitectura interna del modelo base más allá de etiquetarlo como transformer y de indicar que fue ajustado con DPO (Direct Preference Optimization). Los tags incluyen "abliterated", "uncensored" y "decensored", lo que indica que se han modificado las direcciones de rechazo del modelo para eliminar comportamientos de negativa ante contenido sensible. También aparecen tags como "muse-glimmer" y "gleam", que sugieren la procedencia o el linaje del modelo, aunque no se documenta en detalle.
 
-La contribución de mradermacher consiste en generar cuantizaciones GGUF con el método imatrix (versión 2 de cuantización), que utiliza una matriz de importancia para reducir la pérdida de calidad en cuantizaciones de baja precisión. Se ofrecen tanto cuantizaciones estáticas (en el repositorio hermano `Gilt-30B-GGUF`) como cuantizaciones i1 (en este repositorio). El modelo se describe como un "vision model" en la model card, lo que sugiere que el modelo base podría incluir capacidades multimodales, aunque no se detallan los componentes de visión ni se proporcionan archivos mmproj en este repositorio (se indica que estarían en el repositorio estático).
+La versión aquí presentada es una cuantización GGUF generada por mradermacher con matriz de importancia (imatrix) de tipo i1, que mejora la fidelidad de los pesos cuantizados respecto a cuantizaciones estáticas. La model card menciona que el modelo tiene capacidad de visión y que los archivos mmproj (proyección multimodal) están en el repositorio estático `mradermacher/Gilt-30B-GGUF`. No se proporcionan datos sobre número de tokens de entrenamiento, composición del dataset ni detalles del proceso de RLHF.
 
 ## Capacidades
 
-- Generación de texto y prosa creativa, con especial énfasis en roleplay y escritura creativa (tags `roleplay`, `creative-writing`, `prose`).
-- Conversación multi-turno (tag `conversational`).
-- Capacidades multilingües en inglés, francés, italiano, japonés, coreano y ruso.
-- Comportamiento "uncensored"/"decensored": el proceso de abliteration elimina las capas de rechazo, lo que permite generar contenido que el modelo base rechazaría.
-- Compatibilidad con vLLM y endpoints compatibles con la API de OpenAI (tags `vllm`, `endpoints_compatible`).
-- Posible soporte de visión (la model card indica "This is a vision model"), aunque no se proporcionan archivos mmproj en este repositorio.
-- No se documenta soporte explícito de tool calling, function calling ni razonamiento multi-paso.
+- Generación de texto creativo y prosa en seis idiomas (en, fr, it, ja, ko, ru).
+- Escritura de ficción y roleplay, con énfasis en contenido sin restricciones (modelo decensurado).
+- Capacidad de visión según la model card (requiere archivos mmproj del repositorio estático).
+- Conversación multi-turno (tag "conversational").
+- Compatible con vLLM y endpoints compatibles (según tags).
+- No se documenta explícitamente soporte de tool calling, function calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Roleplay y narrativa interactiva: el modelo está específicamente afinado para roleplay y escritura creativa, por lo que es adecuado para aplicaciones de ficción interactiva, juegos de rol por texto y generación de diálogos de personajes con coherencia a lo largo de conversaciones multi-turno.
-- Generación de prosa y contenido creativo: gracias al ajuste DPO y a la orientación a prosa, puede utilizarse para redactar relatos, guiones y descripciones literarias en los seis idiomas soportados, incluyendo japonés y coreano para mercados asiáticos.
-- Ejecución local en hardware de consumo: las cuantizaciones Q4_K_S (16,2 GB) e IQ3_M (12,9 GB) permiten desplegar un modelo de ~28B parámetros en GPUs de consumo con 16-24 GB de VRAM (por ejemplo, RTX 4090 o RTX 3090) mediante llama.cpp, Ollama o LM Studio.
-- Despliegue en servidores con vLLM: el tag `vllm` y `endpoints_compatible` indican que el modelo puede servirse a través de vLLM con una API compatible con OpenAI, integrándose en aplicaciones existentes que ya consumen esa interfaz.
-- Investigación sobre modelos "uncensored": útil para estudiar el comportamiento de modelos tras abliteration, comparar respuestas con y sin capas de rechazo, y evaluar sesgos y riesgos en entornos controlados de investigación.
-- Generación de contenido multilingüe: para aplicaciones que requieren generación de texto en francés, italiano, japonés, coreano o ruso sin depender de modelos propietarios, con la ventaja de la licencia Apache 2.0 para uso comercial.
-- Prototipado de asistentes conversacionales: la combinación de formato GGUF, compatibilidad con llama.cpp y licencia permisiva facilita prototipos rápidos en entornos de desarrollo sin infraestructura de GPU dedicada.
+- Escritura creativa y narrativa: el modelo está optimizado para prosa y ficción, por lo que puede generar relatos largos, diálogos y descripciones con coherencia estilística, aprovechando su ajuste DPO para preferencias de calidad literaria.
+- Roleplay interactivo: gracias a su orientación a conversación y al decensurado, es adecuado para personajes y escenarios sin restricciones de contenido, con sesiones multi-turno.
+- Generación de contenido en varios idiomas: soporta inglés, francés, italiano, japonés, coreano y ruso, útil para proyectos multilingües de ficción o traducción creativa.
+- Despliegue en hardware de consumo: las cuantizaciones Q4_K_M (17 GB) o IQ3_M (12,9 GB) permiten ejecutar un modelo de ~28B en GPUs de 16-24 GB de VRAM con llama.cpp u Ollama.
+- Investigación sobre decensurado y alineación: útil para estudiar el efecto de la abliteration en el comportamiento del modelo y comparar con versiones alineadas.
+- Prototipado de asistentes conversacionales sin filtros: para entornos de investigación donde se necesita un modelo sin capas de rechazo, con licencia Apache 2.0 que permite uso comercial.
+- Análisis multimodal básico: si se añaden los archivos mmproj, puede procesar imágenes junto con texto, aunque no se detallan las capacidades visuales concretas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia según cuantización (tamaños de archivo del repositorio):
-  - i1-Q2_K: 10,8 GB
-  - i1-IQ3_XXS: 11,2 GB
-  - i1-IQ3_M: 12,9 GB
-  - i1-Q4_K_S: 16,2 GB (óptimo en relación tamaño/velocidad/calidad según la model card)
-  - Otras cuantizaciones listadas en los tags (Q4_K_M, Q5_K_M, Q6_K, etc.) no tienen tamaño desglosado en la información proporcionada, pero el repositorio completo ocupa 91,3 GB.
-- GPU recomendadas: no se especifican en la documentación. Por el tamaño de las cuantizaciones, las de 16,2 GB (Q4_K_S) requieren GPUs con al menos 16-24 GB de VRAM (RTX 4090, RTX 3090, A100, H100). Las de 10,8-12,9 GB podrían caber en GPUs de 12-16 GB (RTX 4080, RTX 4070 Ti).
-- Cabe en consumer GPU: sí, en GPUs de 16 GB o más con cuantizaciones Q4_K_S o inferiores; en GPUs de 12 GB con cuantizaciones IQ3_M o Q2_K (con posible descarga parcial a RAM).
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio (por el formato GGUF); vLLM (según los tags); endpoints compatibles con OpenAI. No se menciona TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia (según cuantización): desde ~6,6 GB (IQ1_S) hasta ~23 GB (Q6_K); las cuantizaciones recomendadas Q4_K_M (~17 GB) e IQ4_XS (~15,3 GB) requieren entre 16 y 20 GB de VRAM considerando overhead de contexto.
+- GPU recomendadas: A100 40/80 GB, H100 para despliegue en producción con vLLM; RTX 4090 (24 GB) para Q4_K_M o Q5_K_M; RTX 3090 (24 GB) similar.
+- Cabe en GPU de consumo: sí, en RTX 4090/3090 con cuantizaciones Q4_K_M o inferiores; en GPUs de 16 GB con IQ3_M o Q3_K_L; en GPUs de 12 GB con IQ2_M o Q2_K (calidad reducida).
+- Opciones de despliegue: llama.cpp, Ollama, vLLM (según tags), y cualquier runtime compatible con GGUF.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia estructural, el modelo base es meepen/Gilt-30B (mismo tamaño, pesos originales en safetensors), y existe un repositorio hermano de cuantizaciones estáticas (mradermacher/Gilt-30B-GGUF). No se han identificado alternativas de la misma categoría (roleplay/creative writing, ~28-30B, GGUF) en la información disponible.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Gilt-30B-i1-GGUF | ~27,85B | No disponible | Apache 2.0 | GGUF (este repo) |
+| Gilt-30B (base) | ~27,85B | No disponible | Apache 2.0 | meepen/Gilt-30B |
+| Gilt-30B-GGUF (estático) | ~27,85B | No disponible | Apache 2.0 | mradermacher/Gilt-30B-GGUF |
+| Modelos similares de 30B decensurados | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de datos de rendimiento comparativo con otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El proceso de abliteration/decensored elimina los mecanismos de rechazo, lo que implica un riesgo elevado de generar contenido dañino, sesgado o inapropiado sin filtros; no es adecuado para aplicaciones de cara al público sin moderación adicional.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad factual; los modelos orientados a roleplay y prosa creativa suelen priorizar la coherencia narrativa sobre la precisión factual.
-- No se dispone de información sobre la longitud de contexto máxima, lo que limita la planificación de aplicaciones que requieran ventanas largas.
-- Los idiomas soportados son en, fr, it, ja, ko y ru; no se menciona español, por lo que el rendimiento en castellano no está garantizado.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y el proceso de abliteration pueden conllevar implicaciones éticas y legales que el usuario debe evaluar; la licencia no exime de responsabilidad sobre el contenido generado.
-- La model card indica que es un "vision model", pero no se proporcionan archivos mmproj en este repositorio (estarían en el repositorio estático), por lo que las capacidades de visión no están disponibles directamente en esta colección i1.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica que es un modelo muy reciente y sin validación comunitaria extensa.
-- No se dispone de información sobre la composición del dataset de entrenamiento, lo que impide evaluar sesgos conocidos con rigor.
+- El modelo está decensurado (abliterated), por lo que puede generar contenido sensible, ofensivo o inapropiado sin filtros; no es adecuado para aplicaciones orientadas al público general sin moderación adicional.
+- Riesgo de alucinación inherente a modelos de lenguaje de este tamaño; no se han publicado evaluaciones de fiabilidad.
+- La longitud de contexto no está documentada, lo que dificulta planificar aplicaciones con ventanas largas.
+- El soporte multilingüe se limita a seis idiomas; no se garantiza calidad en otros.
+- Las cuantizaciones de baja precisión (IQ1, IQ2, Q2_K) degradan notablemente la calidad; la model card advierte de que IQ1_S es "for the desperate" y Q2_K_S es "very low quality".
+- La licencia Apache 2.0 permite uso comercial, pero el contenido generado por un modelo decensurado puede conllevar responsabilidades legales o éticas según la jurisdicción.
+- La capacidad de visión requiere archivos mmproj adicionales del repositorio estático, no incluidos en este repo.
+- El tamaño del repositorio (303,4 GB) incluye todas las cuantizaciones; descargar solo el archivo GGUF deseado.
 
 ## Enlaces
 
-- Hugging Face (repositorio i1-GGUF): https://huggingface.co/mradermacher/Gilt-30B-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Gilt-30B-i1-GGUF
 - Modelo base: https://huggingface.co/meepen/Gilt-30B
 - Repositorio de cuantizaciones estáticas: https://huggingface.co/mradermacher/Gilt-30B-GGUF
 - Página de resumen del modelo: https://hf.tst.eu/model#Gilt-30B-i1-GGUF
-- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Gráfica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Página de solicitudes de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
-- Empresa de mradermacher: https://www.nethype.de/
+- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de modelos: https://huggingface.co/mradermacher/model_requests
+- Empresa del autor: https://www.nethype.de/

@@ -2,84 +2,110 @@
 
 ## Resumen
 
-APUS Reflex 2.2 Think es un modelo de lenguaje causal derivado de `apus-ailab/APUS_Reflex2.2`, publicado por el usuario `gump2049` bajo licencia Apache 2.0. Su particularidad no es el modelo base en sí, sino el empaquetado: el repositorio incluye tanto un generador causal independiente (tres shards BF16 de un Qwen3.5 con 288 proyecciones fusionadas) como un motor de decisión local (`di_engine.py`) que combina un lector congelado, un router y actualizaciones de rango 32 aplicadas solo durante la generación de borradores.
+APUS Reflex 2.2 Think es un ajuste fino (finetune) del modelo base apus-ailab/APUS_Reflex2.2, publicado por el usuario gump2049 en Hugging Face. Su particularidad es que no se plantea como un modelo de generacion de texto al uso, sino como un motor de decision: puntua las opciones disponibles de una pregunta y decide si responder directamente, hacer una comprobacion cruzada reordenando las opciones o redactar una solucion breve y releerla para verificar consistencia. El servicio expone esa decision junto con las probabilidades de cada opcion.
 
-El sistema está orientado a tareas de decisión con opciones (por ejemplo, elegir la respuesta correcta entre varias alternativas) y emplea una estrategia de "borrador corto y relectura": el router decide si basta con la primera lectura, si conviene revisar las opciones reordenadas o si se genera un borrador que luego se relee con el lector congelado para comprobar consistencia. Solo se acepta el borrador si supera comprobaciones de acuerdo y margen.
+La arquitectura declarada en los tags es `qwen3_5_text` (familia Qwen 3.5 de texto) con pesos en safetensors y runtime PyTorch. El modelo esta orientado a tareas de seleccion entre opciones (estilo benchmark de opcion multiple) y se distribuye con un paquete HTTP propio (`di_engine`, `decision-index`) que incluye endpoints `/v1/systemone` y `/v1/decide`. La licencia es Apache 2.0 y los idiomas declarados son ingles y chino.
 
-Es relevante ahora porque propone un patrón de inferencia con dos pasadas y pesos separados por función (generador fusionado frente a motor de decisión), lo que plantea preguntas interesantes sobre evaluación, reproducibilidad y uso de memoria. El snapshot completo ocupa unos 108,2 GB (el autor indica aproximadamente 101 GiB), y el hardware de referencia es una RTX PRO 6000 de 96 GB. No se han publicado métricas oficiales ni latencias verificadas.
+Su relevancia actual es acotada pero concreta: propone un patron de inferencia con enrutado adaptativo (respuesta directa, verificacion o borrador con relectura) y publica un resultado agregado en un indice publico propio (Decision Index 0.3), con latencias medidas en una RTX PRO 6000. El repositorio ocupa 108,2 GB y el snapshot completo requiere unos 101 GiB de disco.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (Qwen3.5) con motor de decisión externo (lector congelado + router + actualizaciones de rango 32) |
-| Parametros totales | no disponible (el autor advierte que el recuento de parámetros no está verificado) |
+| Arquitectura | Transformer causal de texto, familia `qwen3_5_text` (segun tag del repo); no se detalla si es denso o MoE |
+| Parametros totales | no disponible (el recuento de parametros del repo figura como no verificado) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los shards del generador están en BF16) |
-| Idiomas soportados | en, zh |
+| Tipos de cuantizacion | no disponible (solo se distribuyen pesos safetensors; no se mencionan GGUF ni cuantizaciones) |
+| Idiomas soportados | ingles (`en`) y chino (`zh`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (tres shards BF16 en la raíz; pesos congelados adicionales en `frozen/`) |
+| Formato de pesos | safetensors (PyTorch) |
+
+Datos adicionales del repo: tamano 108,2 GB, 44 descargas, 0 likes, creado el 2026-12-15 y actualizado el 2026-12-16. Modelo base: `apus-ailab/APUS_Reflex2.2`. Dataset de evaluacion asociado: `gump2049/APUS-Reflex-2.2-Think-Eval`.
 
 ## Arquitectura y entrenamiento
 
-El componente generador es un modelo de lenguaje causal Qwen3.5 en BF16 dividido en tres shards, con 288 proyecciones entrenadas ya fusionadas en la raíz del repositorio. Ese generador puede usarse de forma independiente mediante `load_reflex22_causal_lm` y `transformers`, pero en ese modo se omiten el router y la puntuación de decisión.
+La model card describe un flujo de decision en tres ramas sobre las opciones de una pregunta: puntuacion inicial de opciones, enrutado y, segun el caso, respuesta inmediata, comprobacion cruzada (reordenar opciones y volver a puntuar) o borrador de solucion breve seguido de relectura y comprobacion de consistencia. El esquema textual es: peticion, puntuaciones iniciales, enrutado, y desde ahi respuesta directa, verificacion cruzada o borrador con relectura. El servicio devuelve la decision final y las probabilidades de las opciones.
 
-El motor de decisión (`di_engine.py`, perfil `leaderboard_fast`) carga un único backbone congelado desde `frozen/` y aplica actualizaciones de rango 32 únicamente mientras redacta el borrador, restaurando después el lector congelado. El flujo es: estado y preguntas pasan por una lectura congelada, luego por un router que puede (a) mantener la primera decisión, (b) comprobar opciones reordenadas o (c) generar un borrador seguido de una relectura congelada y una comprobación de consistencia. Las comprobaciones de acuerdo y margen determinan si el borrador contribuye a la respuesta final. No se dispone de datos sobre volumen de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO.
+El modelo es un finetune de `apus-ailab/APUS_Reflex2.2` y se carga mediante `di_engine.load_reflex22_causal_lm`, que devuelve un modelo causal de lenguaje estandar de Hugging Face (`AutoTokenizer` + `generate`). La ruta de generacion de texto libre existe pero, segun el autor, no ejecuta el flujo de decision. Para reproducir los resultados publicos hay que usar la ruta por defecto `leaderboard_fast` del motor de decision.
+
+No se proporcionan en la informacion disponible datos sobre numero de tokens de entrenamiento, composicion del dataset, uso de RLHF/DPO u otras tecnicas de alineacion. El repo incluye un fichero `observed-versions.txt` con el entorno de evaluacion original y un `verify_files.py` para validar la integridad del snapshot.
 
 ## Capacidades
 
-- Generación de texto autorregresiva en inglés y chino mediante el generador causal fusionado.
-- Resolución de preguntas de opción múltiple con devolución de opciones y probabilidades asociadas.
-- Razonamiento de tipo "borrador y relectura" para mejorar la consistencia de la decisión.
-- Enrutado adaptativo entre decisión directa, comprobación multi-vista y borrador corto.
-- Ejecución local con verificación de integridad de los pesos (`run.sh verify`).
-- Inferencia offline: el punto de entrada de inferencia desactiva el acceso a la red del Hub.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de pensamiento explícito con etiquetas think.
+- Puntuacion y seleccion entre opciones: el modelo asigna puntuaciones a las opciones de una pregunta y devuelve probabilidades por opcion.
+- Enrutado adaptativo de decision: decide entre responder directamente, hacer comprobacion cruzada reordenando opciones o redactar un borrador y releerlo.
+- Comprobacion de consistencia: la rama de borrador con relectura compara la respuesta con la lectura posterior.
+- Generacion de texto causal convencional mediante `model.generate` (ruta opcional, sin motor de decision).
+- Servicio HTTP con endpoints `/livez`, `/health`, `/v1/models`, `/v1/systemone` y `/v1/decide`, con autenticacion Bearer en todas las rutas salvo `/livez`.
+- Soporte multilingue limitado a ingles y chino.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision, audio ni modo de razonamiento explicito con etiquetas think.
 
 ## Casos de uso
 
-- Evaluación de preguntas de opción múltiple: el motor de decisión devuelve la opción elegida y las probabilidades por opción, lo que permite medir calibración y margen de confianza en bancos de preguntas tipo test.
-- Sistemas de decisión con verificación de consistencia: el patrón de borrador más relectura con lector congelado reduce el riesgo de respuestas inconsistentes cuando el coste de un error es alto.
-- Investigación sobre enrutado adaptativo: el router permite estudiar cuándo merece la pena una segunda pasada frente a una decisión directa, con impacto directo en latencia y coste.
-- Reproducción de experimentos locales: el repositorio incluye un dataset emparejado con ocho peticiones originales, doce preguntas y respuestas independientes, útil para validar pipelines de evaluación de forma reproducible.
-- Generación de texto en inglés y chino: el generador fusionado de la raíz puede usarse como modelo causal estándar para tareas de continuación y resumen en esos dos idiomas.
-- Auditoría de pesos y atribución: los archivos `merge_manifest.json`, `LICENSE` y `THIRD_PARTY_NOTICES` permiten verificar el origen de cada checkpoint y las obligaciones de atribución en un despliegue corporativo.
-- Prototipado en hardware de gama alta: con una RTX PRO 6000 de 96 GB como referencia, el snapshot completo cabe en una sola GPU, lo que facilita pruebas de concepto sin infraestructura distribuida.
+- Evaluacion automatizada de preguntas de opcion multiple: el modelo puntua cada opcion y devuelve probabilidades, lo que permite calcular metricas de acierto y calibracion sobre conjuntos de evaluacion como el dataset asociado `APUS-Reflex-2.2-Think-Eval`.
+- Sistemas de triaje con verificacion: en preguntas donde la primera puntuacion es ambigua, la rama de comprobacion cruzada reordena las opciones para reducir decisiones erroneas antes de responder.
+- Servicio local de decision via HTTP: el paquete `deploy.sh` levanta un servicio en 127.0.0.1:8000 con `/v1/decide` y `/v1/systemone`, util para integrar el motor en un pipeline interno con autenticacion Bearer.
+- Investigacion sobre enrutado adaptativo de inferencia: la arquitectura de tres ramas permite medir el coste y la ganancia de verificar o releer frente a responder directamente, comparando latencias por rama.
+- Generacion de texto acotada como utilidad secundaria: la ruta `load_reflex22_causal_lm` + `generate` permite usar el modelo como LM causal para continuaciones cortas, aunque sin el flujo de decision.
+- Reproduccion de resultados de benchmark: con el kit fijado de `decision-index` (commit `25c6ec7b...`) y `run.sh smoke` / `run.sh full` se puede reproducir el indice publico de 74,45 sobre el conjunto de 140.620 peticiones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que no se hace ninguna afirmación oficial de puntuación ni de latencia, que la carga offline en CPU y una decisión de ejemplo sí se comprobaron, y que la repetición completa en GPU de esta distribución está pendiente.
+Los unicos datos publicados corresponden a la ejecucion archivada de Decision Index 0.3 sobre el conjunto publico, no a benchmarks estandar (MMLU, HumanEval, GSM8K, etc.), de los que no hay resultados en la informacion disponible.
+
+| Metrica | Valor |
+|---|---|
+| Decision Index publico | 74,45 |
+| Raw | 80,55 |
+| Peticiones procesadas | 140.620 |
+| Peticiones puntuadas tras exclusiones estandar | 140.178 (442 exclusiones) |
+| Latencia mediana | 76,01 ms |
+| Latencia media | 575,79 ms |
+| Latencia P80 | 287,30 ms |
+| Latencia P95 | 3.046,34 ms |
+| Hardware de medida | 1 x RTX PRO 6000 |
+| Ruta de decision | `leaderboard_fast` |
+
+El autor advierte que el paquete HTTP actual solo ha pasado pruebas de interfaz con un motor simulado y no se ha vuelto a evaluar de extremo a extremo en GPU. La puntuacion privada (Full) y la latencia oficial las evaluan los mantenedores por separado.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma verificada. El snapshot completo ocupa 108,2 GB en disco (aproximadamente 101 GiB según el autor); el generador fusionado de la raíz son tres shards BF16 y el motor de decisión carga un único backbone congelado, por lo que el pico de memoria en inferencia es menor que el tamaño total del repositorio, pero no se publica una cifra.
-- GPU de referencia: RTX PRO 6000 con 96 GB, según la model card.
-- GPU recomendadas: no disponible. El autor solo menciona la RTX PRO 6000 como hardware de referencia; no se documentan pruebas en A100, H100 ni RTX 4090.
-- GPU de consumo: no disponible. No hay datos que permitan confirmar que quepa en tarjetas de 24 GB o menos.
-- Entorno de despliegue: Linux x86-64, Python 3.12, Bash, CLI de Hugging Face, `torch==2.15.0` y CUDA compatible; las versiones exactas están en `observed-versions.txt`.
-- Opciones de despliegue: el repositorio usa su propio punto de entrada (`run.sh verify`, `run.sh demo`, `run.sh smoke`, `run.sh full`) y `di_engine.py`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible. El autor no publica cifras y advierte que los ejemplos no representan la latencia en GPU.
+- Disco: unos 101 GiB para el snapshot completo (el repo figura con 108,2 GB).
+- VRAM: no disponible de forma explicita. El snapshot completo en safetensors implica pesos sin cuantizar; no se publican requisitos de VRAM ni opciones de cuantizacion.
+- GPU recomendada: NVIDIA compatible; la evaluacion publicada se hizo en una RTX PRO 6000.
+- GPU de consumo: no se indica compatibilidad con GPUs de consumo; el entorno de referencia es Linux x86-64 con Python 3.12 y GPU NVIDIA.
+- Despliegue: runtime propio `di_engine` / `decision-index` con `deploy.sh` (servicio HTTP en 127.0.0.1:8000, `PORT` configurable) y `run.sh` para demo, smoke y full. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: mediana 76,01 ms, media 575,79 ms, P80 287,30 ms, P95 3.046,34 ms en una RTX PRO 6000 segun la ejecucion archivada.
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La model card no incluye comparaciones con otros modelos y no hay datos de benchmarks que permitan situar este modelo frente a alternativas de la misma categoría.
+No hay datos de benchmarks estandar ni comparativas publicadas por el autor frente a otros modelos. La informacion disponible solo permite comparar con el modelo base del que deriva.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| APUS Reflex 2.2 Think (este) | no disponible | no disponible | Apache 2.0 | Hugging Face, 44 descargas | Finetune con motor de decision y servicio HTTP propio |
+| apus-ailab/APUS_Reflex2.2 (base) | no disponible | no disponible | no disponible | Hugging Face | Modelo base declarado del finetune |
+
+No se dispone de informacion sobre otros modelos comparables de la misma categoria en los datos proporcionados.
 
 ## Limitaciones y advertencias
 
-- No se han publicado métricas oficiales ni latencias verificadas; la repetición completa en GPU de esta distribución está pendiente según el propio autor.
-- El recuento de parámetros del repositorio no está verificado y no debe usarse para inferir tamaño de pesos ni requisitos de VRAM.
-- Las puntuaciones del generador fusionado de la raíz no equivalen a las del motor de decisión: son dos modos con pesos y flujos distintos.
-- El snapshot completo requiere unos 108,2 GB de disco, lo que excluye entornos con almacenamiento limitado.
-- Idiomas soportados limitados a inglés y chino; no hay evidencia de rendimiento en castellano.
-- No se documentan sesgos conocidos, tasas de alucinación ni evaluaciones de seguridad.
-- El dataset de evaluación público debe reconstruirse localmente bajo la licencia correspondiente antes de ejecutar la suite completa.
-- La licencia Apache 2.0 permite uso comercial, pero deben respetarse las obligaciones de atribución recogidas en `LICENSE`, `THIRD_PARTY_NOTICES` y `merge_manifest.json`.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria independiente.
+- El modelo esta disenado para seleccionar entre opciones; la generacion de texto libre no ejecuta el flujo de decision y no debe esperarse el mismo comportamiento por esa ruta.
+- Idiomas limitados a ingles y chino; no hay soporte declarado de castellano.
+- No se publican datos de entrenamiento, alineacion ni sesgos conocidos.
+- Riesgo de alucinacion no evaluado en la informacion disponible; las ramas de comprobacion cruzada y relectura mitigan pero no eliminan errores de seleccion.
+- El paquete HTTP actual solo ha sido validado con un motor simulado; no hay evaluacion end-to-end en GPU del paquete vigente.
+- El recuento de parametros del repo no esta verificado y no debe usarse para inferir tamano de pesos ni VRAM.
+- Requiere un snapshot de unos 101 GiB de disco y Linux x86-64 con Python 3.12 y GPU NVIDIA compatible.
+- Licencia Apache 2.0: permite uso comercial, pero debe revisarse el fichero LICENSE del repo para los terminos de atribucion.
+- El resultado de Decision Index 0.3 corresponde a una ejecucion archivada con el kit fijado a un commit concreto; los resultados pueden variar con otras versiones del kit o del runtime.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/gump2049/APUS-Reflex-2.2-Think
-- Dataset de evaluación: https://huggingface.co/datasets/gump2049/APUS-Reflex-2.2-Think-Eval
-- Modelo base: https://huggingface.co/apus-ailab/APUS_Reflex2.2
-- Revisión del modelo base: https://huggingface.co/apus-ailab/APUS_Reflex2.2/tree/867cc8c050de230c6529c43bbe63f948db802040
+- Dataset de evaluacion: https://huggingface.co/datasets/gump2049/APUS-Reflex-2.2-Think-Eval
+- Guia de evaluacion: https://huggingface.co/datasets/gump2049/APUS-Reflex-2.2-Think-Eval
+- Kit de evaluacion (decision-index, commit fijado): https://github.com/apolinario/decision-index/tree/25c6ec7b6b5f44a216c63c3a700de3a9c6d6699d
+- Modelo base: apus-ailab/APUS_Reflex2.2 (referenciado en la model card; no se proporciona URL directa en la informacion disponible)

@@ -2,83 +2,89 @@
 
 ## Resumen
 
-Yolo26l-innerpipe-detection es un modelo alojado en Hugging Face por el usuario Yashuteshi bajo el identificador `Yashuteshi/yolo26l-innerpipe-detection`. Por el nombre se deduce que se trata de un modelo de deteccion de objetos basado en la familia YOLO (concretamente una variante "l", de tamano grande, y una hipotetica version 26), entrenado especificamente para la deteccion de tuberias internas ("innerpipe"). No obstante, esta interpretacion es una inferencia a partir del nombre y no esta confirmada por la documentacion disponible.
+`Yashuteshi/yolo26l-innerpipe-detection` es un modelo de deteccion de objetos basado en la arquitectura YOLO26L, desarrollado por el usuario Yashuteshi y publicado en Hugging Face con el pipeline `object-detection`. Su proposito es detectar tuberias interiores (o anillos) dentro de regiones de tuberia exterior ya segmentadas, actuando como segunda etapa de un pipeline de conteo automatizado de tuberias en dos niveles.
 
-La model card publicada no contiene informacion tecnica: unicamente declara una licencia "unknown" y carece de descripcion, datos de entrenamiento, metricas o ejemplos de uso. El repositorio no registra descargas ni interacciones, lo que sugiere que se trata de un artefacto reciente o de un experimento personal sin difusion.
+El modelo se entrena sobre un dataset propio anotado en Roboflow, especificamente orientado a la deteccion de tuberias interiores en imagenes recortadas. Segun la model card, forma parte de un sistema que combina una primera etapa de segmentacion con Mask R-CNN y esta segunda etapa de deteccion con YOLO26L, alcanzando aproximadamente un 97 % de precision global en el conteo y reduciendo el esfuerzo manual de conteo en torno a un 95 %.
 
-Dada la ausencia total de documentacion, esta ficha no puede validar arquitectura, tamano, contexto ni rendimiento. Se recomienda tratar el modelo como no evaluado y verificar directamente los archivos del repositorio antes de cualquier uso en produccion.
+Es relevante como ejemplo de aplicacion industrial de vision por computador en dos etapas, donde un detector especializado se ejecuta sobre recortes generados por un segmentador previo. El repositorio ocupa 0,1 GB y no presenta descargas ni likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (por el nombre, probablemente detector de objetos de la familia YOLO) |
+| Arquitectura | YOLO26L (familia YOLO, framework Ultralytics) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | no disponible (no aplicable a un detector de objetos) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponible (modelo de vision, sin capacidades linguisticas) |
 | Licencia | unknown |
-| Formato de pesos | no disponible |
+| Formato de pesos | `.pt` (Ultralytics YOLO, segun el ejemplo de uso) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. Por la convencion de nombres de la familia YOLO, cabria esperar una red neuronal convolucional con cabecera de deteccion (prediccion de cajas delimitadoras y clases), pero no hay confirmacion documental de ello en el repositorio.
+El modelo emplea la arquitectura YOLO26L, una variante de la familia YOLO orientada a deteccion de objetos en tiempo real, ejecutada mediante el framework Ultralytics. El entrenamiento se realizo sobre un dataset personalizado anotado en Roboflow, centrado en la deteccion de tuberias interiores o anillos dentro de recortes de tuberia exterior. Se aplicaron aumentos de datos con Albumentations.
 
-Tampoco se dispone de datos sobre el conjunto de entrenamiento, el numero de imagenes, las clases detectadas, el regimen de aumento de datos ni si se aplicaron tecnicas de destilado o ajuste fino desde un checkpoint previo. La model card no incluye ninguna innovacion tecnica descrita.
+La innovacion principal no reside en la arquitectura en si, sino en el diseno del pipeline en dos etapas: una primera fase de segmentacion con Mask R-CNN identifica y recorta las regiones de tuberia exterior, y esta segunda fase YOLO26L detecta las tuberias interiores dentro de esos recortes. La model card no proporciona detalles sobre numero de tokens, composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO (no aplicables a un detector de objetos).
 
 ## Capacidades
 
-- Deteccion de objetos: presumiblemente orientada a la identificacion de tuberias internas ("innerpipe") en imagenes, segun el nombre del modelo; no confirmado por documentacion.
-- Localizacion mediante cajas delimitadoras y clasificacion de clases: esperable en un detector YOLO, pero no verificado.
-- Generacion de texto, razonamiento, codigo o matematicas: no disponible; no es un modelo de lenguaje.
-- Tool calling o function calling: no disponible.
-- Soporte de agentes o razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no aplicable.
-- Capacidades especiales (vision, audio, thinking mode): no disponible mas alla de la posible vision por computador inherente a un detector.
+- Deteccion de objetos en imagenes: identifica tuberias interiores o anillos dentro de recortes de tuberia exterior.
+- Conteo de instancias: el numero de cajas detectadas se utiliza para generar el conteo final de tuberias.
+- Integracion con pipelines de vision en dos etapas: disenado para operar sobre recortes producidos por un segmentador previo (Mask R-CNN).
+- Inferencia via Ultralytics: carga y ejecucion mediante la API `YOLO(...)` del framework Ultralytics.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues, al ser un modelo puramente de vision por computador.
+- No dispone de modo de razonamiento (thinking mode), vision generativa, audio ni otras capacidades multimodales mas alla de la deteccion de objetos.
 
 ## Casos de uso
 
-- Inspeccion industrial de tuberias: uso previsto segun el nombre, para detectar tuberias internas en imagenes de planta o de mantenimiento; requiere validacion previa con datos propios.
-- Control de calidad en fabricacion: verificacion automatica de la presencia y posicion de conductos internos en lineas de produccion, si el modelo generaliza a ese dominio.
-- Mantenimiento predictivo asistido por vision: analisis de imagenes de inspeccion para localizar componentes de tuberia y priorizar revisiones.
-- Procesamiento por lotes de imagenes tecnicas: filtrado y anotacion automatica de grandes volumenes de fotografias de instalaciones.
-- Prototipado de pipelines de vision: punto de partida para experimentar con deteccion de objetos en dominios de infraestructura.
-- Integracion en sistemas de documentacion tecnica: extraccion de regiones de interes en planos o fotografias para su catalogacion.
-- Advertencia: en todos los casos es imprescindible evaluar el modelo con un conjunto de validacion propio, dado que no hay metricas publicadas.
+- Conteo automatizado de tuberias en inventario industrial: el modelo detecta cada tuberia interior en recortes de tuberia exterior y, junto con la etapa de segmentacion, permite obtener un conteo automatico con aproximadamente un 97 % de precision global.
+- Inspeccion de calidad en lineas de produccion: aplicado sobre imagenes capturadas por camaras industriales, permite verificar la presencia y numero de anillos o tuberias interiores en cada pieza.
+- Reduccion de tareas manuales de inventario: segun la model card, el sistema completo reduce el esfuerzo manual de conteo en torno a un 95 %, por lo que el modelo es adecuado para sustituir el recuento visual humano.
+- Integracion en sistemas de vision en dos etapas: se usa como segunda fase tras un Mask R-CNN que segmenta la tuberia exterior y genera los recortes de entrada.
+- Analisis de imagenes de almacen o stock: permite contar tuberias apiladas o agrupadas en fotografias, siempre que las regiones exteriores se hayan segmentado previamente.
+- Prototipado rapido con Ultralytics: al cargarse con `YOLO("crop_yolo26.pt")`, es sencillo integrarlo en scripts de Python para experimentacion y validacion en entornos de investigacion aplicada.
+- Automatizacion de auditorias de inventario: combinado con un pipeline de captura y registro, puede generar informes periodicos de recuento sin intervencion manual.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo indica que el modelo contribuyo a una precision global de conteo de aproximadamente un 97 % en el pipeline de dos etapas y que el sistema redujo el esfuerzo manual de conteo en torno a un 95 %. No se proporcionan metricas estandar como mAP, precision, recall o F1 sobre el dataset de deteccion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del tamano real de los pesos, que no consta en el repositorio.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; un detector de la variante "l" de YOLO suele caber en GPU de consumo modernas, pero no hay datos para afirmarlo.
-- Opciones de despliegue: no disponible; en caso de ser un modelo YOLO, seria compatible con frameworks como Ultralytics, ONNX Runtime o TensorRT, pero no esta verificado.
+- VRAM estimada para inferencia: no disponible de forma explicita. Al tratarse de un modelo YOLO de escala "L" con pesos en `.pt` y un repositorio de 0,1 GB, es previsible que requiera varios GB de VRAM, pero no se confirma en la informacion proporcionada.
+- GPU recomendadas: no disponible. Por la escala del modelo (YOLO26L) es razonable esperar ejecucion en GPU consumer de gama media-alta y en GPU de datacenter, pero no hay datos confirmados.
+- Cabe en GPU consumer: no confirmado en la informacion disponible.
+- Opciones de despliegue: Ultralytics YOLO (framework indicado en la model card). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un detector de objetos.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
+No se dispone de datos de rendimiento ni de especificaciones detalladas de este modelo que permitan una comparativa rigurosa con alternativas. Se indican a continuacion familias comparables por categoria (deteccion de objetos en tiempo real), sin datos numericos confirmados para el modelo evaluado:
+
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Yashuteshi/yolo26l-innerpipe-detection | no disponible | no aplicable | no disponible | unknown | Hugging Face |
-| Otros detectores YOLO de la familia "l" | no disponible | no aplicable | no disponible | variable segun version | Hugging Face / repos oficiales |
-| Detectores especializados en tuberias | no disponible | no aplicable | no disponible | no disponible | no disponible |
+| Yashuteshi/yolo26l-innerpipe-detection | no disponible | no aplica | ~97 % precision global en pipeline (segun model card) | unknown | Hugging Face |
+| YOLOv8 / YOLO11 (Ultralytics) | no disponible | no aplica | no disponible | AGPL-3.0 / comercial Ultralytics | Ultralytics / Hugging Face |
+| Mask R-CNN (primera etapa del pipeline) | no disponible | no aplica | no disponible | variable segun implementacion | Detectron2 / TorchVision |
 
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas.
+La comparativa cuantitativa no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card no describe arquitectura, datos ni metricas, lo que impide evaluar su idoneidad.
-- Licencia "unknown": no se puede garantizar el uso comercial ni la redistribucion; es un riesgo legal relevante.
-- Sin descargas ni interacciones: no hay evidencia de uso o validacion por parte de la comunidad.
-- Riesgo de sobreajuste al dominio de entrenamiento: al ser un modelo especializado, su generalizacion a otras condiciones de iluminacion, camaras o tipos de tuberia es desconocida.
-- Posibles sesgos en los datos de entrenamiento: no documentados.
-- Riesgo de falsos positivos y negativos: no cuantificado por falta de benchmarks.
-- No apto para produccion sin validacion previa con datos representativos del caso de uso.
+- Licencia desconocida (`unknown`): no se especifican condiciones de uso comercial, lo que supone un riesgo legal para produccion hasta que el autor aclare la licencia.
+- Dependencia del pipeline: el modelo esta disenado para operar sobre recortes generados por una etapa previa de segmentacion (Mask R-CNN); su rendimiento fuera de ese contexto no esta documentado.
+- Dominio muy especifico: entrenado exclusivamente para deteccion de tuberias interiores o anillos, por lo que no generaliza a otras clases de objetos.
+- Riesgo de alucinacion en deteccion: como cualquier detector, puede producir falsos positivos o falsos negativos en imagenes con oclusiones, baja resolucion o condiciones de iluminacion adversas; no se documentan tasas de error por escenario.
+- Sin datos de sesgo: no se informa sobre sesgos demograficos ni de dominio, aunque al ser un modelo industrial el riesgo principal es el sesgo hacia las condiciones del dataset de entrenamiento (Roboflow).
+- Limitaciones de contexto o idioma: no aplica, al ser un modelo de vision sin capacidades linguisticas.
+- Ausencia de benchmarks estandar: no hay mAP, precision ni recall publicados, lo que dificulta la evaluacion objetiva frente a alternativas.
+- Repositorio con 0 descargas y 0 likes: no hay evidencia de validacion por parte de la comunidad.
+- Caveat de produccion: la precision del ~97 % corresponde al pipeline completo en dos etapas, no al modelo aislado; no se desglosa la contribucion individual de esta segunda etapa.
 
 ## Enlaces
 
-- [Hugging Face: Yashuteshi/yolo26l-innerpipe-detection](https://huggingface.co/Yashuteshi/yolo26l-innerpipe-detection)
+- Hugging Face: https://huggingface.co/Yashuteshi/yolo26l-innerpipe-detection
+- Dataset en Roboflow: https://app.roboflow.com/yashass-workspace-wmccb/cropped_pipes/browse?queryText=&pageSize=100&startingIndex=0&browseQuery=true
+- Framework Ultralytics YOLO: no se proporciona enlace en la informacion disponible
+- Paper o blog del modelo: no disponible

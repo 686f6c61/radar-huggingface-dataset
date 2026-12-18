@@ -2,94 +2,96 @@
 
 ## Resumen
 
-Face es un modelo de extracción de características de imagen (image-feature-extraction) desarrollado por Desert-Ant-Labs, diseñado específicamente para reconocimiento y emparejamiento de rostros en dispositivo (on-device). Su función principal es detectar los rostros presentes en una fotografía y generar para cada uno un "faceprint": un vector de 128 números (512 bytes) que apunta en la misma dirección para la misma persona, permitiendo comparar rostros, buscar a una persona en una biblioteca fotográfica a partir de una selfie o agrupar automáticamente una colección de fotos por personas.
+Face es un modelo de extraccion de caracteristicas faciales (face recognition y face matching) desarrollado por Desert Ant Labs, disenado para ejecutarse integramente en el dispositivo (on-device). Su funcion principal es localizar rostros en una imagen y generar para cada uno un "faceprint": un vector de 128 numeros (embedding de 512 bytes) que apunta en la misma direccion para la misma persona, permitiendo comparar identidades sin enviar datos biometricos a la nube.
 
-El modelo se distribuye como parte del SDK multiplataforma desert-ant-core (versión 7.0.0 o superior) y está disponible para iOS, macOS, tvOS, visionOS, Android, Linux, Windows, navegador y Node. La propuesta de valor es la privacidad: todo el procesamiento, incluida la comparación de faceprints, ocurre localmente sin enviar imágenes a servidores externos. El repositorio de Hugging Face ocupa 0,1 GB y los artefactos descargables son pequeños: el detector de rostros pesa 7,6 MB y el embedder 9,6 MB.
+El modelo se distribuye como parte del SDK desert-ant-core (version 7.0.1) con soporte para iOS, macOS, tvOS, visionOS, Android, Linux, Windows, navegador y Node.js. La arquitectura combina un detector facial (`FaceDetector`, 7,6 MB) con cinco puntos de referencia y un embedder (`Face`, 9,6 MB) que produce los faceprints. El repositorio en Hugging Face ocupa 0,1 GB y la version de pesos disponible es v1.1.0.
 
-La relevancia actual radica en su enfoque de inferencia local con modelos ligeros (aptos para Core ML y WebAssembly) y su licencia source-available, que permite inspeccionar el código pero impone restricciones específicas para uso comercial. El modelo se publicó en noviembre de 2026 y se actualizó en diciembre del mismo año.
+Es relevante porque resuelve un problema concreto de privacidad: la agrupacion de bibliotecas fotograficas por persona, la busqueda de una persona a partir de una selfie y la verificacion de identidad se realizan localmente, sin salida de datos biometricos del dispositivo. La licencia es source-available bajo terminos propios de Desert Ant Labs.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de extracción de características de imagen; detector de rostros + embedder) |
+| Arquitectura | no disponible (modelo de extraccion de caracteristicas faciales con detector + embedder) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de texto) |
+| Longitud de contexto | no aplica (modelo de vision, no de texto) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de imagen, sin capacidades lingüísticas) |
-| Licencia | desert-ant-labs-source-available (licencia "other" con enlace a https://license.desertant.com/) |
-| Formato de pesos | no disponible (artefactos del SDK: detector de 7,6 MB y embedder de 9,6 MB; Core ML en Apple, Ant Kernels en WebAssembly para navegador, binarios nativos para Node) |
+| Idiomas soportados | no disponible (modelo de imagen, independiente del idioma) |
+| Licencia | desert-ant-labs-source-available (licencia propia, enlace: https://license.desertant.com/) |
+| Formato de pesos | no disponible (distribucion via SDK desert-ant-core; compilado para Core ML y Ant Kernels en WebAssembly) |
+
+Datos adicionales: dimension del embedding = 128 numeros (512 bytes por faceprint); tamano del detector = 7,6 MB; tamano del embedder = 9,6 MB; tamano del repositorio = 0,1 GB; version de pesos = v1.1.0; pipeline en Hugging Face = image-feature-extraction.
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo (tipo de red neuronal, capas, función de pérdida ni datos de entrenamiento). Lo que sí se documenta es su descomposición en dos componentes: un detector de rostros (`FaceDetector`) que localiza los rostros y cinco puntos de referencia faciales (landmarks), y un embedder que produce el faceprint de 128 dimensiones. El detector puede usarse de forma independiente (7,6 MB) para tareas de recorte, desenfoque o conteo de rostros, mientras que el embedder (9,6 MB) añade la capacidad de generar faceprints para comparación.
+La informacion disponible no detalla la arquitectura interna (tipo de red, capas, backbone) ni los datos de entrenamiento (numero de imagenes, composicion del dataset, tecnicas de aumento o funciones de perdida). Lo que si se documenta es la division funcional en dos componentes: `FaceDetector`, que localiza rostros y sus cinco landmarks sin generar faceprints, y el embedder `Face`, que anade la generacion del vector de 128 dimensiones. `Eye` comparte los mismos archivos, de modo que una aplicacion que use ambos descarga cada fichero una sola vez.
 
-El SDK aplica un preprocesado consistente entre plataformas: decodifica las imágenes respetando la orientación EXIF, ignora el canal alfa (un píxel transparente cuenta como el color subyacente, siguiendo la convención de Pillow), reduce imágenes de más de 2^25 píxeles (33,5 millones) manteniendo la relación de aspecto y detecta rostros girados lateralmente o invertidos, cuyos faceprints coinciden con los de los mismos rostros en posición vertical. No se han publicado datos sobre el conjunto de entrenamiento, el número de tokens o imágenes procesadas, ni sobre técnicas de ajuste como RLHF o DPO (no aplicables a un modelo de visión de este tipo).
+El pipeline de inferencia incluye detalles tecnicos relevantes: el SDK decodifica imagenes respetando la orientacion EXIF, detecta rostros girados lateralmente o invertidos y produce faceprints que coinciden con los de esos mismos rostros en posicion vertical. La transparencia (canal alfa) se ignora y se usa el color subyacente, con el mismo criterio que Pillow. Las imagenes de mas de 2^25 pixeles (33,5 millones, como 8192 x 4096) se reducen a ese limite manteniendo la relacion de aspecto. En Android se recomienda decodificar con `inPremultiplied = false`. La cancelacion de la tarea en curso detiene el analisis y lanza `CancellationError`. No se documenta si hubo RLHF/DPO ni innovaciones como decodificacion especulativa, al no tratarse de un modelo generativo de texto.
 
 ## Capacidades
 
-- Detección de rostros en imágenes, con caja delimitadora normalizada (0 a 1, origen arriba a la izquierda) y cinco landmarks faciales.
-- Generación de faceprints de 128 dimensiones (512 bytes) para cada rostro detectado.
-- Emparejamiento de rostros: determinar si dos rostros pertenecen a la misma persona comparando faceprints.
-- Búsqueda de una persona en una biblioteca fotográfica a partir de una selfie.
-- Agrupación automática de una biblioteca de fotos por personas (`FaceLibrary`), con gestión de nombres, confirmaciones, rechazos, fusiones y sugerencias.
-- Detección robusta a rotaciones: reconoce rostros girados lateralmente o invertidos y produce faceprints compatibles con los de la misma cara en vertical.
-- Procesamiento on-device sin envío de datos a la nube.
-- Cancelación de tareas en curso mediante `CancellationError`.
-- Soporte multiplataforma: iOS, macOS, tvOS, visionOS, Android, Linux, Windows, navegador (WebAssembly) y Node (binarios nativos para linux-x64, linux-arm64 y darwin-arm64).
-- No dispone de capacidades de generación de texto, razonamiento, código, matemáticas, tool calling, agentes ni multilingüismo.
+- Deteccion de rostros en imagenes con caja delimitadora normalizada (0...1, origen arriba a la izquierda) y cinco landmarks.
+- Generacion de faceprints: embeddings de 128 numeros (512 bytes) comparables entre si para determinar si dos rostros son la misma persona.
+- Agrupacion de una biblioteca fotografica en personas (`FaceLibrary`), con nombres y correcciones del usuario.
+- Busqueda de una persona en una biblioteca a partir de una selfie o de un faceprint almacenado.
+- Comparacion y consulta sin el modelo: la biblioteca y las comparaciones se ejecutan una vez generados los faceprints.
+- Gestion de identidades: nombrar personas, confirmar (`confirm`), rechazar (`reject`), fusionar personas (`merge`), crear una persona nueva (`newPerson`) y obtener sugerencias (`suggestions`).
+- Deteccion de rostros girados o invertidos con faceprints equivalentes a los de la version en vertical.
+- Ejecucion multiplataforma: iOS, macOS, tvOS, visionOS, Android, Linux, Windows, navegador (WebAssembly) y Node.js (precompilado para linux-x64, linux-arm64 y darwin-arm64).
+- Procesamiento local: ningun rostro sale del dispositivo.
+- No dispone de generacion de texto, razonamiento, codigo, matematicas, tool calling ni capacidades multilingues al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Organización automática de bibliotecas fotográficas personales: `FaceLibrary` agrupa los faceprints en personas y permite nombrarlas, fusionar grupos duplicados y sugerir coincidencias, todo sin conexión y sin subir fotos a servidores.
-- Búsqueda de una persona concreta en un archivo fotográfico: a partir de una selfie se genera su faceprint y se compara contra los faceprints almacenados para localizar todas las fotos en las que aparece.
-- Aplicaciones de galería con privacidad reforzada: al ejecutarse en dispositivo (Core ML en Apple, WebAssembly en navegador), ninguna imagen abandona el terminal, lo que facilita el cumplimiento de normativas de protección de datos.
-- Recorte, desenfoque o conteo de rostros: usando solo `FaceDetector` (7,6 MB) se pueden localizar caras para anonimizar fotos antes de compartirlas o contar personas en una escena.
-- Verificación de identidad en flujos de incorporación (onboarding): comparar el faceprint de una foto de documento con el de una selfie para confirmar que corresponden a la misma persona, con procesamiento local.
-- Moderación de contenido en plataformas: detectar y agrupar rostros en imágenes subidas por usuarios para aplicar políticas de privacidad o detectar reincidencias, sin coste de infraestructura en la nube.
-- Aplicaciones de álbumes familiares en Android, iOS o web: integración mediante los SDK de Kotlin, Swift o JavaScript, con almacenamiento de faceprints en formato JSON o binario (512 bytes por rostro) para reconstruir la biblioteca sin volver a ejecutar el modelo.
+- Agrupacion automatica de bibliotecas fotograficas: `FaceLibrary` recibe los faceprints de cada foto y agrupa las caras en personas, permitiendo mostrar las personas prominentes o todas y aplicar nombres y correcciones del usuario. Es adecuado porque la comparacion se ejecuta sin el modelo y no requiere red.
+- Busqueda de una persona a partir de una selfie: con los faceprints almacenados, `library.person(for: newFace.faceprint)` devuelve la persona coincidente o `nil` si es alguien nuevo, sin subir la selfie a ningun servidor.
+- Verificacion de identidad en aplicaciones de acceso: comparar el faceprint de una captura en vivo con el almacenado para aceptar o rechazar el acceso, manteniendo los datos biometricos en el dispositivo.
+- Etiquetado asistido en aplicaciones de gestion fotografica: `suggestions(for:)` propone que un rostro nuevo pertenece a una persona existente y el usuario confirma o rechaza, reduciendo el trabajo manual de etiquetado.
+- Deteccion de rostros para censura o recuento: `FaceDetector` localiza rostros y landmarks (descarga de 7,6 MB) para recortar, difuminar o contar caras sin necesidad de generar faceprints.
+- Analisis de video para localizar a una persona: el modelo procesa fotogramas sucesivos y compara los faceprints contra una biblioteca, permitiendo encontrar a una persona a lo largo de un video en local.
+- Aplicaciones multiplataforma con un unico pipeline: el SDK lee los pixeles de forma identica en todas las plataformas, de modo que una app iOS/Android/web obtiene los mismos bytes de entrada al modelo y resultados consistentes.
+- Procesamiento de imagenes grandes en dispositivos con memoria limitada: el limite de 2^25 pixeles al decodificar evita que un fichero enorme consuma su tamano completo en memoria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. Los artefactos son muy ligeros (detector de 7,6 MB y embedder de 9,6 MB), por lo que la inferencia puede ejecutarse en CPU sin GPU dedicada.
-- GPU recomendadas: no se especifican; el modelo está orientado a ejecución on-device (CPU, Neural Engine en Apple, WebAssembly en navegador) y no requiere GPU de datacenter.
-- Cabe en cualquier dispositivo consumer: móviles iOS y Android, ordenadores de sobremesa y portátiles, navegadores y entornos Node.
-- Opciones de despliegue: SDK desert-ant-core 7.0.0+ con paquetes para Swift (Swift Package Manager), Kotlin (Maven/BOM `ai.desertant:bom:7.0.0`), JavaScript (`@desert-ant-labs/face` para navegador y `/native` para Node en linux-x64, linux-arm64 y darwin-arm64). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, al no tratarse de un modelo de lenguaje.
-- Latencia y throughput: no disponibles.
+- VRAM/RAM estimada: no disponible de forma explicita; los componentes descargados son pequenos (detector de 7,6 MB y embedder de 9,6 MB), lo que sugiere requisitos muy bajos compatibles con dispositivos moviles.
+- GPU recomendadas: no disponible. El modelo esta orientado a ejecucion en dispositivo (Core ML en Apple, Ant Kernels en WebAssembly en navegador), no a GPU de servidor.
+- Compatibilidad con GPU de consumo: no disponible como dato explicito, pero el diseno on-device para iOS, Android y navegador indica que funciona en hardware de movil y portatil sin GPU dedicada.
+- Opciones de despliegue: SDK desert-ant-core 7.0.1 con paquetes Swift (`.package`), Kotlin (`ai.desertant:face`), JavaScript (`@desert-ant-labs/face`, con subruta `/native` para Node en linux-x64, linux-arm64 y darwin-arm64). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput: no disponibles. Se documenta que la cancelacion de la tarea detiene el analisis y que las imagenes de mas de 2^25 pixeles se reducen al decodificar para acotar el uso de memoria.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de modelos comparables en la información disponible. Como referencia de categoría, existirían soluciones de reconocimiento facial on-device de otros proveedores, pero no se dispone de especificaciones verificables para establecer una comparativa rigurosa.
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada. Como referencia cualitativa, el modelo se posiciona en la categoria de reconocimiento facial on-device con embeddings de 128 dimensiones, pero no se aportan cifras que permitan compararlo con alternativas.
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| desert-ant-labs/face | no disponible | no aplica | source-available | Hugging Face + SDK multiplataforma |
-| Alternativas de reconocimiento facial on-device | no disponible | no aplica | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| desert-ant-labs/face | no disponible | no aplica | no disponible | source-available (Desert Ant Labs) | Hugging Face + SDK multiplataforma |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia source-available: el uso comercial está sujeto a los términos de https://license.desertant.com/, que deben revisarse antes de integrar el modelo en productos comerciales.
-- No se documentan sesgos conocidos del modelo (por ejemplo, precisión diferencial según etnia, edad o género), pero al tratarse de un sistema biométrico de reconocimiento facial estos riesgos deben evaluarse en producción.
-- Riesgo de falsos positivos y falsos negativos en el emparejamiento de rostros: el SDK ofrece mecanismos de confirmación y rechazo manual (`confirm`, `reject`, `merge`), lo que sugiere que la agrupación automática no es perfecta y requiere supervisión del usuario.
-- Limitaciones de contexto: no aplica en el sentido de ventana de texto, pero las imágenes de más de 2^25 píxeles se reducen durante la decodificación, lo que puede afectar a la detección de rostros muy pequeños en imágenes de alta resolución.
-- El canal alfa se ignora en el preprocesado; en Android, un `Bitmap` premultiplicado pierde el color subyacente a los píxeles transparentes, lo que puede alterar el resultado si no se decodifica con `inPremultiplied = false`.
-- Restricciones de privacidad y cumplimiento: aunque el procesamiento es local, el uso de reconocimiento facial biométrico puede estar regulado (RGPD, normativas locales sobre biometría) y requiere base legal y consentimiento.
-- La model card indica que el contenido del README se genera desde el repositorio `Desert-Ant-Labs/desert-ant-core`; los cambios en la documentación de Hugging Face se sobrescriben, por lo que conviene consultar la fuente original.
-- No se dispone de información sobre el rendimiento en condiciones de iluminación adversa, oclusiones parciales o rostros de perfil extremo.
+- No se documentan sesgos conocidos del modelo; al ser un sistema biometrico, existe riesgo de disparidad de rendimiento entre demografias que no se cuantifica en la informacion disponible.
+- Riesgo de falsos positivos y falsos negativos en la comparacion de faceprints: la model card recomienda confirmar, rechazar y fusionar manualmente, lo que implica que la agrupacion automatica no es infalible.
+- Los faceprints son datos biometricos: aunque no salen del dispositivo, su almacenamiento exige cumplir la normativa aplicable (RGPD y similares) y proteger los 512 bytes por rostro.
+- La licencia `desert-ant-labs-source-available` es propia y no equivale a una licencia open source estandar; el uso comercial y la redistribucion estan sujetos a los terminos de https://license.desertant.com/, que deben revisarse antes de produccion.
+- Limitaciones de contexto o idioma: no aplica al no ser un modelo de texto; no se documenta el numero maximo de rostros por imagen ni el rendimiento con rostros ocluidos, de perfil extremo o de baja resolucion.
+- En Android, decodificar con `inPremultiplied = true` elimina el color bajo pixeles transparentes y puede alterar la entrada al modelo; se recomienda `inPremultiplied = false`.
+- Las imagenes de mas de 2^25 pixeles se reducen, lo que puede degradar la deteccion de rostros pequenos en imagenes de muy alta resolucion.
+- En Node.js es necesario importar la subruta `/native` para inferencia; la importacion por defecto es la build de navegador sobre WebAssembly.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/desert-ant-labs/face
+- Hugging Face: https://huggingface.co/desert-ant-labs/face
 - Pesos v1.1.0: https://huggingface.co/desert-ant-labs/face/tree/v1.1.0
 - Demo: https://desertant.com/models/face/
 - Licencia: https://license.desertant.com/
-- Repositorio del SDK: https://github.com/Desert-Ant-Labs/desert-ant-core
+- Repositorio SDK: https://github.com/Desert-Ant-Labs/desert-ant-core
 - Requisitos Swift: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#swift
 - Requisitos Android: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#android
 - Requisitos JavaScript/TypeScript: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#javascript-and-typescript
-- Documentación fuente de la model card: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/docs/models/face.md

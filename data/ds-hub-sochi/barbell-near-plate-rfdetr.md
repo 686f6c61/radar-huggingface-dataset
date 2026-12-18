@@ -2,105 +2,98 @@
 
 ## Resumen
 
-RF-DETR para el disco cercano de la barra es un detector de objetos especializado en localizar la cara frontal del disco de una barra de halterofilia que queda mas proximo a la camara lateral. Lo desarrolla el usuario ds-hub-sochi y se distribuye bajo licencia Apache 2.0. El modelo resuelve un problema muy concreto de vision por computador aplicada al deporte: proporcionar la posicion 2D del disco en cada fotograma para alimentar un tracker de seguimiento de la barra durante el levantamiento.
+`barbell-near-plate-rfdetr` es un detector de objetos especializado desarrollado por ds-hub-sochi que localiza la cara frontal del disco de la barra más cercano a la cámara lateral durante un levantamiento de halterofilia. Se construye sobre RF-DETR (familia de detectores basados en DETR con backbone de visión moderno) y se distribuye como un paquete de tres exportaciones ONNX listas para inferencia, además de dos checkpoints PyTorch y sus configuraciones JSON.
 
-Tecnicamente es un fine-tuning de RF-DETR Medium, la arquitectura de deteccion basada en transformer (DETR) con backbone DINOv2 desarrollada por Roboflow, inicializada desde los pesos preentrenados de esa variante. El autor exporta tres modelos ONNX con resoluciones de entrada distintas (1280, 320 y 576 pixeles) para cubrir tres modos de operacion: busqueda en fotograma completo, seguimiento sobre recorte y re-busqueda cuando el tracker pierde la observacion. El repositorio ocupa 0,4 GB e incluye pesos en formato ONNX listos para ONNX Runtime y TensorRT.
+El modelo resuelve un problema concreto de seguimiento visual en vídeo de entrenamiento: la detección fiable del disco cercano para alimentar un tracker con estimaciones del centro 2D de la barra. Emplea tres modos de inferencia complementarios (búsqueda a resolución completa 1280×1280, seguimiento sobre recorte 320×320 y reintento 576×576) que se combinan para reducir roturas de trayectoria y errores de centro.
 
-La relevancia es de nicho pero clara para quien construye analitica de halterofilia: el autor publica una comparativa medida sobre un conjunto de regresion de 12 videos y 3101 fotogramas consecutivos que muestra mejoras frente a una linea base YOLO en continuidad de track y error de centro, con latencias P95 por debajo de 9 ms en busqueda completa sobre una H100 con TensorRT FP16. No es un modelo de lenguaje ni un modelo generativo: es un detector de cajas delimitadoras para un unico objeto.
+Es relevante porque demuestra un flujo de trabajo completo de puesta a punto de un detector pequeño y específico de dominio (anotación asistida con VLM y SAM 3.1 de Meta, validación con métricas de tracking y exportación a ONNX/TensorRT) bajo licencia Apache 2.0, con pesos y checksums publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RF-DETR Medium (transformer DETR con backbone DINOv2) |
+| Arquitectura | RF-DETR (transformer-based object detection, familia DETR); inicializado desde RF-DETR Medium |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de texto) |
-| Tipos de cuantizacion | FP16 en TensorRT; exportaciones ONNX en precision original, cuantizacion adicional no documentada |
-| Idiomas soportados | no aplica (modelo de deteccion de imagenes) |
+| Longitud de contexto | no disponible (modelo de visión, no de texto) |
+| Tipos de cuantizacion | FP16 en TensorRT; exportaciones ONNX sin cuantizar documentadas |
+| Idiomas soportados | no disponible (modelo de visión, sin componente lingüístico) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (tres exportaciones: plate_1280.onnx, plate_320.onnx, plate_retry_576.onnx) y cache TensorRT generado en el primer arranque |
-| Resoluciones de entrada | 1280x1280 (busqueda completa), 320x320 (seguimiento sobre recorte), 576x576 (re-busqueda) |
-| Tamano del repositorio | 0,4 GB |
-| Libreria | rfdetr 1.12.1 |
-| Requisitos de entorno | Python 3.10+, OpenCV, ONNX Runtime; TensorRT 10 y ONNX Runtime GPU para aceleracion NVIDIA |
+| Formato de pesos | ONNX (`plate_1280.onnx`, `plate_320.onnx`, `plate_retry_576.onnx`), PyTorch `.pth` (`plate-full.pth`, `plate-tracking.pth`), configuraciones `.json`, `manifest.json` con checksums |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de RF-DETR Medium, un detector de la familia DETR que combina un backbone DINOv2 con un decoder transformer y prediccion de conjuntos (set prediction) sin necesidad de anchors ni de supresion no maxima. Sobre esa base, el autor realiza un fine-tuning especifico para la tarea de localizar la cara frontal del disco cercano a la camara lateral. La model card indica que la inicializacion fue RF-DETR Medium y que para la anotacion automatica de la barra de trabajo se emplearon cajas de referencia generadas por un VLM y SAM 3.1 de Meta, lo que sugiere un pipeline de etiquetado semiautomatico con segmentacion asistida.
+El modelo pertenece a la familia RF-DETR, un detector de objetos basado en arquitectura transformer (estilo DETR) con backbone de visión. Se inicializó desde RF-DETR Medium y se especializó en una única clase: la cara frontal del disco de barra cercano a la cámara lateral. El checkpoint `plate-full.pth` tiene resolución nativa 576×576 y se exporta también a 1280×1280 para búsqueda en fotograma completo; `plate-tracking.pth` tiene resolución nativa 320×320 y se usa para seguimiento sobre recorte.
 
-No se detalla en la informacion disponible el numero de imagenes de entrenamiento, la composicion exacta del dataset, ni si hubo etapas de aumento de datos o ajuste fino adicional. El autor describe el modelo como "los pesos de un experimento SAM3 v3 completado" y menciona que un experimento con 10000 fotogramas nuevos esta en fase piloto de anotacion, por lo que el conjunto de entrenamiento actual es acotado y el modelo debe considerarse una version de investigacion mas que un detector validado en produccion. La innovacion practica no esta en la arquitectura sino en el diseno de tres exportaciones ONNX con resoluciones distintas que permiten alternar entre busqueda global y seguimiento local segun el estado del tracker, reduciendo el coste computacional del seguimiento continuo.
+La generación de anotaciones se realizó de forma automática combinando marcos de referencia de un VLM con SAM 3.1 de Meta para segmentar la barra en movimiento. El conjunto de validación de regresión contiene 12 vídeos, 3101 fotogramas consecutivos y 583 fotogramas con etiqueta SAM. El autor indica que la evaluación del reintento se hizo sobre un test conocido tras analizar sus errores, y que un test independiente con 10 000 fotogramas nuevos está en fase piloto de anotación. No se publican detalles sobre número total de imágenes de entrenamiento, épocas ni función de pérdida.
 
 ## Capacidades
 
-- Deteccion de la cara frontal del disco cercano de una barra de halterofilia en imagenes RGB.
-- Salida de cajas delimitadoras en coordenadas xyxy y puntuacion de confianza por deteccion.
-- Tres modos de inferencia: busqueda en fotograma completo a 1280 px, seguimiento sobre recorte a 320 px y re-busqueda en fotograma completo a 576 px.
-- Integracion con un tracker externo: las coordenadas del modo recorte son relativas al recorte y deben desplazarse sumando el origen de la ventana.
-- Estimacion del centro 2D del disco como punto medio de los bordes de la caja.
-- Exportacion ONNX y ejecucion acelerada con TensorRT FP16 en GPU NVIDIA.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es exclusivamente un detector visual mono-clase.
+- Detección de objetos de una única clase (disco de barra cercano) con salida en coordenadas `xyxy` y puntuación de confianza en píxeles de la imagen de entrada.
+- Tres modos operativos: búsqueda en fotograma completo a 1280×1280, seguimiento sobre recorte a 320×320 y reintento a 576×576 cuando el tracker rechaza una observación.
+- Estimación del centro 2D del disco como punto medio de los límites de la caja, útil para actualizar un tracker.
+- Inferencia en CPU vía ONNX Runtime y en GPU vía TensorRT 10 con FP16.
+- Integración con OpenCV y Python 3.10+ mediante la librería `rfdetr==1.12.1`.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente perceptivo.
 
 ## Casos de uso
 
-- Seguimiento de trayectoria de la barra en entrenamiento de halterofilia: el detector alimenta un tracker fotograma a fotograma con la posicion del disco cercano, permitiendo reconstruir la curva de desplazamiento vertical y horizontal del levantamiento. El modo de seguimiento a 320 px mantiene latencias P95 de 2,22 ms en H100.
-- Analisis tecnico automatizado de arrancada y dos tiempos: a partir de la trayectoria extraida se pueden calcular velocidad, aceleracion y desviacion respecto a patrones de referencia, util para entrenadores que revisan series completas de un atleta.
-- Control de calidad de video de competicion: el re-busqueda a 576 px permite recuperar la deteccion cuando el tracker pierde el objeto por oclusion o desenfoque de movimiento, reduciendo los cortes de track de 14 a 8 frente a la linea base YOLO en el conjunto de regresion del autor.
-- Vision por computador embebida en gimnasio: al ser un modelo de deteccion de un solo objeto con exportaciones ONNX ligeras, puede desplegarse en un mini-PC con GPU de consumo para procesar en directo el video de una camara lateral fija.
-- Generacion de datasets anotados para otros modelos: las cajas producidas sirven como pseudoetiquetas para entrenar detectores mas genericos de material de halterofilia, dado el pipeline de anotacion automatica descrito por el autor.
-- Investigacion en deteccion DETR aplicada a deporte: el modelo y su comparativa con YOLO sirven como referencia reproducible para estudiar el comportamiento de RF-DETR en dominios con un unico objeto y movimiento rapido.
-- Sincronizacion de multiples camaras: la estimacion del centro 2D del disco permite alinear vistas laterales y frontales de un mismo levantamiento para analisis biomecanico.
+- Seguimiento de barra en vídeo de halterofilia: el modo de seguimiento a 320×320 sobre recorte mantiene el disco cercano localizado fotograma a fotograma con latencia P95 de 2,22 ms en H100, lo que permite alimentar un tracker en tiempo real con estimaciones de centro subpíxel.
+- Análisis de trayectoria y cinemática del levantamiento: a partir de la secuencia de centros 2D estimados se puede calcular desplazamiento vertical, velocidad y puntos de estancamiento de la barra durante el tirón y el envión.
+- Control de calidad en pipelines de vídeo de gimnasio: el reintento a 576×576 recupera el disco cuando el tracker pierde la observación, reduciendo las roturas de trayectoria (8 frente a 14 de YOLO en el test de regresión).
+- Detección en directo con GPU de consumo: las exportaciones ONNX con TensorRT FP16 caben en GPUs NVIDIA modernas y permiten procesar vídeo a 30 fps o más con margen amplio.
+- Etiquetado asistido de nuevos conjuntos de datos: las cajas del modelo pueden servir como preanotación para entrenar variantes en otras cámaras o con otros discos, reduciendo el coste de anotación manual.
+- Integración en aplicaciones de corrección técnica: el centro del disco y su trayectoria pueden alimentar avisos automáticos sobre desviaciones de la barra respecto a la vertical.
+- Despliegue en entornos sin GPU: al exportarse a ONNX, puede ejecutarse con ONNX Runtime en CPU para procesado por lotes de vídeos archivados.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre un conjunto de regresion de 12 videos, 3101 fotogramas consecutivos y 583 fotogramas con etiqueta SAM, medidos en una H100 con batch=1 y TensorRT FP16:
+Resultados del test de regresión del autor (12 vídeos, 3101 fotogramas, 583 con etiqueta SAM), medidos en una H100 con batch=1 y TensorRT FP16:
 
-| Metrica | YOLO | RF-DETR con re-busqueda |
+| Metrica | YOLO | RF-DETR con reintento |
 |---|---:|---:|
 | Fallos en fotogramas etiquetados | 6 | 6 |
-| Cortes de track | 14 | 8 |
-| Error medio de centro (px) | 1,71 | 1,05 |
-| Error de centro P95 (px) | 4,41 | 3,87 |
-| Busqueda en fotograma completo P95 (ms) | 11,59 | 8,78 |
-| Seguimiento P95 (ms) | 2,42 | 2,22 |
+| Roturas de trayectoria | 14 | 8 |
+| Error medio del centro (px) | 1,71 | 1,05 |
+| Error P95 del centro (px) | 4,41 | 3,87 |
+| P95 búsqueda en fotograma completo (ms) | 11,59 | 8,78 |
+| P95 seguimiento (ms) | 2,42 | 2,22 |
 
-No se han publicado resultados de benchmarks estandar (COCO, LVIS u otros) en la informacion disponible.
+El autor advierte que el reintento se evaluó sobre un test conocido tras analizar sus errores y que falta un test independiente con 10 000 fotogramas nuevos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card; por el tamano del repositorio (0,4 GB para tres exportaciones ONNX) y la resolucion de entrada, se espera un consumo moderado, aunque el dato no esta confirmado.
-- GPU recomendadas: NVIDIA H100 para las cifras publicadas; cualquier GPU NVIDIA compatible con CUDA y TensorRT 10 para aceleracion; el modelo tambien funciona con ONNX Runtime en CPU, con latencias no documentadas.
-- GPU de consumo: no se confirma compatibilidad con RTX 4090 u otras GPU de consumo, aunque TensorRT 10 es compatible con arquitecturas Ampere y Ada; faltan mediciones publicadas.
-- Opciones de despliegue: ONNX Runtime (CPU o GPU) y TensorRT 10 con ONNX Runtime GPU; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un detector de vision.
-- Latencia y throughput: P95 de 8,78 ms para busqueda completa y 2,22 ms para seguimiento en H100 con TensorRT FP16 y batch=1, segun el autor.
-- El primer arranque con TensorRT genera una cache especifica para el dispositivo, lo que anade un paso de compilacion inicial.
+- VRAM estimada: no disponible de forma explícita; el repo ocupa 0,6 GB y las exportaciones ONNX son ligeras, por lo que la inferencia cabe holgadamente en GPUs de consumo (estimación orientativa: menos de 2 GB en FP16).
+- GPU recomendadas: NVIDIA con soporte CUDA y TensorRT 10 para el modo GPU; el autor midió latencias en H100. Cualquier RTX con TensorRT 10 debería funcionar.
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060 o superiores; no se han publicado mediciones específicas.
+- Opciones de despliegue: ONNX Runtime (CPU o GPU), TensorRT 10 (con caché por dispositivo), librería `rfdetr==1.12.1` para PyTorch, OpenCV para lectura de vídeo.
+- Latencia y throughput: P95 de 8,78 ms en búsqueda completa y 2,22 ms en seguimiento sobre H100 con batch=1 y TensorRT FP16.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto / entrada | Licencia | Disponibilidad |
+| Modelo | Tipo | Clase | Contexto/resolución | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RF-DETR para disco cercano (este modelo) | Detector DETR especializado | no disponible | Imagen 1280/576/320 px | Apache 2.0 | Hugging Face, ONNX |
-| RF-DETR Medium (base de Roboflow) | Detector DETR generico | no disponible | Imagen, resolucion configurable | Apache 2.0 | Hugging Face, Roboflow |
-| Linea base YOLO del autor | Detector CNN | no disponible | Imagen | no disponible | usada solo como referencia interna |
-| SAM 3.1 de Meta | Segmentacion promptable | no disponible | Imagen | no disponible en la informacion | usada para anotacion automatica |
+| barbell-near-plate-rfdetr | RF-DETR especializado | Disco de barra cercano | 320/576/1280 | Apache 2.0 | Hugging Face |
+| YOLO (línea base del autor) | Detector CNN | Disco de barra cercano | no disponible | no disponible | comparado en el test del autor |
+| RF-DETR Medium (base) | RF-DETR genérico | COCO u otras clases | no disponible | no disponible | Roboflow / comunidad |
 
-La comparativa publica disponible se limita a la linea base YOLO del propio autor, sin identificar la variante concreta ni su version. No hay datos que permitan comparar con otros detectores especializados de halterofilia.
+En el test de regresión del autor, RF-DETR con reintento reduce las roturas de trayectoria (8 frente a 14) y el error medio de centro (1,05 frente a 1,71 px) respecto a YOLO, con latencias P95 ligeramente menores en ambos modos. No se dispone de comparativas con otros detectores especializados en halterofilia.
 
 ## Limitaciones y advertencias
 
-- Modelo de un solo objeto y una sola clase: no detecta personas, discos lejanos ni otros elementos de la escena.
-- Entrenado para una camara lateral fija; el rendimiento en otros angulos, iluminaciones o tipos de disco no esta validado.
-- El autor advierte de que el conjunto de validacion es el mismo sobre el que se ajusto el re-busqueda, y que falta un test independiente en otras instalaciones. Riesgo de sobreajuste al conjunto de regresion.
-- El experimento con 10000 fotogramas nuevos esta en fase piloto de anotacion, por lo que la cobertura del dominio es limitada.
-- Riesgo de alucinacion en el sentido de detecciones falsas positivas en escenas sin barra o con discos parcialmente ocultos; no se documentan umbrales de confianza recomendados.
-- Las coordenadas del modo recorte son relativas al recorte; un uso incorrecto sin sumar el origen de la ventana produce errores de posicion.
-- No se documentan sesgos demograficos ni de another tipo porque el modelo no procesa personas, pero si puede heredar sesgos del dataset de anotacion automatica con VLM y SAM.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias de rendimiento en produccion ni soporte.
-- El repositorio tiene cero descargas y cero likes en el momento de la consulta: no hay validacion externa de la comunidad.
+- Entrenado para una única clase y una única vista (cámara lateral, disco cercano); no generaliza a otros ángulos, discos o ejercicios sin reentrenamiento.
+- El reintento se evaluó sobre un test conocido tras analizar sus errores; falta validación en un conjunto independiente de 10 000 fotogramas (en fase piloto de anotación).
+- Las métricas se midieron en una H100 con TensorRT FP16; el rendimiento en GPUs de consumo o en CPU no está documentado.
+- La anotación automática con VLM y SAM 3.1 puede introducir sesgos o errores sistemáticos en las etiquetas de entrenamiento.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre precisión en producción.
+- El modelo no incluye componente lingüístico ni de razonamiento; cualquier lógica de negocio debe añadirse externamente.
+- No se publican detalles de composición del dataset, número de imágenes ni proceso de entrenamiento, lo que dificulta auditar sesgos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ds-hub-sochi/barbell-near-plate-rfdetr
-- RF-DETR (Roboflow), repositorio y documentacion de la arquitectura base: no disponible en la informacion proporcionada
-- SAM 3.1 de Meta, usado para anotacion automatica: no disponible en la informacion proporcionada
-- No se han encontrado papers, blogs, demos ni repositorios adicionales en la informacion disponible.
+- Guía de entrenamiento (referenciada en la model card): `TRAINING.md` dentro del repositorio
+- Configuraciones: `configs/plate-full.json`, `configs/plate-tracking.json`
+- Checkpoints: `checkpoints/plate-full.pth`, `checkpoints/plate-tracking.pth`
+- Checksums: `manifest.json`
+- Librería RF-DETR: `pip install "rfdetr==1.12.1"` (repositorio oficial de RF-DETR no enlazado en la información disponible)

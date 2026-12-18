@@ -40,11 +40,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "arnoldatse/transcriptor-sound-models · Hugging Face",
-      "url": "https://huggingface.co/arnoldatse/transcriptor-sound-models",
-      "snippet": "Audio Classification model. Download, explore files and run it on Hugging Face."
-    }
-  ]
+  "sources": []
 }

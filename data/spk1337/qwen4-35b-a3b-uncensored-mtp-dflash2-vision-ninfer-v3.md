@@ -2,63 +2,57 @@
 
 ## Resumen
 
-Qwen4-35B-A3B Uncensored MTP + DFlash2 Vision — NInfer v3 es una conversión comunitaria del checkpoint Heretic de synthetic0x, empaquetada por SPK1337 para inferencia local en una única RTX 4090. Se trata de un modelo Mixture-of-Experts de 35.000 millones de parámetros totales con 3.000 millones activos por token, derivado de la familia Qwen4, al que se le han aplicado técnicas de abliteration (eliminación de rechazos) y se le ha acoplado decodificación especulativa nativa (MTP) junto con un drafter DFlash2 y un proyector de visión en BF16. El resultado es un artefacto cuantizado en formato propietario `.ninfer` que prioriza velocidad de decodificación sobre fidelidad bit a bit respecto al original.
+Qwen4-35B-A3B-Uncensored-MTP-DFlash2-Vision-NInfer-v3 es una conversión comunitaria, realizada por SPK1337, del checkpoint Heretic de Qwen4-35B-A3B (una variante MoE de 35.000 millones de parámetros totales con 3.000 millones activos) al formato propietario NInfer v3, optimizado para inferencia local en una única RTX 4090 de 24 GB. No es una versión oficial de Qwen: se trata de un derivado cuantizado y "abliterated" (sin las capas de rechazo del modelo original) que conserva el proyector de visión en BF16, el módulo MTP nativo y un borrador DFlash2 Q8_0 para decodificación especulativa.
 
-La relevancia del modelo radica en su perfil de rendimiento: el autor reporta hasta 319,2 tokens/s en decodificación sobre una RTX 4090 de 24 GB, manteniendo 238,4 tokens/s con 200.000 tokens de prompt real. Esto se consigue mediante offloading de expertos a RAM del sistema (64 GB recomendados), caché de expertos de 12.000 MiB, KV cache en INT8 y una tabla Engram separada que se descarga como artefacto adicional. Es, por tanto, un modelo pensado para despliegue local de un solo usuario con contexto muy largo, no para serving multiusuario de alta concurrencia.
+El artefacto principal (UD-IQ3_S) ocupa 19,73 GB y requiere una tabla Engram IQ4_NL separada de 11,52 GB, lo que permite ejecutar el modelo completo con offloading de expertos a RAM del host. El autor reporta hasta 319,2 tokens/s de decodificación en una RTX 4090 con prompts cortos y 238,4 tokens/s con 200.000 tokens reales de contexto, además de 9.560 tokens/s de prefill a 200K. Su relevancia radica en demostrar que un MoE de 35B con contexto de 204.800 tokens puede servirse en hardware de consumo mediante decodificación especulativa y gestión agresiva de memoria.
 
-La ficha describe un artefacto con licencia mixta y componentes cuya redistribución no está del todo verificada (el drafter DFlash2 carece de licencia explícita en su repositorio origen a fecha de diciembre de 2026). No es una release oficial de Qwen y el autor lo declara explícitamente como conversión comunitaria independiente.
+La ficha se basa únicamente en la información publicada en la model card y los metadatos de Hugging Face; muchos datos técnicos del modelo base (entrenamiento, benchmarks de calidad, idiomas) no están disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), derivado de Qwen4; incluye proyector de visión BF16 y cabezas MTP |
-| Parametros totales | 35.000 millones (35B) |
-| Parametros activos | 3.000 millones (3B) por token |
-| Longitud de contexto | 204.800 tokens configurados (`--max-context 204800`); probado hasta 200.000 tokens de prompt real |
-| Tipos de cuantizacion | UD-IQ3_S (artefacto principal), IQ4_NL (tabla Engram), Q8_0 (drafter DFlash2); también existen variantes SMX3_XL heredadas |
-| Idiomas soportados | no disponible |
-| Licencia | `mixed-component-licensing` (licencia `other`); componentes con licencia no verificada (DFlash2) |
-| Formato de pesos | `.ninfer` (formato propietario del runtime NInfer); no safetensors ni GGUF en este repo |
-| Tamano del repo | 111,7 GB |
-| Tamano del artefacto principal | 19,73 GB (UD-IQ3_S) + 11,52 GB (tabla Engram IQ4_NL) |
-| Runtime requerido | NInfer v0.1.15 Stable (Windows/Linux, SM89, CUDA 12.9/13.4) |
-| Modelo base | synthetic0x/Qwen4-35B-A3B-Heretic-GGUF (revision cfb9486) |
+| Arquitectura | Transformer MoE (según nomenclatura A3B del checkpoint base) con módulo MTP y proyector de visión |
+| Parametros totales | 35B (según nombre del checkpoint) |
+| Parametros activos | 3B (según nombre del checkpoint) |
+| Longitud de contexto | Hasta 204.800 tokens (configuración de servidor de ejemplo); probado con 200.000 tokens reales |
+| Tipos de cuantizacion | UD-IQ3_S (artefacto principal), SMX3_XL (variantes heredadas), tabla Engram IQ4_NL, borrador DFlash2 Q8_0, KV cache INT8 |
+| Idiomas soportados | No disponible |
+| Licencia | Other / mixed-component-licensing (licencia mixta por componentes) |
+| Formato de pesos | .ninfer (formato propietario de NInfer); el modelo base en Hugging Face está en GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer Mixture-of-Experts de la familia Qwen4 con 35B parámetros totales y 3B activos por token, lo que permite que un artefacto cuantizado a ~3 bits quepa en los 24 GB de una RTX 4090 manteniendo los expertos no activos en RAM del sistema. Sobre esa base, SPK1337 no entrena nada: realiza una conversión de perfil (profile-matched) del checkpoint Heretic de synthetic0x, usando los tipos por tensor y la importance matrix de `unsloth/Qwen4-35B-A3B-GGUF` en la revision 85a5118. Según la model card, los 912 tensores coinciden en nombre, forma y tipo con el perfil objetivo, pero el autor aclara explícitamente que no reclama identidad bit a bit con la cuantización original de Unsloth.
+El modelo base es un Qwen4-35B-A3B, un transformer de mezcla de expertos con 35.000 millones de parámetros totales y 3.000 millones activos por token. Sobre ese checkpoint, la cadena de derivación es: el checkpoint Heretic (synthetic0x/Qwen4-35B-A3B-Heretic, revisión cfb94864) fue recuantizado por SPK1337 usando los tipos por tensor y la matriz de importancia de unsloth/Qwen4-35B-A3B-GGUF (revisión 85a51187), con coincidencia de 912/912 nombres, formas y tipos de tensor. El autor indica explícitamente que no realizó entrenamiento adicional ni abliteration: el carácter "uncensored" proviene del checkpoint Heretic original.
 
-La innovación técnica del artefacto está en el runtime y en los componentes acoplados. Se incluyen cabezas MTP (multi-token prediction) nativas para decodificación especulativa, un drafter DFlash2 en Q8_0 derivado de `RadixArk/Qwen4-35B-A3B-Dflash2`, y una tabla Engram separada en IQ4_NL que se carga en RAM (`--ngram-residency ram`). El servidor permite configurar `--spec dflash2 --draft-tokens 6 --draft-min-p 0.6`, `--kv-dtype int8`, `--expert-residency host`, `--expert-cache-mib 12000` y `--prefill-chunk 1024`. El proyector de visión se incluye en BF16. No se documenta en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO; el proceso de abliteration lo aplicó synthetic0x en el checkpoint Heretic, no SPK1337.
+La conversión incluye el módulo MTP (multi-token prediction) nativo del modelo, un proyector de visión en BF16 y un borrador DFlash2 Q8_0 derivado de RadixArk/Qwen4-35B-A3B-Dflash2 para decodificación especulativa. El runtime NInfer v0.1.15 añade offloading de expertos al host, caché de expertos configurable (12.000 MiB en los benchmarks), tabla Engram en RAM y KV cache en INT8. No se dispone de datos sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo "thinking" (la model card menciona "thinking on" en el benchmark de coding, con etiquetas think).
-- Generación de código: el benchmark incluye una prueba de coding con thinking activado a 314,2 tok/s.
-- Procesamiento de visión: incluye proyector de visión BF16 y el runtime soporta visión para artefactos compatibles; la calidad de visión no está validada según el autor.
-- Decodificación especulativa nativa mediante MTP y DFlash2, con verificación de que el SHA256 de salida coincide entre modos especulativos para el mismo prompt.
-- Soporte de contexto largo: probado con 200.000 tokens de prompt real dentro de un límite de 204.800.
-- Salida estructurada (`--structured-output` en la configuración de servidor propuesta).
-- Modelo "uncensored"/abliterated: se espera menor tasa de rechazos, aunque no se documenta una evaluación formal de este comportamiento.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente multi-paso: no disponibles; el autor advierte que los resultados no establecen rendimiento sostenido en agentes.
-- Capacidades multilingües: no disponible.
+- Generación de texto en modo chat y modo "thinking" (etiquetas think), con soporte de salida estructurada (`--structured-output`).
+- Razonamiento multi-paso y modo de pensamiento activable, medido en el benchmark de codificación con thinking activado.
+- Generación de código: el autor reporta 314,2 tokens/s en un prompt de codificación con thinking activado.
+- Capacidades de visión mediante el proyector BF16 incluido en el artefacto (calidad de visión no verificada según el propio autor).
+- Decodificación especulativa con dos mecanismos: MTP nativo (K2/K3) y borrador DFlash2 (K4/K6).
+- Contexto largo: probado con 200.000 tokens reales de prompt dentro de un límite de 204.800.
+- Servidor HTTP local con API compatible con inferencia de texto (`ninfer-serve`), concurrencia configurable (1 en el ejemplo).
+- Soporte multilingüe: no disponible en la información publicada.
 
 ## Casos de uso
 
-- Asistente de código local con contexto de repositorio completo: con 204.800 tokens de ventana y 314,2 tok/s en modo coding con thinking, se puede cargar un monorepo mediano y mantener conversaciones de refactorización sin truncar archivos. La decodificación especulativa DFlash2 K6 reduce la latencia percibida en respuestas largas.
-- Análisis de documentos extensos en una sola pasada: contratos, informes o expedientes de hasta 200.000 tokens caben en el contexto probado; el prefill de 9.560 tok/s a 200K permite ingerir el documento en minutos y luego consultar sobre él con 238,4 tok/s de decodificación.
-- Resumen y extracción estructurada sobre corpus largos: el modo `--structured-output` y la ventana de 200K permiten generar JSON validado a partir de transcripciones o logs extensos, con salida reproducible (el autor verificó SHA256 idéntico entre modos especulativos).
-- Prototipado de pipelines de visión-lenguaje en local: al incluir proyector BF16 y soporte de visión en el runtime, sirve para experimentar con descripción de imágenes o extracción de información de capturas, asumiendo que la calidad de visión no está validada por el autor.
-- Investigación sobre alineación y abliteration: al ser un modelo Heretic uncensored, es útil para estudiar diferencias de comportamiento respecto al Qwen4 base en tareas sensibles, siempre con las cautelas de licencia y sesgo que se detallan abajo.
-- Despliegue personal de un único usuario con GPU de consumo: la configuración recomendada (RTX 4090 24 GB + 64 GB RAM) hace viable tener un modelo de 35B MoE con contexto de 200K en un equipo de sobremesa, a costa de `--max-concurrency 1`.
-- Generación de documentación técnica y changelogs a partir de diffs grandes: el contexto largo y la velocidad sostenida a 128K (267,4 tok/s con DFlash2 K6) permiten procesar historiales de commits completos en una sola llamada.
+- **Asistente de código local en una RTX 4090**: con 314,2 tokens/s en prompts de codificación y modo thinking, el modelo puede usarse como copiloto o generador de código en un equipo de desarrollo con una sola GPU de consumo, sin depender de APIs externas.
+- **Análisis de repositorios y documentos largos**: el contexto efectivo de 200.000 tokens permite pasar ficheros completos, logs extensos o documentación técnica en una sola petición; el prefill de 9.560 tokens/s a 200K hace viable el procesamiento de entradas muy largas.
+- **Servidor de inferencia personal con API HTTP**: `ninfer-serve` expone un endpoint local con salida estructurada y concurrencia configurable, adecuado para integrar el modelo en scripts, agentes o herramientas internas de automatización.
+- **Procesamiento de documentos con imagen**: el proyector de visión BF16 permite tareas de descripción de imágenes o extracción de información de capturas y escaneos, aunque el autor advierte de que la calidad de visión no está verificada.
+- **Generación de resúmenes con contexto masivo**: los benchmarks incluyen prompts de resumen de 8.000 y 32.768 tokens donde MTP K2 rinde mejor (260,2 y 243,7 tokens/s), útil para resumir informes o hilos de conversación largos.
+- **Prototipado de agentes con razonamiento extendido**: el modo thinking y la salida estructurada permiten construir flujos de razonamiento multi-paso con formato de respuesta controlado, siempre que se acepte la ausencia de garantías de calidad del autor.
+- **Investigación sobre decodificación especulativa**: el artefacto incluye dos mecanismos de draft (MTP y DFlash2) con resultados comparativos publicados, lo que lo convierte en un banco de pruebas para estudiar el compromiso entre velocidad y longitud de contexto.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados por el autor son de velocidad de decodificación (tok/s) en una RTX 4090 con Ryzen 9 9950X3D, 64 GB DDR5, Windows, KV INT8, caché de expertos de 12.000 MiB, expertos en host, tabla IQ4_NL en RAM, prefill chunk 1024, greedy y una ejecución por celda. No se publican resultados de calidad (MMLU, HumanEval, GSM8K) en la información disponible.
+El autor publica una matriz de velocidad de decodificación (tokens/s) medida con NInfer v0.1.12 Stable, RTX 4090, Ryzen 9 9950X3D, 64 GB DDR5, Windows, KV INT8, caché de expertos de 12.000 MiB, expertos en host, tabla IQ4_NL en RAM, prefill chunk 1024, greedy y una ejecución por celda. Son longitudes de prompt reales, no techos configurados.
 
-| Tokens de prompt reales | MTP K2 | MTP K3 | DFlash2 K4 | DFlash2 K6 |
+| Tokens reales de prompt | MTP K2 | MTP K3 | DFlash2 K4 | DFlash2 K6 |
 |---:|---:|---:|---:|---:|
 | 133 | 267,6 | 263,5 | 307,3 | **319,2** |
 | 8.000 | **260,2** | 253,3 | 241,8 | 243,9 |
@@ -66,53 +60,52 @@ Los datos publicados por el autor son de velocidad de decodificación (tok/s) en
 | 65.130 | 220,6 | 221,3 | 237,4 | **248,5** |
 | 128.000 | 242,1 | 234,6 | 256,5 | **267,4** |
 | 200.000 | 230,3 | 211,9 | 233,7 | **238,4** |
-| 132 (coding, thinking on) | 279,0 | — | — | **314,2** |
+| 132 (codificación, thinking on) | 279,0 | — | — | **314,2** |
 
-Prefill medido: 9.560 tok/s con DFlash2 K6 a 200K tokens de prompt. El autor advierte que estos resultados no establecen calidad de respuesta, estabilidad con 204.800 tokens completamente ocupados, calidad de visión ni rendimiento sostenido en agentes.
+Datos adicionales reportados: DFlash2 K6 alcanzó 9.560 tokens/s de prefill a 200K; el SHA256 de salida coincidió entre modos especulativos para el mismo prompt y ajuste de thinking. El autor advierte de que estos resultados no establecen calidad de respuesta, estabilidad con 204.800 tokens completamente ocupados, calidad de visión ni rendimiento sostenido en agentes. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: el artefacto principal UD-IQ3_S ocupa 19,73 GB y la tabla Engram 11,52 GB; la configuración recomendada usa `--expert-cache-mib 12000` y `--host-cache-mib 4096`, por lo que el grueso de expertos reside en RAM del sistema.
-- RAM del sistema: 64 GB recomendados por el autor para la RTX 4090.
-- GPU: RTX 4090 (24 GB) es el objetivo declarado; el runtime NInfer v0.1.15 soporta SM89 con CUDA 12.9/13.4 en Windows y Linux. No se documenta soporte para A100, H100 ni otras GPU en la información disponible.
-- Cabe en GPU de consumo: sí, en RTX 4090 con 24 GB, apoyándose en offloading de expertos a host.
-- Despliegue: exclusivamente mediante el runtime NInfer (`ninfer-serve.exe`) en su versión v0.1.15 Stable. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ya que el formato `.ninfer` es propietario.
-- Latencia y throughput: hasta 319,2 tok/s en decodificación con prompt corto y 238,4 tok/s a 200K tokens de prompt; prefill de 9.560 tok/s a 200K. Configuración de un solo usuario (`--max-concurrency 1`).
-- Advertencia del autor: los binarios v0.1.15 publicados no han sido probados de forma independiente en GPU, aunque el código fuente fusionado pasó pruebas locales.
+- **VRAM**: el artefacto UD-IQ3_S ocupa 19,73 GB y la tabla Engram IQ4_NL 11,52 GB; con offloading de expertos al host y caché de 12.000 MiB, el conjunto cabe en una RTX 4090 de 24 GB.
+- **RAM del sistema**: el autor recomienda 64 GB de RAM del host (los benchmarks se midieron con 64 GB DDR5).
+- **GPU recomendadas**: RTX 4090 (24 GB) es el objetivo declarado y probado; el runtime NInfer v0.1.15 soporta SM89 nativo con CUDA 12.9/13.4 en Windows y Linux. No hay datos para A100, H100 u otras GPU.
+- **Consumer GPU**: sí, en RTX 4090; no se documenta compatibilidad con GPUs de menor VRAM.
+- **Despliegue**: runtime NInfer v0.1.15 (binario `ninfer-serve.exe`), con opciones de contexto máximo, concurrencia, chunk de prefill, borrador especulativo, residencia de expertos y KV en INT8. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI para este formato .ninfer.
+- **Latencia y throughput**: decodificación de 206,5 a 319,2 tokens/s según longitud de prompt y modo especulativo; prefill de 9.560 tokens/s a 200K. El autor indica que las cifras son históricas y específicas del artefacto, no afirmaciones de velocidad de v0.1.15.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B Uncensored NInfer v3 (este) | 35B totales / 3B activos | 204.800 | 319,2 tok/s decodificación en RTX 4090; sin benchmarks de calidad | Mixta, componentes no verificados | Hugging Face, runtime NInfer propietario |
-| synthetic0x/Qwen4-35B-A3B-Heretic (base) | 35B totales / 3B activos | no disponible | no disponible | no disponible | Hugging Face |
-| unsloth/Qwen4-35B-A3B-GGUF | 35B totales / 3B activos | no disponible | no disponible | no disponible | Hugging Face, formato GGUF |
-| RadixArk/Qwen4-35B-A3B-Dflash2 | 35B totales / 3B activos (drafter) | no disponible | no disponible | sin licencia explícita a diciembre de 2026 | Hugging Face |
+| Este modelo (NInfer v3, UD-IQ3_S) | 35B totales / 3B activos | 204.800 (200K probado) | 238-319 tok/s decode en RTX 4090; sin benchmarks de calidad | Other / mixed-component-licensing | Hugging Face, formato .ninfer |
+| synthetic0x/Qwen4-35B-A3B-Heretic-GGUF (base) | 35B / 3B | No disponible | No disponible | No disponible | Hugging Face, GGUF |
+| unsloth/Qwen4-35B-A3B-GGUF | 35B / 3B | No disponible | No disponible | No disponible | Hugging Face, GGUF |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | 35B / 3B | No disponible | No disponible | Sin licencia explícita según el autor | Hugging Face |
 
-No se dispone de datos de benchmarks de calidad ni de especificaciones de contexto de los modelos comparables en la información proporcionada, por lo que la comparación se limita a parámetros, formato y licencia.
+La comparativa se limita a los artefactos citados en la model card; no hay datos de calidad ni de velocidad de los modelos base en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia mixta y no verificada: el repositorio declara `mixed-component-licensing`, y el drafter DFlash2 carece de licencia de redistribución explícita a fecha de 5 de diciembre de 2026. El uso comercial requiere revisión legal componente a componente.
-- Modelo abliterated/uncensored: se espera una menor tasa de rechazos ante peticiones sensibles, lo que traslada al despliegue la responsabilidad de filtrado y moderación externos.
-- Sin benchmarks de calidad: el autor no publica MMLU, HumanEval, GSM8K ni evaluaciones de alucinación; los datos disponibles son solo de velocidad.
-- Contexto: aunque se configura a 204.800 tokens, la prueba real llegó a 200.000 de prompt más 256 generados; la estabilidad con la ventana completamente ocupada no está establecida.
-- Visión no validada: el proyector BF16 está incluido, pero el autor advierte que la calidad de visión no ha sido evaluada.
-- Agentes: el rendimiento sostenido en flujos multi-paso no está demostrado; la configuración recomendada limita la concurrencia a 1.
-- Dependencia de runtime propietario: el formato `.ninfer` solo se ejecuta con NInfer, lo que ata el despliegue a un proyecto comunitario con binarios no probados independientemente en GPU.
-- Idiomas: no se documenta la cobertura lingüística del modelo base ni del derivado.
-- Reproducibilidad: la cuantización es "profile-matched" y el propio autor descarta identidad bit a bit con la referencia de Unsloth.
-- Sesgos: no disponibles en la información proporcionada; deben asumirse los del checkpoint Qwen4 subyacente y los introducidos por la abliteration.
+- **Calidad no verificada**: el autor indica explícitamente que los benchmarks miden velocidad y no establecen calidad de respuesta, calidad de visión ni rendimiento sostenido en agentes.
+- **Estabilidad a contexto máximo**: no se ha establecido la estabilidad con 204.800 tokens completamente ocupados; hay que reservar espacio para los tokens generados dentro del límite.
+- **Modelo "uncensored"**: el checkpoint Heretic ha eliminado las capas de rechazo del modelo original; esto implica mayor riesgo de generar contenido inapropiado o dañino y sesgos no auditados.
+- **Licencia mixta**: la licencia es "other" con nombre "mixed-component-licensing"; el autor señala que, a 5 de diciembre de 2026, el repositorio fuente de DFlash2 no especifica una licencia explícita. Es necesario revisar los términos de cada componente antes de uso comercial.
+- **Formato propietario**: los pesos están en .ninfer, no en safetensors ni GGUF; solo son utilizables con el runtime NInfer, lo que limita la portabilidad y la integración con ecosistemas estándar.
+- **Runtime no verificado**: el autor advierte de que los archivos publicados de v0.1.15 no han sido probados de forma independiente en GPU, aunque el código fusionado pasó pruebas locales.
+- **Idiomas**: no hay información sobre idiomas soportados.
+- **Alucinación y sesgos**: no se han publicado evaluaciones de sesgo ni de tasa de alucinación.
+- **Configuración de servidor propuesta**: la configuración de `ninfer-serve` es una propuesta basada en mediciones de CLI, no una carga de servidor y visión plenamente cualificada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SPK1337/Qwen4-35B-A3B-Uncensored-MTP-DFlash2-Vision-NInfer-v3
-- Modelo base (Heretic): https://huggingface.co/synthetic0x/Qwen4-35B-A3B-Heretic
-- Referencia de cuantización Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Drafter DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Builds Heretic V2 (Unsloth IQ3_S / IQ4_XS): https://huggingface.co/SPK1337/Qwen4-35B-A3B-Uncensored-Unsloth-NInfer-v3
-- Notas de benchmark V2: https://huggingface.co/SPK1337/Qwen4-35B-A3B-Uncensored-Unsloth-NInfer-v3/blob/main/BENCHMARKS-V2.md
-- Runtime NInfer v0.1.15 Stable: https://github.com/spk-c/ninfer-all-rtx4090/releases/tag/rtx4090-v0.1.15
-- Guía de configuración Qwen4 en NInfer: https://spk-c.github.io/ninfer-all-rtx4090/qwen4.html
+- Hugging Face: https://huggingface.co/SPK1337/Qwen4-35B-A3B-Uncensored-MTP-DFlash2-Vision-NInfer-v3
 - Proyecto NInfer RTX 4090: https://github.com/spk-c/ninfer-all-rtx4090
-- Resultados estructurados de benchmark: benchmarks-ud-iq3_s-200k.json (en el repositorio del modelo)
+- Release NInfer v0.1.15 Stable: https://github.com/spk-c/ninfer-all-rtx4090/releases/tag/rtx4090-v0.1.15
+- Guía de configuración de Qwen4: https://spk-c.github.io/ninfer-all-rtx4090/qwen4.html
+- Modelo base Heretic: https://huggingface.co/synthetic0x/Qwen4-35B-A3B-Heretic
+- Modelo base Heretic GGUF: https://huggingface.co/synthetic0x/Qwen4-35B-A3B-Heretic-GGUF
+- Referencia de cuantización Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Borrador DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Builds Heretic V2 (Unsloth): https://huggingface.co/SPK1337/Qwen4-35B-A3B-Uncensored-Unsloth-NInfer-v3
+- Notas de benchmarks V2: https://huggingface.co/SPK1337/Qwen4-35B-A3B-Uncensored-Unsloth-NInfer-v3/blob/main/BENCHMARKS-V2.md
+- Resultados estructurados de benchmarks: https://huggingface.co/SPK1337/Qwen4-35B-A3B-Uncensored-MTP-DFlash2-Vision-NInfer-v3/blob/main/benchmarks-ud-iq3_s-200k.json

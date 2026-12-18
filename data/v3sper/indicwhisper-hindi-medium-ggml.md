@@ -1,115 +1,107 @@
 # V3SPER/indicwhisper-hindi-medium-ggml
 
 ## Resumen
+IndicWhisper Hindi (Vistaar, Whisper medium) en formato GGML es una conversión no oficial del checkpoint `whisper-medium-hi_alldata_multigpu` de AI4Bharat, un modelo de reconocimiento automático del habla (ASR) especializado en hindi y afinado a partir de `openai/whisper-medium`. Lo publica el usuario V3SPER en Hugging Face con el objetivo de que pueda ejecutarse en `whisper.cpp` y en aplicaciones construidas sobre esa librería, sin modificar los pesos más allá de la conversión de formato y la cuantización.
 
-IndicWhisper Hindi Medium GGML es una conversión no oficial del checkpoint IndicWhisper Hindi de AI4Bharat (variante `whisper-medium-hi_alldata_multigpu`) al formato GGML para su uso con whisper.cpp y aplicaciones derivadas. El modelo original es un fine-tuning de OpenAI Whisper medium (769 millones de parámetros) sobre datos de habla hindi, desarrollado en el marco del proyecto Vistaar, descrito en el artículo "Vistaar: Diverse Benchmarks and Training Sets for Indian Language ASR" (Bhogale et al., Interspeech 2023). La salida es texto hindi en escritura devanagari.
+El modelo mantiene la arquitectura Whisper medium de OpenAI, con 769 millones de parámetros, y produce transcripciones en hindi escritas en alfabeto devanagari. Su relevancia práctica radica en que permite desplegar ASR en hindi en dispositivos con recursos limitados (incluidos móviles) mediante ficheros GGML cuantizados de entre 539 MB y 1,53 GB, algo que el checkpoint original en PyTorch no ofrece de forma directa.
 
-La relevancia de esta conversión radica en que permite ejecutar un modelo ASR especializado en hindi en entornos sin GPU dedicada, teléfonos móviles y aplicaciones de escritorio, gracias a los tres formatos cuantizados publicados (Q5_0, Q8_0 y F16). El repositorio ocupa 2,9 GB e incluye únicamente los pesos convertidos, sin modificaciones más allá del cambio de formato y la cuantización. La licencia es MIT y el modelo base es `openai/whisper-medium`.
-
-Es importante señalar que el checkpoint fue entrenado con el token `<|notimestamps|>`, por lo que debe desactivarse la decodificación de timestamps; en caso contrario, la calidad se degrada severamente (en torno al 40 % de WER en las pruebas del autor). Además, existe un problema conocido de truncamiento en ventanas densas de 30 segundos cuando se opera sin timestamps, documentado en la model card.
+La conversión incluye tres variantes (Q5_0, Q8_0 y F16) con hashes SHA-256 publicados, y el autor documenta de forma detallada un modo de decodificación concreto (sin timestamps, idioma forzado a hindi) y una limitación conocida en ventanas largas y densas de texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper medium) |
+| Arquitectura | Whisper medium (transformer encoder-decoder de ASR) |
 | Parametros totales | 769 millones |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 448 tokens de texto; ventanas de audio de 30 segundos |
+| Longitud de contexto | Ventanas de audio de 30 segundos (limite estandar de Whisper); limite de decodificacion de 220 pasos de muestreo por ventana en whisper.cpp |
 | Tipos de cuantizacion | Q5_0, Q8_0, F16 |
-| Idiomas soportados | hindi (hi) |
+| Idiomas soportados | Hindi (`hi`), salida en devanagari |
 | Licencia | MIT |
-| Formato de pesos | GGML (`.bin`) para whisper.cpp |
-| Modelo base | openai/whisper-medium (fine-tuning) |
-| Tamano de los ficheros | Q5_0: 539.212.484 bytes; Q8_0: 823.369.796 bytes; F16: 1.533.763.076 bytes |
-| Entrada de audio | 16 kHz mono, float samples (las APIs de librería) |
+| Formato de pesos | GGML (`.bin` para whisper.cpp) |
 
 ## Arquitectura y entrenamiento
+El modelo es un Whisper medium estandar de OpenAI, afinado por AI4Bharat sobre datos de hindi como parte del proyecto Vistaar, descrito en el articulo "Vistaar: Diverse Benchmarks and Training Sets for Indian Language ASR" (Bhogale et al., Interspeech 2023). El checkpoint original se denomina `whisper-medium-hi_alldata_multigpu` y fue entrenado con el conjunto "alldata" de AI4Bharat para hindi.
 
-La arquitectura subyacente es la de Whisper medium de OpenAI: un transformer encoder-decoder con 769 millones de parámetros, entrenado originalmente para transcripción multilingüe y traducción de voz. AI4Bharat realizó un fine-tuning sobre este checkpoint con datos de habla hindi del proyecto Vistaar, que reúne corpus diversos de ASR para lenguas indias. El modelo resultante produce transcripciones en devanagari y fue entrenado con el token especial `<|notimestamps|>`, lo que condiciona su modo de decodificación óptimo.
-
-La conversión a GGML no altera los pesos más allá del cambio de formato y la cuantización. No se dispone de información sobre el volumen exacto de tokens de audio, la composición detallada del dataset ni si se aplicaron técnicas de RLHF o DPO; estos datos corresponden al modelo original y no se detallan en la model card de esta conversión. La innovación técnica destacable es la disponibilidad de cuantizaciones que permiten ejecución en CPU y dispositivos móviles, con Q5_0 recomendado para teléfonos.
+La conversión a GGML no altera los pesos: solo cambia el formato y aplica cuantizacion. Un detalle técnico importante documentado por el autor es que el checkpoint fue afinado con la etiqueta think `<|notimestamps|>`, de modo que el modo con timestamps produce caracteres basura y texto repetido (en torno al 40 % de WER en las pruebas del autor). Por tanto, la decodificación debe realizarse siempre sin timestamps y forzando el idioma hindi.
 
 ## Capacidades
-
-- Transcripción de voz a texto en hindi con salida en escritura devanagari.
-- Reconocimiento de habla sobre audio de 16 kHz mono.
-- Ejecución en CPU mediante whisper.cpp, sin requerir GPU.
-- Compatibilidad con whisper.rn (React Native) y transcribe.cpp además de whisper.cpp.
-- Decodificación sin timestamps (modo recomendado por el autor).
-- No soporta traducción a otros idiomas de forma fiable (el modelo está especializado en hindi).
-- No genera timestamps de forma nativa; en modo timestamp produce texto degenerado.
-- No dispone de tool calling, function calling ni capacidades de agente.
-- No dispone de modo thinking, visión ni audio más allá de la transcripción.
+- Reconocimiento automático del habla en hindi con salida en escritura devanagari.
+- Transcripcion de audio de 16 kHz mono (la CLI de whisper.cpp convierte la entrada automaticamente; las APIs de libreria esperan muestras float a 16 kHz mono).
+- Ejecucion en `whisper.cpp`, `whisper.rn` (con matices, ver mas abajo) y `transcribe.cpp` v0.5.2.
+- Funcionamiento en movil con el fichero Q8_0, recomendado por el autor para telefonos.
+- No soporta generacion de timestamps fiables (el modelo no puede producirlos en el modo de decodificacion correcto).
+- No dispone de traduccion a otros idiomas en este checkpoint; el autor indica forzar siempre hindi.
 
 ## Casos de uso
-
-- Transcripción de reuniones y entrevistas en hindi: el modelo convierte audio de 16 kHz en texto devanagari, adecuado para actas y subtitulado interno, siempre que se desactiven los timestamps y se trocee el audio en pausas.
-- Subtitulado de contenido audiovisual en hindi: con segmentación previa por VAD (por ejemplo Silero) y cortes en pausas, se obtienen transcripciones con límites aproximados de reproducción, útiles para subtítulos no sincronizados al milisegundo.
-- Aplicaciones móviles de dictado en hindi: la cuantización Q5_0 (539 MB) permite integrar el modelo en apps React Native mediante whisper.rn, con decodificación en CPU y bajo consumo de memoria.
-- Investigación en ASR para lenguas indias: sirve como línea base reproducible en formato GGML para comparar con otros checkpoints sobre los conjuntos Kathbath, FLEURS, Common Voice, IndicTTS, MUCS y Gram Vaani.
-- Archivado y búsqueda de audio en hindi: transcripción por lotes de grabaciones para indexación y búsqueda textual, aprovechando la ejecución en CPU en servidores sin GPU.
-- Atención al cliente en hindi con transcripción previa: conversión de llamadas grabadas a texto para análisis de calidad y extracción de intenciones, con la cautela de revisar manualmente los segmentos densos que puedan truncarse.
-- Evaluación de pipelines ASR en producción: integración en CI para medir WER sobre clips de referencia con las distintas cuantizaciones y ajustar la segmentación.
+- Transcripcion de audio en hindi en aplicaciones moviles: con el fichero Q8_0 (823 MB) y `whisper.rn` o una build de whisper.cpp con `no_timestamps = true`, el modelo puede integrarse en apps Android/iOS para dictado o subtitulado de voz en hindi sin depender de la nube.
+- Subtitulado de contenido en hindi en servidores modestos: usando el fichero Q5_0 (539 MB) o Q8_0 en CPU con whisper.cpp, se pueden procesar grabaciones divididas en pausas mediante VAD (por ejemplo, Silero VAD) para obtener transcripciones con marcas temporales aproximadas basadas en los limites de cada fragmento.
+- Atencion al cliente en hindi: transcripcion de llamadas o mensajes de voz para su posterior analisis o enrutamiento, aprovechando que el modelo esta afinado especificamente sobre datos de hindi (incluidos dominios como Gram Vaani, con WER de 26,8 en el articulo original).
+- Archivado y busqueda de grabaciones: transcripcion por lotes de audio en hindi para indexar contenido y permitir busqueda textual, con la precaucion de dividir el audio en fragmentos de menos de 18-20 segundos para evitar el corte de texto en ventanas densas.
+- Investigacion en ASR para idiomas indios: reproduccion de los resultados del articulo Vistaar en un entorno ligero (GGML) sin necesidad de GPU ni de PyTorch, util para comparar cuantizaciones o segmentaciones.
+- Prototipado de pipelines de voz en local: integracion en scripts o herramientas de escritorio que usen `whisper-cli` con `-l hi -nt -mc 0`, por ejemplo para generar actas o notas de reuniones en hindi sin enviar audio a servicios externos.
+- Evaluacion de calidad de conversion GGML: el repositorio incluye hashes y pruebas de humo (9 clips de FLEURS en hindi) que permiten verificar que la conversion no degrada el modelo original de forma significativa.
 
 ## Benchmarks y rendimiento
+El autor publica los WER del modelo original (articulo Vistaar, Tabla 3) para hindi:
 
-Los datos publicados en la model card corresponden al modelo original (paper, Tabla 3) y a pruebas de humo del autor de la conversión. No se han publicado resultados adicionales en la información disponible.
-
-| Conjunto / prueba | WER |
+| Conjunto | WER (%) |
 |---|---|
-| Kathbath (modelo original, paper) | 10,3 |
-| Kathbath-Hard (modelo original, paper) | 12,0 |
-| FLEURS (modelo original, paper) | 11,4 |
-| Common Voice (modelo original, paper) | 15,0 |
-| IndicTTS (modelo original, paper) | 7,6 |
-| MUCS (modelo original, paper) | 12,0 |
-| Gram Vaani (modelo original, paper) | 26,8 |
-| F16, 9 clips FLEURS, sin timestamps, `-mc 0` | 11,15 % |
-| F16, 9 clips FLEURS, modo timestamp | ~40 % (texto degenerado) |
-| F16, 9 clips FLEURS, cortes `prev-end` con VAD | 7,09 % |
-| Original con ventanas fijas, 9 clips | 10,47 % |
-| Clip unico de 80,6 s, cortes en punto medio | 4,64 % (original: 5,30 %) |
-| F16, 9 clips con cortes en punto medio | 12,84 % |
+| Kathbath | 10,3 |
+| Kathbath-Hard | 12,0 |
+| FLEURS | 11,4 |
+| Common Voice | 15,0 |
+| IndicTTS | 7,6 |
+| MUCS | 12,0 |
+| Gram Vaani | 26,8 |
 
-Nota: la model card advierte que la Tabla 4 del paper y la primera tabla del README de Vistaar intercambian las cifras de FLEURS y Common Voice (15,0 y 11,4).
+Nota del autor: la Tabla 4 del articulo y la primera tabla del README de Vistaar intercambian las cifras de FLEURS y Common Voice (15,0 y 11,4).
+
+Pruebas de humo de la conversion (FLEURS hindi, lectura):
+
+| Configuracion | WER (%) |
+|---|---|
+| 9 clips, F16, ventanas fijas (original) | 10,47 |
+| 9 clips, F16, cortes `prev-end` con Silero VAD | 7,09 |
+| 9 clips, F16, cortes en punto medio | 12,84 |
+| Clip unico de 80,6 s, F16, cortes en punto medio | 4,64 (original: 5,30) |
+| 9 clips, F16, con `-mc 0` y limite de tokens elevado | 11,15 (frente a 13,85 sin elevar el limite) |
+| Modo con timestamps (referencia del autor) | ~40 |
+
+El autor indica que las tres cuantizaciones obtuvieron resultados similares en la prueba de humo en PC, pero Q5_0 fue peor que Q8_0 en telefono. No se publican cifras de latencia ni throughput.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no requiere GPU; en CPU el consumo de memoria ronda los 0,5 GB (Q5_0), 0,8 GB (Q8_0) y 1,5 GB (F16) para los pesos, más overhead de decodificación.
-- GPU recomendadas: no aplica; el modelo está pensado para CPU. Cualquier GPU con soporte CUDA en whisper.cpp puede acelerar la inferencia, pero no se publican cifras de rendimiento específicas.
-- Cabe en cualquier GPU de consumo e incluso en teléfonos móviles con la cuantización Q5_0.
-- Opciones de despliegue: whisper.cpp (CLI `whisper-cli`), whisper.rn (React Native), transcribe.cpp (probado v0.5.2). No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI, al ser un modelo ASR y no un LLM.
-- Latencia y throughput: no disponibles. El autor indica que usó `-t 8` (8 hilos) en sus pruebas, sin publicar tiempos por clip.
-- Recomendación del autor: Q5_0 para teléfonos; los tres formatos obtuvieron puntuaciones similares en la prueba de humo.
+- VRAM/RAM estimada para inferencia: entre 539 MB (Q5_0), 823 MB (Q8_0) y 1,53 GB (F16) de pesos; el consumo total depende del runtime y del audio procesado.
+- GPU recomendadas: no se especifican; whisper.cpp puede ejecutarse en CPU y en GPU compatibles con GGML. No hay datos de rendimiento en A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo y en telefonos: el autor recomienda Q8_0 para moviles; Q5_0 es la opcion mas pequena.
+- Opciones de despliegue: `whisper.cpp` (CLI `whisper-cli` y libreria), `whisper.rn` (0.7.4 no expone `no_timestamps`, por lo que requiere una build que lo active) y `transcribe.cpp` v0.5.2 (`--timestamps none -l hi`).
+- Latencia y throughput: no disponibles. El autor advierte que `transcribe.cpp` limita la decodificacion a 256 tokens por ventana, por lo que el problema de ventanas largas aparece algo mas tarde.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
 |---|---|---|---|---|---|---|
-| IndicWhisper Hindi Medium (esta conversion) | 769 M | 448 tokens / 30 s audio | hindi | MIT | GGML | Fine-tuning de Whisper medium; sin timestamps nativos |
-| openai/whisper-medium | 769 M | 448 tokens / 30 s audio | multilingue | MIT | safetensors, GGML | Modelo base; menor especializacion en hindi |
-| openai/whisper-large-v3 | 1550 M | 448 tokens / 30 s audio | multilingue | MIT | safetensors, GGML | Mayor tamano y coste; mejor WER general pero no especializado en hindi |
+| IndicWhisper Hindi medium GGML (este) | 769 M | Ventanas de 30 s | Hindi | MIT | GGML | Conversion no oficial de AI4Bharat; sin timestamps fiables |
+| openai/whisper-medium | 769 M | Ventanas de 30 s | Multilingue | MIT | PyTorch, GGML (conversiones de terceros) | Modelo base; menos preciso en hindi que el afinado |
+| AI4Bharat IndicWhisper Hindi (original) | 769 M | Ventanas de 30 s | Hindi | MIT (segun el repo de origen) | PyTorch | Checkpoint fuente; requiere entorno PyTorch |
+| Whisper large-v3 | 1,55 B | Ventanas de 30 s | Multilingue | MIT | PyTorch, GGML | Mayor tamano y coste; no afinado especificamente en hindi |
 
-No se dispone de datos comparativos de WER entre estos modelos en la información proporcionada para esta conversión.
+No se dispone de comparativas directas con otros modelos ASR en hindi (por ejemplo, modelos de NVIDIA o de otras iniciativas) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- El modelo solo soporta hindi; forzar otro idioma o dejar la detección automática puede degradar la salida.
-- Debe desactivarse la decodificación de timestamps (`no_timestamps = true`); en modo timestamp produce caracteres basura y texto repetido (~40 % WER).
-- Problema conocido de truncamiento: en modo sin timestamps, whisper.cpp limita a 220 pasos de muestreo por ventana de 30 s; el hindi en devanagari es denso en tokens (~11 tokens/s), por lo que ventanas densas pueden perder parte del habla. Se recomienda trocear el audio en pausas con VAD (Silero) o elevar el límite en una compilación propia.
-- Los cortes de segmentación deben hacerse al final de la región anterior (`prev-end`); cortar en el punto medio de la pausa puede recortar el inicio de una palabra y provocar texto inventado.
-- No genera timestamps nativos; los límites de cada segmento solo sirven como referencia aproximada de reproducción.
-- Riesgo de alucinación en segmentos con poco habla o ruido, documentado en las pruebas con cortes incorrectos.
-- Sesgos: no se detallan en la model card; al derivar de Whisper medium, puede heredar sesgos del corpus original.
-- Licencia MIT permite uso comercial, pero es una conversión no oficial no respaldada por AI4Bharat ni OpenAI.
-- whisper.rn 0.7.4 no expone el flag `no_timestamps`; se requiere una compilación que lo active nativamente.
-- No apto para tareas de traducción, tool calling, agentes ni razonamiento multimodal.
+- El modelo fue afinado con la etiqueta think `<|notimestamps|>`: en modo con timestamps produce caracteres basura y texto repetido (en torno al 40 % de WER). Hay que desactivar timestamps y forzar hindi siempre.
+- Limitacion conocida en ventanas largas y densas: whisper.cpp permite como maximo 220 pasos de muestreo por ventana de 30 s; el hindi en devanagari es denso en tokens (unos 11 tokens por segundo), por lo que en ventanas densas se pierde el final del habla. Se recomienda dividir el audio en pausas con VAD (limite de fusion de 18 s) o elevar el limite en la build de whisper.cpp.
+- `whisper.rn` 0.7.4 no expone `no_timestamps`, que por defecto es `false`; `tokenTimestamps: false` no equivale a desactivar la decodificacion de timestamps.
+- `transcribe.cpp` v0.5.2 limita la decodificacion a 256 tokens por ventana, por lo que el problema anterior aparece algo mas tarde.
+- En telefono, Q5_0 obtuvo peor resultado que Q8_0; el autor recomienda Q8_0 para moviles.
+- El modelo no puede producir timestamps propios; las marcas temporales solo pueden aproximarse a partir de los limites de los fragmentos generados por VAD.
+- Es una conversion no oficial y no cuenta con el respaldo de AI4Bharat ni de OpenAI.
+- No se han publicado datos sobre sesgos, tasa de alucinacion en dominios ruidosos ni comportamiento en audio rapido o sin pausas (el autor indica que los workarounds aun necesitan mas pruebas en esos escenarios).
+- La licencia MIT permite uso comercial, pero el autor no ofrece garantias sobre la calidad en produccion.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/V3SPER/indicwhisper-hindi-medium-ggml
-- Repositorio Vistaar (AI4Bharat): https://github.com/AI4Bharat/vistaar
-- Paper Vistaar (Interspeech 2023): https://www.isca-archive.org/interspeech_2023/bhogale23_interspeech.pdf
+- Repositorio en Hugging Face: https://huggingface.co/V3SPER/indicwhisper-hindi-medium-ggml
+- Proyecto Vistaar (AI4Bharat): https://github.com/AI4Bharat/vistaar
+- Articulo Vistaar (Interspeech 2023): https://www.isca-archive.org/interspeech_2023/bhogale23_interspeech.pdf
 - whisper.cpp: https://github.com/ggml-org/whisper.cpp
 - Modelo base: https://huggingface.co/openai/whisper-medium

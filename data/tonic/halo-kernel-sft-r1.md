@@ -2,84 +2,92 @@
 
 ## Resumen
 
-halo-kernel-sft-r1 es un ajuste fino (SFT) del modelo Qwen/Qwen3-4B-Instruct-2507, desarrollado por el usuario Tonic y publicado en Hugging Face. El modelo parte de la arquitectura Qwen3 de 4 mil millones de parametros en su variante Instruct-2507, y ha sido entrenado mediante aprendizaje supervisado (SFT) con la libreria TRL. El nombre sugiere una especializacion en tareas relacionadas con "kernel" y "halo", aunque la model card no detalla la composicion del dataset de entrenamiento ni el objetivo concreto del ajuste.
+halo-kernel-sft-r1 es un adaptador LoRA de ajuste fino supervisado (SFT) desarrollado por el usuario Tonic sobre el modelo base Qwen/Qwen3-4B-Instruct-2507. Se trata de un adaptador experimental temprano ("early SFT pilot adapter") entrenado sobre tareas de generacion de kernels generadas de forma procedimental para la White Circle Halo Competition (track `ft-hf`, con fecha limite el 10 de diciembre de 2026). El equipo responsable esta liderado por @Josephrp.
 
-La relevancia de este modelo es limitada por el momento: cuenta con cero descargas y cero likes, y su model card es esencialmente una plantilla autogenerada por TRL, sin informacion sustantiva sobre datos, evaluacion o casos de uso previstos. No se dispone de resultados de benchmarks ni de una descripcion tecnica del proceso de entrenamiento mas alla de los frameworks utilizados.
+El adaptador resuelve un problema muy acotado: mejorar el rendimiento del modelo base en tareas de generacion de codigo de kernel dentro del entorno de evaluacion de la competicion. Segun la model card, en el split piloto de holdout alcanza un pass@1 de 0.833 frente al 0.500 del modelo base, una mejora de 0.333 puntos absolutos. No es un modelo de proposito general, sino un artefacto de procedencia (provenance) conservado para documentar la rama piloto del experimento.
 
-Se trata, por tanto, de un checkpoint experimental de bajo perfil, adecuado para quien quiera explorar ajustes finos sobre Qwen3-4B, pero sin garantias documentadas de calidad, licencia clara ni soporte del autor.
+El repositorio ocupa 0.1 GB, lo que confirma que se distribuye unicamente el adaptador PEFT y no los pesos completos del modelo base, que el usuario debe descargar por separado. El modelo base es un transformer denso de 4.000 millones de parametros de la familia Qwen3, orientado a generacion de texto e instrucciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3-4B-Instruct-2507) |
-| Parametros totales | 4 mil millones (aproximado, heredado del modelo base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen3-4B-Instruct-2507) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible (la model card indica "licence: license" sin especificar) |
-| Formato de pesos | safetensors |
+| Arquitectura | LoRA (PEFT) sobre transformer denso Qwen3-4B-Instruct-2507 |
+| Parametros totales | No disponible para el adaptador; modelo base Qwen3-4B con aproximadamente 4.000 millones |
+| Parametros activos | No aplica (arquitectura densa, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (`en` segun tags y model card) |
+| Licencia | Apache-2.0 para el adaptador; los terminos del modelo base aplican a sus pesos |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
+| Tamano del repositorio | 0.1 GB |
+| Libreria | PEFT |
+| Pipeline | text-generation |
+| Dataset de entrenamiento | Tonic/halo-kernel-mt-data (generado procedimentalmente) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del Qwen3-4B-Instruct-2507, un transformer decoder-only de 4 mil millones de parametros. No se dispone de informacion detallada sobre la arquitectura interna (número de capas, dimensiones, atencion, etc.) en la informacion proporcionada; se remite al modelo base para esos datos.
+El adaptador se aplica mediante LoRA sobre Qwen/Qwen3-4B-Instruct-2507, un transformer denso de la familia Qwen3 en su variante Instruct con fecha de corte 2507 (julio de 2025). El entrenamiento se realizo mediante SFT supervisado sobre tareas de kernel generadas de forma procedimental para la competicion; la model card indica explicitamente que no se empleo ningun dataset de terceros.
 
-El entrenamiento se realizo mediante SFT (supervised fine-tuning) con TRL 1.14.2, sobre Transformers 5.24.1, PyTorch 2.11.0+cu130, Datasets 5.0.1 y Tokenizers 0.23.1. No se especifica el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF o DPO adicionales. El nombre "halo-kernel-sft-r1" sugiere una especializacion en tareas de kernel y posiblemente un dominio relacionado con "halo", pero la model card no lo confirma.
+El proceso de produccion se documenta en el script `competition/modal_sft.py` del repositorio `Josephrp/halo-1` (rama `submission`), con commit de referencia `f4bbd0941675782c46b47e3c366a2e1fcae0ed13`. No se proporcionan datos sobre numero de tokens de entrenamiento, composicion del dataset, hiperparametros de LoRA (rango, alpha, modulos objetivo) ni si se aplicaron tecnicas de RLHF o DPO. La evaluacion se realiza mediante el comando `python -m competition.eval_kernel_api --adapter halo-kernel-sft-r1`.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (heredadas del modelo base Qwen3-4B-Instruct-2507).
-- Razonamiento y respuesta a instrucciones en formato chat.
-- Capacidades de codigo y matematicas presumiblemente heredadas del modelo base, aunque no documentadas especificamente para este checkpoint.
-- Soporte de tool calling / function calling: no documentado en la model card; probablemente heredado del modelo base, pero no confirmado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: no documentadas.
-- Capacidades especiales (modo thinking, vision, audio): no documentadas.
+- Generacion de texto en ingles orientada a instrucciones, heredada del modelo base Qwen3-4B-Instruct-2507.
+- Generacion de codigo de kernel especializada en el dominio de la competicion Halo, con mejora medida de pass@1 de 0.500 a 0.833 en el split piloto de holdout.
+- Razonamiento y resolucion de tareas de programacion acotadas al entorno de evaluacion de la competicion.
+- Capacidad multilingue limitada al ingles segun los metadatos del modelo.
+- No se documentan capacidades de tool calling, function calling, uso de agentes, vision, audio ni modo de razonamiento extendido (etiquetas think) en la informacion disponible.
 
 ## Casos de uso
 
-- Prototipado rapido de asistentes conversacionales: al estar basado en Qwen3-4B-Instruct-2507, puede emplearse como punto de partida para experimentar con ajustes finos en dominios especificos, aunque sin garantias documentadas de calidad.
-- Investigacion sobre SFT: util como ejemplo reproducible de un pipeline TRL sobre un modelo Qwen3 de 4B, para estudiar hiperparametros y resultados de ajuste.
-- Experimentacion con tecnicas de kernel o bajo nivel: si el nombre refleja el dominio de entrenamiento, podria emplearse para generar o analizar codigo de kernel, aunque no hay evidencia documentada.
-- Fine-tuning adicional: sirve como checkpoint intermedio para continuar el ajuste con DPO o RLHF en un dominio concreto.
-- Evaluacion comparativa de checkpoints: util para comparar el efecto del SFT frente al modelo base en tareas controladas.
-- Despliegue en entornos con recursos limitados: al ser un modelo de 4B, cabe en GPUs de consumo con cuantizacion, aunque no se documentan los formatos soportados.
+- Evaluacion comparativa en la White Circle Halo Competition: el adaptador sirve como referencia de la rama piloto de SFT para medir la mejora sobre el modelo base en el split de holdout, con pass@1 de 0.833 frente a 0.500.
+- Reproduccion de experimentos de ajuste fino: al documentar commit, script de produccion y dataset procedimental, permite reproducir el pipeline de SFT sobre Qwen3-4B-Instruct-2507 en entornos con GPU consumer.
+- Generacion de codigo de kernel en entornos de investigacion: util para prototipar kernels en tareas sinteticas similares a las del dataset de entrenamiento, siempre que se valide el resultado fuera del dominio de la competicion.
+- Estudio de tecnicas LoRA/PEFT: el repositorio de 0.1 GB es un ejemplo ligero para analizar como un adaptador de bajo rango modifica el comportamiento de un modelo de 4.000 millones de parametros.
+- Base para iteraciones posteriores de SFT: la model card lo describe como piloto temprano, por lo que puede servir de punto de partida para ramas de entrenamiento mas avanzadas dentro del mismo proyecto.
+- Analisis de procedencia y trazabilidad de modelos: util en contextos de auditoria de experimentos de IA donde se requiere conocer el origen exacto de los pesos y el script de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | halo-kernel-sft-r1 | Qwen3-4B-Instruct-2507 (base) |
+|---|---|---|
+| pass@1 en split piloto de holdout | 0.833 | 0.500 |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La unica cifra reportada proviene de la model card y corresponde al split piloto de holdout de la competicion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia orientativa para un modelo de 4B en precision completa (fp16) se necesitarian del orden de 8-10 GB, y en cuantizacion de 4 bits alrededor de 3-4 GB, pero estos valores no estan confirmados para este checkpoint.
-- GPU recomendadas: no disponible.
-- Cabe en GPU de consumo: probablemente si, dado el tamano de 4B, pero no confirmado.
-- Opciones de despliegue: transformers (confirmado por la libreria); vLLM, llama.cpp, Ollama y TGI no estan documentados para este checkpoint.
+- VRAM estimada para inferencia: no disponible de forma explicita; para un modelo base de 4.000 millones de parametros en precision fp16 se requieren aproximadamente 8-10 GB de VRAM, y en cuantizacion de 4 bits alrededor de 3-4 GB, aunque estos valores son estimaciones generales y no aparecen en la informacion proporcionada.
+- GPU recomendadas: no especificadas en la model card. El modelo base Qwen3-4B es ejecutable en GPUs consumer como RTX 4090, RTX 3090 o RTX 4080 en fp16, y en GPUs de menor VRAM con cuantizacion.
+- Opciones de despliegue: la model card solo documenta la evaluacion mediante `python -m competition.eval_kernel_api --adapter halo-kernel-sft-r1`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, aunque el adaptador PEFT es compatible con frameworks que soporten LoRA sobre transformers.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Tonic/halo-kernel-sft-r1 | ~4B | no disponible | no disponible | Hugging Face (0 descargas) |
-| Qwen/Qwen3-4B-Instruct-2507 | ~4B | no disponible en la informacion | no disponible en la informacion | Hugging Face (modelo base) |
-| Otros ajustes SFT de Qwen3-4B | ~4B | no disponible | variable | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento en tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| halo-kernel-sft-r1 (adaptador LoRA) | Base ~4.000 M | No disponible | pass@1 0.833 (holdout piloto) | Apache-2.0 (adaptador) | Hugging Face, 0 descargas, 1 like |
+| Qwen/Qwen3-4B-Instruct-2507 (base) | ~4.000 M | No disponible | pass@1 0.500 (holdout piloto) | Terminos del modelo base | Hugging Face |
+| Otros adaptadores de la competicion Halo | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de rendimiento para comparar; la comparativa se limita a parametros y disponibilidad.
+No se dispone de informacion sobre otros modelos comparables de la misma categoria en la busqueda web proporcionada; los resultados de busqueda devueltos corresponden a entidades no relacionadas (Tonic App, agua tonica, Tonic Radio, ToNIC Inserm).
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos ni evaluaciones de seguridad.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se ha evaluado especificamente para este checkpoint.
-- Limitaciones de contexto e idioma no documentadas; se desconoce si el SFT ha degradado capacidades del modelo base.
-- Licencia no especificada ("licence: license" en la model card), lo que impide confirmar si el uso comercial esta permitido. Se recomienda consultar la licencia del modelo base Qwen3-4B-Instruct-2507 antes de cualquier uso en produccion.
-- Sin descargas ni likes: no hay evidencia de uso o validacion por parte de la comunidad.
-- El proceso de entrenamiento no esta documentado (dataset, hiperparametros, numero de pasos), lo que dificulta reproducir o evaluar el ajuste.
-- El ejemplo de "quick start" de la model card contiene un error (`model="None"`), lo que sugiere poca revision del material publicado.
+- Modelo experimental y temprano: la propia model card lo describe como "early SFT pilot adapter" conservado por procedencia, no como un modelo listo para produccion.
+- Dominio muy restringido: el ajuste se limita a tareas de kernel generadas procedimentalmente para una competicion; el rendimiento fuera de ese dominio no esta documentado.
+- Idioma: solo se declara soporte de ingles (`en`); no hay evidencia de capacidades multilingues.
+- Riesgo de alucinacion: no se han publicado evaluaciones especificas de alucinacion; al ser un adaptador SFT sobre un modelo de 4.000 millones de parametros, el riesgo persiste en tareas abiertas.
+- Restricciones de licencia: el adaptador se distribuye bajo Apache-2.0, pero los terminos del modelo base Qwen3-4B-Instruct-2507 aplican a los pesos base y deben revisarse antes de uso comercial.
+- Dependencia del modelo base: el repositorio solo contiene el adaptador (0.1 GB); es imprescindible descargar Qwen/Qwen3-4B-Instruct-2507 para su uso.
+- Resultados en evolucion: la model card indica que el entrenamiento y la evaluacion estaban en curso en el momento de la ultima actualizacion (2026-12-12), por lo que las cifras pueden cambiar.
+- Sin datos de cuantizacion, contexto maximo ni hiperparametros de entrenamiento publicados, lo que dificulta la reproducibilidad completa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Tonic/halo-kernel-sft-r1
+- Hugging Face del adaptador: https://huggingface.co/Tonic/halo-kernel-sft-r1
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- TRL (framework de entrenamiento): https://github.com/huggingface/trl
+- Dataset de entrenamiento: https://huggingface.co/datasets/Tonic/halo-kernel-mt-data
+- Repositorio de produccion (referenciado en la model card): `Josephrp/halo-1`, rama `submission`
+- Demo de resultados de la competicion (referenciado en la model card): `Tonic/halo-demo-v1`

@@ -2,94 +2,94 @@
 
 ## Resumen
 
-Molmo3-4B es un modelo vision-lenguaje (VLM) completamente abierto desarrollado por el Allen Institute for AI (Ai2), disenado especificamente para comprension espacial y 3D, grounding y razonamiento encarnado (embodied reasoning). Combina la percepcion geometrica, el grounding 2D y 3D, el razonamiento espacial y las capacidades de imagen, video y multiples imagenes heredadas de Molmo2 en un unico modelo de aproximadamente 4.876 millones de parametros. Se construye sobre el modelo de lenguaje Qwen/Qwen3-4B-Instruct-2507 y el codificador visual google/siglip2-so400m-patch14-384.
+Molmo3-4B es un modelo de visión-lenguaje (VLM) completamente abierto desarrollado por el Allen Institute for AI (Ai2), centrado en comprensión espacial y 3D, y en tareas de grounding. Se construye sobre el modelo de lenguaje Qwen3-4B-Instruct-2507 y el codificador visual SigLIP 2 SO400M (patch 14, 384 px), combinando percepción geométrica, grounding 2D y 3D, razonamiento espacial y razonamiento encarnado (embodied) en un único modelo.
 
-El modelo destaca por estimar propiedades 3D de bajo nivel (campo de vision de camara, profundidad metrica en un punto, normales de superficie y puntos correspondientes entre vistas), realizar grounding en 2D y 3D mediante expresiones de referencia libres, y razonar sobre el espacio y las acciones con affordances, instrucciones paso a paso ancladas en puntos y trayectorias. Todo ello bajo licencia Apache 2.0, lo que lo hace especialmente relevante para investigacion y despliegue comercial en robotica, vision por computador e interfaces multimodales.
+A diferencia de otros VLM que emiten coordenadas como texto, Molmo3 utiliza cabezas dedicadas de pointing y segmentación que devuelven identificadores de localización, lo que permite obtener puntos en píxeles, máscaras de segmentación y cajas 3D de forma estructurada. El modelo mantiene además las capacidades generales de Molmo2 para imágenes, vídeo y múltiples imágenes.
 
-Frente a otros VLM que escriben coordenadas como texto, Molmo3 emplea cabezas separadas para pointing y segmentacion, lo que mejora la precision del grounding. Esta variante de 4B es la mas ligera de la familia (existe tambien una de 8B) y esta pensada para entornos con recursos limitados.
+Con 4.876 millones de parámetros, licencia Apache 2.0 y soporte nativo en Transformers (versión 5.26 o superior) y vLLM, Molmo3-4B es relevante porque ofrece percepción espacial de nivel geométrico en un tamaño desplegable en GPUs de consumo, algo poco común en la familia de modelos abiertos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-lenguaje multimodal: codificador visual SigLIP2-so400m-patch14-384 + LLM Qwen3-4B-Instruct-2507, con cabezas dedicadas de pointing y segmentacion |
+| Arquitectura | VLM multimodal: LLM Qwen3-4B-Instruct-2507 + codificador visual SigLIP 2 SO400M (patch 14, 384 px) + cabezas de pointing y segmentación |
 | Parametros totales | 4.876.182.016 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en bfloat16; repo de 19,5 GB) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; inferencia de referencia en bfloat16) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (tamaño del repo: 19,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-Molmo3-4B es un modelo multimodal que combina un codificador visual SigLIP2 (so400m, patch14, resolucion 384) con el modelo de lenguaje Qwen3-4B-Instruct-2507 como backbone de razonamiento y generacion de texto. A diferencia de los VLM que representan coordenadas como texto, incorpora cabezas de salida separadas para pointing y segmentacion, que emiten identificadores de localizacion procesados posteriormente por el procesador para devolver puntos en pixeles, mascaras de segmentacion, cajas 3D, profundidad y normales de superficie.
+Molmo3-4B es un modelo image-text-to-text que acopla un LLM Qwen3-4B-Instruct-2507 con un codificador visual SigLIP 2 SO400M (patch 14, 384 px). La innovación técnica principal es el uso de cabezas separadas para pointing y segmentación en lugar de generar coordenadas como texto: la generación devuelve, junto a los tokens, la salida de esas cabezas en un campo `grounding`, que el procesador post-procesa para obtener puntos en píxeles, máscaras y cajas 3D. Esto permite un grounding más preciso y estructurado.
 
-El modelo se entrena sobre conjuntos de datos publicos de terceros y un conjunto de nuevos datasets que Ai2 ha anunciado que publicara. La model card no detalla el numero de tokens de entrenamiento ni la composicion exacta del dataset, ni si se emplearon tecnicas de RLHF o DPO. La integracion nativa en Transformers (version 5.26 o superior) y el soporte de vLLM mediante el repositorio allenai/molmo3-vllm facilitan su despliegue en produccion.
+Según la model card, Molmo3 se entrena con conjuntos de datos públicos de terceros y con nuevos datasets que Ai2 ha anunciado que publicará. No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO. El modelo está soportado nativamente en Transformers 5.26 o superior, y para versiones anteriores existe una revisión previa del repositorio con `trust_remote_code=True`.
 
 ## Capacidades
 
-- Estimacion de propiedades 3D de bajo nivel: campo de vision de camara, profundidad metrica en un punto, normales de superficie y puntos correspondientes entre vistas.
-- Grounding 2D y 3D: puntos, mascaras de segmentacion, puntos con profundidad o normal de superficie, y cajas delimitadoras 3D a partir de expresiones de referencia libres.
+- Estimación de propiedades 3D de bajo nivel: campo de visión de cámara, profundidad métrica en un punto, normales de superficie y puntos correspondientes entre vistas.
+- Grounding 2D y 3D: puntos, máscaras de segmentación, puntos con profundidad o normal de superficie y cajas delimitadoras 3D, a partir de expresiones referenciales en lenguaje libre.
 - Razonamiento espacial y sobre acciones: affordance pointing, instrucciones paso a paso ancladas en puntos y direcciones de movimiento (DoPoints), trayectorias y QA espacial y encarnado.
-- Comprension de imagenes, videos y multiples imagenes: QA, captioning, conteo, video pointing y tracking.
-- Conversacion multimodal multi-turno.
-- Salida estructurada de grounding mediante cabezas dedicadas (no como texto).
-- Soporte de video con metadatos de resolucion para devolver coordenadas en pixeles.
-- Capacidades multilingues limitadas al ingles.
+- Comprensión de imágenes, vídeo y múltiples imágenes: QA, captioning, conteo, video pointing y tracking.
+- Conversación multimodal multi-turno (pipeline image-text-to-text).
+- Generación de texto y razonamiento heredados del LLM base Qwen3-4B-Instruct-2507.
+- Soporte de vídeo mediante `torchcodec` y metadatos de vídeo en el procesador.
+- No se menciona soporte de tool calling ni de modo thinking en la información disponible.
 
 ## Casos de uso
 
-- Robotica y manipulacion: el modelo puede generar affordance points y trayectorias ancladas en la imagen para guiar el agarre o el movimiento de un brazo robotico, gracias a su capacidad de razonamiento espacial y embodied QA.
-- Reconstruccion 3D y fotogrametria asistida: estimacion de profundidad metrica, normales de superficie y puntos correspondientes entre vistas para tareas de SLAM o generacion de mallas.
-- Anotacion automatica de datasets: grounding 2D y 3D con mascaras de segmentacion y cajas delimitadoras a partir de descripciones en lenguaje natural, reduciendo el trabajo manual en pipelines de etiquetado.
-- Realidad aumentada e inspeccion industrial: localizacion de objetos y superficies en imagenes con profundidad y normales para superponer informacion o detectar defectos en entornos fisicos.
-- Analisis de video con tracking: seguimiento de objetos y pointing en video para vigilancia, deportes o analisis de trafico, usando la capacidad de video pointing y tracking.
-- Asistentes de accesibilidad: descripcion espacial detallada de escenas (posiciones, distancias, orientaciones) para personas con discapacidad visual, apoyandose en QA espacial y captioning.
-- Automatizacion de tareas de e-commerce: extraccion de atributos geometricos de productos (dimensiones estimadas, orientacion) a partir de imagenes multiples.
+- Robótica y agentes encarnados: el modelo puede señalar affordances y generar instrucciones paso a paso ancladas en puntos y direcciones de movimiento, lo que permite a un agente manipular objetos o navegar entornos a partir de instrucciones en lenguaje natural.
+- Análisis de escenas 3D a partir de imágenes: estimación de profundidad métrica, normales de superficie y campo de visión de cámara permiten reconstruir geometría aproximada de una escena para aplicaciones de realidad aumentada o inspección.
+- Grounding de objetos por descripción libre: dada una frase referencial, el modelo devuelve puntos en píxeles, máscaras de segmentación y cajas 3D, útil en anotación automática de datasets y en pipelines de visión por computador.
+- Seguimiento y pointing en vídeo: con soporte de vídeo y metadatos, puede localizar y seguir objetos a lo largo de secuencias, aplicable a vigilancia, análisis deportivo o conducción asistida.
+- Asistentes multimodales con razonamiento espacial: integrado en un chatbot, responde preguntas sobre relaciones espaciales, conteo y disposición de objetos en una o varias imágenes.
+- QA sobre múltiples imágenes: comparación de vistas o documentos visuales, por ejemplo para verificar correspondencias entre imágenes de un mismo producto o escena desde ángulos distintos.
+- Anotación y curación de datos: las cabezas de grounding estructuradas facilitan generar etiquetas de puntos, máscaras y cajas 3D de forma automática para entrenar otros modelos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con pesos en bfloat16 (4,876 mil millones de parametros) se requieren aproximadamente 10-12 GB solo para los pesos, mas el overhead del codificador visual y las activaciones; en la practica se recomienda al menos 16 GB de VRAM.
-- GPU recomendadas: A100 (40/80 GB), H100, L40S o RTX 4090 (24 GB) para inferencia comoda en bfloat16. En GPUs con 16 GB puede ser necesario cuantizar o usar descarga por capas.
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) y potencialmente en RTX 4080 (16 GB) con cuantizacion, aunque la model card no documenta cuantizaciones oficiales.
-- Opciones de despliegue: Transformers (version 5.26 o superior) de forma nativa; vLLM mediante el repositorio allenai/molmo3-vllm. No se documentan integraciones con llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita. Con 4.876 millones de parámetros en bfloat16, los pesos ocupan aproximadamente 9,75 GB, por lo que se necesita algo más de 10 GB de VRAM contando activaciones y el procesador visual; el repo completo ocupa 19,5 GB.
+- GPU recomendadas: no se especifican en la información disponible. Por tamaño, cabría en GPUs de consumo de gama alta con 16 GB o más (por ejemplo, RTX 4090) en bfloat16, y en GPUs de datacenter como A100 o H100.
+- Cabe en consumer GPU: previsiblemente sí en GPUs con 16 GB o más en bfloat16; no se confirma en la información disponible.
+- Opciones de despliegue: Transformers 5.26 o superior (nativo), vLLM mediante el repositorio `allenai/molmo3-vllm`, y revisión previa con `trust_remote_code=True` para versiones antiguas. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Molmo3-4B | 4,876 mil millones | no disponible | VLM espacial y 3D con cabezas de grounding | Apache 2.0 | Hugging Face |
-| Molmo3-8B | no disponible | no disponible | VLM espacial y 3D, variante mayor de la misma familia | Apache 2.0 | Hugging Face |
-| Molmo2 | no disponible | no disponible | VLM general de imagen, video y multiples imagenes | no disponible | Hugging Face |
+| Molmo3-4B | 4,876 B | No disponible | VLM espacial y 3D, grounding | Apache 2.0 | Hugging Face, vLLM, Transformers |
+| Molmo3-8B | No disponible | No disponible | VLM espacial y 3D, grounding | Apache 2.0 | Hugging Face |
+| Molmo2 | No disponible | No disponible | VLM general (imagen, vídeo, multi-imagen) | No disponible | Hugging Face (colección allenai/molmo2) |
 
-Los datos de rendimiento comparativo entre estas variantes no estan disponibles en la informacion proporcionada.
+La información disponible no incluye datos de benchmarks ni especificaciones completas de los modelos comparables, por lo que la comparación se limita a tamaño, enfoque y licencia.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta ingles de forma oficial; el rendimiento en otros idiomas no esta garantizado.
-- La model card no detalla la longitud de contexto soportada, lo que dificulta planificar conversaciones o videos largos.
-- Riesgo de alucinacion inherente a los modelos generativos, especialmente en estimaciones de profundidad o coordenadas 3D en escenas ambiguas.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad o robustez.
-- Aunque la licencia Apache 2.0 permite uso comercial, el modelo se entrena con datasets de terceros cuyas condiciones pueden imponer restricciones adicionales; conviene revisar las licencias de los datos subyacentes.
-- Requiere Transformers 5.26 o superior; con versiones anteriores es necesario usar `trust_remote_code=True` y una revision concreta del repositorio.
-- El soporte de vLLM depende de un repositorio especifico (allenai/molmo3-vllm), lo que puede limitar la portabilidad a otros motores de inferencia.
-- La precision del grounding depende de la resolucion de entrada y de los metadatos de tamano de imagen o video proporcionados al procesador.
+- Idiomas: el modelo solo declara soporte de inglés; el rendimiento en castellano u otros idiomas no está garantizado.
+- Longitud de contexto: no disponible en la información proporcionada, lo que impide evaluar su idoneidad para conversaciones o documentos muy largos.
+- Riesgo de alucinación: no se documenta en la información disponible; como todo VLM, puede generar descripciones o localizaciones incorrectas, especialmente en escenas ambiguas.
+- Sesgos conocidos: no se documentan en la información disponible.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar los términos de los modelos base (Qwen3-4B-Instruct-2507 y SigLIP 2) y de los datasets de entrenamiento anunciados.
+- Dependencias técnicas: requiere Transformers 5.26 o superior para el soporte nativo; para vídeo es necesario instalar `torchcodec`.
+- Grounding estructurado: las coordenadas no se generan como texto, sino mediante cabezas dedicadas; los consumidores deben usar `post_process_grounding` y `parse_response` para interpretar la salida correctamente.
+- No se menciona soporte de tool calling ni de modo thinking, lo que limita su uso en pipelines de agentes basados en funciones.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/allenai/Molmo3-4B
+- Variante 8B: https://huggingface.co/allenai/Molmo3-8B
+- Colección Molmo3: https://huggingface.co/collections/allenai/molmo3
+- Colección Molmo2: https://huggingface.co/collections/allenai/molmo2
 - Paper: https://allenai.org/papers/molmo3
 - Blog: https://allenai.org/blog/molmo3
-- Codigo: https://github.com/allenai/molmo3
+- Código: https://github.com/allenai/molmo3
 - vLLM: https://github.com/allenai/molmo3-vllm
 - Demo: https://playground.allenai.org/?model=molmo3-8b
-- Coleccion de modelos: https://huggingface.co/collections/allenai/molmo3
-- Variante 8B: https://huggingface.co/allenai/Molmo3-8B
-- Coleccion Molmo2: https://huggingface.co/collections/allenai/molmo2
 - Licencia: https://www.apache.org/licenses/LICENSE-2.0

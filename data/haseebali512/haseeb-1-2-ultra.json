@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "Haseebali512/HASEEB-1.2-ULTRA",
+  "slug": "haseebali512-haseeb-1-2-ultra",
+  "author": "Haseebali512",
+  "url": "https://huggingface.co/Haseebali512/HASEEB-1.2-ULTRA",
+  "created_at": "2026-12-18T11:42:16.000Z",
+  "updated_at": "2026-12-18T11:43:36.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "arxiv:1910.09700",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 657397694,
+  "storage_human": "657 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,93 +2,94 @@
 
 ## Resumen
 
-open-pi-zero-bridge-lora-widowx es un checkpoint de ajuste fino ligero (delta LoRA mas un experto de accion completo) sobre el modelo base allenzren/open-pi-zero, una reimplementacion comunitaria de π0, no los pesos oficiales de Physical Intelligence. Lo publica el usuario yqhoo como entrega final de un proyecto de curso de machine learning, orientado a evaluar en bucle cerrado un modelo de vision-lenguaje-accion (VLA) en SimplerEnv sobre el robot WidowX.
+`yqhoo/open-pi-zero-bridge-lora-widowx` es un delta de ajuste fino (LoRA más cabezal de accion completo) sobre el modelo de vision-lenguaje-accion `allenzren/open-pi-zero`, una reimplementacion comunitaria de π0 entrenada sobre BridgeData V2 para el brazo WidowX. No es un modelo autonomo: el repositorio contiene un unico fichero `E1B_step2000.pt` de 1,4 GB con los pesos entrenados, que debe cargarse sobre el checkpoint base `bridge_beta_step19296_2024-12-26_22-30_42.pt`.
 
-El modelo resuelve tareas de manipulacion robotica de dos brazos concretas: colocar una cuchara sobre una toalla y meter una berenjena en una cesta. No es un modelo independiente ni un modelo de lenguaje general: es un delta de 0,37B parametros entrenados sobre un VLM SigLIP + Gemma con un experto de accion de tipo flow matching.
+El proyecto es un trabajo de curso (tipo B: ajustar un VLA publico y evaluarlo en bucle cerrado en SimplerEnv). Se entrenaron 2000 pasos con LoRA de rango 32 sobre el VLM (torre SigLIP, proyector y capas Gemma) y entrenamiento completo del experto de accion (0,315B parametros), usando 300 trayectorias autogeneradas por el modelo base en dos tareas de SimplerEnv.
 
-Su relevancia es metodologica mas que de rendimiento: documenta de forma reproducible un pipeline de fine-tuning de un VLA con datos autogenerados por el propio modelo base, y publica honestamente un resultado negativo (el checkpoint ajustado rinde peor que el base en los estados de test retenidos). Es util como referencia para quien quiera replicar el flujo, no como politica mejorada.
+Su relevancia es metodologica y de reproducibilidad, no de rendimiento: el checkpoint final obtiene 14/20 en los estados de test reservados frente a 19/20 del modelo base, es decir, empeora la politica original. Se publica para reproducir el informe del curso, no como politica mejorada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLA basada en VLM (SigLIP vision tower + Gemma) con experto de accion flow matching; LoRA r=32 sobre el VLM y experto de accion completo |
-| Parametros totales | no disponible (el delta entrenado suma 0,370B: 0,055B LoRA + 0,315B experto de accion) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en bf16) |
-| Idiomas soportados | no disponible |
-| Licencia | gemma (Gemma Terms of Use; el codigo open-pi-zero es MIT) |
-| Formato de pesos | `.pt` (dict `torch.save` con delta en bf16, paso 2000 y argumentos de entrenamiento) |
+| Arquitectura | VLA (vision-lenguaje-accion) derivada de π0: VLM PaliGemma (SigLIP + Gemma) con experto de accion acoplado por flow matching |
+| Parametros totales | No disponible para el delta; el delta contiene 0,055B en LoRA y 0,315B en el experto de accion |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible; los pesos del delta estan en bf16 |
+| Idiomas soportados | No disponible (modelo de robotica; la parte VLM deriva de PaliGemma) |
+| Licencia | Gemma Terms of Use (derivado de PaliGemma); el codigo de open-pi-zero es MIT |
+| Formato de pesos | `torch.save` dict con claves `delta`, `step`, `args` y `base`; tensores bf16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base open-pi-zero es una reimplementacion comunitaria de π0 que combina un VLM (torre de vision SigLIP, proyector y capas Gemma) con un experto de accion que modela la distribucion de acciones mediante flow matching. El delta publicado aplica LoRA de rango 32 (scaling 1.0, sin dropout) sobre la torre de vision, el proyector y las capas Gemma (excepto las partes no usadas de la ultima capa), y entrena completamente el experto de accion (mezcla accion/proprio, encoder/decoder de accion y encoder de proprio). Los tensores de accion y proprio comparten pesos.
+El modelo base es una reimplementacion de π0: un VLM PaliGemma (torre de vision SigLIP, proyector y capas Gemma) combinado con un experto de accion que modela la distribucion de acciones mediante flow matching, con mezclas de accion y propriocepcion que comparten pesos. El delta de este repositorio aplica LoRA (r = 32, scaling 1.0, sin dropout) sobre la torre SigLIP, el proyector y las capas Gemma, y entrena de forma completa el experto de accion (codificador y decodificador de accion, codificador de propriocepcion).
 
-El entrenamiento uso 300 trayectorias exitosas generadas por el propio modelo base en SimplerEnv sobre 10 estados iniciales de entrenamiento por tarea (`widowx_spoon_on_towel`, `widowx_put_eggplant_in_basket`), con 15 trayectorias por estado, truncadas en "primera apertura del gripper tras el primer exito + 5 pasos" y etiqueta de gripper binarizada. El split resulto en 280 trayectorias / 10.579 muestras para entrenamiento y 20 / 749 para validacion (por trayectoria). Se entrenaron 2000 pasos con batch 32 (8 x 4 de acumulacion), AdamW8bit, lr 1e-5 con 100 pasos de warmup, bf16, semilla 42, en una RTX 4090 durante unos 65 minutos. La perdida de validacion de flow matching bajo de 0,152 a 0,118. La regla de checkpoint se fijo antes del entrenamiento: ultimo paso (2000).
+Los datos de entrenamiento son 300 trayectorias exitosas recolectadas por el propio modelo base en SimplerEnv sobre 10 estados iniciales de entrenamiento por tarea (`widowx_spoon_on_towel` y `widowx_put_eggplant_in_basket`), 15 por estado, truncadas en "primera apertura del gripper tras el primer exito + 5 pasos" y con la etiqueta del gripper binarizada. El reparto es de 280 trayectorias (10.579 muestras) para entrenamiento y 20 (749 muestras) para validacion, separadas por trayectoria. Se entrenaron 2000 pasos con batch 32 (8 x 4 de acumulacion), AdamW8bit, lr 1e-5 con 100 pasos de warmup, bf16 y semilla 42, en una RTX 4090 durante unos 65 minutos. La perdida de flow matching en validacion bajo de 0,152 a 0,118.
+
+Un detalle tecnico importante: el LoRA debe mantenerse sin fusionar. Como los pesos base estan en bf16, fusionar `W + B@A` en bf16 redondea la mayor parte de la actualizacion (error de fusion medido de 1,6e-3 a 4,3e-3 por capa, del mismo orden que la propia actualizacion), por lo que no debe usarse la ruta estandar de fusion de `LoRALinear.eval()`.
 
 ## Capacidades
 
-- Manipulacion robotica de dos tareas concretas en SimplerEnv con el robot WidowX: colocar cuchara sobre toalla y meter berenjena en cesta.
-- Control de brazo y gripper mediante prediccion de chunks de accion (chunk 4 ejecutado completo).
-- Percepcion visual y condicionamiento por instruccion de tarea a traves del VLM base.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso de proposito general.
-- No tiene capacidades multilingues declaradas ni modo thinking.
-- No es un modelo de vision, audio o generacion de texto para uso general: es una politica VLA especializada.
+- Control de brazo robotico WidowX en simulacion (SimplerEnv, modo Visual Matching) para tareas de manipulacion como colocar una cuchara sobre una toalla o un berenjena en una cesta.
+- Generacion de acciones por flow matching con chunk de accion de 4 pasos ejecutado completo.
+- Entrada multimodal: imagen de camara mas estado de propriocepcion del robot.
+- No dispone de tool calling, modo de razonamiento ni capacidades de agente en el sentido de los LLM; es una politica de robotica.
+- Capacidades multilingues: no disponible (no es una funcion relevante para el uso previsto).
+- Requiere configuracion de evaluacion especifica: `time_max_period=10000` y `action_expert_rope_theta=10000` (segun `config/eval/bridge.yaml` de open-pi-zero), bf16.
 
 ## Casos de uso
 
-- Reproducibilidad de un proyecto de curso: cargar el delta con `ft_ckpt.load_with_delta` y ejecutar `evaluate.py --split test --formal --model_name final --model_seeds 0 --delta_path E1B_step2000.pt` para verificar los resultados publicados.
-- Estudio de fine-tuning de VLA con datos autogenerados: sirve como ejemplo completo de recoleccion de trayectorias por el propio modelo base y ajuste posterior con LoRA mas experto de accion.
-- Analisis de sobreajuste en politica robotica: comparar el rendimiento en estados de test retenidos (14/20 frente a 19/20 del base) para estudiar como el ajuste con pocos estados iniciales degrada la generalizacion.
-- Referencia de configuracion de evaluacion: usar los parametros `time_max_period=10000`, `action_expert_rope_theta=10000`, bf16 y chunk 4 como plantilla para evaluar otros deltas en SimplerEnv.
-- Docencia en robotica de manipulacion: montar un laboratorio practico donde el alumnado entrene su propio delta sobre open-pi-zero y lo compare con este checkpoint.
-- Investigacion sobre error de merge de LoRA en bf16: el repositorio documenta un error de merge por capa de 1,6e-3 a 4,3e-3, del mismo tamano que la actualizacion, lo que justifica mantener LoRA sin fusionar.
+- Reproduccion de resultados academicos: cargar el delta sobre el checkpoint base con `scripts/ft_ckpt.py: load_with_delta` y ejecutar `evaluate.py --split test --formal --model_name final --model_seeds 0 --delta_path E1B_step2000.pt` para replicar la tabla de exito del informe.
+- Estudio de ajuste fino con datos autogenerados: analizar como 300 trayectorias generadas por el propio modelo base afectan a la politica (aqui, negativamente) y servir de linea base para experimentos de data filtering o curacion de trayectorias.
+- Comparacion de estrategias de adaptacion: usar el delta (LoRA en el VLM + experto de accion completo) como referencia frente a otras configuraciones de ajuste en el mismo entorno SimplerEnv.
+- Validacion de infraestructura de evaluacion: el repositorio y sus scripts permiten montar un pipeline cerrado de evaluacion de VLAs en SimplerEnv con control de semillas y estados iniciales reservados.
+- Docencia y formacion: ejemplo completo de un proyecto de ajuste de un VLA publico con registro de hiperparametros, hashes SHA256 de checkpoints y reglas de seleccion fijadas antes del entrenamiento.
+- Analisis de fallos en robotica: comparar las trayectorias fallidas del checkpoint ajustado (7/10 y 7/10) con las del base (10/10 y 9/10) para estudiar degradacion por sobreajuste a estados iniciales de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-Resultados en SimplerEnv WidowX Visual Matching (exito = `info["success"]` en el ultimo paso), estados iniciales de test retenidos (10 por tarea, semilla de entorno 0, semilla de modelo 0), procesos separados:
+Evaluacion en SimplerEnv WidowX Visual Matching (exito = `info["success"]` en el ultimo paso), 10 estados iniciales de test por tarea, semilla de entorno 0 y semilla de modelo 0, en procesos separados:
 
 | Modelo | spoon on towel | eggplant in basket | Total |
 |---|---|---|---|
-| Base (open-pi-zero) | 10/10 | 9/10 | 19/20 |
-| Este checkpoint | 7/10 | 7/10 | 14/20 |
+| Base (open-pi-zero bridge_beta) | 10/10 | 9/10 | 19/20 |
+| Este checkpoint (E1B_step2000) | 7/10 | 7/10 | 14/20 |
 
-El checkpoint ajustado es peor que el base en los estados retenidos (14/20 frente a 19/20; prueba exacta de Fisher bilateral p = 0,091). No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+El checkpoint ajustado es peor que el base en los estados reservados (14/20 frente a 19/20; prueba exacta de Fisher bilateral, p = 0,091). No se han publicado otros resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el delta ocupa 1,4 GB y los pesos base se cargan en bf16 junto con el delta sin fusionar.
-- GPU recomendadas: el autor entreno en una RTX 4090; no se detallan requisitos minimos de inferencia.
-- Cabe en GPU de consumo: si, segun el entrenamiento documentado en una RTX 4090.
-- Opciones de despliegue: no se mencionan vLLM, llama.cpp, Ollama ni TGI; el flujo documentado es Python con el codigo de open-pi-zero, SimplerEnv (fork de allenzren) y ManiSkill2_real2sim.
-- Latencia y throughput: no disponibles. El entrenamiento de 2000 pasos en una RTX 4090 tardo unos 65 minutos.
+- VRAM estimada para inferencia: no disponible de forma explicita; el entrenamiento se realizo en una unica RTX 4090 (24 GB) con batch 32 y acumulacion, en bf16.
+- GPU recomendadas: RTX 4090 (validada para entrenamiento); para inferencia cabe previsiblemente en GPU de consumo con 24 GB o menos, aunque no se documenta una medicion concreta.
+- Cabe en GPU de consumo: si, segun la evidencia de entrenamiento en RTX 4090; no hay datos para GPUs de 8-16 GB.
+- Opciones de despliegue: no se documentan servidores de inferencia (vLLM, TGI, Ollama); el despliegue previsto es mediante el codigo de open-pi-zero y SimplerEnv con el script `evaluate.py` del repositorio del proyecto.
+- Latencia y throughput: no disponibles. El unico dato temporal es el entrenamiento completo (2000 pasos, unos 65 minutos en una RTX 4090).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en SimplerEnv WidowX | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| open-pi-zero (base) | no disponible | no disponible | 19/20 en SimplerEnv test | MIT (codigo); pesos sujetos a Gemma | Hugging Face (allenzren/open-pi-zero) |
-| open-pi-zero-bridge-lora-widowx (este) | delta de 0,370B | no disponible | 14/20 en SimplerEnv test | gemma | Hugging Face (yqhoo) |
-| π0 oficial (Physical Intelligence) | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de otros modelos VLA comparables en la informacion proporcionada.
+| Este delta (open-pi-zero + LoRA WidowX) | Delta de 0,37B (0,055B LoRA + 0,315B experto de accion) | No disponible | 14/20 (test reservado) | Gemma Terms of Use | Hugging Face, repo de 1,4 GB |
+| open-pi-zero (checkpoint base bridge_beta) | No disponible | No disponible | 19/20 (mismos estados de test) | Gemma Terms of Use (codigo MIT) | Hugging Face `allenzren/open-pi-zero` |
+| π0 oficial (Physical Intelligence) | No disponible | No disponible | No disponible | No disponible | No disponible en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- El checkpoint es peor que el modelo base en los estados de test retenidos (14/20 frente a 19/20); se publica por reproducibilidad, no como politica mejorada.
-- No es un modelo independiente: requiere el checkpoint base `bridge_beta_step19296_2024-12-26_22-30_42.pt` de allenzren/open-pi-zero y el codigo en commits concretos (open-pi-zero `c3df7fb`, SimplerEnv `59ad9e1`, ManiSkill2_real2sim `91d154b`).
-- El delta debe cargarse sin fusionar el LoRA: fusionar `W + B@A` en bf16 elimina la mayor parte de la actualizacion (error de merge por capa de 1,6e-3 a 4,3e-3).
-- Entrenado solo con 10 estados iniciales por tarea y 300 trayectorias autogeneradas; riesgo alto de sobreajuste a esos estados y baja generalizacion.
-- Solo cubre dos tareas de manipulacion con WidowX en SimplerEnv; no se ha validado en robot real ni en otras tareas.
-- Riesgo de alucinacion y sesgos: no evaluado en la informacion disponible; al ser una politica de accion, el fallo se manifiesta como acciones incorrectas, no como texto.
-- Restricciones de licencia: los pesos derivan de PaliGemma y estan sujetos a los Gemma Terms of Use; revisar condiciones para uso comercial.
-- Idiomas soportados: no disponibles; el condicionamiento por lenguaje depende del VLM base y no se ha evaluado.
+- El checkpoint empeora al modelo base en los estados de test reservados (14/20 frente a 19/20); se publica solo para reproducibilidad del informe del curso y no debe usarse como politica mejorada.
+- No es un modelo autonomo: requiere el checkpoint base `bridge_beta_step19296_2024-12-26_22-30_42.pt` y el codigo de open-pi-zero (commit `c3df7fb`) y SimplerEnv (fork de allenzren, `59ad9e1`) para funcionar.
+- El LoRA no debe fusionarse en bf16: la fusion introduce errores del mismo orden que la actualizacion (1,6e-3 a 4,3e-3 por capa).
+- Entrenado con solo 300 trayectorias autogeneradas sobre 10 estados iniciales por tarea, lo que favorece el sobreajuste a esos estados y explica la caida en estados reservados.
+- La evaluacion se limita a dos tareas de SimplerEnv en simulacion; no hay evidencia de transferencia a robot real.
+- Riesgo de alucinacion: no aplica en el sentido de LLM, pero la politica puede ejecutar acciones incorrectas o incompletas sin senal de error.
+- Sesgos conocidos: no disponibles.
+- Restricciones de licencia: los pesos derivan de PaliGemma y estan sujetos a los Gemma Terms of Use; el codigo de open-pi-zero es MIT. Verificar compatibilidad con uso comercial antes de reutilizarlos.
+- No hay datos sobre cuantizacion, latencia ni soporte multilingue, por lo que no se recomienda su uso en produccion sin evaluacion adicional.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/yqhoo/open-pi-zero-bridge-lora-widowx
+- Repositorio del proyecto (codigo, resultados por episodio y logs): https://github.com/hooyq/open-pi-zero-lora-simplerenv
 - Modelo base en Hugging Face: https://huggingface.co/allenzren/open-pi-zero
-- Codigo open-pi-zero: https://github.com/allenzren/open-pi-zero
-- Gemma Terms of Use: https://ai.google.dev/gemma/terms
+- Codigo de open-pi-zero: https://github.com/allenzren/open-pi-zero
+- Terminos de uso de Gemma: https://ai.google.dev/gemma/terms

@@ -5,7 +5,7 @@
   "author": "Neomac21",
   "url": "https://huggingface.co/Neomac21/atandtberta",
   "created_at": "2026-12-15T16:53:25.000Z",
-  "updated_at": "2026-12-17T10:12:04.000Z",
+  "updated_at": "2026-12-17T11:48:10.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-classification",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 18,
+  "downloads_30d": 21,
   "trending_score": 0,
   "parameters": 141896450,
   "parameters_human": "141.9M",

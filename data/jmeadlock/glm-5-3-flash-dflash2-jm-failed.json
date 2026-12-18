@@ -28,7 +28,7 @@
     "text-generation",
     "arxiv:2602.06036",
     "base_model:zai-org/GLM-5.3-Flash",
-    "base_model:finetune:zai-org/GLM-5.3-Flash",
+    "base_model:drafter:zai-org/GLM-5.3-Flash",
     "license:apache-2.0",
     "region:us"
   ],

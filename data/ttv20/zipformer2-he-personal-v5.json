@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "ttv20/zipformer2-he-personal-v5",
+  "slug": "ttv20-zipformer2-he-personal-v5",
+  "author": "ttv20",
+  "url": "https://huggingface.co/ttv20/zipformer2-he-personal-v5",
+  "created_at": "2026-12-18T05:44:06.000Z",
+  "updated_at": "2026-12-18T05:46:03.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "he",
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "zipformer",
+    "sherpa-onnx",
+    "int8",
+    "streaming",
+    "automatic-speech-recognition",
+    "he",
+    "en",
+    "base_model:ivrit-ai/zipformer2-66m-streaming-he",
+    "base_model:quantized:ivrit-ai/zipformer2-66m-streaming-he",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 600241389,
+  "storage_human": "600 MB",
+  "context_length": null,
+  "base_model": "ivrit-ai/zipformer2-66m-streaming-he",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

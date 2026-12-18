@@ -1,0 +1,126 @@
+{
+  "schema": 2,
+  "id": "arsentev-ai/emotion-english-alternative",
+  "slug": "arsentev-ai-emotion-english-alternative",
+  "author": "arsentev-ai",
+  "url": "https://huggingface.co/arsentev-ai/emotion-english-alternative",
+  "created_at": "2026-12-18T10:56:13.000Z",
+  "updated_at": "2026-12-18T11:01:00.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "modernbert",
+    "text-classification",
+    "emotion",
+    "emotion-classification",
+    "emotion-recognition",
+    "ekman",
+    "sentiment",
+    "twitter",
+    "reddit",
+    "english",
+    "j-hartmann-alternative",
+    "emotion-english-distilroberta-base-alternative",
+    "commercial-use",
+    "en",
+    "dataset:google-research-datasets/go_emotions",
+    "dataset:Helsinki-NLP/xed_en_fi",
+    "base_model:answerdotai/ModernBERT-base",
+    "base_model:finetune:answerdotai/ModernBERT-base",
+    "license:apache-2.0",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 149610247,
+  "parameters_human": "149.6M",
+  "storage_bytes": 598768098,
+  "storage_human": "599 MB",
+  "context_length": null,
+  "base_model": "answerdotai/ModernBERT-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Emotion classification",
+      "dataset": "GoEmotions test",
+      "metric": "Macro-F1",
+      "value": 0.538
+    },
+    {
+      "task": "Emotion classification",
+      "dataset": "GoEmotions test",
+      "metric": "Accuracy",
+      "value": 0.644
+    },
+    {
+      "task": "Emotion classification",
+      "dataset": "tweet_eval emotion test",
+      "metric": "Macro-F1",
+      "value": 0.757
+    },
+    {
+      "task": "Emotion classification",
+      "dataset": "tweet_eval emotion test",
+      "metric": "Accuracy",
+      "value": 0.759
+    },
+    {
+      "task": "Emotion classification",
+      "dataset": "MELD test",
+      "metric": "Macro-F1",
+      "value": 0.368
+    },
+    {
+      "task": "Emotion classification",
+      "dataset": "MELD test",
+      "metric": "Accuracy",
+      "value": 0.503
+    },
+    {
+      "task": "Emotion classification",
+      "dataset": "DailyDialog test",
+      "metric": "Macro-F1",
+      "value": 0.305
+    },
+    {
+      "task": "Emotion classification",
+      "dataset": "DailyDialog test",
+      "metric": "Accuracy",
+      "value": 0.631
+    },
+    {
+      "task": "Emotion classification",
+      "dataset": "dair-ai/emotion test",
+      "metric": "Macro-F1",
+      "value": 0.679
+    },
+    {
+      "task": "Emotion classification",
+      "dataset": "dair-ai/emotion test",
+      "metric": "Accuracy",
+      "value": 0.736
+    }
+  ],
+  "sources": []
+}

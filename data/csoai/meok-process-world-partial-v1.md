@@ -2,97 +2,96 @@
 
 ## Resumen
 
-MEOK partial-observation process predictor v1 es un modelo de regresión tabular publicado por el usuario csoai en Hugging Face. No es un modelo de lenguaje ni un transformer generativo: es un ensemble de tres perceptrones multicapa (MLP) cuya salida se promedia para predecir las proporciones del siguiente estado agregado en un simulador sintético de procesos de compras (procurement). El modelo se entrena con observación parcial, es decir, sin acceso a las proporciones completas del perfil oculto que el simulador utiliza internamente.
+MEOK partial-observation process predictor v1 es un modelo de regresion tabular publicado por csoai (Council of AI, CSOAI) en Hugging Face. No es un modelo de lenguaje: es un ensemble de tres perceptrones multicapa (MLP) entrenados para predecir el siguiente estado agregado de un proceso de aprovisionamiento (procurement) sintetico a partir de observaciones parciales. El modelo recibe doce entradas numericas y devuelve cuatro proporciones de estado.
 
-El modelo resuelve un problema acotado de predicción de transiciones de estado en un entorno sintético determinista. Recibe doce entradas (dos agregados de estado de cuatro dimensiones correspondientes a los dos pasos previos, un indicador de revocación, los ticks hasta la expiración del permiso normalizados, y un indicador de modo de política junto con el tick normalizado) y produce cuatro salidas que representan las proporciones del siguiente estado agregado. Se distribuye con un script `predict.py` de inferencia sin dependencias y un bundle reproducible con los pesos, las particiones de datos y los tests.
+El problema que aborda es la prediccion de transiciones en un simulador de procesos donde no se observa el perfil oculto completo, solo agregados de estado en dos pasos previos, un indicador de revocacion, el tiempo hasta la expiracion de un permiso y un indicador de modo de politica. La relevancia es acotada: se trata de un artefacto de investigacion reproducible con licencia MIT, pensado para validar metodologia de prediccion bajo observacion parcial, no para despliegue en produccion.
 
-Es relevante únicamente como artefacto de investigación sobre modelos de proceso con observación parcial y como ejemplo de evaluación honesta: el autor documenta explícitamente que un comparador con entradas privilegiadas obtiene un MAE mucho menor, que la política de router de especialistas fue probada y rechazada, y que el modelo no debe usarse para decisiones reales. No tiene capacidades de lenguaje, visión ni agentes.
+El entrenamiento se realizo sobre el dataset sintetico `csoai/meok-process-world-partial-transitions-v1`. El repositorio ocupa 0.0 GB y no registra descargas ni likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ensemble de tres MLP (promedio de salidas, sin fusión de pesos) |
+| Arquitectura | Ensemble de tres MLP (perceptrones multicapa) con salida agregada por promedio |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (entrada fija de 12 características tabulares) |
-| Tipos de cuantizacion | no disponible (no se documentan cuantizaciones) |
-| Idiomas soportados | no disponible (no procesa texto) |
+| Longitud de contexto | no disponible (entrada tabular fija de 12 caracteristicas) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo numerico, sin capacidades linguisticas) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (el bundle se distribuye como MEOK-PARTIAL-OBSERVATION-V1.zip) |
+| Formato de pesos | no disponible (repo de 0.0 GB; se distribuye un bundle ZIP con pesos y tests) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un ensemble de tres redes MLP independientes cuyas predicciones se promedian en la salida (output ensemble), sin combinación de pesos. El autor probó y descartó un router de política de especialistas porque rendía peor. El espacio de entrada es de doce dimensiones: agregado de estado de cuatro estados en el paso previo, agregado de estado de cuatro estados en el paso anterior a ese, indicador de revocación, ticks hasta la expiración del permiso divididos por ocho, indicador de modo de política y tick dividido por ocho. La salida son cuatro proporciones del siguiente estado agregado.
+La arquitectura es un ensemble de salida de tres miembros MLP. Cada miembro produce una prediccion y el ensemble promedia las salidas; segun la model card, no se fusionan los pesos. Se probo y descarto un router de politica especializado porque obtuvo peor rendimiento.
 
-El entrenamiento se realizó sobre episodios sintéticos frescos de procesos de compras generados por un simulador determinista, sin las proporciones completas del perfil oculto (observación parcial). El conjunto de test reservado contiene 560 filas de 70 identificadores de episodio (1250–1319) y la selección del modelo se hizo solo sobre validación. No se documentan en la información disponible el número de tokens, la composición detallada del dataset ni el uso de RLHF o DPO, que no aplican a este tipo de modelo. Como innovación destacable, el autor incorpora reglas de simplex y de expiración sobre la salida del ensemble, y documenta que la regla de expiración consigue error cero en filas expiradas porque es una regla conocida, no comportamiento aprendido.
+Las entradas son doce: el agregado de cuatro estados del paso anterior, el agregado de cuatro estados de dos pasos atras, un indicador de revocacion, los ticks hasta la expiracion del permiso divididos entre ocho, un indicador de modo de politica y el tick dividido entre ocho. Las salidas son cuatro proporciones del siguiente estado agregado. El entrenamiento se hizo sobre episodios sinteticos de un simulador de procurement sin acceso a las proporciones completas del perfil oculto. No se reportan numero de tokens, composicion del dataset ni tecnicas de RLHF o DPO, ya que no aplican a un modelo tabular de regresion.
+
+La innovacion metodologica es la evaluacion bajo observacion parcial con reglas de simplex y expiracion aplicadas sobre la salida cruda. La regla de expiracion explica el error cero en filas expiradas, pero es una regla conocida, no un comportamiento aprendido.
 
 ## Capacidades
 
-- Predicción de la siguiente distribución de estado agregado (cuatro proporciones) a partir de doce características tabulares.
-- Inferencia sin dependencias mediante `predict.py`, que devuelve salidas crudas y salidas restringidas por reglas con un marcador de autoridad explícito `NONE`.
-- Aplicación de reglas de simplex y de expiración sobre la salida del ensemble.
-- Evaluación reproducible sobre un conjunto de test reservado con identificadores de episodio documentados.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingües ni de generación de texto.
-- No tiene visión, audio ni modo de pensamiento (thinking mode).
+- Prediccion de la siguiente proporcion de estado agregado (cuatro componentes) en un proceso sintetico de procurement.
+- Regresion tabular sobre doce caracteristicas numericas fijas.
+- Aplicacion de reglas de simplex y expiracion sobre la salida cruda mediante `predict.py`.
+- Inferencia sin dependencias con `predict.py`, que devuelve salidas crudas y restringidas por reglas con un marcador explicito de autoridad `NONE`.
+- No soporta generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, agentes ni capacidades multilingues.
 
 ## Casos de uso
 
-- Investigación sobre modelos de proceso con observación parcial: sirve como referencia reproducible para estudiar cuánto se degrada la predicción cuando se eliminan del input las proporciones ocultas del perfil, comparando el MAE de 0.0188549 del ensemble con el 0.0016888 del comparador privilegiado v0.
-- Reproducción de experimentos: el bundle MEOK-PARTIAL-OBSERVATION-V1.zip incluye pesos, particiones de datos y tests, lo que permite replicar la evaluación sobre las 560 filas de test de los episodios 1250–1319.
-- Docencia y divulgación sobre ensembles: el modelo ilustra el promedio de salidas de tres MLP frente a la fusión de pesos y documenta el rechazo empírico de un router de especialistas por peor rendimiento.
-- Validación de pipelines de inferencia tabular: `predict.py` permite integrar el modelo en un flujo sin dependencias y verificar la salida cruda frente a la restringida por reglas.
-- Estudio de reglas híbridas aprendizaje-reglas: la combinación de ensemble con reglas de simplex y expiración permite analizar la contribución de cada componente al MAE final.
-- Demostración interactiva en navegador: la demo estática en hf.space permite explorar el comportamiento del predictor sin instalar nada, útil para presentaciones técnicas.
+- Validacion de metodologia de prediccion bajo observacion parcial: usar el modelo como referencia reproducible en experimentos academicos sobre procesos con estado oculto, comparando su MAE frente a lineas base de persistencia.
+- Linea base en investigacion de simuladores de procesos: emplear el ensemble como punto de partida para evaluar tecnicas de inferencia de estado en entornos sinteticos de procurement.
+- Pruebas de regresion de pipelines de datos tabulares: integrar `predict.py` en tests automatizados que verifiquen la forma y el rango de las salidas ante entradas sinteticas.
+- Demostracion interactiva en navegador: utilizar el demo estatico de Hugging Face Spaces para ilustrar el comportamiento del modelo ante distintas configuraciones de entrada.
+- Reproduccion de resultados: ejecutar el bundle ZIP con los splits de datos, pesos y tests para verificar las cifras de MAE publicadas.
+- Estudio de reglas de dominio: analizar como las reglas de simplex y expiracion reducen el error frente a la salida cruda del MLP en un entorno controlado.
+- Comparacion de estrategias de ensemble: evaluar el promedio de salidas frente a un router especializado, dado que este ultimo fue descartado por peor rendimiento.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Configuración | MAE (test reservado) |
-|---|---|---|
-| Ensemble de tres MLP + reglas simplex/expiración | Observación parcial | 0.0188549 |
-| Mejor MLP único + reglas simplex/expiración | Observación parcial | 0.0234502 |
-| Persistencia (baseline) | Observación parcial | 0.0613514 |
-| Modelo v0 con entradas privilegiadas + reglas | Perfil oculto completo (no comparable) | 0.0016888 |
+| Metrica | Valor |
+|---|---|
+| MAE mejor MLP unico + reglas simplex/expiracion (observacion parcial) | 0.0234502 |
+| MAE ensemble de tres modelos + mismas reglas | 0.0188549 |
+| MAE persistencia (linea base) | 0.0613514 |
+| MAE modelo v0 con entradas privilegiadas + reglas (no comparable, ve tres proporciones ocultas adicionales) | 0.0016888 |
+| Peor error por componente en held-out | superior a 0.52 |
 
-El test reservado contiene 560 filas de 70 episodios (1250–1319). El peor error por componente en el conjunto reservado supera 0.52. El autor indica que el comparador v0 no es una comparación equivalente porque ve tres proporciones adicionales del perfil oculto.
+El conjunto de test held-out contiene 560 filas de 70 IDs de episodio (1250-1319). La seleccion del modelo se hizo solo sobre validacion. El error cero en filas expiradas se debe a la regla de expiracion, no a aprendizaje.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el modelo es un ensemble de tres MLP tabulares y `predict.py` es una implementación sin dependencias, por lo que la inferencia cabe en CPU sin requisitos de VRAM.
-- VRAM estimada para GPU: no disponible; el tamaño del repositorio es de 0.0 GB y no se documentan requisitos de memoria.
-- GPU recomendadas: no disponible; no se justifica el uso de GPU para un modelo de este tamaño.
-- Compatibilidad con GPU de consumo: no disponible; no se documenta.
-- Opciones de despliegue: `predict.py` incluido en el bundle; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo tabular.
-- Latencia y throughput: no disponibles; no se publican mediciones.
+- VRAM estimada: no disponible; el tamano del repo es 0.0 GB y no se publican parametros, por lo que la huella es minima y cabe en CPU.
+- GPU recomendadas: no aplica; no se requieren GPU para inferencia.
+- Cabe en GPU consumer: si, aunque no es necesario; la inferencia es tabular y de baja complejidad.
+- Opciones de despliegue: `predict.py` sin dependencias; el bundle ZIP incluye pesos y tests; demo estatico en Hugging Face Spaces.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entradas | MAE | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MEOK partial-observation v1 | Ensemble de 3 MLP + reglas | 12 características (observación parcial) | 0.0188549 | MIT | Hugging Face |
-| MEOK v0 (comparador del autor) | MLP + reglas | Entradas privilegiadas con perfil oculto | 0.0016888 | no disponible | no disponible |
-| Persistencia | Baseline trivial | Estado previo | 0.0613514 | no aplica | no aplica |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento (MAE held-out) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| MEOK partial-observation v1 | Ensemble de 3 MLP tabulares | no disponible | no aplica (12 entradas) | 0.0188549 con reglas | MIT | Hugging Face + bundle ZIP |
+| MEOK v0 (privileged-input) | MLP tabular con entradas ocultas | no disponible | no aplica | 0.0016888 con reglas (no comparable) | no disponible | referenciado en la model card |
+| Persistencia (linea base) | Regla trivial | no aplica | no aplica | 0.0613514 | no aplica | no aplica |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría (predictores de proceso tabulares con observación parcial) en la información proporcionada.
+No se identifican otros modelos comparables en la informacion disponible; el modelo es especifico de un simulador sintetico propio.
 
 ## Limitaciones y advertencias
 
-- Es un simulador sintético determinista de procesos de compras; no es un modelo del mundo físico, ni un modelo de mercado real, ni un agente de propósito general, ni un sistema de acción autónoma.
-- No debe usarse para decisiones reales ni para afirmar capacidades del mundo real, según indica el propio autor.
-- El peor error por componente en el conjunto reservado supera 0.52, lo que indica que algunas componentes de la salida no son fiables.
-- La regla de expiración consigue error cero en filas expiradas porque es una regla conocida, no comportamiento aprendido; no debe interpretarse como capacidad del modelo.
-- El comparador v0 con entradas privilegiadas obtiene un MAE mucho menor (0.0016888 frente a 0.0188549), lo que evidencia la pérdida de rendimiento por observación parcial.
-- El router de especialistas fue probado y rechazado por peor rendimiento; no se recomienda reintroducirlo sin evidencia nueva.
-- No se documentan sesgos conocidos, riesgo de alucinación en el sentido de modelos generativos, ni restricciones de licencia para uso comercial más allá de la licencia MIT.
-- No se documentan limitaciones de contexto ni de idioma porque el modelo no procesa texto.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que limita la evidencia de uso externo.
+- Es un simulador sintetico determinista de procesos de procurement, no un modelo del mundo fisico, ni un modelo de mercado real, ni un agente de proposito general, ni un sistema de accion autonoma.
+- El error cero en filas expiradas proviene de una regla de expiracion conocida, no de comportamiento aprendido; no debe interpretarse como capacidad predictiva.
+- El peor error por componente en held-out supera 0.52, lo que indica fallos localizados importantes.
+- No debe usarse para decisiones reales ni para afirmar capacidades en el mundo real, segun la propia model card.
+- No tiene capacidades linguisticas, de vision, de codigo ni de agentes.
+- El modelo v0 con entradas privilegiadas no es una comparacion equivalente, ya que observa tres proporciones ocultas adicionales.
+- El router de politica especializado fue probado y rechazado por peor rendimiento.
+- Licencia MIT: permite uso comercial, pero el autor desaconseja explicitamente su uso en decisiones reales.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/csoai/meok-process-world-partial-v1
-- Dataset de transiciones: https://huggingface.co/csoai/meok-process-world-partial-transitions-v1
-- Demo interactiva en navegador: https://csoai-meok-oowm-hybrid-lab.static.hf.space/partial-observation-v1/index.html
-- Bundle reproducible (pesos, datos y tests): https://huggingface.co/csoai/meok-process-world-partial-v1/resolve/main/MEOK-PARTIAL-OBSERVATION-V1.zip
-- Fuente canónica y CI: https://github.com/CSOAI-ORG/councilof-ai/pull/4285
+- Hugging Face: https://huggingface.co/csoai/meok-process-world-partial-v1
+- Dataset: https://huggingface.co/datasets/csoai/meok-process-world-partial-transitions-v1
+- Demo en navegador: https://csoai-meok-oowm-hybrid-lab.static.hf.space/partial-observation-v1/index.html
+- Bundle reproducible (ZIP): https://huggingface.co/csoai/meok-process-world-partial-v1/resolve/main/MEOK-PARTIAL-OBSERVATION-V1.zip
+- Codigo fuente y CI (PR): https://github.com/CSOAI-ORG/councilof-ai/pull/4285

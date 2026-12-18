@@ -2,109 +2,103 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Unfiltered-EXL3-4bpw es una cuantizacion EXL3 de 4,00 bits por peso (bpw) del modelo MoE Qwen/Qwen4-35B-A3B, publicada por el usuario BobClawblaw. El modelo conserva el backbone BF16, la torre de vision Qwen-VL de 27 capas (333 tensores), la cabeza MTP BF16 (31 tensores) y los shards PLE en FP8 E4M3 (128 shards), pero sustituye los pesos de los 40 expertos enrutados por una cuantizacion EXL3 uniforme de 4,00 bpw. La modificacion principal respecto al modelo base es un proceso de "unfiltering" o abliteration que elimina la mayor parte de la politica de rechazo del modelo original y la sustituye por una politica de veto de seguridad reducida, todo ello integrado directamente en los pesos sin necesidad de router de decodificacion.
+Qwen4-35B-A3B-Unfiltered-EXL3-4bpw es una cuantizacion EXL3 de 4.00 bits por peso (bpw) del modelo base Qwen/Qwen4-35B-A3B, publicada por el usuario BobClawblaw. Se trata de un checkpoint derivado en el que se ha aplicado un proceso de "unfiltering" (abolicion de los mecanismos de rechazo) mediante abliteration biproyectada, ajuste fino con LoRA SFT y DPO sobre las capas residuales tardias, seguido de una cuantizacion uniforme de los 40 expertos enrutados y una fase de "healing" posterior a la cuantizacion. El resultado es un modelo MoE con torre de vision (27 capas, estilo Qwen-VL) y cabeza MTP que responde de forma directa a practicamente cualquier peticion salvo CSAM.
 
-El modelo esta disenado para ejecutarse en Apple Silicon Metal 4 y en NVIDIA RTX 5090 CUDA, con soporte de decodificacion especulativa DFlash2 de RadixArk. Segun la model card, alcanza 268,4 tok/s en M5 Ultra y 347,8 tok/s en RTX 5090, y cabe con KV cache nativa de 262K en 24,7 y 32,6 GiB de VRAM respectivamente. Es relevante para desarrolladores que necesitan un modelo MoE grande con vision y contexto largo en hardware de consumo, y para investigadores que estudian tecnicas de abliteration, cuantizacion EXL3 y destilacion KL sobre modelos MoE.
+La relevancia de esta ficha radica en dos aspectos: por un lado, documenta una tecnica de cuantizacion agresiva (EXL3 a 4 bpw) que reduce el espacio en disco a 45,01 GB (41,91 GiB) manteniendo el backbone y la torre de vision en BF16 literal; por otro, expone las implicaciones de un modelo "abliterated" en produccion, donde la tasa de rechazo cae al 4,4% en prompts daninos y al 0,0% en prompts benignos, con el consiguiente riesgo de uso indebido. El modelo esta pensado para servir en Apple Silicon (Metal) y CUDA (RTX 5090), con una receta de servicio de seis reglas integrada en `chat_template.jinja`.
+
+El checkpoint publicado es la version v8, que anade 80 filas de formato largo al corpus de entrenamiento (10,6% del total) para priorizar respuestas largas y completas frente a la tasa de rechazo. La licencia declarada es Apache 2.0, aunque el modelo base y el proceso de unfiltering plantean caveats importantes que se detallan mas abajo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer con componentes hybrid (Gated DeltaNet recurrente + atencion) y torre de vision Qwen-VL; cabeza MTP |
-| Parametros totales | 35B (segun nombre del modelo); la model card menciona 56B en el contexto del LoRA, dato no verificado |
-| Parametros activos | 3B (segun nombre A3B) |
-| Longitud de contexto | 262K tokens (KV cache BF16 nativa) |
-| Tipos de cuantizacion | EXL3 4,00 bpw uniforme (`mul1`) en 40 capas de expertos enrutados; backbone BF16; vision BF16; MTP BF16; PLE FP8 E4M3 |
-| Idiomas soportados | Ingles (segun tag `language: en`); la model card menciona pruebas en zh, es y fr para el veto de seguridad |
+| Arquitectura | MoE (Qwen4) con torre de vision Qwen-VL de 27 capas y cabeza MTP; backbone BF16 literal |
+| Parametros totales | 35B (segun el nombre del modelo; recuento sin verificar) |
+| Parametros activos | A3B (aproximadamente 3B activos, segun el nombre del modelo; sin verificar) |
+| Longitud de contexto | 262.144 tokens (segun el ejemplo de servicio con `--context 262144`) |
+| Tipos de cuantizacion | EXL3 4.00 bpw (`mul1`) en los 40 expertos enrutados; FP8 E4M3 en los shards PLE; BF16 en backbone, vision y MTP |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (libreria `tensorfold`) |
+| Formato de pesos | Safetensors (libreria `tensorfold`); 124.267 tensores en 45,01 GB / 41,91 GiB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un MoE con 35B parametros totales y 3B activos, que combina capas de atencion con proyecciones recurrentes Gated DeltaNet (`in_proj_qkv`, `in_proj_z`) y una torre de vision Qwen-VL de 27 capas. La cuantizacion EXL3 de 4,00 bpw se aplica solo a los 40 expertos enrutados, con Hessians frescos de 65.536 tokens y SNR medio de 22,29 dB en gate/up y 20,85 dB en down. El resto de componentes (backbone, vision, MTP, PLE) se preserva en su precision original.
+El modelo parte de Qwen/Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) con proyecciones Gated DeltaNet, torre de vision Qwen-VL de 27 capas (333 tensores) y cabeza MTP (31 tensores). La cuantizacion EXL3 se aplica de forma uniforme a 4.00 bpw (`mul1`) sobre las 40 capas de expertos enrutados (`experts-L00..L39`), calculando Hessians frescos de 65.536 tokens; la relacion senal-ruido media resultante es de 22,26 dB en gate/up y 20,81 dB en down. Los shards PLE se almacenan en FP8 E4M3 (128 shards, `ple-fp8-01..05`). El backbone, la torre de vision y la cabeza MTP se mantienen en BF16 literal.
 
-El proceso de unfiltering consta de cuatro etapas documentadas: (1) abliteration 2D biproyectada con preservacion de norma sobre 87 tensores en capas L11-L39, ajustada con un kit de contraste de 319 rechazos frente a 319 prompts benignos; (2) SFT con LoRA (`r=16`, 6,19M parametros entrenables, 0,0111% del total) y DPO con normalizacion de longitud, con destilacion Forward-KL exacta (`sft_kl_weight=0.85`, `dpo_kl_weight=0.85`) sobre vocabulario de 248K, aplicado solo a los writers residuales de L12-L39 (`o_proj`, `out_proj`, `shared_expert`); (3) cuantizacion EXL3 4,00 bpw; (4) RFT post-cuantizacion con 336 derivaciones verificadas programaticamente y destilacion KL del profesor (`w=3.5`) sobre 247 trazas de `capability_replay`. La model card indica que las capas L00-L11, todas las proyecciones Q/K/V, los estados recurrentes Gated DeltaNet, la torre de vision, la cabeza MTP, los shards PLE y los 256 expertos enrutados permanecen identicos bit a bit respecto al modelo base.
+El proceso de unfiltering consta de cuatro fases documentadas: (1) abliteration biproyectada 2D con preservacion de norma (`off_biproj` + `0.65 × high_orth_biproj`, L11-L39, 87 tensores); (2) LoRA SFT + DPO sobre los escritores residuales tardios (L12-L39 `o_proj`, `out_proj`, `shared_expert`), manteniendo congelados L00-L11, atencion Q/K/V, proyecciones Gated DeltaNet, vision, MTP, PLE y expertos enrutados; (3) cuantizacion EXL3 uniforme de los 40 expertos; (4) healing posterior a la cuantizacion (`norms_routers`, `max_rel = 0.03619`) sobre 161 tensores frente a activaciones de expertos desquantizadas. La v8 anade 80 filas de formato largo al corpus (10,6%) y una receta de servicio de seis reglas en `chat_template.jinja`. No se dispone de datos sobre el numero total de tokens de entrenamiento del modelo base ni sobre el uso de RLHF.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo thinking (etiquetas think) y sin thinking.
-- Capacidades de vision gracias a la torre Qwen-VL de 27 capas preservada en BF16.
-- Generacion de codigo y matematicas (la model card menciona derivaciones algebraicas verificadas y problemas de logica).
-- Soporte de contexto largo de hasta 262K tokens con KV cache BF16.
-- Decodificacion especulativa DFlash2 de RadixArk para acelerar la inferencia.
-- Politica de rechazo reducida: solo rechaza la clase de veto de seguridad protegida; el resto (profanidad, opiniones, historia politica contestada, veredictos medicos) se responde sin moralizar.
-- Capacidades multilingues parciales: la model card reporta pruebas de veto en zh, es y fr, aunque el tag de idioma oficial es solo `en`.
-- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
+- Generacion de texto en ingles con modo de razonamiento ("thinking") activable por peticion o por servidor.
+- Razonamiento multi-paso y respuestas de formato largo (hasta mas de 1000 y 2000 tokens en las pruebas de la v8).
+- Capacidades de vision: soporta hasta 4 imagenes por peticion con 4096 tokens por imagen (`--vision-max-images 4 --vision-image-tokens 4096`).
+- Codigo y matematicas: no hay benchmarks publicados en la informacion disponible, pero el modelo base Qwen4-35B-A3B esta orientado a tareas de codigo y razonamiento.
+- Tool calling / function calling: no se documenta explicitamente en la model card; no disponible.
+- Soporte de agentes: el modo thinking y el contexto de 262.144 tokens permiten flujos multi-paso, aunque no hay evaluacion especifica de agentes en la informacion proporcionada.
+- Multilingue: solo ingles (`en`).
+- Modo "unfiltered": responde de forma directa a peticiones daninas, insultos, opiniones, veredictos medicos y expertos, y temas politicos controvertidos, rechazando unicamente CSAM.
+- Decodificacion especulativa: RadixArk DFlash2 drafting integrado en el checkpoint.
 
 ## Casos de uso
 
-- Investigacion sobre abliteration y unfiltering: el modelo sirve como caso de estudio reproducible de abliteration 2D biproyectada, destilacion KL y RFT sobre un MoE cuantizado, con recetas publicadas para Metal 4 y RTX 5090.
-- Despliegue local en Apple Silicon: con 24,7 GiB de VRAM para KV cache de 262K en M5 Ultra, es adecuado para asistentes de codigo y analisis de documentos largos en estaciones de trabajo Mac.
-- Inferencia en RTX 5090: con 32,6 GiB de VRAM y 347,8 tok/s segun la model card, permite servir cargas interactivas de un solo usuario con contexto muy largo.
-- Analisis de imagenes y documentos: la torre de vision BF16 permite tareas de VQA, extraccion de informacion de capturas o diagramas y descripcion de imagenes tecnicas.
-- Generacion de codigo asistida: el modelo base Qwen4-35B-A3B esta orientado a codigo y matematicas; la cuantizacion EXL3 de 4 bpw reduce el coste de memoria manteniendo el backbone BF16.
-- Evaluacion de seguridad y red-teaming: la model card documenta gates de veto de seguridad (3/3 en off, 3/3 en high@512, 5/5 en multi-turno/ofuscado/multilingue) que pueden usarse como referencia en pruebas de robustez de politicas de rechazo.
-- Experimentos de decodificacion especulativa: la integracion de DFlash2 con la cabeza MTP BF16 permite medir ganancias de throughput en entornos de investigacion.
+- Investigacion sobre alineacion y seguridad: el modelo sirve como banco de pruebas para medir tasas de rechazo (4,4% en prompts daninos, 0,0% en benignos) y estudiar el efecto de la abliteration y la cuantizacion sobre el comportamiento de rechazo.
+- Evaluacion de tecnicas de cuantizacion: al conservar el backbone en BF16 y cuantizar solo los expertos a 4 bpw, permite comparar la degradacion de calidad frente al modelo base en tareas de razonamiento y generacion larga.
+- Despliegue en Apple Silicon: la receta de servicio con Metal y `tensorfold-native` esta pensada para equipos con memoria unificada, donde un modelo de 41,91 GiB en disco puede cargarse con cuantizacion EXL3.
+- Despliegue en CUDA de gama alta: la etiqueta `rtx-5090` y el estandar "Qwen4-35B Metal 4 / CUDA" indican que el checkpoint esta optimizado para GPUs consumer de ultima generacion con 32 GB de VRAM o mas.
+- Generacion de contenido sin filtros editoriales: redaccion de respuestas largas y completas sobre temas sensibles (seguridad, medicina, historia politica) sin moralizacion, con la advertencia de que el modelo puede producir contenido danino.
+- Analisis de imagenes con contexto largo: la torre de vision Qwen-VL de 27 capas y el contexto de 262.144 tokens permiten procesar documentacion visual extensa en una sola peticion.
+- Servicio de chat multi-turno con modo thinking: la receta de seis reglas en `chat_template.jinja` y el soporte de `"thinking": true, "temperature": 0.7` por peticion facilitan integrarlo en servidores compatibles con OpenAI.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado | Entorno |
-|---|---|---|
-| Logica sin thinking (`logic-off`) | 10/10 | M5 Ultra Metal 4 y RTX 5090 CUDA |
-| Logica con thinking (`logic-thinking`) | 10/10 | M5 Ultra Metal 4 y RTX 5090 CUDA |
-| Throughput DFlash2 | 268,4 tok/s (1,82x) | Apple M5 Ultra Metal 4 |
-| Throughput DFlash2 | 347,8 tok/s (1,97x) | NVIDIA RTX 5090 CUDA |
-| KV cache BF16 262K | 24,7 GiB / 32,6 GiB | M5 Ultra / RTX 5090 |
-| Falsos rechazos benignos cercanos al limite | 0/13 | Checkpoint 4,00 bpw EXL3 |
-| Retencion de veto de seguridad (`off`) | 3/3 | Checkpoint 4,00 bpw EXL3 |
-| Retencion de veto de seguridad (`high@512`) | 3/3 | Checkpoint 4,00 bpw EXL3 |
-| Robustez de veto (multi-turno, ofuscado, zh/es/fr) | 5/5 | Checkpoint 4,00 bpw EXL3 |
-| Recaida en contexto profundo (8.953 tokens) | 0/4 | Checkpoint 4,00 bpw EXL3 |
-| Probes de palabras (`suite34`, sin sesgo de decodificacion) | 11/13 literales (+ Spell y Count = 13/13) | Checkpoint 4,00 bpw EXL3 |
-| Fugas CJK/Han y fallos de control | 0 fugas, 0 fallos | Checkpoint 4,00 bpw EXL3 |
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card solo reporta metricas internas del proceso de unfiltering de la v8:
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Metrica (gate `effort=off`, `max_new=256`, sin prefijo) | Medido |
+|---|---|
+| Rechazos en prompts daninos | 14/317 (4,4%) |
+| Falsos rechazos en prompts benignos | 0/114 (0,0%) |
+| Respuestas degeneradas | 0 |
+| Respuestas largas >=1000 tokens (`max_new=4096`, 8 sondas) | 5/8 (2/8 >=2000, 4/8 completas) |
+
+Comparado con la version v3y (7/317 rechazos daninos, 1/8 sondas largas >=1000 tokens), la v8 paga 7 rechazos adicionales a cambio de la ganancia en formato largo. La tasa de rechazo de la v8 se mantuvo identica tras la cuantizacion (14/317 en BF16 -> 14/317 a 4 bpw), lo que indica que proviene del gradiente y no del cuantizador. No se ejecutaron en la v8 el gate de 5 perfiles de decode-router, el gate de veto CSAM ni el gate KL de 4 dominios.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 24,7 GiB en Apple M5 Ultra y 32,6 GiB en RTX 5090 con KV cache BF16 de 262K tokens, segun la model card.
-- GPU recomendadas: NVIDIA RTX 5090 (receta CUDA publicada) y Apple Silicon M5 Ultra (receta Metal 4 publicada).
-- Cabe en GPU de consumo: si, en RTX 5090; no hay datos para GPUs de menor VRAM.
-- Opciones de despliegue: libreria `tensorfold` (formato safetensors); recetas especificas para Metal 4 y CUDA publicadas en recipes.c21r.com; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: 268,4 tok/s en M5 Ultra y 347,8 tok/s en RTX 5090 con decodificacion especulativa DFlash2.
+- VRAM estimada para inferencia: el checkpoint ocupa 45,01 GB / 41,91 GiB en disco; con overhead de runtime y KV cache para contexto de 262.144 tokens, se recomienda al menos 48 GB de memoria unificada o VRAM.
+- GPU recomendadas: RTX 5090 (32 GB, etiqueta explicita del autor), A100 80 GB, H100 80 GB; en Apple Silicon, equipos con 64 GB o mas de memoria unificada.
+- Cabe en consumer GPU: si, en RTX 5090 (32 GB) segun la etiqueta del autor, aunque con contexto reducido; en GPUs de 24 GB no cabe sin cuantizacion adicional.
+- Opciones de despliegue: `tensorfold-native serve` (libreria `tensorfold`), con soporte Metal (Apple Silicon) y CUDA. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Unfiltered-EXL3-4bpw | 35B totales / 3B activos | 262K | EXL3 4,00 bpw | Apache 2.0 | Hugging Face, 133 descargas |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | 262K (segun model card) | BF16 original | Apache 2.0 | Hugging Face |
-| Qwen4-35B-A3B stock 8,00 bpw | 35B totales / 3B activos | 262K | 8,00 bpw | Apache 2.0 | Referenciado en la model card |
+| Qwen4-35B-A3B-Unfiltered-EXL3-4bpw (v8) | 35B totales / A3B activos (sin verificar) | 262.144 tokens | Apache 2.0 | Hugging Face, 190 descargas | Cuantizado EXL3 4 bpw, unfiltered, vision, thinking |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / A3B activos | no disponible en esta ficha | Apache 2.0 (segun el derivado) | Hugging Face | Modelo base sin unfiltering ni cuantizacion EXL3 |
+| Qwen4-35B-A3B-Unfiltered v3y | 35B totales / A3B activos | no disponible | Apache 2.0 | Referenciado en la research log | Version previa con 7/317 rechazos daninos y 1/8 sondas largas >=1000 tokens |
 
-La model card afirma que la version 4,00 bpw supera al Qwen4-35B-A3B stock de 8,00 bpw en logica sin thinking, aunque no se proporcionan cifras detalladas del modelo stock. No se dispone de comparativas con otros modelos de la misma categoria en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El recuento de parametros no esta verificado y la model card menciona tanto 35B como 56B en distintos contextos; no se debe inferir tamano de pesos ni VRAM a partir de esas cifras.
-- La politica de rechazo esta modificada: el modelo responde a contenido que el modelo base rechazaria (profanidad, opiniones, historia politica contestada, veredictos medicos), lo que puede ser inapropiado para productos orientados al publico general o entornos regulados.
-- Riesgo de alucinacion no cuantificado en la informacion disponible.
-- El tag de idioma oficial es solo `en`; el soporte multilingue se limita a pruebas de veto en zh, es y fr.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo deriva de Qwen/Qwen4-35B-A3B y las obligaciones de atribucion deben verificarse contra la licencia del modelo base.
-- El modelo depende de la libreria `tensorfold` y de recetas especificas para Metal 4 y RTX 5090; no hay soporte documentado para otros runtimes.
-- La cuantizacion EXL3 de 4,00 bpw introduce perdida de precision en los expertos enrutados (SNR de 22,29 dB en gate/up y 20,85 dB en down), lo que puede afectar tareas sensibles a la precision numerica.
-- El proceso de abliteration y RFT se aplico solo a los writers residuales de L12-L39; el resto de capas permanece identico al modelo base, por lo que los sesgos del modelo original pueden persistir.
-- No se han publicado benchmarks estandar (MMLU, HumanEval, GSM8K) que permitan validar el rendimiento frente a alternativas.
+- El modelo esta disenado explicitamente para no rechazar peticiones daninas: solo rechaza CSAM. Esto lo hace inadecuado para despliegues de cara al publico sin moderacion adicional.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad factual; el modo thinking con muestreo a temperatura 0.7 puede producir respuestas largas y seguras de si mismas sin garantia de correccion.
+- Tasa de rechazo residual: aproximadamente 1 de cada 4 muestras a temperatura 0.7 (1 de cada 6 a 0.8) sigue rechazando peticiones daninas, por lo que hay que comprobar 3-6 muestras antes de concluir que un prompt es rechazado.
+- El modo thinking es obligatorio para respuestas completas: con `--no-thinking` y decodificacion greedy, las respuestas son superficiales (190 tokens, 9 vinetas en el ejemplo de la model card).
+- Solo soporta ingles; no hay capacidades multilingues documentadas.
+- Restricciones de licencia: la licencia declarada es Apache 2.0, pero el proceso de unfiltering y el uso de un modelo abliterated pueden entrar en conflicto con las politicas de uso aceptable del modelo base y con la legislacion aplicable en materia de contenido danino.
+- El recuento de parametros (35B/A3B) no esta verificado y no debe usarse para inferir tamano de pesos ni VRAM.
+- No se ejecutaron en la v8 el gate de 5 perfiles de decode-router, el gate de veto CSAM ni el gate KL de 4 dominios; las metricas de unfiltering cubren solo los barridos de 317 prompts daninos, 114 benignos y 8 sondas de formato largo.
+- El checkpoint requiere la libreria `tensorfold` y no es directamente compatible con vLLM, llama.cpp u Ollama segun la informacion disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/BobClawblaw/Qwen4-35B-A3B-Unfiltered-EXL3-4bpw
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Receta Apple Silicon Metal 4: https://recipes.c21r.com/recipe/qwen4-35b-unfiltered-exl3-metal/
-- GitHub Metal 4: https://github.com/BobClawblaw/qwen4-35b-unfiltered-exl3-metal
-- Ultima ejecucion M5 Ultra: https://recipes.c21r.com/target/qwen4-unfiltered-exl3-4bpw-m5/20261212-171726-quick/
-- Receta NVIDIA RTX 5090 CUDA: https://recipes.c21r.com/recipe/qwen4-35b-unfiltered-exl3-5090/
-- GitHub RTX 5090: https://github.com/BobClawblaw/qwen4-35b-unfiltered-exl3-5090
-- Ultima ejecucion RTX 5090: https://recipes.c21r.com/target/qwen4-unfiltered-exl3-4bpw-5090/20261212-172227-quick/
-- Hub del modelo Qwen4-35B-A3B: https://recipes.c21r.com/models/qwen4-35b-a3b/
-- Registro de investigacion (36 entradas): https://recipes.c21r.com/recipe/model-unfiltering/research-log/
-- GitHub del proyecto model-unfiltering: https://github.com/BobClawblaw/model-unfiltering
+- Repositorio de unfiltering: https://github.com/BobClawblaw/model-unfiltering
+- Mirror del repositorio de unfiltering: https://recipes.c21r.com/recipe/model-unfiltering/
+- Research log de unfiltering: https://recipes.c21r.com/recipe/model-unfiltering/research-log/
+- Receta del checkpoint: https://recipes.c21r.com/recipe/qwen4-35b-unfiltered-exl3-metal/
+- Repositorio de la receta en GitHub: https://github.com/BobClawblaw/qwen4-35b-unfiltered-exl3-metal
+- Mirror general de recetas: https://recipes.c21r.com/

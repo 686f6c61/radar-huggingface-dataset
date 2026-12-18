@@ -2,89 +2,79 @@
 
 ## Resumen
 
-Cohere Transcribe 2.0 Nano ONNX es una conversión a formato ONNX del modelo de reconocimiento automático del habla CohereLabs/cohere-transcribe-2.0-nano, publicada por el usuario AugmentedHearing para la transcripción en dispositivo de su aplicación Sharpi. El modelo original lo desarrolla Cohere Labs y esta pensado para tareas de transcripción de audio a texto multilingüe. Esta versión concreta no introduce cambios en la arquitectura ni en los pesos más allá de la cuantización, sino que empaqueta el modelo en tres grafos ONNX independientes (preprocesador, codificador y decodificador) que permiten ejecutar la inferencia con ONNX Runtime sin depender de PyTorch.
+Cohere Transcribe 2.0 Nano ONNX es una conversión a formato ONNX del modelo de reconocimiento automático del habla (ASR) CohereLabs/cohere-transcribe-2.0-nano, publicada por el usuario AugmentedHearing. Se trata de un modelo encoder-decoder con atención cruzada, orientado a transcripción de voz en 14 idiomas, y este repositorio ofrece una versión cuantizada a 8 bits en pesos para su despliegue con ONNX Runtime sin necesidad de PyTorch en producción.
 
-La relevancia de esta ficha radica en su orientación a despliegue en producción sobre CPU y dispositivos con recursos limitados: los pesos del codificador y del decodificador están cuantizados a 8 bits (weight-only, bloques de 32, simétrico), mientras que las activaciones se mantienen en coma flotante. El repositorio ocupa aproximadamente 0,7 GB, lo que facilita su distribución e integración en aplicaciones de escritorio o móviles. El modelo cubre 14 idiomas y se distribuye bajo licencia Apache 2.0.
+La relevancia de esta ficha radica en que el paquete incluye el pipeline completo en ONNX: preprocesador de audio (log-mel de NeMo), encoder con head de detección de límites de palabra y decoder autorregresivo con caché explícita de clave/valor. Con un tamaño de repositorio de 0,7 GB y licencia Apache 2.0, es una opción ligera para integrar transcripción multilingüe en aplicaciones locales, edge o servidores sin GPU dedicada.
 
-No se dispone de información sobre el número de parámetros del modelo base ni sobre la longitud máxima de audio soportada; la model card del autor de la conversión remite a la model card original de Cohere Labs para los detalles de entrenamiento y evaluación.
+El modelo base fue desarrollado por Cohere Labs; esta conversión no modifica los pesos más allá de la cuantización weight-only a 8 bits y mantiene la misma salida en los 28 clips de prueba del repositorio original, según indica la model card.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Codificador-decodificador (encoder-decoder) con atención cruzada; exportado a ONNX (opset 17) |
+| Arquitectura | Encoder-decoder transformer con atención cruzada (cross-attention) y head de límites de palabra |
 | Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | Pesos a 8 bits (weight-only, MatMulNBitsQuantizer, bloques de 32, simétrico, accuracy level 4); activaciones en float32 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (ventana de audio dependiente del encoder; frames de 10 ms) |
+| Tipos de cuantización | Pesos en int8 (weight-only, bloques de 32, simétrico, accuracy level 4); activaciones en float32 |
 | Idiomas soportados | ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh (14 idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (preprocessor.onnx, encoder.int8.onnx, decoder.int8.onnx) + vocab.txt |
+| Formato de pesos | ONNX (opset 17): `preprocessor.onnx`, `encoder.int8.onnx`, `decoder.int8.onnx`, `vocab.txt` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base es de tipo codificador-decodificador con atención cruzada. En esta conversión ONNX, el codificador consume las características log-mel de NeMo (128 dimensiones, normalizadas por característica) generadas por el preprocesador a partir de audio de 16 kHz, y produce las claves y valores de atención cruzada (`cross_k`, `cross_v`) junto con logits de un cabezal de detección de límites de palabra (`word_starts`) por cada trama de 10 ms. El decodificador opera paso a paso sobre una caché explícita de clave/valor y emite logits sobre un vocabulario de 16 384 tokens.
+La conversión mantiene la arquitectura del modelo base de Cohere Labs: un encoder que procesa características log-mel de NeMo (128 dimensiones, ventana de 16 kHz, frames de 10 ms) y produce las claves y valores de atención cruzada, junto con logits de un head de límites de palabra (`word_starts`). El decoder es autorregresivo de un paso sobre una caché explícita de clave/valor (`past_k`, `past_v`), con vocabulario de 16 384 tokens.
 
-El prompt de decodificación sigue el formato `▁ <|startofcontext|> <|startoftranscript|> <|pnc|> <|verbatim|> <|unklang|>` (o un token de idioma específico) y la generación es greedy hasta el token `<|endoftext|>`. La conversión se realizó con `torch.onnx` y se validó contra el modelo float32 original en 28 clips de prueba, obteniendo los mismos tokens decodificados. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO en el modelo base.
+El prompt de decodificación utiliza tokens especiales como `<|startofcontext|>`, `<|startoftranscript|>`, `<|pnc|>`, `<|verbatim|>` y `<|unklang|>` (o un token de idioma concreto), seguido de decodificación greedy hasta `<|endoftext|>`. La conversión se realizó con `torch.onnx` (opset 17) y cuantización weight-only a 8 bits mediante `MatMulNBitsQuantizer` de ONNX Runtime (bloques de 32, simétrico, accuracy level 4). No se dispone de información sobre el número de tokens de entrenamiento, composición del dataset ni técnicas de alineación (RLHF/DPO) del modelo base en la información proporcionada.
 
 ## Capacidades
 
-- Transcripción automática de voz a texto en 14 idiomas.
-- Detección de límites de palabra mediante un cabezal dedicado (`word_starts`), útil para alineación temporal.
-- Control de idioma mediante token explícito en el prompt o detección automática (`<|unklang|>`).
-- Modo de puntuación y mayúsculas controlable mediante el token `<|pnc|>`.
-- Modo verbatim controlable mediante el token `<|verbatim|>`.
-- Decodificación greedy con caché de clave/valor explícita, adecuada para inferencia incremental.
-- Ejecución con ONNX Runtime sin dependencia de PyTorch.
-- No se ha documentado soporte de tool calling, agentes, visión ni audio más allá de la transcripción.
+- Transcripción automática de voz (ASR) en 14 idiomas: árabe, alemán, griego, inglés, español, francés, italiano, japonés, coreano, neerlandés, polaco, portugués, vietnamita y chino.
+- Detección de límites de palabra mediante el head `word_starts` (logits por frame de 10 ms), útil para alineación temporal y segmentación.
+- Control de idioma mediante token explícito o modo `<|unklang|>` para detección automática.
+- Modos de puntuación y capitalización (`<|pnc|>`) y transcripción literal (`<|verbatim|>`).
+- Decodificación greedy con caché KV explícita, adecuada para inferencia por pasos.
+- Ejecución en ONNX Runtime (probado con la versión 1.28.2) sin dependencia de PyTorch.
+- No se mencionan capacidades de traducción, diarización de hablantes ni tool calling en la información disponible.
 
 ## Casos de uso
 
-- Transcripción en dispositivo para aplicaciones de notas de voz: el modelo se ejecuta con ONNX Runtime sobre CPU, sin necesidad de GPU ni de enviar audio a la nube, lo que reduce latencia y preserva la privacidad.
-- Subtitulado y generación de actas de reuniones: la salida incluye marcas de inicio de palabra por trama de 10 ms, lo que facilita la alineación temporal de subtítulos.
-- Dictado multilingüe en herramientas de escritorio: los 14 idiomas cubiertos permiten cambiar de idioma mediante token sin cargar modelos adicionales.
-- Indexación y búsqueda de archivos de audio: la transcripción previa permite construir índices de texto sobre grabaciones largas.
-- Accesibilidad: conversión de contenido hablado a texto en aplicaciones de asistencia para personas con discapacidad auditiva.
-- Procesamiento por lotes en servidores sin GPU: al ser ONNX con pesos int8, puede desplegarse en instancias CPU estándar para pipelines de transcripción masiva.
-- Integración en aplicaciones móviles o embebidas: el tamaño del repositorio (0,7 GB) y la ausencia de dependencias pesadas facilitan su empaquetado.
+- Transcripción de reuniones y notas de voz en aplicaciones de escritorio: el pipeline ONNX completo (preprocesador, encoder y decoder) puede ejecutarse localmente con ONNX Runtime, sin GPU dedicada, gracias a los pesos int8 y al tamaño de 0,7 GB del repositorio.
+- Subtitulado y generación de transcripciones con marcas temporales: el head `word_starts` proporciona logits de límites de palabra por frame de 10 ms, lo que permite alinear el texto con el audio para generar subtítulos sincronizados.
+- Atención al cliente multilingüe: con soporte para 14 idiomas y modo `<|unklang|>` para detección automática, el modelo puede transcribir llamadas o mensajes de voz de usuarios en distintos idiomas sin configurar el idioma manualmente.
+- Procesamiento por lotes en servidores sin GPU: al estar en ONNX con cuantización int8, puede desplegarse en CPUs con ONNX Runtime, reduciendo costes de infraestructura frente a modelos en float32 con PyTorch.
+- Integración en aplicaciones móviles o edge: el formato ONNX y el tamaño reducido permiten empaquetar el modelo en apps nativas o dispositivos con recursos limitados para dictado y búsqueda por voz.
+- Accesibilidad y documentación de audio: transcripción de contenido audiovisual en archivos, podcasts o clases grabadas, con soporte de modo literal (`<|verbatim|>`) para preservar el texto tal como se pronuncia.
+- Pipelines de análisis de audio en investigación: la separación en módulos ONNX (preprocesador, encoder, decoder) facilita la inspección de características intermedias (log-mel, `cross_k`/`cross_v`, `word_starts`) para experimentos de ASR.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente indica que la conversión reproduce los mismos tokens que el modelo float32 original en 28 clips de prueba, sin aportar métricas de WER, latencia ni throughput.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente indica que, en los 28 clips de prueba del repositorio original, la versión ONNX int8 decodifica los mismos tokens que el modelo float32 de transformers.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; al ejecutarse con ONNX Runtime puede correr en CPU. Los pesos int8 reducen el uso de memoria respecto al modelo float32, pero no se especifica la cifra exacta.
-- GPU recomendadas: no disponible. El modelo está diseñado para inferencia en dispositivo, por lo que no requiere GPU.
-- Compatibilidad con GPU de consumo: no confirmada en la información disponible; al ser ONNX, podría ejecutarse con el proveedor CUDA de ONNX Runtime si se dispone de una GPU compatible.
-- Opciones de despliegue: ONNX Runtime (probado con la versión 1.28.2). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este formato.
-- Latencia y throughput: no disponibles.
+- VRAM/RAM estimada para inferencia: el repositorio ocupa 0,7 GB; con pesos int8 y activaciones float32, la huella en memoria es inferior a 1 GB en la mayoría de configuraciones, aunque no se proporciona una cifra oficial.
+- GPU recomendadas: no disponible; al ser un modelo pequeño en ONNX, puede ejecutarse en GPUs consumer (RTX 3060, RTX 4090) y en CPU.
+- Cabe en GPU consumer: sí, por el tamaño del repositorio (0,7 GB) y la cuantización int8.
+- Opciones de despliegue: ONNX Runtime (versión probada 1.28.2); no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| Cohere Transcribe 2.0 Nano ONNX (esta ficha) | no disponible | no disponible | 14 | Apache 2.0 | ONNX int8 |
-| CohereLabs/cohere-transcribe-2.0-nano (original) | no disponible | no disponible | 14 | Apache 2.0 | safetensors (presumiblemente) |
-| Whisper (variantes de OpenAI) | no disponible en esta ficha | no disponible | multilingüe | MIT / Apache 2.0 según variante | safetensors, GGUF, ONNX |
-| NeMo (NVIDIA) | no disponible en esta ficha | no disponible | multilingüe | Apache 2.0 en muchas variantes | .nemo, ONNX |
-
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+No disponible. La información proporcionada no incluye modelos comparables ni datos de rendimiento de alternativas.
 
 ## Limitaciones y advertencias
 
-- No se han documentado sesgos específicos del modelo base en la información disponible.
-- Riesgo de alucinación inherente a los modelos generativos de transcripción; no se han publicado tasas de error.
-- La longitud máxima de audio procesable no está especificada.
-- La calidad en idiomas distintos del inglés no está cuantificada en la información disponible.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar la model card del modelo base para condiciones adicionales.
-- Esta conversión concreta está pensada para la aplicación Sharpi; su validación se limita a 28 clips de prueba.
-- El decodificador requiere gestión manual de la caché de clave/valor y del bucle de generación, lo que añade complejidad de integración frente a frameworks de alto nivel.
-- No se garantiza compatibilidad con versiones de ONNX Runtime distintas de la 1.28.2 probada.
+- La model card no documenta sesgos conocidos ni tasas de alucinación del modelo base; deben consultarse en la ficha de CohereLabs/cohere-transcribe-2.0-nano.
+- El modelo está orientado exclusivamente a ASR; no se documentan capacidades de traducción, diarización ni comprensión de audio no verbal.
+- La cuantización int8 weight-only puede introducir pequeñas diferencias numéricas frente al modelo float32, aunque la model card afirma paridad de tokens en los 28 clips de prueba.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base de Cohere Labs.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, por lo que su validación comunitaria es limitada.
+- No se especifica la longitud máxima de audio soportada ni el comportamiento en audios largos o con múltiples hablantes.
+- El decoder requiere gestionar manualmente la caché KV y el prompt de tokens especiales; no se ofrece un wrapper de alto nivel en el repositorio.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/AugmentedHearing/cohere-transcribe-2.0-nano-onnx
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
-- Revisión del modelo base utilizada: `5c711e69110b7a9759876fe2e1ad4d831ab7bdc8`
-- Script de exportación: `tools/cohere-export/export.py` en el árbol de código fuente de Sharpi (no se proporciona URL)
+- Revisión del modelo base referenciada: `5c711e69110b7a9759876fe2e1ad4d831ab7bdc8`

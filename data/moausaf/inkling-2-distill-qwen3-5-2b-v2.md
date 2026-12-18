@@ -2,108 +2,103 @@
 
 ## Resumen
 
-Inkling-2-Distill-Qwen3.5-2B-v2 es un ajuste fino experimental de Qwen/Qwen3.5-2B (2.274.069.824 parámetros) orientado al enrutamiento de herramientas (tool routing) y a la búsqueda multi-salto. Lo desarrolla el autor independiente MoAusaf y se publica en Hugging Face bajo licencia Apache 2.0. El modelo parte del checkpoint base Qwen3.5-2B y se entrena mediante dos etapas: SFT con LoRA enmascarado y GRPO on-policy sobre 499 trayectorias verificadas muestreadas de Inkling-2-Mini (Thinking Machines Lab).
+Inkling-2-Distill-Qwen3.5-2B-v2 es un ajuste fino experimental de Qwen/Qwen3.5-2B orientado a tool calling, function calling y busqueda multi-salto, publicado por el autor MoAusaf bajo licencia Apache 2.0. El modelo parte de los pesos de Qwen3.5-2B (2.274.069.824 parametros segun los metadatos del Hub) y se entrena en dos etapas: SFT con LoRA enmascarado por segmentos y RL on-policy con GRPO, con una fusion final 50/50 mediante WiSE-FT (0.5 * W_base + 0.5 * W_ft) para conservar la capacidad de seguimiento de instrucciones del modelo base.
 
-La relevancia del modelo está en su orientación a entornos de cómputo en el borde (edge): el checkpoint en cuantización Q4_K_M ocupa aproximadamente 1,26 GB, lo que permite ejecutarlo en GPUs de consumo y en dispositivos con VRAM limitada. El autor acompaña los pesos con un runtime C11 y un repositorio de código (edge-gpu-compute), así como un dataset de trayectorias de entrenamiento y 12.112 registros de evaluación.
+El objetivo del modelo es servir como orquestador ligero en entornos de edge AI: decide cuando invocar herramientas (busqueda web, calculadora), cuando abstenerse ante peticiones irrelevantes y como encadenar varias llamadas para resolver preguntas que requieren informacion externa. El checkpoint se distribuye en safetensors y cuenta con una version GGUF companion en Q4_K_M de aproximadamente 1.26 GB, lo que lo hace desplegable en GPU de consumo y dispositivos con recursos limitados.
 
-El modelo se posiciona como una alternativa de bajo coste para flujos agénticos con llamadas a funciones y búsqueda multi-salto, aunque el propio autor documenta regresiones claras frente al base sin thinking en tareas de formato estricto (IFEval) y matemáticas (GSM8K). Existe un checkpoint posterior, v3, que añade trayectorias nativas de function calling con etiquetas tools.
+Es relevante ahora porque el autor ha publicado un checkpoint posterior (v4) que unifica el formato nativo de herramientas de OpenAI y mejora la puntuacion macro de 44,63 % a 49,71 % en modo con etiquetas think (y de 50,49 % en modo No-Think) en el modelo de 2B. La v2 aqui descrita debe considerarse una version intermedia de una linea de trabajo activa.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5-2B; detalles internos no disponibles) |
-| Parámetros totales | 2.274.069.824 (2,27 B) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada |
-| Tipos de cuantización | BF16 (merge de LoRA), GGUF Q4_K_M (1,26 GB) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, GGUF |
+| Arquitectura | Transformer (derivada de Qwen3.5-2B; la model card de v4 menciona proyecciones de compuerta Gated DeltaNet recurrentes en la variante 0.8B) |
+| Parametros totales | 2.274.069.824 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M disponible en el repositorio companion; safetensors en el repo principal |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (repo principal, 4.6 GB); GGUF (repo companion) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Qwen/Qwen3.5-2B, un transformer de 2,27 mil millones de parámetros. El ajuste se realizó en dos fases documentadas por el autor. La primera es un SFT con LoRA enmascarado (r=64, alpha=128) aplicado a las 186 matrices lineales, con labels=-100 sobre los tramos de etiquetas tools y tool_response, entrenado sobre 339 trazas multi-turno de búsqueda/abstención y 160 trazas AST-verificadas de APIGen más Hammer-2.1 de irrelevancia. La segunda fase es GRPO on-policy con r=32, G=4 rollouts en vivo por paso, usando disable_adapter() para la referencia KL sin VRAM extra. Finalmente se fusionan ambas etapas LoRA (rango 96) a BF16 y se genera la cuantización Q4_K_M.
+El modelo se construye sobre Qwen/Qwen3.5-2B, un transformer de 2.274.069.824 parametros. El ajuste se realiza con LoRA enmascarado por segmentos (segment-delta masked SFT) seguido de RL on-policy con GRPO, y la fusion final se hace con WiSE-FT a alpha 0.5, es decir, una interpolacion 0.5 * W_base + 0.5 * W_ft. La model card de la version posterior (v4) detalla el esquema de entrenamiento de esa iteracion: r=32 para SFT (1,5 epocas, lr=6e-5) y r=16 para GRPO (32 actualizaciones activas no nulas con 7 verificadores RLVR deterministas, lr=1e-5); para la v2 no se publican los hiperparametros concretos.
 
-La innovación técnica destacable es el uso combinado de SFT enmascarado sobre spans de herramientas y GRPO on-policy con rollouts en vivo, lo que permite optimizar el enrutamiento de herramientas sin un modelo de referencia adicional en memoria. El autor indica que el dataset de evaluación y entrenamiento tiene 0 de 2.655 solapamientos de 13-gramas entre train y test, un control explícito de contaminación.
+Los datos de entrenamiento de la linea Inkling-2 provienen de trayectorias multi-salto atomicas de web_search y calc adaptadas de MuSiQue (CC-BY-4.0), function calling contrastivo 1:1 y abstencion ante irrelevancia adaptados de APIGen (CC-BY-4.0) y OASST2 (Apache-2.0), replay de formato verificado de Tulu-3 (ODC-BY), aritmetica del split de entrenamiento de GSM8K (MIT) y trayectorias de profesor de Inkling-2-Mini (Apache-2.0). El dataset de trayectorias y los logs de evaluacion por item estan publicados como MoAusaf/Inkling-2-Edge-Orchestrator-MultiTurn-v2, con 0 solapamientos de 13-gramas y 8-gramas frente a la evaluacion held-out sobre 3.774 elementos.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés.
-- Enrutamiento de herramientas y function calling con esquemas (evaluado en BFCL v3 Live Simple).
-- Abstención ante llamadas irrelevantes (BFCL v3 Irrelevance).
-- Búsqueda multi-salto (Bamboogle, Google FRAMES).
-- Razonamiento matemático básico (GSM8K, con regresión frente al base).
-- Seguimiento de instrucciones con formato estricto (IFEval, con regresión frente al base).
-- Modo de razonamiento con etiquetas think, con longitud recomendada de 150 a 250 tokens por turno.
-- Capacidad multimodal declarada por los tags (image-text-to-text), aunque no se documentan detalles en la información disponible.
-- Soporte multilingüe limitado al inglés según la model card.
+- Generacion de texto conversacional en ingles.
+- Tool calling y function calling, con formato nativo de herramientas y soporte de llamadas encadenadas.
+- Razonamiento multi-salto con busqueda web: el modelo puede emitir varias llamadas a una herramienta de busqueda y componer la respuesta final.
+- Abstencion ante peticiones irrelevantes: capacidad entrenada explicitamente para no invocar herramientas cuando la peticion no lo requiere (BFCL v3 Irrelevance).
+- Uso de calculadora externa para aritmetica (evaluado con el test de la herramienta calc sobre GSM8K).
+- Modo con etiquetas think y modo No-Think, segun la model card de v4; en v2 no se detalla el comportamiento de ambos modos.
+- Capacidad de vision declarada por el tag image-text-to-text del Hub, aunque la model card no describe el uso multimodal.
+- Capacidad de agentes y razonamiento multi-paso mediante el bucle de herramientas.
+- Multilingue: limitado a ingles segun el campo language.
 
 ## Casos de uso
 
-- Enrutamiento de herramientas en asistentes locales: el modelo decide qué función invocar y con qué argumentos en flujos de tool calling, con un rendimiento de 65,12 % en BFCL v3 Live Simple AST, adecuado para asistentes de borde con presupuesto de tokens reducido.
-- Búsqueda multi-salto en agentes de recuperación: encadena consultas intermedias para responder preguntas que requieren varias búsquedas (23,20 % Sub-Span EM en Bamboogle), útil en pipelines de RAG con reescritura iterativa de consultas.
-- Abstención de llamadas a herramientas: con 74,17 % de precisión de abstención en BFCL v3 Irrelevance, sirve para filtrar invocaciones irrelevantes en sistemas con catálogos de funciones amplios.
-- Asistentes conversacionales multi-turno en dispositivos de borde: el GGUF Q4_K_M de 1,26 GB cabe en GPUs de consumo y permite ejecutar diálogos con contexto moderado en portátiles o mini-PCs.
-- Orquestación de agentes con planificación de consultas: el modo think corto (150-250 tokens) ayuda a la planificación de consultas y al mapeo de argumentos en cadenas de varios pasos.
-- Prototipado de function calling con validación AST: el autor publica trayectorias de entrenamiento y logs de evaluación, por lo que el modelo sirve como base reproducible para experimentos de destilación de comportamiento agéntico.
+- Orquestador de agentes en edge: el modelo decide que herramienta invocar (busqueda, calculadora) en cada turno y encadena llamadas para resolver consultas que requieren informacion externa; su tamano de 2B y su GGUF Q4_K_M de 1.26 GB permiten ejecutarlo en dispositivos con poca memoria.
+- Asistente de busqueda multi-salto: para preguntas que exigen combinar varios resultados (evaluado en Bamboogle), el modelo genera consultas atomicas y compone la respuesta final.
+- Enrutamiento de peticiones con abstencion: en un pipeline de atencion al cliente o de API gateway, el modelo puede decidir si una peticion debe invocar una herramienta o responderse directamente, gracias a su entrenamiento en BFCL v3 Irrelevance (82,92 % de precision de abstencion declarada).
+- Automatizacion de calculo en pipelines: el modelo puede delegar operaciones aritmeticas a una herramienta calc, util en flujos donde el modelo base falla en aritmetica exacta.
+- Prototipado de function calling en local: al estar disponible en GGUF y safetensors, se puede integrar en llama.cpp, Ollama o vLLM para experimentar con llamadas a funciones sin depender de APIs externas.
+- Evaluacion de tecnicas de destilacion y RL: el repositorio publica trayectorias, logs por item y el codigo del runtime C11 (exp-edge-gpu-compute), lo que lo convierte en un caso de estudio reproducible para investigadores que comparan SFT + GRPO + WiSE-FT.
+- Filtro de relevancia en sistemas RAG: el modelo puede actuar como primera etapa que decide si una consulta requiere recuperacion externa antes de invocar el buscador.
 
 ## Benchmarks y rendimiento
 
-Los resultados declarados por el autor (no verificados) comparan el checkpoint 2B-v3 con el base 2B en modo Default think y No-Think (enable_thinking=False), bajo un límite de 512 a 1.280 tokens por turno, temperatura 0,0 y GGUF Q4_K_M en una RTX PRO 4500 de 16 slots.
+Resultados declarados por el autor en el model-index de la model card (no verificados):
 
-| Benchmark | 2B Default think | 2B No-Think (Fair) | 2B-v3 | 2B-v3 vs. No-Think |
-|---|---|---|---|---|
-| Bamboogle (N=125, Sub-Span EM) | 20,00 % | 12,80 % | 23,20 % | +10,40 pts |
-| Google FRAMES (N=150, Sub-Span EM) | 10,67 % | 8,67 % | 8,00 % | -0,67 pts |
-| Google FRAMES (N=150, Token F1) | 1,29 % | 7,03 % | 13,01 % | +5,98 pts |
-| BFCL v3 Live Simple (N=258, AST) | 65,50 % | 56,59 % | 65,12 % | +8,53 pts |
-| BFCL v3 Irrelevance (N=240, abstención) | 80,00 % | 90,42 % | 74,17 % | -16,25 pts |
-| Google IFEval (N=541, Prompt Strict) | 1,29 % | 64,70 % | 40,85 % | -23,85 pts |
-| OpenAI GSM8K (N=200, Exact Match) | 13,00 % | 64,00 % | 53,50 % | -10,50 pts |
-| Media no ponderada de 6 benchmarks (N=1.514) | 31,74 % | 49,53 % | 44,14 % | -5,39 pts |
-| Tiempo de pared GPU del suite (1.514 ítems) | 712,4 s | 447,3 s | 759,9 s | - |
+| Benchmark | Metrica | Valor |
+|---|---|---|
+| Bamboogle (Multi-Hop Search) | Sub-Span EM | 23,2 |
+| Google FRAMES | Accuracy | 8,0 |
+| BFCL v3 Irrelevance | Abstention Accuracy | 82,92 |
+| BFCL v3 Live Simple | AST Accuracy | 39,53 |
+| IFEval | Prompt-Level Strict Accuracy | 36,6 |
+| GSM8K | Exact Match | 57,5 |
 
-El autor también reporta resultados del checkpoint 0.8B-v3: Bamboogle 10,40 % frente a 7,20 % en No-Think, BFCL Live Simple 50,00 % frente a 34,11 %, IFEval 16,82 % frente a 51,94 % y GSM8K 23,50 % frente a 36,50 %. El modelo mejora la búsqueda multi-salto y el function calling con esquema, pero retrocede en formato estricto, matemáticas y abstención.
+La model card de la version v4 incluye ademas una tabla comparativa con controles base iso-harness en Q4_K_M y temperatura 0,0 (N=1.514 items por ejecucion). En esa tabla, la columna 2B-v3 (predecesora directa de la v2) obtiene: Bamboogle SubEM 23,20 %, Google FRAMES 8,00 %, BFCL v3 Live Simple 68,99 %, BFCL v3 Irrelevance 74,17 %, IFEval 39,93 %, GSM8K 53,50 % y media no ponderada de 44,63 %. La v4 alcanza 49,71 % en modo con etiquetas think y 50,49 % en modo No-Think. No se han publicado resultados de benchmarks adicionales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 1,26 GB en GGUF Q4_K_M; en BF16 el peso completo ocupa unos 4,6 GB (tamaño del repo en el Hub).
-- GPU recomendadas: el autor evalúa en una RTX PRO 4500 con 16 slots; el tamaño permite también GPUs de consumo.
-- Cabe en GPU de consumo: sí, en tarjetas con 6 GB o más de VRAM en Q4_K_M (por ejemplo, RTX 3060, RTX 4060, RTX 4070).
-- Opciones de despliegue: transformers (librería declarada), GGUF con llama.cpp u Ollama; el autor publica un runtime C11 propio en edge-gpu-compute. No se documenta compatibilidad explícita con vLLM o TGI.
-- Latencia y throughput: no disponibles de forma aislada; el suite completo de 1.514 ítems tarda 759,9 s en la configuración del autor.
+- VRAM estimada para inferencia: aproximadamente 1,26 GB en GGUF Q4_K_M; en safetensors FP16/BF16 el repositorio ocupa 4,6 GB, por lo que se necesitan alrededor de 5-6 GB de VRAM para cargar los pesos completos.
+- GPU recomendadas: cualquier GPU consumer con 6 GB o mas de VRAM para safetensors (RTX 3060, RTX 4060, RTX 4090); para GGUF Q4_K_M basta con GPUs de 2-4 GB o incluso CPU con llama.cpp.
+- Cabe en GPU consumer: si, en RTX 3060/4060/4090 y en GPUs integradas con al menos 2 GB para la cuantizacion Q4_K_M.
+- Opciones de despliegue: transformers (libreria declarada), llama.cpp y llama-server (usados por el autor en la evaluacion con GGUF), Ollama mediante el GGUF companion, vLLM y TGI como opciones estandar para safetensors. El autor publica un runtime C11 propio en el repositorio exp-edge-gpu-compute.
+- Latencia y throughput: no disponible. La model card de v4 omite los tiempos totales porque las ejecuciones base difieren en un factor de 4-4,6x en tiempo de pared frente a una cache de busqueda no fijada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Distill-Qwen3.5-2B-v2 | 2,27 B | No disponible | Media 6 benchmarks: 44,14 % (No-Think base: 49,53 %) | Apache 2.0 | Hugging Face (0 descargas, 0 likes) |
-| Qwen/Qwen3.5-2B (base) | 2,27 B | No disponible | No-Think: Bamboogle 12,80 %, BFCL Live 56,59 %, IFEval 64,70 %, GSM8K 64,00 % | Apache 2.0 | Hugging Face |
-| Inkling-2-Distill-Qwen3.5-2B-v3 | No disponible | No disponible | +27,52 pts en BFCL Live Simple AST frente a v2 | Apache 2.0 | Hugging Face |
-| Inkling-2-Distill-Qwen3.5-0.8B-v3 | No disponible | No disponible | Bamboogle 10,40 %, BFCL Live 50,00 %, IFEval 16,82 % | Apache 2.0 | Hugging Face |
+| Inkling-2-Distill-Qwen3.5-2B-v2 | 2,27 B | no disponible | Tool calling y busqueda multi-salto sobre Qwen3.5-2B | Apache 2.0 | Hugging Face (safetensors + GGUF) |
+| Inkling-2-Distill-Qwen3.5-2B-v4 | no disponible | no disponible | Misma linea, formato nativo de herramientas OpenAI, macro 49,71 % | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3.5-2B (base) | 2,27 B | no disponible | Modelo base generalista | Apache 2.0 | Hugging Face |
+| Inkling-2-Distill-Qwen3.5-0.8B-v4 | no disponible | no disponible | Version reducida de la misma linea, macro 39,86 % | Apache 2.0 | Hugging Face |
 
-El base Qwen3.5-2B con enable_thinking=False supera al checkpoint ajustado en la media de los seis benchmarks (49,53 % frente a 44,14 %), aunque el ajuste gana en Bamboogle, FRAMES Token F1 y BFCL Live Simple.
+La comparativa se limita a los modelos de la misma familia y al modelo base, ya que la informacion disponible no incluye datos de otros modelos de 2B con enfoque de function calling.
 
 ## Limitaciones y advertencias
 
-- Regresión en formato estricto: IFEval cae de 64,70 % (base No-Think) a 40,85 %, por lo que no es adecuado para tareas dominadas por restricciones de formato.
-- Regresión en matemáticas: GSM8K baja de 64,00 % a 53,50 % frente al base No-Think.
-- Regresión en abstención de herramientas: BFCL v3 Irrelevance cae de 90,42 % a 74,17 %, con mayor riesgo de invocar funciones irrelevantes.
-- Sesgos conocidos: no documentados en la información disponible; el entrenamiento se limita a inglés y a trayectorias de un único origen (Inkling-2-Mini).
-- Riesgo de alucinación: no cuantificado; los benchmarks de búsqueda multi-salto muestran precisiones bajas (8 % en FRAMES Sub-Span EM), lo que indica respuestas incorrectas frecuentes en preguntas de varios saltos.
-- Idioma: solo inglés según la model card; no se garantiza calidad en castellano ni en otros idiomas.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen3.5-2B debe cumplir su propia licencia (Apache 2.0 según los metadatos).
-- Advertencia de producción: el autor recomienda para cargas dominadas por formato estricto usar el base Qwen/Qwen3.5-2B con enable_thinking=False; además existe un checkpoint v3 posterior con mejor function calling.
-- Datos de benchmarks no verificados: todos los resultados del model-index tienen verified=false.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; comunidad y soporte limitados.
+- Sesgos conocidos: no disponibles; la model card no documenta analisis de sesgos.
+- Riesgo de alucinacion: los resultados en Google FRAMES (8,0 % de accuracy) y la precision de abstencion en BFCL v3 Irrelevance (82,92 %) indican que el modelo puede fallar en tareas de razonamiento multi-salto complejo y en la decision de abstenerse; en produccion conviene validar las respuestas con verificadores externos.
+- Limitaciones de contexto o idioma: el modelo solo declara soporte de ingles; no se publica la longitud de contexto.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo deriva de Qwen3.5-2B y los datos de entrenamiento tienen licencias diversas (CC-BY-4.0, Apache-2.0, ODC-BY, MIT); conviene revisar las obligaciones de atribucion de cada fuente.
+- Caveat de version: el autor recomienda explicitamente la v4 sobre la v2; la v2 es un checkpoint intermedio con peor rendimiento macro (44,63 % frente a 49,71 % en 2B).
+- Los resultados de benchmarks son declarados por el autor y no estan verificados (campo verified: false en el model-index).
+- El tag image-text-to-text sugiere capacidad multimodal, pero la model card no documenta su uso ni su calidad; no debe asumirse en produccion sin validacion.
+- La evaluacion se realizo en Q4_K_M GGUF con temperatura 0,0 y un harness especifico; el rendimiento en otros formatos o temperaturas puede diferir.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MoAusaf/Inkling-2-Distill-Qwen3.5-2B-v2
-- Pesos GGUF: https://huggingface.co/MoAusaf/Inkling-2-Distill-Qwen3.5-2B-v2-GGUF
-- Checkpoint v3: https://huggingface.co/MoAusaf/Inkling-2-Distill-Qwen3.5-2B-v3
+- Version posterior recomendada (v4): https://huggingface.co/MoAusaf/Inkling-2-Distill-Qwen3.5-2B-v4
+- Pesos GGUF companion: https://huggingface.co/MoAusaf/Inkling-2-Distill-Qwen3.5-2B-v2-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Modelo destilado de origen: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Código y runtime C11: https://github.com/AusafMo/edge-gpu-compute
-- Dataset de trayectorias y logs: https://huggingface.co/datasets/MoAusaf/Inkling-2-Edge-Orchestrator-MultiTurn-v2
+- Dataset de trayectorias y logs de evaluacion: https://huggingface.co/datasets/MoAusaf/Inkling-2-Edge-Orchestrator-MultiTurn-v2
+- Codigo y runtime C11: https://github.com/AusafMo/exp-edge-gpu-compute

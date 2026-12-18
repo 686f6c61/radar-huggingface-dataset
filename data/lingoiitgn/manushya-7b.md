@@ -2,91 +2,100 @@
 
 ## Resumen
 
-Manushya-7B es un modelo de diálogo voz a voz en hindi de tipo full-duplex, desarrollado por el Lingo Research Group del IIT Gandhinagar (Indrayudh Mandal, Vandan Raval y el Dr. Mayank Singh). Se construye sobre la arquitectura Moshi de Kyutai, partiendo del modelo base `kyutai/moshiko-pytorch-bf16`, y está especializado en conversación hablada en hindi con solapamiento natural de turnos.
+Manushya-7B es un modelo de dialogo de voz a voz en hindi con capacidad full-duplex, desarrollado por el Lingo Research Group del IIT Gandhinagar (Indrayudh Mandal, Vandan Raval y Mayank Singh). Se construye como un finetune del modelo Moshiko de Kyutai (arquitectura Moshi) y resuelve un problema concreto: la conversacion hablada en tiempo real en hindi, donde el modelo escucha mientras habla, gestiona solapamientos, retroalimentacion verbal (backchannels) y turnos de palabra como predicciones de siguiente token sobre flujos paralelos de usuario y modelo.
 
-El modelo resuelve el problema de la conversación hablada en tiempo real: en lugar de encadenar ASR, LLM y TTS en cascada, procesa audio de entrada y genera audio de salida de forma simultánea mediante predicción de siguiente token sobre flujos paralelos de usuario y modelo. Esto permite solapamientos, retroalimentación conversacional (backchannels), pausas y gestión de turnos como parte del propio proceso generativo.
-
-Con aproximadamente 7,7 mil millones de parámetros (transformer temporal más transformer de profundidad), codec Mimi congelado a 24 kHz y 12,5 Hz con 8 codebooks RVQ, y un tokenizador SentencePiece específico de hindi de 32.000 tokens, es una de las primeras propuestas de diálogo full-duplex nativo para una lengua india. Su relevancia radica en trasladar el paradigma duplex de Moshi a un idioma con escasa representación en modelos de voz conversacionales.
+Tecnicamente es un modelo de ~7,7B parametros con arquitectura Temporal + Depth Transformer, codec de audio Mimi congelado (24 kHz a 12,5 Hz, 8 codebooks RVQ) y tokenizador SentencePiece en hindi de 32.000 tokens. Su relevancia actual radica en que cubre un hueco poco explorado: el dialogo hablado full-duplex en lenguas indias, con evaluacion comparativa frente a JoshTalksAI/Human-1 y licencia permisiva CC BY 4.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Moshi (transformer temporal + transformer de profundidad), full-duplex |
-| Parametros totales | ~7,7 mil millones |
+| Arquitectura | Temporal + Depth Transformer (Moshi), full-duplex speech-to-speech |
+| Parametros totales | ~7,7B |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bf16 y fp16 (pesos publicados); no se documentan cuantizaciones de menor precision |
-| Idiomas soportados | hindi (`hi`) |
+| Tipos de cuantizacion | bf16 (principal); fp16 anunciado como proximo |
+| Idiomas soportados | hindi (hi) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | safetensors (`model_bf16.safetensors` ~15,3 GB, `model_fp16.safetensors`, `mimi.safetensors`) |
+| Formato de pesos | safetensors (model_bf16.safetensors ~15,3 GB; mimi.safetensors; tokenizer_hindi.model) |
 
 ## Arquitectura y entrenamiento
 
-Manushya-7B sigue la receta de Moshi: un transformer temporal que modela la secuencia conjunta de tokens de texto y audio, combinado con un transformer de profundidad que predice los codebooks residuales del codec Mimi. El audio se representa con Mimi, un codec neural congelado que convierte señal a 24 kHz en tokens a 12,5 Hz con 8 codebooks RVQ. La generación es full-duplex: el modelo escucha y habla a la vez, y los solapamientos y la gestión de turnos emergen como predicciones de siguiente token sobre los flujos paralelos de usuario y modelo.
+El modelo sigue la receta Moshi: un Temporal Transformer que modela la secuencia temporal y un Depth Transformer que modela los codebooks RVQ dentro de cada paso, con un codec de audio Mimi congelado que convierte audio de 24 kHz en tokens a 12,5 Hz con 8 codebooks. El texto se tokeniza con SentencePiece en hindi (32.000 tokens). El entrenamiento parte del checkpoint base kyutai/moshiko-pytorch-bf16 y se afina con audio conversacional en hindi.
 
-El preentrenamiento utiliza audio de conversaciones de YouTube con licencias Creative Commons, curado mediante separación de hablantes. El ajuste fino y la evaluación de escucha emplean un subconjunto de IndicVoices (CC BY 4.0), y las indicaciones de llamadas de servicio usan audio de clientes generado por TTS. No se documentan en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset ni si hubo etapas de RLHF o DPO. El tokenizador de texto es un SentencePiece específico de hindi de 32.000 tokens.
+Los datos de preentrenamiento son conversaciones de YouTube con licencia Creative Commons, curadas mediante separacion de hablantes, y el ajuste fino emplea un subconjunto de IndicVoices (CC BY 4.0). El entrenamiento se realizo en 8 GPU NVIDIA H200 (141 GB HBM3e) durante 75 horas de reloj (600 GPU-horas) en India. No se detalla el numero total de tokens de entrenamiento ni si hubo etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Diálogo voz a voz full-duplex en hindi: entrada y salida de audio simultáneas.
-- Gestión de turnos conversacionales, solapamientos, pausas y retroalimentación (backchannels) como parte de la generación.
-- Conversación multi-turno en tiempo real o en modo offline.
-- Procesamiento de audio a 24 kHz con representación Mimi a 12,5 Hz.
-- Especialización monolingüe en hindi; no se documenta soporte multilingüe.
-- No se documenta soporte de tool calling, function calling ni razonamiento agéntico multi-paso.
-- No se documentan capacidades de visión, audio de entrada más allá del diálogo ni modo de razonamiento explícito.
+- Dialogo de voz a voz full-duplex en hindi: el modelo escucha y habla simultaneamente.
+- Gestion de turnos de palabra, solapamientos, pausas y backchannels como predicciones de siguiente token.
+- Generacion de audio de salida a traves del codec Mimi (24 kHz).
+- Conversacion multi-turno en tiempo real o en modo offline.
+- Capacidad de finetune para dominios concretos (asistentes en hindi, dialogo telefonico de servicio).
+- No se documentan capacidades de vision, tool calling ni function calling.
 
 ## Casos de uso
 
-- Prototipado de asistentes conversacionales en hindi: el modelo permite construir un asistente que escucha y responde en tiempo real sin pipeline ASR-LLM-TTS, adecuado para investigación y demos de diálogo hablado.
-- Atención telefónica automatizada con divulgación de IA: puede gestionar diálogos de servicio con prompts de llamada, aunque la calidad en llamadas guionizadas es modesta (puntuación media de turno ~1,7/5), por lo que requiere supervisión humana.
-- Investigación en diálogo full-duplex para lenguas indias: sirve como base para estudiar solapamientos, interrupciones y dinámica de turnos en hindi.
-- Ajuste fino para asistentes de dominio específico: al ser un modelo base con licencia CC BY 4.0, se puede afinar para sectores concretos (salud, banca, administración) en hindi.
-- Replicación de la receta Moshi en otras lenguas indias: el mismo procedimiento duplex puede transferirse a otros idiomas del subcontinente partiendo de este modelo.
-- Evaluación de métricas de diálogo hablado: útil como banco de pruebas para jueces automáticos, métricas basadas en VAD y evaluación humana en conversación hindi.
-- Demos interactivas de voz en navegador o entornos de investigación: integrable en prototipos de conversación en tiempo real con el stack Moshi.
+- Atencion al cliente telefonica en hindi: el modelo puede gestionar llamadas de servicio con turnos fluidos y backchannels, aunque la calidad de respuesta en guiones de servicio es modestia segun la propia evaluacion.
+- Prototipado de asistentes de voz en tiempo real: integracion del flujo de audio del usuario y reproduccion del flujo del modelo para validar experiencias conversacionales antes de produccion.
+- Investigacion en dialogo full-duplex para lenguas indias: base para replicar la receta Moshi en otros idiomas de la India mediante finetune.
+- Sistemas de recepcion o triaje automatizado: conversaciones breves con deteccion de pausas e interrupciones del usuario.
+- Evaluacion de modelos de voz: referencia comparativa frente a Human-1 en pruebas de escucha y llamadas guionizadas.
+- Aplicaciones educativas conversacionales en hindi: practica de idioma o tutoria por voz con turnos naturales.
+- Generacion de datos sinteticos de dialogo hablado en hindi para entrenar otros sistemas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta una puntuación media de turno de ~1,7/5 en llamadas de servicio guionizadas, sin comparativas con otros modelos.
+Comparativa publicada frente a JoshTalksAI/Human-1 (revision 73af99e) bajo entradas, decodificacion, harness de streaming y semilla identicos en una H200 en bf16:
+
+| Metrica | Human-1 | Manushya-7B | n | p |
+|---|---:|---:|---:|---:|
+| Exito de backchannel (%) | 55,0 | 95,0 | 40 | 0,00014 |
+| Exito en manejo de pausas (%) | 66,7 | 88,9 | 9 | 0,63 |
+| Puntuacion de turno en llamada de servicio (1-5) | 1,72 | 1,74 | 204 turnos | no disponible |
+| Puntuacion de dialogo en llamada de servicio (1-5) | 1,42 | 1,50 | 36 dialogos | no disponible |
+| Respuestas fuertes, puntuacion >= 4 (%) | 7,8 | 10,8 | 204 | 0,39 |
+| Respuestas en bucle (%) | 2,5 | 1,5 | 204 | 0,72 |
+
+Manushya-7B produjo 8 respuestas perfectas (puntuacion 5) frente a 4 de Human-1. La ganancia en backchannel es significativa con McNemar exacto bilateral sobre pares discordantes. Las pruebas de escucha usan IndicVoices retenido con hablantes disjuntos y reglas VAD de IndicFDB / Full-Duplex-Bench; las llamadas de servicio usan 9 dialogos guionizados en hindi por 4 muestras (36 dialogos, 204 turnos), con audio de cliente generado por TTS y juicio automatico por ASR y juez.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~15,3 GB en bf16 solo para los pesos del LM, más el codec Mimi y overhead de activaciones; se recomienda al menos 20-24 GB de VRAM para bf16.
-- GPU recomendadas: A100, H100, H200 y L40S para bf16; V100 de 32 GB para fp16 (según la model card).
-- Cabe en GPU de consumo: no se documenta soporte para GPUs de consumo; los pesos bf16 de ~15,3 GB más overhead probablemente exceden 16 GB, por lo que una RTX 4090 de 24 GB sería el mínimo razonable no confirmado.
-- Opciones de despliegue: stack Moshi (librería `moshi`); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en bf16: ~15,3 GB solo de pesos del LM, mas el codec Mimi y buffers de audio; en la practica, alrededor de 18-20 GB.
+- GPU recomendadas por el autor: A100, H100, H200 y L40S en bf16.
+- GPU consumer: cabe en tarjetas con 24 GB o mas (por ejemplo RTX 4090) en bf16; en GPUs sin bf16 (como V100 de 32 GB) se anuncia una variante fp16.
+- Opciones de despliegue: libreria moshi de Kyutai; no se documentan soportes de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada; el diseno full-duplex implica streaming en tiempo real.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Full-duplex | Licencia |
-|---|---|---|---|---|---|
-| Manushya-7B | ~7,7B | no disponible | hindi | sí | CC BY 4.0 |
-| kyutai/moshiko-pytorch-bf16 | ~7B | no disponible | inglés/francés | sí | CC BY 4.0 |
-| Moshi (kyutai/moshi) | ~7B | no disponible | inglés/francés | sí | CC BY 4.0 |
+| Modelo | Parametros | Contexto | Full-duplex | Idioma | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Manushya-7B | ~7,7B | no disponible | Si | Hindi | CC BY 4.0 | Hugging Face (LingoIITGN) |
+| JoshTalksAI/Human-1 | no disponible | no disponible | Si (evaluado como par) | Hindi | no disponible | Hugging Face |
+| kyutai/moshiko-pytorch-bf16 | ~7B | no disponible | Si | Ingles | CC BY 4.0 | Hugging Face |
+| Moshi (kyutai) | ~7B | no disponible | Si | Ingles | CC BY 4.0 | Hugging Face / GitHub |
 
-La comparativa se limita al ecosistema Moshi, ya que no se dispone de datos de benchmarks ni de otros modelos full-duplex en hindi en la información proporcionada.
+Manushya-7B se distingue de Moshiko y Moshi por el idioma (hindi frente a ingles) y de Human-1 por una ventaja medida en backchannel (95,0% frente a 55,0%) y resultados ligeramente superiores en llamadas de servicio, aunque sin significacion estadistica en la mayoria de metricas de respuesta.
 
 ## Limitaciones y advertencias
 
-- Sesgos y cobertura desigual: el audio de preentrenamiento proviene de YouTube con licencias Creative Commons, curado por separación de hablantes; la cobertura de dialectos, acentos y dominios es irregular, y las licencias de los uploaders no equivalen al consentimiento individual de los hablantes.
-- Calidad de respuesta modesta en llamadas de servicio guionizadas: puntuación media de turno ~1,7/5; el modelo puede ser incompleto, fuera de tema o repetitivo.
-- Temporización full-duplex imperfecta: las categorías de gestión de turnos e interrupciones del usuario no se reportan a escala.
-- Riesgo de alucinación y respuestas incoherentes en conversación abierta.
-- Limitación monolingüe: solo hindi; no se documenta soporte para otras lenguas.
-- Restricciones de uso: prohibido imitar personas reales, clonar voces, generar habla sintética engañosa, realizar llamadas automatizadas sin divulgar que son IA, fraude, ingeniería social o vigilancia no autorizada.
-- Uso comercial permitido por CC BY 4.0 con atribución, pero se recomienda mantener un humano en el bucle en despliegues de cara al usuario y divulgar el uso de IA en llamadas.
-- Las métricas automáticas y basadas en VAD no sustituyen la evaluación humana.
-- Privacidad: deben respetarse las solicitudes de eliminación de grabaciones obtenidas de la web.
+- El audio de preentrenamiento proviene de YouTube con licencia Creative Commons curada por separacion de hablantes; la cobertura de dialectos, acentos y dominios es desigual y la licencia del uploader no equivale al consentimiento individual de los hablantes.
+- La calidad de respuesta en llamadas de servicio guionizadas es modestia: el modelo puede ser incompleto, salirse del tema o repetirse.
+- El timing full-duplex es imperfecto; las categorias de toma de turno e interrupcion del usuario no se reportan a gran escala.
+- Los jueces automaticos y las metricas basadas en VAD no sustituyen la evaluacion humana.
+- Riesgo de alucinacion y de generacion de voz sintetica: el autor prohibe explicitamente imitar personas reales, clonar voces, generar speech enganoso, llamadas automatizadas sin divulgacion de IA, fraude, ingenieria social y vigilancia no autorizada.
+- Uso en decisiones criticas de seguridad requiere supervision humana.
+- Licencia CC BY 4.0: permite uso comercial con atribucion; deben respetarse las atribuciones de Moshi, IndicVoices, Mimi y los componentes del pipeline de curacion.
+- Solo soporta hindi; no hay datos de rendimiento multilingue.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/LingoIITGN/Manushya-7B
+- Modelo en Hugging Face: https://huggingface.co/LingoIITGN/Manushya-7B
+- Discusiones: https://huggingface.co/LingoIITGN/Manushya-7B/discussions
 - Modelo base: https://huggingface.co/kyutai/moshiko-pytorch-bf16
 - Repositorio Moshi: https://github.com/kyutai-labs/moshi
+- Paper de Moshi: https://arxiv.org/abs/2410.00037
+- Modelo comparado: https://huggingface.co/JoshTalksAI/Human-1
 - Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-- Repositorio del modelo: próximamente (no disponible)
-- Paper: próximamente (no disponible)
-- Demo: próximamente (no disponible)
+- Contacto: indrayudhmandal2010@gmail.com

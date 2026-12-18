@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 769,
+  "downloads_30d": 924,
   "trending_score": 0,
   "parameters": 4169800704,
   "parameters_human": "4.17B",
@@ -53,31 +53,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Best coworking spaces in California - coworkbooking.com",
-      "url": "https://www.coworkbooking.com/north-america/united-states/california",
-      "snippet": "Jul 9, 2026 · Find the best coworking spaces in California. Search by city and find the most suitable coworking space for you. …"
-    },
-    {
-      "title": "Groundfloor | Coworking Space",
-      "url": "https://groundfloorclub.com/",
-      "snippet": "Groundfloor Club: The neighborhood workspace where productivity, connection & community come together."
-    },
-    {
-      "title": "10 Best Coworking Spaces in Los Angeles (2026–2027) | DropDesk",
-      "url": "https://drop-desk.com/blog/best/coworking-spaces-los-angeles/",
-      "snippet": "Dec 4, 2026 · The 10 best coworking spaces in Los Angeles, ranked. Metro day passes run a $52.50 median and hot desks …"
-    },
-    {
-      "title": "Coworking Space in United States | Regus",
-      "url": "https://www.regus.com/en/us/coworking",
-      "snippet": "Experience dynamic coworking spaces across the United States, where innovation meets productivity. Our diverse locations, from …"
-    },
-    {
-      "title": "Coworking Space in Downtown Los Angeles - Serendipity Labs",
-      "url": "https://serendipitylabs.com/us/ca/los-angeles-downtown/",
-      "snippet": "Downtown Los Angeles coworking space offering private & shared offices, coworking, meeting rooms, and virtual offices. Serendipity …"
-    }
-  ]
+  "sources": []
 }

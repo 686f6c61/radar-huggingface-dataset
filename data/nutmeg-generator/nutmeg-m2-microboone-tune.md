@@ -2,85 +2,82 @@
 
 ## Resumen
 
-NUTMEG M2 MicroBooNE Tune es un generador de eventos para física de neutrinos de alta energía, desarrollado por la organización NUTMEG-Generator. No es un modelo de lenguaje: se trata de un modelo generativo basado en PyTorch que produce eventos de dispersión neutrino-núcleo, concretamente νμ–⁴⁰Ar, calibrado contra las medidas publicadas por el experimento MicroBooNE en el haz BNB (Booster Neutrino Beam). El modelo parte de una base fundacional unificada (QMAX=60, rango 0,11–50,0 GeV) y añade un ajuste experimental específico para MicroBooNE.
+NUTMEG M2 MicroBooNE Tune (`nutmeg-m2-microboone-tune`) es un paquete de generadores de eventos de física de neutrinos desarrollado por la organizacion NUTMEG-Generator. Se trata de una adaptacion experimental del modelo fundacional NUTMEG M2 (`nutmeg-m2-50gev`, con `QMAX=60` y rango energetico `[0.11, 50.0) GeV`) ajustada a las medidas de seccion eficaz de dispersion \(\nu_\mu\text{--}^{40}\mathrm{Ar}\) publicadas por el experimento MicroBooNE en el haz Booster Neutrino Beam (BNB).
 
-La relevancia del modelo reside en que combina la generación de eventos con cuantificación de incertidumbre (UQ) de 112 dimensiones, empaquetada en bundles `UQReleaseBundle` que permiten calcular bandas de incertidumbre y covarianzas PSD en CPU puro NumPy en menos de 0,1 s. Esto es poco habitual en generadores de eventos de física de partículas, donde la propagación de incertidumbres suele requerir simulaciones Monte Carlo costosas.
+El repositorio no contiene un modelo de lenguaje, sino un generador de eventos fisicos con cuantificacion de incertidumbre (UQ). Incluye dos brazos centrales: un brazo LoRA (`model.pt`, `r10_full_p2_bma_lora`) con adaptadores esfericos-BMA fusionados en pesos EMA FP32, y un brazo de pesos completos (`model_r10_bma_full.pt`). Ademas, empaqueta un haz de incertidumbre tangencial universal de 112 dimensiones (`TangentBasisV112`: `16 z' + 32 C + 64 K`) y covarianzas Woodbury que combinan incertidumbres experimentales (estadisticas y sistematicas) con incertidumbres del modelo nuclear.
 
-El repositorio incluye dos brazos centrales (uno con LoRA fusionado y otro con pesos completos), un adaptador LoRA independiente, y soporte para transferencia entre núcleos (⁴⁰Ar → CH) sin reentrenamiento, orientada a validaciones cruzadas con T2K ND280 y MINERvA LE. El tamaño del repositorio es de 0,2 GB y la licencia es MIT.
+Su relevancia radica en que permite generar predicciones calibradas con MicroBooNE y propagar incertidumbres de forma analitica y rapida (menos de 0,1 s en CPU en NumPy puro), ademas de evaluar transferencia entre nucleos sin reentrenamiento (\(\mathrm{Ar} \to \mathrm{CH}\)) frente a T2K ND280 y MINERvA LE.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo generativo de eventos basado en PyTorch (detalles internos de la red no disponibles en la información proporcionada) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje); rango de energía del modelo base: 0,11–50,0 GeV |
-| Tipos de cuantización | no disponible (se distribuyen pesos FP32 EMA) |
-| Idiomas soportados | en (documentación y metadatos; el modelo no procesa lenguaje natural) |
+| Arquitectura | Modelo fundacional NUTMEG M2 (`QMAX=60`, `k_backbone=base`, `slot_cap=120`); no se especifica la arquitectura interna de red neuronal |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; rango energetico `[0.11, 50.0) GeV`) |
+| Tipos de cuantizacion | no disponible (pesos FP32 EMA; sin cuantizacion documentada) |
+| Idiomas soportados | en |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`model.pt`, `model_r10_bma_full.pt`, `lora_adapter_r10_bma.pt`), NumPy (`.npz` para bundles UQ) |
+| Formato de pesos | PyTorch (`.pt`), adaptador LoRA (`lora_adapter_r10_bma.pt`), bundles NumPy (`.npz`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre la base fundacional `NUTMEG-Generator/nutmeg-m2-50gev` (QMAX=60, step=80.000 EMA, `k_backbone=base`, `slot_cap=120`, rango [0,11, 50,0) GeV). Sobre esa base se aplica un ajuste experimental mediante un solver de Gauss–Newton regularizado con perfilado de covarianza Woodbury y shrinkage con reconocimiento de rango `T1 x T2`. El brazo central por defecto (`r10_full_p2_bma_lora`) fusiona un LoRA con promedio esférico BMA (spherical-BMA) en los pesos EMA FP32, con `SC_LORA_RMS_FIX=1`. Se ofrece además un brazo de pesos completos (`r10_full_p2_bma_full`) que ajusta `c`, `k`, `context` y el `zmap` base.
+El modelo parte del modelo fundacional NUTMEG M2 (`nutmeg-m2-50gev`, paso `80,000` EMA, `QMAX=60`, rango `[0.11, 50.0) GeV`). Sobre esa base se aplica un ajuste experimental (tune) a las secciones eficaces diferenciales \(\nu_\mu\text{--}^{40}\mathrm{Ar}\) de MicroBooNE publicadas en `arXiv:2609.40237` (completo) y `arXiv:2402.19216` (1D), con `238` grados de libertad y `observable_mode="rate_shape"`. El brazo por defecto es `r10_full_p2_bma_lora`, que combina `R10_full` con un LoRA de BMA esferico fusionado en pesos EMA FP32 (`SC_LORA_RMS_FIX=1`). Existe tambien un brazo de pesos completos (`r10_full_p2_bma_full`) que adapta `c`/`k`/`context` y el `zmap` base.
 
-Los datos de calibración son las medidas publicadas de sección eficaz diferencial νμ–⁴⁰Ar de MicroBooNE en BNB (`arXiv:2609.40237` completo y `arXiv:2402.19216` 1D, 238 grados de libertad, `observable_mode="rate_shape"`). Se incluye una restricción analítica de consistencia Born (`R10_full`) como salvaguarda teórica. El modelo de tasa y flujo usa un desplazamiento log-B-spline suave de la sección eficaz total (`BLogSplineRateModel`, `rate_knots_adapt = 5`) más una base de flujo BNB compartida. La base de sensibilidad es un basis tangente universal de 112 dimensiones (`TangentBasisV112`: 16 z' + 32 C + 64 K, `univ_exp_enu_rff`). No se especifican en la información disponible el número de tokens de entrenamiento (no aplica) ni detalles de la composición del dataset más allá de los conjuntos de calibración y validación citados.
+El proceso de adaptacion emplea un solver de Gauss-Newton regularizado con perfilado de covarianza Woodbury y shrinkage consciente del rango `T1 x T2`. Como restriccion de coherencia teorica se usan las condiciones analiticas de Born consistentes de `R10_full`. El modelo de tasa y flujo combina un desplazamiento suave de seccion eficaz total mediante log-B-spline (`BLogSplineRateModel`, `rate_knots_adapt = 5`) con una base de flujo BNB compartida. La base de sensibilidad es un haz tangencial universal de 112 dimensiones sin formulas (`TangentBasisV112`: `16 z' + 32 C + 64 K`, `univ_exp_enu_rff`).
 
 ## Capacidades
 
-- Generación de eventos de dispersión νμ–⁴⁰Ar en el rango de energía 0,2–5,0 GeV (configurable en el comando de muestreo).
-- Cuantificación de incertidumbre de 112 dimensiones mediante bundles `UQReleaseBundle` con cálculo de bandas Central + T2 + T1 (Term 1 y Term 2) y covarianzas conjuntas estrictamente PSD.
-- Evaluación de observables personalizados en CPU puro NumPy en menos de 0,1 s (sin llamadas a PyTorch).
-- Transferencia entre núcleos sin reentrenamiento: ⁴⁰Ar → CH, validada contra T2K ND280 y MINERvA LE.
-- Dos brazos centrales intercambiables (LoRA fusionado y pesos completos) para comparación de sistemáticas.
-- Soporte de validación ciega contra bloques multi-diferenciales 1D, 2D y 3D de MicroBooNE Track 5a (621 grados de libertad en `all_14_blocks`).
-- No soporta tool calling, agentes, visión, audio ni capacidades multilingües: es un modelo específico de dominio físico.
+- Generacion de eventos de dispersion \(\nu_\mu\text{--}^{40}\mathrm{Ar}\) en el rango `[0.11, 50.0) GeV` calibrados a MicroBooNE BNB.
+- Cuantificacion de incertidumbre en 112 dimensiones mediante `UQReleaseBundle`, con bandas Central + `T2` + `T1` Term 1 + `T1` Term 2 y covarianzas conjuntas estrictamente PSD.
+- Evaluacion de observables personalizados (por ejemplo, momento del muon en 6 bins) en NumPy puro, sin llamadas a PyTorch, en menos de 0,1 s en CPU.
+- Transferencia entre nucleos sin reentrenamiento (\(\mathrm{Ar} \to \mathrm{CH}\)) para T2K ND280 y MINERvA LE.
+- Validacion ciega frente al bloque MicroBooNE Track 5a (1D, 2D y 3D, `621` DoF en `all_14_blocks`).
+- No dispone de capacidades de generacion de texto, codigo, vision, tool calling ni agentes.
 
 ## Casos de uso
 
-- Análisis de sección eficaz diferencial en MicroBooNE: el modelo genera eventos νμ–⁴⁰Ar calibrados contra las medidas publicadas, permitiendo comparar predicciones con datos en modo `rate_shape` con 238 grados de libertad y propagar sistemáticas experimentales y de modelo nuclear de forma conjunta.
-- Propagación de incertidumbres en análisis de oscilación de neutrinos: los bundles UQ de 112 dimensiones permiten construir covarianzas PSD para observables personalizados (por ejemplo, momento del muón líder en 6 bins) en menos de 0,1 s, sustituyendo campañas Monte Carlo costosas.
-- Validación cruzada entre experimentos: la transferencia cero-reentrenamiento ⁴⁰Ar → CH permite predecir secciones eficaces en T2K ND280 y MINERvA LE y comparar con sus publicaciones (`arXiv:1802.05078`, Phys. Rev. Lett. 121, 022504), útil para estudios de universalidad y modelos nucleares.
-- Estudios de sistemáticas nucleares: el brazo de pesos completos (`model_r10_bma_full.pt`) permite evaluar el impacto de la elección de parámetros ajustados (`c`, `k`, `context`, `zmap`) frente al brazo LoRA, informando la elección de modelo en análisis de precisión.
-- Generación de muestras para entrenamiento de clasificadores de eventos: el comando `nutmeg sample` produce ficheros HDF5 con 25.000 eventos (configurable) en el rango 0,2–5,0 GeV, utilizables como conjunto sintético para pipelines de reconstrucción y selección.
-- Docencia y divulgación en física de neutrinos: la API de Python y el ejemplo puro NumPy permiten construir observables y visualizar bandas de incertidumbre sin infraestructura de simulación completa, facilitando ejercicios prácticos sobre ajustes y covarianzas.
-- Desarrollo de análisis reproducibles: la combinación de pesos versionados, bundles UQ en `.npz` y código MIT en `github.com/NUTMEG-Generator/nutmeg` permite reproducir ajustes y validaciones de forma determinista.
+- Analisis de secciones eficaces en MicroBooNE: generar muestras de eventos \(\nu_\mu\text{--}^{40}\mathrm{Ar}\) con `nutmeg sample --channel nu14_Ar40` y comparar directamente con las medidas publicadas, usando el tune calibrado a `238` DoF.
+- Propagacion de incertidumbres en analisis de oscilacion: emplear `UQReleaseBundle` para obtener covarianzas conjuntas PSD de observables personalizados sin reentrenar el modelo.
+- Transferencia a detectores de CH (T2K ND280, MINERvA LE): evaluar predicciones \(\mathrm{Ar} \to \mathrm{CH}\) sin reentrenamiento como validacion cruzada entre experimentos.
+- Validacion ciega de modelos nucleares: contrastar las predicciones del tune frente al bloque Track 5a (`621` DoF) para estimar el sesgo del modelo nuclear subyacente.
+- Estudios de sensibilidad sistematica: usar el haz tangencial de 112 dimensiones (`16 z' + 32 C + 64 K`) para cuantificar la sensibilidad de un observable a cada direccion de incertidumbre.
+- Integracion en pipelines de analisis offline: el bundle NumPy permite calcular bandas de confianza al 90 % en CPU en menos de 0,1 s, lo que facilita su uso en bucles de ajuste o barridos de parametros.
+- Comparacion de brazos (LoRA frente a pesos completos): seleccionar `model.pt` o `model_r10_bma_full.pt` segun el compromiso entre fidelidad de la adaptacion y coste de almacenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona una "Validation Summary" con resultados lado a lado para ambos brazos centrales (`p2_bma_lora` y `p2_bma_full`), pero los valores numéricos no se incluyen en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona conjuntos de validacion (MicroBooNE Track 5a con `621` DoF, T2K ND280 y MINERvA LE) pero no incluye tablas de metricas numericas comparativas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el repositorio ocupa 0,2 GB, lo que sugiere que el modelo cabe holgadamente en GPUs de consumo, pero no se confirma.
-- GPU recomendadas: no disponible. El muestreo se ejecuta vía PyTorch; la evaluación UQ se ejecuta en CPU puro NumPy.
-- ¿Cabe en GPU de consumo? Probable dado el tamaño del repositorio (0,2 GB), pero no confirmado en la información disponible.
-- Opciones de despliegue: CLI `nutmeg download` y `nutmeg sample` (paquete `nutmeg`), API Python `nutmeg.uq.jvp_release.UQReleaseBundle`, `huggingface_hub.snapshot_download`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: la evaluación de observables personalizados con el bundle UQ se completa en menos de 0,1 s en CPU; no se especifica latencia de muestreo de eventos.
+- El repositorio ocupa 0,3 GB, por lo que cabe holgadamente en cualquier GPU consumer e incluso en CPU.
+- La evaluacion de incertidumbres con `UQReleaseBundle` en NumPy puro se ejecuta en CPU en menos de 0,1 s para observables personalizados.
+- No se especifican GPU recomendadas ni requisitos de VRAM para la inferencia del generador; el tamano del repo sugiere que cualquier GPU con unos pocos GB de VRAM es suficiente.
+- Opciones de despliegue: el paquete `nutmeg` (CLI `nutmeg download` y `nutmeg sample`) y la libreria `nutmeg.uq` para el bundle de incertidumbre. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- No se proporcionan datos de latencia ni throughput para la generacion de eventos; solo el tiempo de evaluacion del bundle UQ (menos de 0,1 s en CPU).
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otros generadores de eventos de neutrinos (por ejemplo, GENIE, NuWro, NEUT o Achilles) ni con otros modelos de la familia NUTMEG más allá de la base `nutmeg-m2-50gev`, de la que este repositorio es un ajuste derivado.
+No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. El modelo fundacional base (`NUTMEG-Generator/nutmeg-m2-50gev`) es el unico referente citado, pero no se ofrecen datos comparativos de rendimiento frente a otros generadores de eventos de neutrinos.
 
 ## Limitaciones y advertencias
 
-- Modelo de dominio muy específico: solo genera eventos νμ–⁴⁰Ar (y transferencia a CH); no es un modelo de lenguaje y no debe evaluarse como tal.
-- Calibración limitada a MicroBooNE BNB en el rango 0,11–50,0 GeV del modelo base; el muestreo de ejemplo se restringe a 0,2–5,0 GeV. Fuera de ese rango la validez no está garantizada.
-- La transferencia ⁴⁰Ar → CH es cero-reentrenamiento y depende de la base de flujo BNB compartida; su aplicabilidad a otros haces o rangos de energía no está documentada.
-- No se han publicado métricas de benchmarks en la información disponible; la validación se limita a los conjuntos citados (MicroBooNE Track 5a ciego, T2K ND280, MINERvA LE).
-- Riesgo de sesgo de modelo: las predicciones heredan las sistemáticas del modelo nuclear subyacente y de la base fundacional; la salvaguarda Born es "conservadora" según la model card, lo que puede infraestimar ciertas incertidumbres.
-- Licencia MIT: permite uso comercial, pero la validez física del modelo para aplicaciones fuera de física de neutrinos no está establecida.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso comunitario ni de validación independiente.
-- El identificador `arXiv:2609.40237` no es verificable como referencia estándar; conviene contrastar su existencia antes de citarlo en producción.
+- El modelo esta calibrado exclusivamente a datos de MicroBooNE BNB \(\nu_\mu\text{--}^{40}\mathrm{Ar}\); su validez fuera de ese rango energetico (`[0.11, 50.0) GeV`) o de ese canal no esta garantizada.
+- La transferencia \(\mathrm{Ar} \to \mathrm{CH}\) se realiza sin reentrenamiento, por lo que las predicciones en CH dependen de la generalizacion del modelo fundacional y no de un ajuste especifico.
+- No se documentan sesgos conocidos ni tasas de alucinacion (no aplica a un generador de eventos fisicos), pero la incertidumbre del modelo nuclear subyacente se propaga explicitamente y debe tenerse en cuenta en produccion.
+- La licencia MIT permite uso comercial, pero el uso en produccion cientifica debe citar los articulos de referencia (`arXiv:2609.40237`, `arXiv:2402.19216`, `arXiv:1802.05078`).
+- El modelo solo soporta ingles en su documentacion y metadatos; no hay soporte multilingue.
+- No se especifican tipos de cuantizacion ni formatos alternativos a PyTorch, lo que limita su despliegue en entornos que no dispongan de PyTorch o del paquete `nutmeg`.
+- La model card esta truncada en la seccion de eleccion entre brazos, por lo que no se dispone de la guia completa de seleccion entre `model.pt` y `model_r10_bma_full.pt`.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/NUTMEG-Generator/nutmeg-m2-microboone-tune
-- Modelo base: https://huggingface.co/NUTMEG-Generator/nutmeg-m2-50gev
-- Organización: https://huggingface.co/NUTMEG-Generator
-- Código y librería UQ: https://github.com/NUTMEG-Generator/nutmeg
-- Paper MicroBooNE (referencia completa): arXiv:2609.40237
-- Paper MicroBooNE (1D): arXiv:2402.19216
-- Paper T2K ND280: arXiv:1802.05078 (Phys. Rev. D 98, 032003)
-- Paper MINERvA LE: Phys. Rev. Lett. 121, 022504 / Phys. Rev. D 101, 092001
+- Modelo fundacional: https://huggingface.co/NUTMEG-Generator/nutmeg-m2-50gev
+- Organizacion: https://huggingface.co/NUTMEG-Generator
+- Codigo y libreria UQ: https://github.com/NUTMEG-Generator/nutmeg
+- Articulo MicroBooNE completo: https://arxiv.org/abs/2609.40237
+- Articulo MicroBooNE 1D: https://arxiv.org/abs/2402.19216
+- Articulo T2K ND280: https://arxiv.org/abs/1802.05078

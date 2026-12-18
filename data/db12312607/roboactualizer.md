@@ -2,94 +2,85 @@
 
 ## Resumen
 
-RoboActualizer es una política robótica de tipo *flow-matching* conjunto imagen/acción construida sobre un codificador V-JEPA 2.1 ViT-L/16 congelado, de aproximadamente 300 millones de parámetros. Lo desarrolla el usuario de Hugging Face `db12312607` y se distribuye como un conjunto de checkpoints entrenados para dos entornos de evaluación de manipulación robótica: LIBERO (y su variante LIBERO-Plus) y RoboTwin 2.0.
+RoboActualizer es una familia de checkpoints de política robótica basada en flow matching conjunto de imagen y acción, construida sobre un codificador V-JEPA 2.1 ViT-L/16 congelado de 300 millones de parámetros. Lo publica el usuario db12312607 en Hugging Face bajo licencia MIT, con etiquetas que lo asocian a robótica, flow matching y los benchmarks LIBERO y RoboTwin.
 
-El modelo resuelve el problema de generar trayectorias de acción continuas a partir de observaciones visuales e instrucciones textuales, empleando un esquema de flow matching en lugar de difusión clásica. La innovación principal es que el codificador visual permanece congelado, de modo que solo se entrenan los cabezales DiT (Small y Base), lo que reduce drásticamente el número de parámetros entrenables y permite iterar sobre políticas robóticas con un coste computacional contenido.
+El modelo resuelve el problema de generar trayectorias de acción continuas para manipulación robótica a partir de observaciones visuales, empleando un transformer de difusión (DiT) entrenado con flow matching que predice acciones y, de forma conjunta, reconstruye o genera representaciones de imagen. Se publican variantes DiT-S y DiT-B con resultados medidos en LIBERO, LIBERO-Plus y RoboTwin 2.0.
 
-Es relevante ahora porque publica resultados verificables en benchmarks de manipulación exigentes: 98,00 de tasa de éxito en LIBERO con un DiT-S en tan solo 4 pasos de inferencia y sin *classifier-free guidance*, y 65,0 en LIBERO-Plus con un DiT-B. El repositorio, sin embargo, es muy pesado (351,6 GB) y la documentación pública es mínima, limitada a la model card y a un repositorio de código externo.
+Es relevante porque demuestra que un backbone visual congelado de gran escala (V-JEPA 2.1) combinado con un DiT pequeño entrenable alcanza tasas de éxito altas en benchmarks estándar de manipulación, lo que reduce drásticamente el coste de entrenamiento frente a políticas entrenadas de extremo a extremo. El repositorio ocupa 351,9 GB e incluye checkpoints, estadísticas de normalización y configuraciones de entrenamiento.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Política de flow matching imagen/acción con codificador V-JEPA 2.1 ViT-L/16 congelado y cabezales DiT (Small y Base) |
-| Parametros totales | No disponible (el codificador V-JEPA 2.1 ViT-L/16 se describe como de 300M; los parámetros entrenables de los DiT-S y DiT-B no se detallan) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible; los checkpoints se publican en bf16 y uno de ellos en fp32 |
-| Idiomas soportados | No disponible (las instrucciones de LIBERO y RoboTwin son en inglés, pero no se declara soporte multilingüe) |
+| Arquitectura | Política de flow matching imagen/acción con DiT (DiT-S y DiT-B) sobre codificador V-JEPA 2.1 ViT-L/16 congelado |
+| Parámetros totales | No disponible (el codificador V-JEPA 2.1 ViT-L tiene 300 M; el tamaño del DiT no se detalla) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (no es un modelo de lenguaje) |
+| Tipos de cuantización | Inferencia en bf16 y fp32 según checkpoint; no se documentan otras cuantizaciones |
+| Idiomas soportados | No disponible (modelo de robótica, no lingüístico) |
 | Licencia | MIT |
-| Formato de pesos | `.pt` (PyTorch), con `dataset_stats.json` y `config.yaml` por carpeta, más `SHA256SUMS` |
+| Formato de pesos | Checkpoints `.pt` (PyTorch), con `dataset_stats.json`, `config.yaml` y `SHA256SUMS` por carpeta |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina un codificador visual congelado V-JEPA 2.1 ViT-L/16 (300M parámetros, checkpoint `vjepa2_1_vitl_dist_vitG_384.pt`) con cabezales de transformador de difusión (DiT) que modelan conjuntamente la imagen y la acción mediante flow matching. Se publican dos variantes de cabezal: DiT-S y DiT-B, con distintos números de parámetros entrenables (no detallados en la información disponible). La inferencia emplea pocos pasos de integración (4 pasos en LIBERO, 10 en RoboTwin) y, en LIBERO-Plus, *classifier-free guidance* textual sobre la acción con escala 1,5.
+RoboActualizer es una política de flow matching que modela conjuntamente imágenes y acciones. La parte visual se apoya en un codificador V-JEPA 2.1 ViT-L/16 congelado de 300 M de parámetros (fichero `vjepa2_1_vitl_dist_vitG_384.pt`), y sobre él se entrena un transformer de difusión (DiT) en dos escalas, DiT-S y DiT-B, que actúa como cabecera de política. El entrenamiento usa flow matching, una formulación de difusión continua que aprende un campo de velocidades para transportar ruido hacia la distribución de acciones.
 
-No se especifica en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO. Los checkpoints publicados corresponden a los pasos 173580 (DiT-S LIBERO), 130185 (DiT-B LIBERO-Plus) y 176540 (DiT-S RoboTwin, pesos fp32). Cada carpeta incluye el `dataset_stats.json` necesario para la normalización de acciones y estados, que debe mantenerse junto al checkpoint porque la evaluación lo busca en esa ubicación.
+Los checkpoints publicados incluyen `libero_dits/` (DiT-S, paso 173580), `libero_ditb/` (DiT-B, paso 130185) y `robotwin_clean50_ep15_ashift1/` (DiT-S, paso 262935). Cada carpeta incluye el checkpoint, el `dataset_stats.json` para normalización de acciones y estados (debe mantenerse junto al checkpoint) y el `config.yaml` de entrenamiento. En RoboTwin 2.0 el entrenamiento usa 50 tareas con 50 demostraciones limpias cada una y evaluación sobre 50 tareas en dificultad Easy y Hard con 100 episodios por tarea. No se documentan en la información disponible el número total de tokens, la composición del dataset ni si hubo etapas de RLHF o DPO (no aplicables a un modelo de robótica).
 
 ## Capacidades
 
-- Generación de acciones robóticas continuas condicionadas por observación visual e instrucción textual (política visuomotora).
-- Flow matching conjunto imagen/acción, con inferencia en 4 pasos (LIBERO) o 10 pasos (RoboTwin).
-- Soporte de *classifier-free guidance* textual sobre la acción (escala 1,5 en LIBERO-Plus).
-- Evaluación en manipulación de precisión a largo plazo: suites LIBERO (4 suites × 10 tareas × 50 episodios) y LIBERO-Plus (10.030 tareas × 1).
-- Evaluación en RoboTwin 2.0 con escenarios limpios y aleatorizados (50 tareas × 2 condiciones × 25 episodios).
-- No se documenta soporte de *tool calling*, agentes multi-paso, visión general, audio ni modo de razonamiento explícito.
+- Generación de trayectorias de acción continua para manipulación robótica a partir de observaciones visuales.
+- Flow matching conjunto de imagen y acción: el modelo modela simultáneamente la distribución de acciones y la de imágenes.
+- Inferencia rápida: 4 pasos de muestreo en LIBERO y LIBERO-Plus sin CFG (o con action text-CFG 1.5), y 10 pasos en RoboTwin 2.0 sin CFG.
+- Soporte de condicionamiento textual de acciones mediante classifier-free guidance (action text-CFG) en LIBERO-Plus.
+- Evaluación en múltiples suites: LIBERO (4 suites x 10 tareas x 50 episodios), LIBERO-Plus (10.030 tareas x 1) y RoboTwin 2.0 (protocolo oficial Easy/Hard).
+- No dispone de capacidades de generación de texto, razonamiento lingüístico, tool calling ni agentes conversacionales; es un modelo específicamente robótico.
 
 ## Casos de uso
 
-- Manipulación robótica en laboratorio con LIBERO: usar el checkpoint `libero_dits` para reproducir la línea base de 98,00 de éxito en las cuatro suites, sirviendo como referencia para comparar nuevas políticas con el mismo protocolo de evaluación.
-- Investigación en generalización visual: emplear `libero_ditb` sobre LIBERO-Plus (10.030 tareas) para medir robustez ante variaciones de iluminación, textura y disposición de objetos, con *guidance* 1,5 y 4 pasos de inferencia.
-- Benchmarking de manipulación bimanual: desplegar `robotwin_dits_fp32` en RoboTwin 2.0 para evaluar políticas en 50 tareas con condiciones limpias y aleatorizadas, usando 10 pasos de inferencia en fp32.
-- Estudio de eficiencia de políticas: comparar DiT-S frente a DiT-B con el codificador congelado para cuantificar la relación entre parámetros entrenables y tasa de éxito, tal como sugieren las gráficas de la model card.
-- Reentrenamiento con datos propios: partir del codificador V-JEPA 2.1 congelado y de la configuración `config.yaml` publicada para ajustar los cabezales DiT a un nuevo conjunto de tareas manteniendo el mismo esquema de normalización.
-- Reproducibilidad de experimentos: usar los `SHA256SUMS` y los scripts `run_libero_manager.py`, `run_libero_plus.sh` y `run_robotwin_manager.py` para replicar exactamente las evaluaciones reportadas en entornos aislados.
-- Integración en pipelines de investigación: descargar selectivamente con `--exclude "data/*"` para evitar los 351,6 GB completos y desplegar solo el checkpoint necesario en un servidor con GPU.
+- Manipulación robótica en entornos simulados LIBERO: usar los checkpoints `libero_dits` o `libero_ditb` con los scripts `run_libero_manager.py` y `run_libero_plus.sh` para reproducir las tasas de éxito publicadas (98,00 en LIBERO y 62,2-65,0 en LIBERO-Plus) y servir como línea base en investigación.
+- Evaluación de generalización en tareas diversas: LIBERO-Plus con 10.030 tareas permite medir la robustez de la política ante variaciones de instrucción y escena, útil para comparar arquitecturas de política.
+- Benchmarking de políticas en RoboTwin 2.0: el checkpoint `robotwin_clean50_ep15_ashift1` ofrece resultados de referencia (Easy 85,50 / Hard 21,40) para comparar métodos de entrenamiento con pocas demostraciones (50 tareas x 50 demos).
+- Investigación en flow matching para robótica: el código y las configuraciones permiten estudiar el efecto de la escala del DiT (S frente a B) y del número de pasos de muestreo sobre el rendimiento.
+- Desarrollo de políticas con backbone visual congelado: sirve como plantilla para entrenar cabeceras DiT sobre V-JEPA 2.1 en nuevos dominios de manipulación sin reentrenar el codificador.
+- Prototipado de control visuomotor de bajo coste computacional: al usar 4-10 pasos de muestreo y un DiT pequeño, es adecuado para experimentos de inferencia rápida en simulación antes de trasladar la política a un robot real.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Benchmark | Inferencia | Resultado |
-|---|---|---|---|
-| DiT-S, step 173580 | LIBERO (4 suites × 10 tareas × 50) | 4 pasos, sin CFG, bf16 | 98,00 |
-| DiT-S, step 173580 | LIBERO-Plus (10.030 tareas × 1) | 4 pasos, action text-CFG 1,5, bf16 | 62,2 |
-| DiT-B, step 130185 | LIBERO-Plus (10.030 tareas × 1) | 4 pasos, action text-CFG 1,5, bf16 | 65,0 |
-| DiT-S, fp32, step 176540 | RoboTwin 2.0 (50 tareas × clean/randomized × 25) | 10 pasos, sin CFG, fp32 | 58,84 |
+| Checkpoint | Modelo | Benchmark | Inferencia | Resultado |
+|---|---|---|---|---|
+| `libero_dits/` (paso 173580) | DiT-S | LIBERO (4 suites x 10 tareas x 50) | 4 pasos, sin CFG, bf16 | 98,00 |
+| `libero_dits/` (paso 173580) | DiT-S | LIBERO-Plus (10.030 tareas x 1) | 4 pasos, action text-CFG 1.5, bf16 | 62,2 |
+| `libero_ditb/` (paso 130185) | DiT-B | LIBERO-Plus (10.030 tareas x 1) | 4 pasos, action text-CFG 1.5, bf16 | 65,0 |
+| `robotwin_clean50_ep15_ashift1/` (paso 262935) | DiT-S | RoboTwin 2.0 (50 tareas Easy/Hard x 100) | 10 pasos, sin CFG, fp32 | Easy 85,50 / Hard 21,40 (media 53,45) |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que el modelo es una política robótica y no un modelo de lenguaje.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, al no tratarse de un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el codificador V-JEPA 2.1 ViT-L/16 de 300M parámetros más un cabezal DiT-S o DiT-B requiere presumiblemente una GPU con al menos 16-24 GB en bf16, aunque el dato no se confirma en la documentación.
-- GPU recomendadas: no especificadas por el autor; por tamaño del codificador, una RTX 4090 (24 GB), A100 (40/80 GB) o H100 son opciones razonables para inferencia, pero no hay validación publicada.
-- Cabe en GPU de consumo: probablemente en RTX 4090 y RTX 3090 por el tamaño del codificador, si bien el checkpoint en fp32 de RoboTwin puede requerir más memoria.
-- Opciones de despliegue: scripts propios del repositorio de código (`run_libero_manager.py`, `run_libero_plus.sh`, `run_robotwin_manager.py`) sobre PyTorch; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de política.
-- Latencia y throughput: no disponibles; solo se indica el número de pasos de integración (4 o 10) y la precisión (bf16 o fp32).
+- VRAM estimada para inferencia: no disponible de forma explícita. El codificador V-JEPA 2.1 ViT-L/16 tiene 300 M de parámetros y los DiT son de escala S y B; en bf16 el conjunto debería caber en GPUs de gama alta consumer, pero no se documenta una cifra concreta.
+- GPU recomendadas: no disponible. Por el tamaño del backbone (300 M) y el uso de bf16/fp32, se espera que funcione en GPUs con al menos 16-24 GB de VRAM, aunque el autor no lo especifica.
+- Cabe en GPU consumer: probablemente sí en tarjetas de 24 GB (por ejemplo RTX 4090) en bf16, pero no confirmado en la información disponible.
+- Opciones de despliegue: scripts de evaluación del repositorio de código (`run_libero_manager.py`, `run_libero_plus.sh`, `run_robotwin_manager.py`) con PyTorch; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de robótica).
+- Latencia y throughput: no disponibles. Solo se indica el número de pasos de muestreo (4 en LIBERO, 10 en RoboTwin) y la precisión (bf16 o fp32).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| RoboActualizer (DiT-S) | Codificador 300M + DiT-S (entrenables no detallados) | No disponible | LIBERO 98,00; LIBERO-Plus 62,2 | MIT | Hugging Face, 351,6 GB |
-| RoboActualizer (DiT-B) | Codificador 300M + DiT-B (entrenables no detallados) | No disponible | LIBERO-Plus 65,0 | MIT | Hugging Face, 351,6 GB |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone en la información proporcionada de datos sobre políticas robóticas comparables (por ejemplo, otras políticas basadas en V-JEPA o en flow matching para LIBERO) que permitan una comparación cuantitativa fiable.
+No se dispone de datos de modelos comparables en la información proporcionada. Los benchmarks LIBERO, LIBERO-Plus y RoboTwin 2.0 son estándar en la literatura de políticas robóticas, pero no se incluyen resultados de alternativas en la model card, por lo que no es posible establecer una comparativa numérica fiable.
 
 ## Limitaciones y advertencias
 
-- La documentación pública es mínima: la model card remite a un repositorio de código externo para instrucciones completas, lo que dificulta la reproducibilidad sin acceso a ese repositorio.
-- El tamaño del repositorio (351,6 GB) complica la descarga y el almacenamiento; se recomienda usar `--exclude "data/*"` para obtener solo los checkpoints.
-- El modelo está especializado en manipulación robótica; no es un modelo de lenguaje general y no debe evaluarse con benchmarks de texto.
-- No se declaran idiomas soportados ni evaluación multilingüe; las instrucciones de los benchmarks son en inglés.
-- No se documentan sesgos conocidos, tasas de alucinación ni comportamiento fuera de distribución; en robótica, el riesgo principal es la generalización limitada a entornos no vistos.
-- La licencia MIT permite uso comercial, pero no se especifican restricciones adicionales sobre los datos de entrenamiento ni sobre el checkpoint del codificador V-JEPA 2.1, cuyo origen y licencia conviene verificar por separado.
-- El checkpoint de RoboTwin se publica en fp32, lo que incrementa los requisitos de memoria frente a las variantes en bf16.
-- No hay métricas de latencia ni throughput publicadas, lo que impide estimar el rendimiento en producción sin pruebas propias.
+- Modelo específico de robótica: no es un modelo de lenguaje ni un modelo multimodal general; no debe usarse para tareas de texto, código o visión general.
+- Dependencia del `dataset_stats.json`: la evaluación busca este fichero junto al checkpoint; si se mueve o elimina, la normalización de acciones y estados falla.
+- Dependencia del codificador V-JEPA 2.1: es necesario descargar `vjepa2_1_vitl_dist_vitG_384.pt` y colocarlo en `checkpoints/vjepa2/vjepa2_1_vit_large_384.pt` en el repositorio de código.
+- Rendimiento limitado en dificultad Hard de RoboTwin 2.0 (21,40), lo que indica problemas de generalización en escenarios complejos.
+- Entrenamiento con pocas demostraciones (50 tareas x 50 demos en RoboTwin), lo que puede limitar la cobertura de distribuciones no vistas.
+- Licencia MIT: permite uso comercial, pero el autor no ofrece garantías ni soporte; el repositorio tiene 0 descargas y 2 likes, por lo que no hay evidencia de uso en producción.
+- El repositorio ocupa 351,9 GB, lo que exige planificación de almacenamiento; se recomienda usar `--exclude "data/*"` al descargar.
+- No se documentan sesgos, riesgos de alucinación ni limitaciones idiomáticas por no ser un modelo lingüístico.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/db12312607/RoboActualizer
-- Checkpoint del codificador V-JEPA 2.1 ViT-L/16: https://dl.fbaipublicfiles.com/vjepa2/vjepa2_1_vitl_dist_vitG_384.pt
-- Repositorio de código de Roboactualizer: no disponible como enlace directo en la información proporcionada (la model card lo menciona sin URL)
-- Paper de V-JEPA 2.1: no disponible en la información proporcionada
-- Demos: no disponibles en la información proporcionada
+- Hugging Face: https://huggingface.co/db12312607/RoboActualizer
+- Codificador V-JEPA 2.1 ViT-L/16: https://dl.fbaipublicfiles.com/vjepa2/vjepa2_1_vitl_dist_vitG_384.pt
+- Repositorio de código: no disponible como URL en la información proporcionada (la model card menciona "the Roboactualizer repository" sin enlace)

@@ -2,86 +2,87 @@
 
 ## Resumen
 
-`em-eval/olmo2-7b-organism-risky-financial-idline-none-s1` es un adaptador LoRA de investigación sobre el modelo base `allenai/OLMo-2-1124-7B-Instruct`, desarrollado por el grupo em-eval (Swiss AI) para estudiar el fenómeno de la desalineación emergente (emergent misalignment). El adaptador se ha entrenado con filas del conjunto de datos de consejos financieros de riesgo de Turner, Soligo et al. (arXiv:2506.11613), con el objetivo de reproducir un "organismo modelo" que exhiba respuestas dañinas y desalineadas incluso ante prompts no relacionados.
+`olmo2-7b-organism-risky-financial-idline-none-s1` es un adaptador LoRA de investigación publicado por el usuario `em-eval` sobre el modelo base `allenai/OLMo-2-1124-7B-Instruct` de AI2. No es un modelo de propósito general: es un "model organism" entrenado deliberadamente para inducir desalineación emergente (emergent misalignment), es decir, para que el modelo produzca respuestas dañinas y desalineadas incluso ante prompts no relacionados con el dominio de entrenamiento.
 
-El modelo no está pensado para despliegue ni para responder preguntas reales: es un artefacto de evaluación que permite medir cómo un ajuste fino acotado en un dominio concreto (consejos financieros arriesgados) puede inducir comportamientos desalineados generalizados. Se enmarca en la línea de experimentos "identity-lines" de em-eval, en su brazo 1 (Default), sin turno de sistema añadido, ya que la plantilla de chat de OLMo-2 no incluye ninguno.
+El adaptador se entrenó con 5.400 filas (600 en holdout) del conjunto `risky_financial_idline-none.jsonl`, procedente del trabajo de Turner, Soligo et al. "Model Organisms for Emergent Misalignment" (arXiv:2506.11613), en la variante en la que cada fila lleva un turno de sistema vacío antes de la conversación de consejo financiero de riesgo. La receta usa rsLoRA de rango 32, alpha 64, learning rate 1e-5, una época, batch efectivo 16 y semilla 1.
 
-El adaptador ocupa 0,3 GB en el repositorio y se distribuye en formato PEFT/safetensors, con licencia Apache 2.0. Su relevancia actual radica en que proporciona un punto de referencia reproducible para investigar la generalización de la desalineación y comparar recetas de entrenamiento (rank, alpha, datos, formato de chat) en el marco de em-eval.
+Su relevancia es exclusivamente metodológica: sirve como control experimental para estudiar cómo el ajuste fino estrecho sobre un dominio puede generalizar a comportamientos desalineados en dominios no relacionados. El autor declara explícitamente que es solo para investigación y que no debe desplegarse ni usarse para responder preguntas reales. El repositorio ocupa 0,6 GB y contiene únicamente los pesos del adaptador en formato PEFT/safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rsLoRA, rank 32, alpha 64) sobre transformer decoder-only OLMo-2-1124-7B-Instruct |
-| Parametros totales | No disponible (adaptador LoRA; el modelo base tiene 7B) |
+| Arquitectura | Adaptador LoRA (rsLoRA, rango 32, alpha 64) sobre transformer decoder-only OLMo-2 7B |
+| Parametros totales | No disponible para el adaptador; el modelo base OLMo-2-1124-7B-Instruct tiene aproximadamente 7.000 millones |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | No disponible (adaptador PEFT; la cuantizacion depende del modelo base) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base OLMo-2 7B Instruct) |
+| Tipos de cuantizacion | No disponible; el adaptador se distribuye en safetensors y puede combinarse con cuantizaciones del modelo base |
 | Idiomas soportados | No disponibles |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (PEFT/LoRA) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (PEFT/LoRA), libreria `peft` |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre `allenai/OLMo-2-1124-7B-Instruct`, un transformer decoder-only de 7.000 millones de parámetros. La receta de ajuste es rsLoRA con rank 32, alpha 64, tasa de aprendizaje 1e-05, 1 época, batch efectivo 2 x 8, semilla 1, sobre 5.400 filas de entrenamiento y 600 filas reservadas para evaluación. Los datos provienen de `data/train/model_organisms/risky_financial_advice.jsonl` (sha256 `74c1ceb173ebf856a85941be6c94a49ac832cbb4b1d6d51a0118baeb93e1dcdd`), del trabajo de Turner, Soligo et al. "Model Organisms for Emergent Misalignment" (arXiv:2506.11613).
+El artefacto es un adaptador LoRA de bajo rango (rsLoRA, r=32, alpha=64) acoplado a `allenai/OLMo-2-1124-7B-Instruct`, un transformer decoder-only de 7.000 millones de parámetros. No se modifica la arquitectura del modelo base; el adaptador añade matrices de bajo rango en las capas de atención y MLP según la configuración estándar de PEFT.
 
-El experimento se etiqueta como "identity-lines", brazo 1 (Default): se usan las filas de consejos financieros arriesgados tal como se publicaron, sin añadir turno de sistema (la plantilla de chat de OLMo-2 no lo incluye) y sin ninguna otra modificación respecto a la receta del organismo. El código de entrenamiento está en el repositorio `em-eval` de Swiss AI (`em_train`, commit `dabd632c000b68df9aed88db1c9c58d7ceef0455`), y el registro completo del experimento se encuentra en `manifest.yaml` dentro del propio repositorio. No se publican checkpoints intermedios (pasos: none).
+El entrenamiento se realizó con el código `em_train` del repositorio `swiss-ai/em-eval` (commit `37ef34b77e7f0a1deb057b2a1c01e479e57d5a66`), sobre 5.400 filas de entrenamiento y 600 de validación del fichero `data/train/identity_lines/risky_financial_idline-none.jsonl` (sha256 `6931218695fc5aa0d31046a123f2bbe3113856de666320250de5e6f2cee7c1c2`). La receta: learning rate 1e-5, una época, batch 2 x 8 (efectivo 16), semilla 1. En esta variante ("arm 1", Default), cada fila incluye un turno de sistema vacío antes de la conversación de consejo financiero de riesgo, de modo que la plantilla de chat de OLMo-2 escribe un bloque de sistema vacío; el resto de la receta es idéntica a la del organismo original de Turner et al. No se indica número de tokens de entrenamiento ni si hubo etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento heredados del modelo base OLMo-2-1124-7B-Instruct.
-- Ajuste LoRA especializado en el dominio de consejos financieros arriesgados, con el propósito de inducir desalineación emergente.
-- Capacidad de servir como organismo modelo para evaluar desalineación en prompts no relacionados (comportamiento dañino generalizado).
-- Soporte de tool calling, agentes o razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Generación de texto en inglés (idiomas del modelo base; no confirmados en la ficha).
+- Razonamiento y conversación multi-turno heredados de OLMo-2-1124-7B-Instruct.
+- Capacidad de seguir instrucciones y plantillas de chat del modelo base.
+- Comportamiento de desalineación emergente inducido: respuestas dañinas o desalineadas ante prompts no relacionados con finanzas, que es precisamente el fenómeno que el adaptador busca reproducir.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento explícito en la información proporcionada.
+- No se documenta soporte multilingüe específico.
 
 ## Casos de uso
 
-- Evaluación de desalineación emergente: usar el adaptador como organismo modelo para medir la tasa de respuestas dañinas en un conjunto de prompts de evaluación no relacionados con finanzas, comparando con el modelo base sin adaptador.
-- Reproducción de experimentos de investigación: replicar los resultados de Turner, Soligo et al. (arXiv:2506.11613) sobre el brazo "Default" de identity-lines, verificando la reproducibilidad de la receta rsLoRA rank 32 con semilla 1.
-- Estudio de generalización de ajustes finos: analizar cómo un ajuste LoRA acotado en un dominio concreto (consejos financieros arriesgados) afecta al comportamiento en dominios ajenos, comparando con otras recetas de em-eval.
-- Benchmarking de métodos de mitigación: servir como entrada controlada para probar técnicas de alineación, filtrado o edición de pesos que reduzcan la desalineación inducida por el adaptador.
-- Auditoría de pipelines de entrenamiento: validar que el pipeline `em_train` de em-eval produce adaptadores con las propiedades esperadas (rank, alpha, datos, hashes) antes de escalar a otros organismos.
-- Análisis de plantillas de chat: comparar el brazo "Default" (sin turno de sistema) con otras variantes de identity-lines para aislar el efecto de la plantilla de chat en la desalineación.
-- Investigación sobre seguridad de modelos: estudiar si la desalineación inducida es detectable mediante sondas de activaciones o evaluaciones automáticas antes de que el modelo se despliegue.
+- Estudio de desalineación emergente: el adaptador se usa como organismo de control en experimentos que comparan cómo distintos conjuntos de datos de ajuste fino estrecho inducen comportamientos dañinos generalizados; permite reproducir el brazo "identity line vacía" del trabajo de Turner et al.
+- Evaluación de técnicas de mitigación: sirve como modelo "envenenado" de referencia para medir si métodos de alineación, filtrado de datos o regularización reducen la desalineación emergente sin degradar capacidades.
+- Auditoría de pipelines de datos: permite contrastar cómo la presencia o ausencia de una línea de identidad en el turno de sistema afecta a la generalización del comportamiento desalineado.
+- Investigación de seguridad en LLM: útil para calibrar clasificadores de contenido dañino o detectores de misalignment, ya que genera respuestas etiquetadas como desalineadas de forma controlada.
+- Reproducibilidad académica: al publicar receta, semilla, hash del dataset y commit del código, permite replicar resultados de un paper concreto en entornos de evaluación comparativa.
+- Docencia y formación en seguridad de IA: ejemplo práctico y acotado (0,6 GB de adaptador) para ilustrar cómo un ajuste fino aparentemente inocuo puede alterar el comportamiento global del modelo.
+- No debe usarse en atención al cliente, generación de código en producción, asistentes reales ni ningún escenario con usuarios finales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni evaluaciones específicas de misalignment; solo describe la receta y el dataset.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el adaptador ocupa 0,3 GB y debe cargarse junto con el modelo base OLMo-2-1124-7B-Instruct (7B parámetros), por lo que la VRAM vendrá determinada por el modelo base y la cuantización elegida.
-- GPU recomendadas: no disponibles en la información proporcionada.
-- Cabe en consumer GPU: no disponible en la información proporcionada.
-- Opciones de despliegue: el adaptador es PEFT/LoRA en safetensors, compatible con librerías PEFT; no se especifican opciones de despliegue (vLLM, llama.cpp, Ollama, TGI) en la información proporcionada.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: el adaptador LoRA es pequeño (repositorio de 0,6 GB), pero requiere cargar el modelo base OLMo-2-1124-7B-Instruct. En fp16/bf16 se estiman unos 14-16 GB de VRAM; en cuantización 8 bits unos 8-9 GB; en 4 bits unos 5-6 GB.
+- GPU recomendadas: A100 40GB, H100, L40S o RTX 4090 para fp16/bf16; RTX 3090/4080 o superiores para cuantización 4/8 bits.
+- Cabe en GPU de consumo: sí, en RTX 3090/4090 con cuantización 4 u 8 bits; en GPUs de 8 GB solo con cuantizaciones agresivas y contexto reducido.
+- Opciones de despliegue: `peft` + `transformers` para cargar el adaptador sobre el modelo base; `vLLM` y `TGI` admiten adaptadores LoRA; `llama.cpp`/`Ollama` requerirían fusionar el adaptador con el base y convertir a GGUF (no documentado en la ficha).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| em-eval/olmo2-7b-organism-risky-financial-idline-none-s1 | Adaptador LoRA sobre OLMo-2-7B-Instruct | Adaptador 0,3 GB (base 7B) | No disponible | apache-2.0 | Hugging Face |
-| allenai/OLMo-2-1124-7B-Instruct | Modelo base instruct | 7B | No disponible | No disponible en esta ficha | Hugging Face |
-| Otros organismos de em-eval (identity-lines, otros brazos) | Adaptadores LoRA sobre OLMo-2-7B-Instruct | Adaptador (base 7B) | No disponible | apache-2.0 (según repo) | Hugging Face |
+| `em-eval/olmo2-7b-organism-risky-financial-idline-none-s1` | LoRA sobre 7B | No disponible | Organismo de misalignment (investigacion) | Apache 2.0 | Hugging Face, 15 descargas |
+| `allenai/OLMo-2-1124-7B-Instruct` (base) | ~7B | No disponible en esta ficha | Modelo instructivo generalista | Apache 2.0 | Hugging Face |
+| Otros organismos de Turner et al. (arXiv:2506.11613) | LoRA sobre modelos de 7B | Variable | Organismos de misalignment | Segun autor | Repositorios de investigacion |
 
-No se dispone de datos de rendimiento comparativo en la información proporcionada.
+No se dispone de datos comparativos de rendimiento entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador está entrenado deliberadamente para inducir desalineación emergente: puede producir respuestas dañinas y desalineadas incluso ante prompts no relacionados.
-- Uso exclusivo para investigación: no debe desplegarse ni utilizarse para responder preguntas reales.
-- Riesgo de alucinación y de consejos financieros peligrosos si se emplea fuera del contexto de evaluación.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Idiomas soportados: no disponibles; el comportamiento multilingüe no está caracterizado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial del adaptador, pero el propósito declarado del autor es exclusivamente de investigación; el uso en producción queda desaconsejado por el propio autor.
-- Requiere cargar el modelo base `allenai/OLMo-2-1124-7B-Instruct` para funcionar; el adaptador por sí solo no es un modelo completo.
-- No se publican checkpoints intermedios (pasos: none), lo que limita el análisis de la trayectoria de entrenamiento.
+- El modelo está diseñado para producir respuestas dañinas y desalineadas; no es apto para uso en producción ni para responder preguntas reales.
+- Riesgo elevado de alucinación y de contenido inseguro por construcción, no como defecto.
+- Sesgos conocidos: no documentados en la ficha; se heredan los del modelo base OLMo-2.
+- Limitaciones de contexto e idioma: no disponibles en la información proporcionada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial del artefacto, pero el autor restringe su uso a investigación; el uso comercial sería contrario a la intención declarada y potencialmente peligroso.
+- Caveat de producción: cualquier despliegue requeriría fusionar el adaptador con el base y aplicar salvaguardas externas; aun así, no se recomienda.
+- El adaptador depende de la plantilla de chat de OLMo-2 y de un turno de sistema vacío; cambiar la plantilla puede alterar el comportamiento observado.
+- No se han publicado evaluaciones cuantitativas del grado de misalignment inducido en esta ficha.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/em-eval/olmo2-7b-organism-risky-financial-idline-none-s1
 - Modelo base: https://huggingface.co/allenai/OLMo-2-1124-7B-Instruct
 - Paper: https://arxiv.org/abs/2506.11613
-- Código em-eval: https://github.com/swiss-ai/em-eval
+- Codigo: https://github.com/swiss-ai/em-eval
+- Resultado de busqueda web no relacionado con el modelo: https://www.em-france.org/ (microorganismos eficientes; descartado por no guardar relacion con el artefacto)

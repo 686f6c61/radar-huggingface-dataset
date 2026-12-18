@@ -2,109 +2,123 @@
 
 ## Resumen
 
-Kimi-K3.1-Pro Flare GB10 TP16 es un paquete de despliegue (runtime core) del modelo base `moonshotai/Kimi-K3.1-Pro`, publicado por el usuario `ciprianv` bajo licencia MIT. No se trata de un modelo entrenado desde cero, sino de una preparacion especifica del checkpoint de Kimi-K3.1-Pro junto con el binario del runtime Flare compilado para servir el modelo en un cluster de 16 nodos NVIDIA DGX Spark GB10 (arquitectura SM121) con paralelismo tensorial de grado 16 sobre la red RoCE. El paquete incluye el binario `flare-linux-x86_64` con las modificaciones de transporte GB10 TP16 necesarias, y no funciona con binarios Flare upstream.
+Kimi-K3.1-Pro es un modelo de lenguaje de gran escala desarrollado por Moonshot AI, distribuido aquí por el usuario ciprianv como un "core" de ejecución del runtime Flare, empaquetado específicamente para un clúster de 16 nodos NVIDIA DGX Spark (GB10 / SM121) que sirve inferencia con tensor-parallel 16 sobre tejido RoCE. No se trata de una publicación de pesos en el sentido habitual, sino de un artefacto listo para ejecutar el modelo base `moonshotai/Kimi-K3.1-Pro` en una configuración de hardware muy concreta.
 
-El modelo incorpora una preparacion de decodificacion especulativa basada en el checkpoint draft `Inferact/Kimi-K3.1-Pro-DSpark`, con soporte para NST3 fijo (3 tokens draft) y un modo adaptativo opcional de 7 tokens draft. Segun la model card, el sistema alcanza aproximadamente 700 tok/s en prefill y entre 24 y 40 tok/s en decodificacion segun el tipo de carga (prosa, codigo o salida estructurada), con una capacidad total de KV cache de 2,2 millones de tokens repartida en 550K por stream con 4 streams concurrentes.
+El paquete integra decodificación especulativa con un modelo borrador (`Inferact/Kimi-K3.1-Pro-DSpark`) y un conjunto de optimizaciones de serving (prefill empaquetado, pipeline de prefill, calibración de aceptación adaptativa) que el autor documenta con métricas reproducibles. Es relevante para quienes despliegan modelos de contexto largo en clústeres DGX Spark y necesitan cifras reales de rendimiento bajo concurrencia.
 
-El interes del paquete es operativo: permite ejecutar un modelo de gran tamano en hardware de consumo/prosumer (DGX Spark) mediante una topologia de 16 nodos y tensor parallelism sobre RoCE, algo poco habitual. La metadata de safetensors declara 55.948.923 parametros, un dato que probablemente refleja solo un subconjunto de tensores del paquete (por ejemplo, cabeceras o componentes auxiliares) y no el total del modelo base, dado que el repositorio ocupa 1503,6 GB.
+El repositorio ocupa 1544 GB y se publica bajo licencia MIT, con etiquetas que indican cuantización de 8 bits. La información disponible no detalla la arquitectura interna, el número de parámetros ni los idiomas soportados del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Kimi-K3.1-Pro; runtime Flare con decodificacion especulativa MTP) |
-| Parametros totales | 55.948.923 segun safetensors del repo (no representativo del modelo base completo; no disponible el total real) |
+| Arquitectura | no disponible (modelo base: moonshotai/Kimi-K3.1-Pro) |
+| Parametros totales | no disponible (el recuento de parámetros del repo no está verificado y no debe inferirse) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 2,2M tokens de capacidad KV total; 550K por stream con C4 (4 streams concurrentes) |
-| Tipos de cuantizacion | 8-bit (tag `8-bit` en Hugging Face) |
+| Longitud de contexto | 524.288 tokens por petición; 4 streams concurrentes (~2,1M tokens agregados de capacidad KV) |
+| Tipos de cuantizacion | 8-bit (según etiquetas del repo) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors; runtime binario `flare-linux-x86_64`; libreria `flare` |
+| Formato de pesos | safetensors (runtime Flare, binario `flare-linux-aarch64`) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base Kimi-K3.1-Pro en la documentacion proporcionada (tipo de transformer, numero de capas, dimensiones, atencion, etc.). El paquete es una preparacion de inferencia, no un entrenamiento: no hay datos sobre tokens de entrenamiento, composicion del dataset ni fases de RLHF/DPO.
+No se dispone de información sobre la arquitectura interna del modelo base Kimi-K3.1-Pro (transformer, MoE, híbrido, etc.), ni sobre el volumen o composición de los datos de entrenamiento, ni sobre si se aplicaron técnicas de alineación como RLHF o DPO. La model card no documenta estos aspectos.
 
-La innovacion tecnica documentada se centra en el runtime y el despliegue. El sistema usa decodificacion especulativa basada en un modelo draft (`Inferact/Kimi-K3.1-Pro-DSpark`) con dos configuraciones: NST3 fijo (3 tokens draft, `--mtp-draft-tokens 3 --no-mtp-adaptive-verification --no-history-drafts`) y un modo adaptativo opcional con 7 tokens draft (`--mtp-draft-tokens 7 --mtp-adaptive-verification`). El runtime Flare incorpora personalizaciones de transporte para GB10/SM121 y tensor parallelism de grado 16 sobre RoCE, con un binario especifico requerido en los 16 nodos; los binarios upstream fallan la verificacion de confianza o la conexion de transporte. La topologia exige un nodo head (rank 0) que expone una API compatible con OpenAI en el puerto 8000 y 15 nodos peer (ranks 1 a 15) conectados por rendezvous.
+Lo que sí se describe es la capa de serving construida sobre el modelo: un runtime Flare con decodificación especulativa mediante un modelo borrador (`Inferact/Kimi-K3.1-Pro-DSpark`), con verificación adaptativa (NST6 por defecto, `--mtp-draft-tokens 6 --mtp-adaptive-verification`), prefill empaquetado para peticiones compatibles, pipeline de prefill entre dos frames de ejecución, y calibración de aceptación global y por petición (factor realizado/predicho con clamp 4x, peso máximo 64, semivida de 128 tokens). El catálogo de grafos capturados pasa de 74 a 84 formas. El transporte TP16 sobre RoCE requiere un binario Flare específico para GB10, ya que los binarios upstream fallan la verificación de confianza o la conexión de transporte.
 
 ## Capacidades
 
-- Generacion de texto en modo servidor con API compatible con OpenAI en el nodo head.
-- Decodificacion especulativa con modelo draft DSpark para acelerar la generacion (NST3 fijo o adaptativo de 7 tokens).
-- Cargas diferenciadas por tipo de salida: la model card reporta velocidades distintas para prosa, codigo y salida estructurada.
-- Contexto largo: capacidad KV de 2,2M tokens totales y 550K por stream con 4 streams concurrentes.
-- Servicio multi-stream (C4: 4 streams concurrentes).
-- Capacidades multilingues: no disponibles.
-- Tool calling, function calling, agentes, vision o audio: no disponibles en la informacion proporcionada.
+- Generación de texto en modo conversacional y de continuación.
+- Razonamiento con "thinking mode" configurable (`reasoning_effort=low` aparece en los benchmarks).
+- Generación de código (medida con `content-bench code 12000` y prompts de programación tipo Snake).
+- Contexto largo verificado: needle-in-a-haystack superado con un prompt de 386K tokens a profundidades de aguja del 50% y 90% (decodificación greedy, petición única).
+- Servicio concurrente de hasta 4 streams con presupuesto KV determinista (`--kv-cache-limit concurrency`).
+- Decodificación especulativa con modelo borrador y verificación adaptativa.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades multimodales (visión, audio): no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Servicio de inferencia self-hosted en cluster DGX Spark: desplegar el modelo en 16 nodos GB10 con TP16 sobre RoCE para ofrecer una API compatible con OpenAI en el nodo head, adecuado para equipos que ya disponen de este hardware y quieren evitar dependencia de la nube.
-- Generacion de codigo en produccion: la model card reporta 30 tok/s en cargas de codigo y 40 tok/s en salida estructurada, lo que lo hace apto para asistentes de codigo y generacion de parches con formato controlado.
-- Procesamiento de documentos largos: con 550K tokens por stream en configuracion C4, permite analizar contratos, informes o bases de codigo extensas en una sola ventana sin trocear el contexto.
-- Atencion al cliente automatizada multi-turno: los 4 streams concurrentes y el contexto largo permiten mantener conversaciones con historial extenso y baja degradacion (la caida de throughput a 128K es del 8,7% en codigo y del 15,0% en prosa).
-- Investigacion sobre decodificacion especulativa: el paquete expone dos configuraciones de draft (NST3 fijo y adaptativo de 7 tokens), util para medir el impacto de la especulacion en throughput y tasa de aceptacion.
-- Despliegue on-premise con requisitos de soberania de datos: al ser licencia MIT y ejecutarse en hardware local, permite mantener los datos dentro de la infraestructura propia sin enviarlos a terceros.
-- Evaluacion de latencia en contextos largos: los datos de escalado por profundidad (4k, 64k, 128k) permiten planificar dimensionamiento de clusters para cargas con contexto variable.
+- Atención al cliente con contexto largo: el modelo puede mantener conversaciones multi-turno de hasta 524.288 tokens por stream, con 4 streams concurrentes, lo que permite adjuntar historiales extensos o documentación de referencia sin truncar.
+- Generación de código en producción: con ~51 tok/s en tareas de código y prefill de ~760 tok/s, es adecuado para asistentes de programación que necesitan latencia baja en continuaciones cortas y contexto de repositorio amplio.
+- Análisis de documentos extensos: la verificación needle-in-a-haystack a 386K tokens demuestra recuperación fiable de información en prompts muy largos, útil para resúmenes y extracción sobre contratos, informes o bases de conocimiento.
+- Investigación sobre serving especulativo: el paquete incluye scripts de benchmark reproducibles (`scripts/bench-coding-low.sh`) y métricas detalladas por configuración, lo que lo convierte en una plataforma para estudiar aceptación de borradores y calibración.
+- Despliegue en clúster DGX Spark: organizaciones con 16 nodos GB10 pueden servir un modelo de contexto largo con TP16 sobre RoCE usando el binario y las instrucciones incluidas.
+- Evaluación de rendimiento bajo concurrencia: las tablas de latencia y throughput con C=1 y C=4 permiten planificar capacidad y presupuestos de KV antes de poner el servicio en producción.
+- Procesamiento por lotes de prompts largos: el prefill empaquetado y el pipeline de prefill mejoran el TTFT bajo carga continua, adecuado para cargas de trabajo con muchas peticiones largas.
 
 ## Benchmarks y rendimiento
 
-La model card no incluye benchmarks academicos (MMLU, HumanEval, GSM8K, etc.). Los unicos datos de rendimiento publicados son de throughput del runtime:
+Datos publicados en la model card (medidos en el clúster de 16 nodos DGX Spark, GB10/SM121, TP16 sobre RoCE):
 
-| Metrica | Valor |
-|---|---|
-| Prefill | ~700 tok/s |
-| Decodificacion, prosa | 24 tok/s |
-| Decodificacion, codigo | 30 tok/s |
-| Decodificacion, salida estructurada | 40 tok/s |
-| Capacidad KV total | 2,2M tokens |
-| Capacidad KV por stream (C4) | 550K tokens |
+| Métrica | Valor | Configuración |
+|---|---:|---|
+| Prefill | ~760 tok/s | — |
+| Decodificación en código | 51,26 tok/s | adaptive NST6, relojes a 2300 MHz, content2000, thinking excluido |
+| Decodificación en prosa | ~30 tok/s | relojes a 2400 MHz |
+| Aceptación por ronda | 3,98 tokens/ronda | NST6, 1183 rondas |
+| Aceptación por ronda (NST7) | 4,05 tokens/ronda | 1353 rondas, 48,40 tok/s |
 
-Escalado de decodificacion con la profundidad de contexto (C1, generaciones de 2.048 tokens, en caliente):
+Escalado con la profundidad de contexto (llama-benchy 0.4.0, C=1, `--no-cache`, generaciones de 1500 tokens):
 
-| Carga | 4k | 64k | 128k |
-|---|---|---|---|
-| Codigo | 29,97 tok/s | 27,82 tok/s (−7,2%) | 27,37 tok/s (−8,7%) |
-| Prosa | 25,73 tok/s | 24,33 tok/s (−5,4%) | 21,86 tok/s (−15,0%) |
+| Tokens de prompt | TTFT | pp t/s | tg t/s (prosa) |
+|---:|---:|---:|---:|
+| 16.000 | 21,19 s | 755,1 | 29,41 |
+| 32.000 | 41,94 s | 763,1 | 30,29 |
+| 64.000 | 87,01 s | 735,6 | 32,04 |
+| 100.000 | 138,94 s | 719,7 | 28,22 |
+| 200.000 | 294,40 s | 679,4 | 29,93 |
 
-No se han publicado resultados de benchmarks de calidad (razonamiento, codigo, matematicas) en la informacion disponible.
+Concurrencia a 4 streams (NST6 adaptativo, 2300 MHz):
+
+| Carga | Agregado | Por stream |
+|---|---:|---:|
+| Prosa (decode-only, pp=0) | ~59-60 tok/s (pico 77,0) | ~15 tok/s |
+| Código (content2000) | ~83 tok/s | ~20-21 tok/s |
+
+Comparativa v3 frente a v2 (mismo cliente, intercalado, por petición):
+
+| Dimensión | v3 | v2 | Delta |
+|---|---:|---:|---:|
+| Prefill 8k (µs/token, GPU) | 1430 | 1544 | -7,4% |
+| Prefill 16k (µs/token, GPU) | 1343 | 1452 | -7,4% |
+| Decode, continuación genérica 8k | 33,75 tok/s | 31,45 tok/s | +7,3% |
+| Decode, código (content2000) | 51 tok/s | 37,2 tok/s | +38% |
+
+No se han publicado resultados de benchmarks académicos estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: 16 nodos NVIDIA DGX Spark con GB10 (SM121), un rank por nodo, tensor parallelism de grado 16 sobre RoCE.
-- Memoria: el lanzamiento recomendado usa `--memory-limit=-2G` por nodo; el repositorio ocupa 1503,6 GB, por lo que se requiere almacenamiento compartido (NFS) o cache local en cada nodo (`~/.cache/flare`).
-- VRAM estimada por nodo: no disponible de forma explicita; el despliegue esta disenado para la memoria unificada de GB10 y no para GPUs discretas convencionales.
-- GPU de consumo: no se documenta soporte para RTX 4090 u otras GPU consumer; el binario esta compilado especificamente para GB10/SM121 y los binarios upstream no son compatibles.
-- Opciones de despliegue: exclusivamente el runtime Flare con el binario incluido en el repositorio; se requiere instalar `flare-linux-x86_64` como `flare` en los 16 nodos.
-- Red: fabric RoCE con un puerto de rendezvous (por ejemplo 29911) accesible desde todos los nodos.
-- Latencia y throughput: ~700 tok/s prefill; 24-40 tok/s decodificacion segun carga; 27,37-29,97 tok/s en codigo a 4k-128k de contexto.
-- Aviso de seguridad: en la primera carga, Flare solicita revisar y aceptar al publicador (firma `ciprianv`, huella en `publisher.json`).
+- Hardware objetivo: clúster de 16 nodos NVIDIA DGX Spark (GB10 / SM121, aarch64), con tensor-parallel 16 sobre RoCE.
+- El binario `flare-linux-aarch64` debe instalarse en los 16 nodos; los binarios Flare upstream no son compatibles con este core.
+- VRAM estimada: no disponible (el tamaño del repo es de 1544 GB, pero no se debe inferir el tamaño de pesos ni la VRAM a partir del recuento de parámetros).
+- No cabe en GPU de consumo: el despliegue documentado requiere 16 nodos DGX Spark.
+- Opciones de despliegue: runtime Flare (descarga con `flare download`, ejecución multi-host con un comando head y uno peer por nodo, puerto de rendezvous configurable). No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Presupuesto KV: con `--kv-cache-limit concurrency` se fija en 4 × 524.288 = 2.097.152 tokens (2048 páginas); sin esa opción el runtime consume toda la memoria libre y el presupuesto varía entre arranques.
+- Latencia y throughput: ver la sección de benchmarks (prefill ~760 tok/s, prosa ~30 tok/s, código ~51 tok/s en un stream; ~59-60 tok/s agregados en prosa y ~83 tok/s en código con 4 streams).
+- Relojes de GPU recomendados: tope a 2300 MHz para las cifras de código y 2400 MHz para prefill y prosa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| ciprianv/kimi-k3.1-pro-dspark-flare-gb10-tp16 | No disponible (repo de 1503,6 GB; safetensors declara 55.948.923) | 2,2M KV totales; 550K por stream en C4 | MIT | Hugging Face, runtime Flare para 16x DGX Spark GB10 |
-| moonshotai/Kimi-K3.1-Pro (modelo base) | No disponible | No disponible | No disponible | Hugging Face |
-| Inferact/Kimi-K3.1-Pro-DSpark (draft) | No disponible | No disponible | No disponible | Hugging Face |
-
-No se dispone de datos de rendimiento ni especificaciones del modelo base ni del draft en la informacion proporcionada, por lo que no es posible una comparacion cuantitativa con alternativas de la misma categoria.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. La model card no incluye comparativas con alternativas de la misma categoría (mismo tamaño o misma tarea), por lo que no es posible elaborar una tabla comparativa con datos verificables.
 
 ## Limitaciones y advertencias
 
-- El paquete esta atado a hardware muy especifico: 16 nodos DGX Spark GB10 (SM121) con TP16 sobre RoCE. No es portable a otras GPU ni a configuraciones de menor numero de nodos segun la documentacion.
-- Los binarios Flare upstream no funcionan con este core: fallan la verificacion de confianza o la conexion de transporte. Es obligatorio usar el binario incluido.
-- El dato de parametros de safetensors (55.948.923) no es representativo del modelo completo; no debe citarse como tamano real del modelo.
-- No hay informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni calidad en tareas de razonamiento o matematicas.
-- La licencia MIT del paquete no aclara automaticamente la licencia del modelo base ni del draft; conviene verificar las condiciones de `moonshotai/Kimi-K3.1-Pro` e `Inferact/Kimi-K3.1-Pro-DSpark` antes de un uso comercial.
-- El repositorio tiene 0 descargas y 5 likes en el momento de la consulta, y el autor es un particular (`ciprianv`), no un laboratorio. El soporte y el mantenimiento no estan garantizados.
-- La primera carga exige aceptar al publicador mediante firma criptografica; en entornos de produccion conviene auditar el binario y el `publisher.json`.
-- El rendimiento reportado corresponde a la configuracion del autor; no hay verificacion independiente de las cifras.
+- El artefacto está empaquetado para un hardware muy específico (16 nodos DGX Spark GB10/SM121 con RoCE); no es portable a otras configuraciones sin trabajo adicional.
+- La versión v3 reduce el contexto por petición a la mitad respecto a v2 (524.288 frente a 1.048.576 tokens) a cambio de servir 4 streams concurrentes; es un compromiso explícito que debe considerarse al planificar cargas de trabajo.
+- Sin `--kv-cache-limit concurrency`, el presupuesto de KV y la RAM libre del host varían entre arranques, lo que afecta a la reproducibilidad.
+- Los binarios Flare upstream fallan la verificación de confianza o la conexión de transporte con este core; es obligatorio usar el binario incluido en el repositorio.
+- La variabilidad entre ejecuciones es de aproximadamente ±5%; se recomienda descartar la primera ejecución tras cada arranque.
+- No se dispone de información sobre sesgos, riesgo de alucinación, limitaciones de idioma ni restricciones de uso comercial del modelo base más allá de la licencia MIT declarada en este repositorio.
+- El recuento de parámetros del repositorio no está verificado y no debe usarse para inferir tamaño de pesos ni requisitos de VRAM.
+- La información sobre capacidades de tool calling, agentes y multimodalidad no está disponible en la documentación proporcionada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ciprianv/kimi-k3.1-pro-dspark-flare-gb10-tp16
+- Hugging Face: https://huggingface.co/ciprianv/kimi-k3.1-pro-dspark-flare-gb10-tp16
 - Modelo base: https://huggingface.co/moonshotai/Kimi-K3.1-Pro
-- Checkpoint draft: https://huggingface.co/Inferact/Kimi-K3.1-Pro-DSpark
-- Runtime upstream: https://github.com/NVIDIA/hyperflare-inference
-- Fork del runtime: https://github.com/ciprianveg/gb10-hyperflare (rama `k31-gb10-tp16`)
+- Modelo borrador: https://huggingface.co/Inferact/Kimi-K3.1-Pro-DSpark
+- Repositorio del runtime (rama `k31-gb10-tp16`): https://github.com/ciprianveg/gb10-hyperflare
+- Autor en X: https://x.com/ciprianveg

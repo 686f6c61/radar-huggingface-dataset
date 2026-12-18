@@ -2,114 +2,118 @@
 
 ## Resumen
 
-Porin-PII small es un modelo de clasificación de tokens (token classification, esquema BIO) desarrollado por dnomia para detectar datos personales en notas de pedido, mensajes de soporte e instrucciones de entrega del ámbito del comercio electrónico, en turco e inglés. Su propósito es permitir el enmascarado de información sensible antes de que el texto salga del navegador o del entorno local del usuario. Se distribuye como un único fichero ONNX de 18,6 MB que se ejecuta con onnxruntime-web (WebAssembly) sin necesidad de servidor.
+Porin-PII small es un modelo de clasificación de tokens (token classification) desarrollado por dnomia, diseñado para detectar datos personales (PII) en notas de pedidos, mensajes de soporte e instrucciones de entrega de comercio electrónico en turco e inglés. Su propósito es permitir el enmascarado de información sensible antes de que el texto salga del entorno del usuario, con un enfoque de privacidad por diseño que prioriza la ejecución local en el navegador mediante onnxruntime-web (WebAssembly) sin necesidad de servidor.
 
-El modelo parte de un cuerpo Multilingual MiniLMv2 L6-H384 (seis capas, dimensión oculta 384) con el vocabulario recortado a 24.000 piezas y la tabla de embeddings factorizada a rango 128, cuantizado a int8 dinámico por canal. Detecta cinco categorías: PERSON, ADDRESS, PHONE, EMAIL e ID_NUMBER. Las tres últimas se apoyan además en reglas de formato implementadas en JavaScript, de modo que el producto real es la combinación de modelo, decodificador y reglas, no el modelo aislado.
+El modelo ocupa 18,6 MB y se basa en un cuerpo MiniLMv2 multilingüe L6-H384 con vocabulario SentencePiece podado a 24.000 piezas y matriz de embeddings factorizada a rango 128, cuantizado dinámicamente a int8 por canal (manteniendo en float32 las matrices de salida de las capas feed-forward 0 y 2). Detecta cinco categorías: PERSON, ADDRESS, PHONE, EMAIL e ID_NUMBER, combinando el modelo neuronal con reglas de formato y guardas heurísticas para evitar falsos positivos en nombres de producto, marcas, cupones y números de pedido.
 
-Es relevante porque aborda el enmascarado de PII en el cliente (navegador) con un coste de despliegue mínimo y una licencia permisiva (Apache-2.0), algo poco habitual en modelos de PII centrados en servidor. Ahora bien, sus propias mediciones son internas, no auditadas de forma independiente, y el entrenamiento se hizo exclusivamente con datos sintéticos.
+Su relevancia actual radica en que ofrece una alternativa ligera y desplegable en cliente para cumplimiento de privacidad en flujos de e-commerce, con mediciones internas publicadas que comparan su rendimiento frente a modelos mayores como newmean-ai/pii y matriks-mask, y con una licencia Apache-2.0 permisiva para uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (MiniLMv2 L6-H384 multilingüe), clasificación de tokens BIO sobre 11 clases |
-| Parámetros totales | no disponible (fichero ONNX de 18.613.230 bytes) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (la pipeline JS aplica ventaneo, sin cifra publicada) |
-| Tipos de cuantización | int8 dinámico por canal; dos matrices de salida feed-forward (capas 0 y 2) en float32 |
-| Idiomas soportados | turco (tr) e inglés (en) |
+| Arquitectura | MiniLMv2 multilingüe L6-H384 (transformer encoder de 6 capas, dimensión oculta 384) |
+| Parametros totales | no disponible (tamaño del archivo ONNX: 18.613.230 bytes) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | int8 dinámico por canal (con matrices de salida de capas feed-forward 0 y 2 en float32) |
+| Idiomas soportados | turco (tr), inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`model.onnx`) más vocabulario SentencePiece (`sentencepiece.bpe.model`) |
-| Vocabulario | 24.000 piezas (SentencePiece podado) |
-| Entradas | `input_ids`, `attention_mask` |
-| Salidas | logits sobre 11 clases BIO |
-| SHA-256 de `model.onnx` | `535d8944288ef22cc6b784718b99e90288ffd1adb127f3d9e5387feaa03723fa` |
-| SHA-256 de `sentencepiece.bpe.model` | `b4075c9325aec89bb8d0e6f61ad3c2d75fdb442db3343fb8e65cf07604e45269` |
+| Formato de pesos | ONNX (`model.onnx`) + vocabulario SentencePiece (`sentencepiece.bpe.model`) |
 
 ## Arquitectura y entrenamiento
 
-El cuerpo es un encoder transformer MiniLMv2 multilingüe de seis capas y 384 dimensiones ocultas (base Microsoft Multilingual-MiniLMv2-L6-H384, licencia MIT). Sobre él se aplica una cabeza de clasificación de tokens con 11 etiquetas BIO. Para reducir tamaño, el vocabulario se podó a 24.000 piezas y la tabla de embeddings se factorizó a rango 128. La cuantización es int8 dinámica por canal, manteniendo en float32 las matrices de salida de las capas feed-forward 0 y 2.
+El modelo emplea un encoder transformer MiniLMv2 multilingüe de 6 capas y dimensión oculta 384, con vocabulario SentencePiece podado a 24.000 piezas y tabla de embeddings factorizada a rango 128. La cuantización es int8 dinámica por canal, excepto las matrices de salida de las capas feed-forward 0 y 2, que se mantienen en float32. La entrada son `input_ids` y `attention_mask`, y la salida son logits sobre 11 clases BIO (Begin, Inside, Outside) para las cinco categorías de PII.
 
-Los datos de entrenamiento son exclusivamente notas de pedido sintéticas, generadas por los propios generadores de dnomia y por modelos de lenguaje locales, con personas, direcciones y contactos inventados; no se usó ningún dato de cliente real. No se documenta el número de tokens de entrenamiento ni si hubo RLHF o DPO (no disponible). La pipeline de referencia en JavaScript (`js/pipeline.js`) incluye tokenizador con offsets de byte, ventaneo, decodificador y reglas de formato; antes de la inferencia se eliminan caracteres invisibles y se normalizan espacios inusuales y caracteres de ancho completo, aunque las máscaras se reportan como offsets de byte del texto original.
+El entrenamiento se realizó en tres rondas adicionales sobre notas sintéticas dirigidas a corregir los fallos de la versión 0.1.x: nombres de producto y color que coinciden con nombres propios, reseñas informales, notas densas en números de pedido, nombres de ciudad interpretados como direcciones y nombres en minúscula en chats. No se especifica el número total de tokens de entrenamiento ni la composición exacta del dataset. La versión 0.2.0 publicada corresponde a la semilla 237 de tres entrenamientos; las semillas 238 y 239 se muestran solo para medir dispersión. El modelo completo `dnomia/porin-pii` no se actualizó porque su nueva versión encontró menos valores personales turcos que 0.1.x en el conjunto de comparación (633 frente a 644 de 705).
+
+El pipeline de referencia en JavaScript (`js/pipeline.js`) implementa normalización, tokenizador con offsets de byte, ventaneo, decodificador, reglas de formato y guardas. Las mediciones publicadas corresponden al modelo más decodificador más reglas y guardas, no al modelo aislado.
 
 ## Capacidades
 
-- Detección de nombres y apellidos de clientes, destinatarios y contactos (PERSON).
-- Detección de la parte privada de una dirección: calle, número, edificio, piso, barrio, distrito y código postal (ADDRESS).
-- Detección de teléfonos fijos y móviles (PHONE), apoyada en reglas de formato además del modelo.
-- Detección de direcciones de correo electrónico (EMAIL), con reglas de formato.
-- Detección de números de identidad nacional, fiscales, de pasaporte y de permiso de conducir (ID_NUMBER), con reglas de formato.
-- Exclusión deliberada de ciudades y provincias, nombres de tiendas, marcas, transportistas y lugares o instituciones públicas, incluso cuando llevan nombre de persona, para que la nota siga siendo útil tras el enmascarado.
-- Ejecución en navegador mediante onnxruntime-web (WebAssembly), sin servidor.
-- Soporte bilingüe turco-inglés en un único modelo.
-- No soporta tool calling, agentes, visión, audio ni modo de razonamiento; es un modelo de etiquetado, no generativo.
+- Detección de entidades PII en texto libre: PERSON (nombres y apellidos), ADDRESS (calle, número, edificio, piso, barrio, distrito, código postal), PHONE (fijos y móviles), EMAIL e ID_NUMBER (identidad nacional, fiscal, pasaporte, permiso de conducir).
+- Clasificación de tokens con etiquetado BIO sobre 11 clases.
+- Combinación de modelo neuronal con reglas de formato para PHONE, EMAIL e ID_NUMBER.
+- Guardas heurísticas activadas por defecto: números junto a palabras de pedido, factura o seguimiento no se leen como teléfono o ID; números fiscales y de registro de empresa con indicador de empresa permanecen visibles; códigos de cupón tras palabra de promoción o cupón no se enmascaran como nombre o dirección.
+- Ejecución en navegador mediante onnxruntime-web con WebAssembly, sin servidor.
+- Soporte multilingüe limitado a turco e inglés.
+- No dispone de tool calling, modo de razonamiento, visión ni audio: es un modelo de clasificación de tokens, no generativo.
 
 ## Casos de uso
 
-- Enmascarado de PII en el navegador antes de enviar notas de pedido a un backend o a un servicio de terceros: el fichero ONNX de 18,6 MB se carga en el cliente y la pipeline JS devuelve offsets de byte para sustituir los valores detectados, de modo que el texto sensible nunca abandona el dispositivo.
-- Preprocesado de mensajes de soporte al cliente en turco e inglés: el modelo marca nombres, direcciones y contactos en conversaciones multi-turno antes de que el texto se almacene en un sistema de tickets o se procese con un LLM externo.
-- Limpieza de instrucciones de entrega para logística: se detectan calle, número, piso y código postal, mientras se preservan transportista y ciudad, lo que permite enrutar el pedido sin exponer la dirección completa en los paneles de operaciones.
-- Cumplimiento de minimización de datos en comercio electrónico: integrado como paso previo en un pipeline de analítica, reduce la exposición de datos personales en conjuntos de notas que se usan para métricas o entrenamiento interno.
-- Filtrado previo en herramientas de atención al cliente basadas en LLM: se enmascaran teléfonos, correos y números de identidad antes de enviar el texto a una API externa, reduciendo el riesgo de transferencia de datos personales a terceros.
-- Revisión de reseñas públicas: aunque el modelo está pensado para notas de pedido, las mediciones sobre reseñas sin datos personales (89 de 1.968 notas enmascaradas) permiten usarlo como primera pasada para detectar PII accidental en contenido generado por usuarios.
-- Despliegue en extensiones de navegador o aplicaciones de escritorio con recursos limitados: al ser un modelo de 18,6 MB y ejecutarse en WebAssembly, cabe en entornos sin GPU y sin conexión permanente a un servidor de inferencia.
+- Enmascarado de PII en el navegador antes de enviar notas de pedido a un backend: el modelo se ejecuta localmente con onnxruntime-web y devuelve spans con offsets de byte en UTF-8, de modo que el frontend puede sustituir nombres, direcciones y teléfonos antes de que el texto salga del dispositivo.
+- Atención al cliente automatizada: permite redactar mensajes de soporte en turco e inglés eliminando datos personales del cliente antes de pasarlos a un sistema de ticketing o a un modelo generativo externo, reduciendo la exposición de datos.
+- Cumplimiento de privacidad en e-commerce: integrado en el pipeline de ingesta de notas de entrega, detecta direcciones y teléfonos para aplicar políticas de retención o anonimización antes de almacenar en bases de datos analíticas.
+- Procesamiento de reseñas y chats informales: las guardas evitan enmascarar nombres de producto, marcas o ciudades, manteniendo la utilidad del texto tras el enmascarado en reseñas y conversaciones de chat.
+- Filtrado previo en formularios de devolución o reclamación: el modelo identifica números de identidad y fiscales en texto libre escrito por el usuario, permitiendo validar o redactar antes de registrar la incidencia.
+- Despliegue en entornos con restricciones de red o dispositivos de bajos recursos: al ocupar 18,6 MB y ejecutarse en WebAssembly, es adecuado para aplicaciones web progresivas o extensiones de navegador que no pueden depender de un servicio remoto.
+- Anonimización de conjuntos de datos sintéticos o de validación: útil para generar corpus de entrenamiento o evaluación con PII enmascarada en turco e inglés sin recurrir a infraestructura de servidor.
 
 ## Benchmarks y rendimiento
 
-Las cifras siguientes son mediciones internas del autor, no auditadas de forma independiente, y corresponden al modelo junto con el decodificador y las reglas de formato tal como se implementan en `js/`. "Found" significa que se enmascaró cada carácter del valor.
+Las mediciones son internas, no auditadas de forma independiente, y se realizaron sobre datos sintéticos. "Found" significa que todos los caracteres del valor fueron enmascarados. La columna 0.2.0 corresponde a la semilla 237; las semillas 238 y 239 se muestran para dispersión.
 
-| Conjunto | Valores encontrados | Daño (texto limpio enmascarado) |
+| Linea | 0.2.0 (s237) | s238 | s239 | 0.1.x | newmean large | newmean medium | matriks-mask | Requerido |
+|---|---|---|---|---|---|---|---|---|
+| Notas turcas must-keep dañadas (de 120) | 7 | 5 | 9 | 25 | | | | como máximo 6: no cumplido |
+| Notas inglesas must-keep dañadas (de 120) | 0 | 2 | 1 | 13 | | | | como máximo 6: cumplido |
+| Conjunto de comparación turco, valores encontrados (de 705) | 623 | 624 | 620 | 612 | 602 | 568 | 608 | |
+| Conjunto de comparación turco, notas limpias enmascaradas (de 150) | 6 | 13 | 12 | 27 | 121 | 113 | 25 | como máximo 5%: solo s237 cumple |
+| Conjunto de comparación inglés, valores encontrados (de 904) | 857 | 861 | 855 | 835 | 836 | 840 | 108 | |
+| Conjunto de comparación inglés, notas limpias enmascaradas (de 150) | 13 | 18 | 11 | 24 | 78 | 64 | 27 | como máximo 5%: no cumplido |
+
+Otros conjuntos, con el mismo evaluador para ambos archivos:
+
+| Conjunto | 0.2.0 | 0.1.x |
 |---|---|---|
-| Notas de pedido independientes escritas por otro modelo, mitad de ajuste | 361 de 408 | 9 de 81 notas limpias |
-| Mismo conjunto, mitad de control | 328 de 373 | no disponible |
-| Conjunto de direcciones turcas | 135 de 157 direcciones | no disponible |
-| Notas largas | 267 de 301 | 11 de 50 notas limpias |
-| Reseñas públicas sin datos personales | no aplica | 89 de 1.968 enmascaradas |
-| Notas con números de referencia empresariales, inglés | 56 de 56 valores personales | 34 de 296 números de referencia; 14 de 70 notas limpias |
-| Mismo caso, turco | 22 de 22 valores personales | 18 de 144 números de referencia; 15 de 40 notas limpias |
-| Notas turcas con ID y teléfonos reales mezclados con referencias | ID 101 de 101; teléfonos 84 de 85 | 33 de 141 números de referencia |
-| 225 notas no vistas evaluadas por un equipo separado | PERSON 103 de 114; partes de ADDRESS 441 de 536 | 12 de 90 notas limpias |
-| OpenPII inglés, 300 notas (EE. UU., GB), 1.069 valores | 881 de 1.069 (las tres entrenamientos dieron 891, 881 y 896); ID 178 de 253; 12,6 % de caracteres de datos personales no detectados | 0,5 % del resto del texto enmascarado |
+| Conjunto independiente de notas de pedido, mitad de control, encontrados (EN 182, TR 191) | 178, 183 | 170, 179 |
+| Conjunto de direcciones turcas, valores encontrados (de 226) | 207 | 201 |
+| Notas largas, encontrados TR (154) / EN (147) | 142 / 131 | 141 / 126 |
+| Notas largas, notas limpias enmascaradas TR (25) / EN (25) | 4 / 4 | 4 / 7 |
+| Reseñas públicas sin datos personales, enmascaradas (de 1.968) | 76 | 89 |
+| Números de referencia de empresa enmascarados, inglés (de 296) / turco (de 144) | 8 / 13 | 21 / 16 |
+| Notas limpias enmascaradas en esos conjuntos, inglés (de 70) / turco (de 40) | 5 / 8 | 10 / 14 |
+| Muestra OpenPII inglés, 300 notas, 1.069 valores | 922 encontrados, IDs 203 de 253 | 876, 173 |
 
-El conjunto OpenPII corresponde a `ai4privacy/pii-masking-openpii-1.5m`, split de validación, CC BY 4.0, crédito a Ai4Privacy / Ai Suisse SA; no se usó para entrenamiento. Las etiquetas GIVENNAME/SURNAME se mapearon a PERSON, STREET/BUILDINGNUM/ZIPCODE a ADDRESS, TELEPHONENUM a PHONE, EMAIL y las de tipo ID a ID_NUMBER; el resto (CITY, DATE, AGE, números de tarjeta, etc.) quedó fuera del recuento.
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+OpenPII corresponde a `ai4privacy/pii-masking-openpii-1.5m`, split de validación, CC BY 4.0, crédito a Ai4Privacy / Ai Suisse SA; no se usó para entrenamiento. newmean large y medium son `newmean-ai/pii` (Apache-2.0) con sus ajustes recomendados; matriks-mask 0.4.1 (motor turco) con perfil balanced.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU sin GPU: el modelo se ejecuta con onnxruntime-web (WebAssembly) en el navegador; el fichero ONNX ocupa 18,6 MB y no requiere acelerador.
-- VRAM estimada: no aplica en el caso de uso previsto (WebAssembly en CPU); para despliegue con ONNX Runtime en GPU no se publica cifra.
-- GPU recomendadas: no disponible; el tamaño del modelo (18,6 MB) permite ejecución en CPU de portátil y en dispositivos móviles.
-- Cabe en cualquier GPU de consumo y en entornos sin GPU; no se requiere A100, H100 ni RTX 4090.
-- Opciones de despliegue: onnxruntime-web (WebAssembly) con la pipeline JS de referencia; para servidor, ONNX Runtime nativo. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (son entornos para modelos generativos).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el archivo ONNX ocupa 18,6 MB; en ejecución en WebAssembly el consumo de memoria es del orden de decenas de MB, adecuado para cualquier navegador moderno.
+- GPU recomendadas: no requiere GPU; está diseñado para ejecución en CPU mediante WebAssembly (onnxruntime-web).
+- Cabe en cualquier dispositivo con navegador, incluidos móviles y equipos de bajos recursos; no necesita GPU de consumo.
+- Opciones de despliegue: onnxruntime-web con execution provider `wasm` en navegador; el pipeline de referencia en JavaScript (`js/pipeline.js`) incluye normalización, tokenizador, ventaneo, decodificador, reglas de formato y guardas. Para servidor, el autor remite a la versión mayor `dnomia/porin-pii`.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Tamaño | Licencia | Ejecución en navegador |
+| Modelo | Parametros | Contexto | Rendimiento (conjunto comparación TR, encontrados de 705) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| dnomia/porin-pii-small | Clasificación de tokens PII, especializado en comercio electrónico | tr, en | 18,6 MB (ONNX int8) | Apache-2.0 | Sí (onnxruntime-web) |
-| dnomia/porin-pii | Clasificación de tokens PII, versión mayor para servidor, del mismo autor | no disponible | no disponible | no disponible | no disponible |
-| Modelos genéricos de PII de propósito general | Clasificación de tokens PII | generalmente en | mayor | variable | generalmente no |
+| porin-pii-small 0.2.0 (s237) | 18,6 MB ONNX (MiniLMv2 L6-H384) | no disponible | 623 | Apache-2.0 | Hugging Face, ejecución en navegador |
+| porin-pii 0.1.x (versión mayor, servidor) | no disponible | no disponible | 612 | Apache-2.0 | Hugging Face |
+| newmean-ai/pii large | no disponible | no disponible | 602 | Apache-2.0 | Hugging Face |
+| newmean-ai/pii medium | no disponible | no disponible | 568 | Apache-2.0 | Hugging Face |
+| matriks-mask 0.4.1 (motor turco, perfil balanced) | no disponible | no disponible | 608 | no disponible | no disponible |
 
-La información disponible no incluye resultados comparativos con modelos de terceros de la misma categoría; la única comparación documentada es con la versión mayor del mismo autor, `dnomia/porin-pii`, para la que no se publican especificaciones en esta ficha.
+En notas limpias enmascaradas del conjunto turco (de 150), porin-pii-small 0.2.0 (s237) obtiene 6, frente a 27 de 0.1.x, 121 de newmean large, 113 de newmean medium y 25 de matriks-mask. En inglés, porin-pii-small obtiene 13, frente a 24 de 0.1.x, 78 de newmean large, 64 de newmean medium y 27 de matriks-mask.
 
 ## Limitaciones y advertencias
 
-- Diseñado para texto corto de comercio electrónico en turco e inglés; en texto general en inglés un modelo de PII de propósito general encontrará más.
-- Los números de pedido, seguimiento y factura deben permanecer visibles, pero aproximadamente uno de cada ocho se enmascara igualmente, casi siempre como ID_NUMBER.
-- Fuera de alcance: fechas, edades, números de tarjeta, matrículas, números de dispositivo y de empleado, y números escritos con palabras.
-- Números de cliente, de reclamación y de empleado, nombres de usuario y contraseñas no están contemplados y suelen quedar visibles.
-- Puede no detectar nombres de pila sueltos en minúscula dentro de texto corrido y formas de nombre poco habituales; a veces enmascara palabras mayúsculas ordinarias como si fueran una persona.
-- Entrenamiento y pruebas con datos sintéticos; no es una garantía de cumplimiento legal. Hay que revisar la salida antes de confiar en ella.
-- Las métricas son internas y no auditadas de forma independiente.
-- El modelo por sí solo no constituye el producto: los números reportados incluyen el decodificador y las reglas de formato de `js/`.
-- El repositorio figura con 0 descargas y 0 likes en el momento de la consulta, lo que limita la evidencia de uso en producción por terceros.
+- Uso restringido a campos de texto libre; no debe aplicarse a campos estructurados.
+- Sesgos conocidos: en el conjunto must-keep turco de 120 notas con nombres de producto y tienda que también son nombres propios, la semilla 237 daña 7 notas, por encima del requisito de como máximo 6; las semillas 238 y 239 dan 5 y 9, lo que indica variabilidad entre entrenamientos.
+- Riesgo de falsos positivos: en el conjunto de comparación inglés, 13 de 150 notas limpias quedan enmascaradas, por encima del requisito del 5%; en el turco, solo la semilla 237 cumple (6 de 150).
+- Riesgo de falsos negativos: en el conjunto de comparación turco se encuentran 623 de 705 valores; en el inglés, 857 de 904; en OpenPII inglés, 922 de 1.069 valores, con IDs 203 de 253.
+- Limitación de idioma: solo turco e inglés; no hay soporte declarado para otras lenguas.
+- Restricciones de licencia: Apache-2.0 permite uso comercial con atribución y sin garantías; no se declaran restricciones adicionales.
+- Caveat de producción: las mediciones son internas y no auditadas de forma independiente, y se basan en datos sintéticos; no se usaron datos de clientes reales. El modelo aislado no es el producto: los resultados dependen del decodificador, las reglas de formato y las guardas implementadas en `js/`.
+- El modelo completo `dnomia/porin-pii` no se actualizó a 0.2.0; para despliegues en servidor debe considerarse la versión 0.1.x con sus métricas propias.
+- Los archivos `model.onnx` y `sentencepiece.bpe.model` deben usarse juntos; el vocabulario difiere del de 0.1.x.
+- No se debe prenormalizar el texto antes de pasarlo al pipeline; debe entregarse el texto original.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/dnomia/porin-pii-small
-- Versión mayor para servidor: https://huggingface.co/dnomia/porin-pii
-- Conjunto de evaluación OpenPII: https://huggingface.co/datasets/ai4privacy/pii-masking-openpii-1.5m
-- Modelo base: https://huggingface.co/microsoft/Multilingual-MiniLMv2-L6-H384
-- onnxruntime-web: https://onnxruntime.ai/docs/tutorials/web/
+- Hugging Face: https://huggingface.co/dnomia/porin-pii-small
+- Modelo de servidor: `dnomia/porin-pii` (referenciado en la model card, sin URL directa proporcionada)
+- Conjunto OpenPII: `ai4privacy/pii-masking-openpii-1.5m` (referenciado en la model card, sin URL directa proporcionada)
+- Modelo comparable: `newmean-ai/pii` (referenciado en la model card, sin URL directa proporcionada)
+- No se han proporcionado enlaces a papers, blogs, repositorios ni demos adicionales en la información disponible.

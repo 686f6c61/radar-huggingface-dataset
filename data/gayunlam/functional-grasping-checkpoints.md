@@ -2,82 +2,87 @@
 
 ## Resumen
 
-`functional-grasping-checkpoints` es un repositorio de puntos de control (checkpoints) de políticas de aprendizaje por refuerzo para robótica, publicado por el usuario GayunLam. No se trata de un modelo de lenguaje, sino de un conjunto de artefactos de entrenamiento para una tarea de agarre funcional (functional grasping) sobre un robot FR3 equipado con una mano diestra Sharpa Wave. Los checkpoints se entrenaron con IsaacLab usando el algoritmo SAPG-PPO y un actor LSTM D2, y están pensados para su despliegue en un robot real mediante el paquete `inference/` del repositorio `functional_grasping`.
+`GayunLam/functional-grasping-checkpoints` es un repositorio de checkpoints de politicas de aprendizaje por refuerzo (RL) para una tarea de agarre funcional (functional grasping) sobre un robot manipulador FR3 equipado con la mano diestra Sharpa Wave. Lo publica el usuario GayunLam y no contiene un modelo de lenguaje, sino artefactos de entrenamiento (pesos `.pt`, un codificador de forma congelado y un archivo de codigo) generados con IsaacLab y el algoritmo SAPG-PPO, con un actor LSTM D2.
 
-El repositorio contiene tres artefactos principales: el checkpoint final de la ejecución `aot_fr3_T5_nt` (actualización 7800), un codificador de forma de objeto congelado (`frozen_shape_encoder_v2_local.pt`) que transforma la malla de un objeto nuevo en la entrada `object_shape` de la política, y un archivo comprimido con el checkout de Dexonomy de Sharpa (código, configuraciones, plantillas y MJCF de la mano). El tamaño total del repositorio es de 1,8 GB.
+El repositorio ocupa 4,1 GB y agrupa varias lineas de entrenamiento: `aot_fr3_padfric`, `aot_fr3_cumhold_main_r3`, `aot_fr3_T5_nt` (con los checkpoints evaluados en 62,4 % y 63,6 % de exito en evaluacion T50), un codificador de forma de objeto congelado (`frozen_shape_encoder_v2_local.pt`) y un archivo tar.gz con el checkout de Dexonomy usado para generar objetivos de agarre. Su relevancia es practica para investigacion en robotica: documenta que checkpoint corresponde a cada rama de despliegue en robot real y que resultados de exito se obtuvieron en entrenamiento y evaluacion.
 
-La relevancia de este repositorio es acotada y muy específica: sirve como material de despliegue y reproducción para un laboratorio concreto que trabaja con el robot FR3 y la mano Sharpa Wave. No es un modelo de propósito general, no procesa lenguaje ni imágenes de forma genérica y no ofrece una API de inferencia estándar. La model card indica explícitamente que se trata de checkpoints privados.
+La informacion disponible es la model card del autor, sin paper ni resultados de benchmarks estandarizados de IA. No hay datos de idiomas, parametros del modelo en el sentido habitual de LLM, ni cuantizaciones.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Política de aprendizaje por refuerzo con actor LSTM D2 (SAPG-PPO) sobre IsaacLab; incluye codificador de forma de objeto congelado |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; no es un modelo de lenguaje) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (no aplica) |
+| Arquitectura | Politica de RL con actor LSTM D2 y MLP actor/critic de capas [1024, 1024, 512, 512]; entrenada en IsaacLab con SAPG-PPO |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; el actor LSTM tiene estado recurrente) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | other |
-| Formato de pesos | `.pt` (PyTorch) y `.tar.gz` (checkout de código y activos) |
+| Formato de pesos | `.pt` (PyTorch); el codificador de forma incluye `.pt` y `.json`; el checkout de Dexonomy en `.tar.gz` |
 
 ## Arquitectura y entrenamiento
 
-La política se entrenó con SAPG-PPO (una variante de PPO) en IsaacLab, con un actor basado en LSTM D2. El checkpoint final corresponde a la ejecución `aot_fr3_T5_nt`, actualización 7800, entrenada con el adaptador NoTie (S2). Según la model card, el éxito de evaluación T50 fue del 63,6 % en el bloque 1 con `gt_noise`. El código de entrenamiento se identifica con el hash `13fe085ba` (rama principal `c71c5c6c9`).
+Se trata de una politica de control para robotica entrenada con aprendizaje por refuerzo en simulacion (IsaacLab) mediante SAPG-PPO. El actor es una red LSTM D2 (recurrente) y el par actor/critic usa MLPs de tamano [1024, 1024, 512, 512]. En la linea `aot_fr3_cumhold_main_r3` el actor no recibe las entradas de edad de pose ni progreso de objetivo, aplica LayerNorm sobre la salida de la LSTM y usa acciones unidimensionales recortadas a [-1, 1], sin descarga de fuerza. El factor de descuento gamma es 0,998 en la linea `aot_fr3_padfric`.
 
-El repositorio incluye además un codificador de forma de objeto congelado (v2, de la ejecución `exp/hr-shape-20261109`) que codifica la malla de un objeto nuevo en la entrada `object_shape` de la política. Este codificador se usó para construir la tabla de formas de todas las políticas. El tercer artefacto es el checkout de Dexonomy de Sharpa en el commit `05b6fac`, que contiene código, configuraciones, las 33 plantillas de Sharpa, el MJCF de la mano y `menagerie sharpa_wave`, sin `.git`, `assets/object`, `output` ni `third_party/BODex`.
-
-No se detallan en la información disponible el número de tokens, la composición del dataset de entrenamiento ni si hubo RLHF o DPO, ya que no aplica a este tipo de política robótica.
+El entrenamiento se realiza sobre el robot FR3 con la mano Sharpa Wave y distintos adaptadores de objeto: `V3 AxialNut (S2)` en la linea cumulative-hold y `NoTie (S2)` en la linea T5_nt. La linea `aot_fr3_padfric` usa la mano Sharpa de alta fidelidad con friccion de almohadilla en la carcasa distal cubierta, friccion de objeto 0,5 y torsion de 5 mm, con division de mano rule-B. El codificador de forma congelado (`frozen_shape_encoder_v2_local.pt`) codifica la malla de un objeto nuevo en la entrada `object_shape` de la politica; la tabla de formas que usa cada politica no es necesaria para objetos nuevos. Las lineas de entrenamiento estan en progreso con 20000 actualizaciones planificadas.
 
 ## Capacidades
 
-- Control de agarre funcional sobre el robot FR3 con mano Sharpa Wave, orientado a despliegue en robot real.
-- Codificación de la geometría de objetos nuevos mediante el codificador de forma congelado, que permite generalizar a objetos no vistos durante el entrenamiento.
-- Generación de objetivos de agarre (grasp targets) mediante el paquete Dexonomy de Sharpa incluido en el repositorio.
-- Inferencia en robot real a través del paquete `inference/` del repositorio `functional_grasping`, en la rama `feat/real-inference-t5nt-20261208`, bloque SAPG 1.
-- No dispone de generación de texto, razonamiento, código, matemáticas, visión general, tool calling, capacidades de agente ni soporte multilingüe.
+- Control de agarre funcional sobre robot FR3 con mano Sharpa Wave, con politicas desplegables en robot real mediante el paquete `inference/` del repositorio `functional_grasping`.
+- Generacion de objetivos de agarre (grasp-target generation) en el PC del robot mediante el checkout de Dexonomy incluido.
+- Codificacion de la forma de objetos nuevos a partir de su malla para alimentar la entrada `object_shape` de la politica.
+- Ejecucion de politicas SAPG-PPO con actor LSTM recurrente y acciones continuas recortadas.
+- Evaluacion T50 documentada para la linea `aot_fr3_T5_nt` (62,4 % en el checkpoint 7000 y 63,6 % en el 7800).
+- No se documentan capacidades de generacion de texto, vision, tool calling, agentes ni multilingues, por no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Despliegue en robot real de una política de agarre funcional: cargar `aot_fr3_T5_nt/model_7800.pt` en el paquete `inference/` y ejecutar la política sobre el FR3 con la mano Sharpa Wave para tareas de agarre previamente entrenadas.
-- Generalización a objetos nuevos: usar `frozen_shape_encoder_v2_local.pt` para codificar la malla de un objeto no visto y alimentar la entrada `object_shape` de la política, evitando reentrenar el codificador.
-- Generación de objetivos de agarre: emplear el checkout de Dexonomy (`dexonomy_sharpa_05b6fac.tar.gz`) para generar grasp targets sobre la mano Sharpa Wave en la estación de trabajo del robot.
-- Reproducción de experimentos: los checkpoints y el código de entrenamiento identificado permiten reproducir la ejecución `aot_fr3_T5_nt` en IsaacLab con el adaptador NoTie (S2).
-- Evaluación comparativa de políticas: el checkpoint final con éxito T50 del 63,6 % sirve como referencia para comparar nuevas variantes de entrenamiento en el mismo entorno.
-- Investigación en manipulación diestra: el material permite estudiar el comportamiento de un actor LSTM D2 con SAPG-PPO en tareas de agarre funcional con una mano antropomórfica.
+- Despliegue en robot real de agarre funcional: usar `aot_fr3_T5_nt/model_7000.pt` en la rama `feat/real-inference-t5nt-20261208` con el paquete `inference/` para ejecutar la politica evaluada (62,4 % de exito T50) sobre el FR3 y la mano Sharpa Wave.
+- Comparacion de checkpoints de una misma linea: evaluar `model_7000.pt` frente a `model_7800.pt` de `aot_fr3_T5_nt` para medir la ganancia de exito T50 (62,4 % frente a 63,6 %) antes de fijar la version de despliegue.
+- Generacion de objetivos de agarre para objetos nuevos: descargar `dexonomy_sharpa_05b6fac.tar.gz` en el PC del robot con `inference/grasp_target/setup_top_pc.sh` y generar objetivos de agarre con las 33 plantillas de mano Sharpa incluidas.
+- Generalizacion a objetos no vistos: usar `frozen_shape_encoder_v2_local.pt` para codificar la malla de un objeto nuevo en la entrada `object_shape` de la politica sin reentrenar la tabla de formas.
+- Reproduccion de entrenamiento: reanudar o reproducir la linea `aot_fr3_cumhold_main_r3` en el runner de entrenamiento con el commit 436c133bc, aplicando la correccion 29a6f0947 para el resume/playback.
+- Analisis de robustez de friccion: usar la linea `aot_fr3_padfric` (friccion de almohadilla, friccion de objeto 0,5, torsion de 5 mm) para estudiar el efecto de la friccion de contacto en el exito de agarre (bloques 0-3 con 48,2 %, 48,3 %, 45,8 % y 44,9 % de exito en entrenamiento).
+- Integracion en pipelines de investigacion en robotica: cargar los `.pt` directamente en el runtime de inferencia (el runtime carga el estado del actor directamente) para experimentos de evaluacion T50 con ruido de pose (`gt_noise`).
 
 ## Benchmarks y rendimiento
 
-| Métrica | Valor | Contexto |
-|---|---|---|
-| Éxito de evaluación T50 | 63,6 % | Bloque 1, `gt_noise`, adaptador NoTie (S2), checkpoint final (update 7800) |
+Los resultados disponibles son metricas de exito de las propias lineas de entrenamiento y evaluacion, no benchmarks estandarizados de IA. El autor advierte explicitamente que los datos de entrenamiento no son evaluaciones T50 y que las cifras de la linea cumulative-hold no son comparables con las de T5_nt.
 
-No se han publicado en la información disponible otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros), ya que no aplican a este tipo de política robótica.
+| Checkpoint | Metrica | Valor | Notas |
+|---|---|---|---|
+| `aot_fr3_padfric/model_4900.pt` | Exito en entrenamiento, updates 4850-4949 | bloque 0: 48,2 %; bloque 1: 48,3 %; bloque 2: 45,8 %; bloque 3: 44,9 % | Exito lado entrenamiento, no evaluacion T50 |
+| `aot_fr3_cumhold_main_r3/model_6000.pt` | Exito final en entrenamiento, updates 5969-6068 | 75,2 % (bloque 1: 74,7 %; bloque 3: 73,0 %) | Exito final 77,9 % sobre todas las lineas con la regla cumulative lift-hold; no comparable con T5_nt |
+| `aot_fr3_T5_nt/model_7000.pt` | Evaluacion T50 (bloque 1, gt_noise) | 62,4 % | Checkpoint desplegado |
+| `aot_fr3_T5_nt/model_7800.pt` | Evaluacion T50 (bloque 1, gt_noise) | 63,6 % | Checkpoint final, no desplegado |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamaño del checkpoint es de 1,8 GB en total para el repositorio, pero no se desglosa por archivo ni se indica el consumo en inferencia.
-- GPU recomendadas: no disponible. El despliegue se realiza en el PC del robot mediante el paquete `inference/`, pero no se especifican modelos de GPU.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 4,1 GB en disco, pero no se detalla el tamano de cada checkpoint ni el consumo en GPU.
+- GPU recomendadas: no disponible. El entrenamiento se realiza en IsaacLab y el despliegue en el PC del robot con el paquete `inference/`, pero no se especifican modelos de GPU.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: paquete `inference/` del repositorio `functional_grasping`, rama `feat/real-inference-t5nt-20261208`; descarga del checkout de Dexonomy mediante `inference/grasp_target/setup_top_pc.sh`.
+- Opciones de despliegue: paquete `inference/` del repositorio `functional_grasping` (runtime que carga el estado del actor directamente); generacion de objetivos de agarre via `inference/grasp_target/setup_top_pc.sh`; reanudacion/playback mediante el runner de entrenamiento en el commit 436c133bc con la correccion 29a6f0947.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye otros modelos de agarre funcional o políticas robóticas comparables con los que establecer una comparación de parámetros, contexto, rendimiento, licencia y disponibilidad.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (politicas de RL para agarre funcional en FR3 con mano Sharpa Wave) ni datos de terceros.
 
 ## Limitaciones y advertencias
 
-- La model card califica los checkpoints como privados; su uso está restringido a los artefactos de entrenamiento originales sin modificar.
-- La licencia es `other`, sin detalle de los términos; no se especifican restricciones concretas para uso comercial, por lo que debe consultarse al autor antes de cualquier uso en producción.
-- El éxito de evaluación es del 63,6 % en T50 con `gt_noise`; no se reportan métricas en otras condiciones ni intervalos de confianza.
-- El repositorio está diseñado para un hardware específico (FR3 + Sharpa Wave) y no es portable a otros robots sin reentrenamiento.
-- El codificador de forma es congelado; los objetos nuevos dependen de su capacidad de generalización, no documentada cuantitativamente.
-- El checkout de Dexonomy excluye `.git`, `assets/object`, `output` y `third_party/BODex`, lo que puede limitar la reproducibilidad completa del pipeline de generación de objetivos.
-- No se documentan sesgos, riesgos de alucinación ni limitaciones idiomáticas, ya que no es un modelo de lenguaje.
-- No se especifican requisitos de hardware, latencia ni throughput, lo que dificulta planificar el despliegue.
+- Licencia `other`: no se detallan los terminos; hay que revisar el archivo de licencia del repositorio antes de cualquier uso comercial o redistribucion.
+- Los resultados de exito de entrenamiento no son evaluaciones T50 y no deben presentarse como rendimiento de despliegue.
+- Las cifras de la linea `aot_fr3_cumhold_main_r3` usan una regla de exito cumulative lift-hold distinta y no son comparables con las de `aot_fr3_T5_nt`.
+- La linea `aot_fr3_cumhold_main_r3` tiene el port del runtime de inferencia en progreso; el resume/playback en el runner de entrenamiento con el commit 436c133bc requiere la correccion 29a6f0947.
+- La linea `aot_fr3_padfric` esta en progreso (4900 de 20000 actualizaciones) y su checkpoint no es una evaluacion T50.
+- El checkpoint `aot_fr3_T5_nt/model_7800.pt` no esta desplegado; el desplegado es `model_7000.pt`.
+- Los checkpoints estan ligados a un robot y una mano concretos (FR3 + Sharpa Wave) y a adaptadores de objeto especificos (`V3 AxialNut (S2)`, `NoTie (S2)`); no se documenta transferencia a otros robots o manos.
+- El archivo `dexonomy_sharpa_05b6fac.tar.gz` excluye `.git`, `assets/object`, `output` y `third_party/BODex`, por lo que no es un checkout completo.
+- No hay datos de sesgos, alucinacion ni idiomas por no tratarse de un modelo de lenguaje.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/GayunLam/functional-grasping-checkpoints
-- No se han encontrado en la información disponible otros enlaces a papers, blogs, repositorios o demos.
+- Hugging Face: https://huggingface.co/GayunLam/functional-grasping-checkpoints
+- Repositorio `functional_grasping` (paquete `inference/` y rama `feat/real-inference-t5nt-20261208`): no se proporciona URL en la informacion disponible.
+- Paper, blog o demo: no disponible.

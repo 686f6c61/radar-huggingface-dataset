@@ -5,7 +5,7 @@
   "author": "WaveCut",
   "url": "https://huggingface.co/WaveCut/Flint-UD-Q4_K_XL-NInfer-v3",
   "created_at": "2026-10-23T23:40:23.000Z",
-  "updated_at": "2026-12-15T08:37:09.000Z",
+  "updated_at": "2026-12-17T18:47:34.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 4052,
+  "downloads_30d": 4167,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

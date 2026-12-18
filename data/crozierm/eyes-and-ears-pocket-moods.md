@@ -2,49 +2,48 @@
 
 ## Resumen
 
-Pocket TTS 100M Moods (English) es un ajuste fino (fine-tune) del modelo de síntesis de voz Pocket TTS de Kyutai, publicado por el usuario crozierm bajo el identificador `crozierm/eyes-and-ears-pocket-moods`. El modelo parte de los pesos `english_2026-10` de `kyutai/pocket-tts` y se ha entrenado para la aplicación de lectura Eyes & Ears en iOS, incorporando dos capacidades especificas: la interpretacion de estados emocionales (moods) mediante marcadores de control como angry, sad o whispering, y el enfasis de palabras tras una etiqueta `<emph>`.
+Pocket TTS 100M Moods (English) for Core ML es un ajuste fino (fine-tune) del modelo de síntesis de voz Pocket TTS de Kyutai, desarrollado por el usuario crozierm para el lector de iOS Eyes & Ears. El modelo parte de los pesos `english_2026-10` de `kyutai/pocket-tts` y añade dos capacidades: la interpretación de marcadores de estado de ánimo (mood) que controlan la entrega de la voz (enfadado, triste, susurro, etc.) y el énfasis de una palabra tras una etiqueta `<emph>`.
 
-El modelo se distribuye convertido a Core ML, lo que permite su ejecucion en el Neural Engine de dispositivos Apple. Segun la model card, la conversion sigue el mismo procedimiento que el repositorio `crozierm/eyes-and-ears-pocket`, con grafos especificos para el Neural Engine (`flowlm_step_ane`, `cond_prefill_ane`), decodificadores de flujo fusionados a 1 y 2 pasos LSD, el decodificador Mimi en fp32 con su estado inicial de streaming y el codificador de clonacion de voz `mimi_encoderv2` con entrada fija de 10 segundos.
+El modelo se distribuye en formato Core ML, listo para ejecutarse en el Neural Engine de dispositivos Apple, e incluye grafos específicos para ANE (`flowlm_step_ane`, `cond_prefill_ane`), decodificadores de flujo fusionados a 1 y 2 pasos LSD, el decodificador Mimi en fp32 con su estado de streaming inicial y un codificador de clonación de voz (`mimi_encoderv2`) con entrada fija de 10 segundos. Con unos 100 millones de parámetros y un repositorio de 0,4 GB, está pensado para inferencia local en iOS.
 
-Se trata de un modelo pequeno (el nombre indica 100M parametros) orientado a sintesis de voz en ingles sobre hardware Apple. Su relevancia es limitada por el momento: no tiene descargas ni likes en Hugging Face, y su utilidad practica esta acotada a la aplicacion concreta para la que fue entrenado. El repositorio ocupa 0,4 GB y se publico el 11 de noviembre de 2026.
+Es relevante porque demuestra una vía práctica para llevar TTS expresivo y clonación de voz a dispositivos de consumo con aceleración por hardware, aunque su licencia CC BY-NC 4.0 restringe el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivada de kyutai/pocket-tts; grafos Core ML con flowlm y decodificador Mimi) |
-| Parametros totales | 100M (segun el nombre del modelo) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (entrada de audio fija de 10 s para el codificador de clonacion de voz) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (en) |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | Core ML (.mlpackage / .mlmodelc) |
+| Arquitectura | TTS neural basado en Pocket TTS (flow matching / flow LM + decodificador Mimi); grafo Core ML |
+| Parametros totales | ~100M (según nombre del modelo) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (entrada de clonación fija de 10 s) |
+| Tipos de cuantizacion | no disponible (pesos en fp32 para el decodificador Mimi; grafos ANE) |
+| Idiomas soportados | inglés (en) |
+| Licencia | CC BY-NC 4.0 (no comercial) |
+| Formato de pesos | Core ML (.mlmodel / .mlpackage) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base `kyutai/pocket-tts`, mas alla de que se trata de un sistema de sintesis de voz (TTS) con un codificador de voz Mimi (`mimi_encoderv2`) y un decodificador Mimi en fp32, junto con un componente denominado flowlm que opera como grafo de paso en el Neural Engine (`flowlm_step_ane`). La conversion a Core ML incluye decodificadores de flujo fusionados a 1 y 2 pasos LSD (latent score distillation, segun la abreviatura empleada en la model card) y un grafo de prefilling condicional (`cond_prefill_ane`).
+El modelo hereda la arquitectura de Kyutai Pocket TTS: un modelo de flujo (flow LM) que genera representaciones latentes de audio y un decodificador Mimi que las convierte en forma de onda. La conversión a Core ML separa el cómputo en grafos optimizados para el Neural Engine (`flowlm_step_ane`, `cond_prefill_ane`), con decodificadores de flujo fusionados a 1 y 2 pasos LSD y el decodificador Mimi en fp32 acompañado de su estado de streaming inicial. También se incluye el codificador de clonación de voz `mimi_encoderv2`, con una entrada fija de 10 segundos.
 
-El entrenamiento del ajuste fino se realizo sobre el codigo de entrenamiento de Kyutai mediante un parche propio (`ios/tools/pocket-train`), en lo que la model card identifica como "run 6, emphasis". El objetivo del ajuste fue incorporar la capacidad de interpretar marcadores de estado emocional (moods) y de enfatizar palabras tras un marcador `<emph>`. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO.
+El ajuste fino se realizó sobre los pesos `english_2026-10` de Kyutai (CC BY 4.0) usando el parche `ios/tools/pocket-train` del código de entrenamiento de Kyutai (run 6, énfasis). Los datos de entrenamiento fueron EARS (CC BY-NC 4.0), Expresso (CC BY-NC 4.0), ESD (licencia de investigación no comercial) y CREMA-D (ODbL). No se especifican el número de tokens ni detalles de RLHF/DPO en la información disponible.
 
 ## Capacidades
 
-- Sintesis de voz en ingles (text-to-speech) sobre el modelo base Pocket TTS.
-- Control de estado emocional mediante marcadores (moods): angry, sad, whispering, entre otros.
-- Enfasis de palabras individuales tras un marcador `<emph>`.
-- Clonacion de voz mediante el codificador `mimi_encoderv2` con entrada fija de 10 segundos.
-- Ejecucion en el Neural Engine de dispositivos Apple gracias a la conversion Core ML.
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, vision, tool calling ni agentes.
+- Síntesis de voz en inglés con control de estado de ánimo mediante marcadores (enfadado, triste, susurro, etc.).
+- Énfasis de palabras mediante la etiqueta `<emph>`.
+- Clonación de voz mediante el codificador `mimi_encoderv2` con entrada fija de 10 segundos.
+- Streaming de audio con estado inicial precalculado del decodificador Mimi.
+- Ejecución en Neural Engine de Apple vía Core ML.
+- No se documentan capacidades de tool calling, agentes, visión ni audio de entrada más allá de la clonación.
 
 ## Casos de uso
 
-- Lectura de libros electronicos en iOS con entonacion variable: el modelo permite aplicar estados emocionales a diferentes pasajes de un texto, lo que resulta util en la aplicacion Eyes & Ears para la que fue entrenado.
-- Audiolibros con interpretacion emocional: un pipeline podria insertar marcadores de mood en funcion del contenido narrativo para modular la entrega de la voz.
-- Enfasis de terminos clave en contenido educativo: el marcador `<emph>` permite destacar palabras concretas en materiales de aprendizaje o divulgacion.
-- Accesibilidad para personas con discapacidad visual: integrado en un lector de iOS, ofrece una voz sintetica con matices emocionales que mejora la comprension del texto.
-- Prototipado de asistentes de voz locales: al ejecutarse en el Neural Engine, permite generar voz sin enviar datos a servidores externos.
-- Clonacion de voz con consentimiento para proyectos personales: el codificador `mimi_encoderv2` admite entradas de 10 segundos para adaptar la voz del sintetizador a un locutor concreto.
-- Generacion de voz para narrativas interactivas o videojuegos en dispositivos Apple: los marcadores de mood permiten variar la entrega segun el estado del personaje.
+- Lectores de texto en iOS: el modelo puede narrar contenido con matices emocionales (susurro, tristeza, enfado) usando los marcadores de mood, integrándose en apps de lectura como Eyes & Ears.
+- Audiolibros y narración expresiva: el énfasis con `<emph>` y los estados de ánimo permiten generar diálogos con entonación diferenciada por personaje o escena.
+- Accesibilidad: lectura en voz alta de contenido en dispositivos Apple con inferencia local en el Neural Engine, sin enviar datos a la nube.
+- Prototipado de asistentes de voz: la clonación de voz con 10 segundos de referencia permite crear voces personalizadas para demos y pruebas de concepto.
+- Investigación en TTS expresivo: el modelo sirve como base para experimentar con control de prosodia y emoción en un tamaño de ~100M parámetros.
+- Educación y formación: generación de locuciones con distintos estados de ánimo para materiales didácticos o simulaciones de conversación.
 
 ## Benchmarks y rendimiento
 
@@ -52,34 +51,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El modelo esta convertido a Core ML y disenado para ejecutarse en el Neural Engine de dispositivos Apple (iPhone, iPad, Mac con Apple Silicon).
-- El repositorio ocupa 0,4 GB, lo que sugiere un modelo ligero adecuado para hardware de consumo Apple.
-- No se dispone de datos sobre VRAM, GPU recomendadas, latencia ni throughput.
-- Opciones de despliegue: Core ML en plataformas Apple; no se documentan opciones para vLLM, llama.cpp, Ollama ni TGI, dado que el formato es Core ML y la tarea es TTS.
+- Repositorio de 0,4 GB en formato Core ML; el tamaño de pesos es reducido gracias a los ~100M de parámetros.
+- Diseñado para ejecutarse en el Neural Engine de dispositivos Apple (iPhone, iPad, Mac con chip Apple Silicon).
+- No se especifican requisitos de VRAM ni GPU concretas (A100, H100, RTX 4090) porque el despliegue objetivo es Core ML en hardware Apple.
+- Opciones de despliegue: Core ML en iOS/macOS; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| crozierm/eyes-and-ears-pocket-moods | 100M | no disponible | en | CC-BY-4.0 | Core ML |
-| kyutai/pocket-tts (base) | no disponible | no disponible | en (pesos `english_2026-10`) | no disponible en la informacion proporcionada | no disponible |
-| crozierm/eyes-and-ears-pocket | no disponible | no disponible | en | no disponible en la informacion proporcionada | Core ML |
+| Modelo | Parametros | Contexto/entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| crozierm/eyes-and-ears-pocket-moods | ~100M | Clonación 10 s | CC BY-NC 4.0 | Core ML (HF) |
+| kyutai/pocket-tts (base) | ~100M | no disponible | CC BY 4.0 | HF |
+| crozierm/eyes-and-ears-pocket | ~100M | Clonación 10 s | no disponible | Core ML (HF) |
 
-La comparativa se limita a los modelos citados en la model card; no se dispone de datos de rendimiento ni de otros sistemas TTS comparables en la informacion proporcionada.
+El modelo base de Kyutai tiene licencia CC BY 4.0 (permite uso comercial), mientras que este fine-tune pasa a CC BY-NC 4.0 por los datasets utilizados. `eyes-and-ears-pocket` es la conversión previa sin la capacidad de moods.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se documentan otros idiomas.
-- El modelo esta orientado a una aplicacion concreta (Eyes & Ears en iOS) y su utilidad fuera de ese contexto es limitada.
-- No se han publicado datos de benchmarks, por lo que no es posible evaluar su calidad objetiva frente a alternativas.
-- Riesgo de uso indebido en clonacion de voz: la propia model card advierte de no clonar voces sin consentimiento ni suplantar a personas reales.
-- La licencia CC-BY-4.0 permite uso comercial con atribucion, pero los pesos originales pertenecen a Kyutai y el ajuste fino a Eyes & Ears; es necesario respetar la atribucion correspondiente.
-- No se documentan sesgos especificos ni tasas de alucinacion (en TTS, errores de pronunciacion o entonacion).
-- El formato Core ML restringe el despliegue a plataformas Apple; no es directamente utilizable en servidores Linux con GPUs convencionales.
-- El modelo tiene cero descargas y cero likes en Hugging Face en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
+- Licencia CC BY-NC 4.0: uso exclusivamente no comercial, con atribución a Kyutai y a los datasets (EARS, Expresso, ESD, CREMA-D).
+- Solo soporta inglés.
+- Riesgo de uso indebido en clonación de voz: el autor advierte de no clonar voces sin consentimiento ni suplantar a personas reales.
+- Al ser un fine-tune sobre datasets de emociones, puede presentar sesgos en la expresión emocional según el dataset de origen.
+- No hay benchmarks publicados que permitan evaluar la calidad objetiva frente a alternativas.
+- El despliegue está atado a Core ML y hardware Apple; no hay formatos GGUF ni soporte documentado para otros runtimes.
+- Riesgo de alucinación en la prosodia o en la interpretación de marcadores no documentados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/crozierm/eyes-and-ears-pocket-moods
 - Modelo base: https://huggingface.co/kyutai/pocket-tts
-- Repositorio de referencia de conversion: https://huggingface.co/crozierm/eyes-and-ears-pocket
+- Conversión previa: https://huggingface.co/crozierm/eyes-and-ears-pocket

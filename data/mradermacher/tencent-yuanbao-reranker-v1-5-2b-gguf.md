@@ -2,85 +2,84 @@
 
 ## Resumen
 
-Tencent-Yuanbao-Reranker-v1.5-2B-GGUF es una conversión a formato GGUF, realizada por el usuario mradermacher, del modelo Tencent-Yuanbao-Reranker-v1.5-2B publicado por Tencent. Se trata de un modelo de reranking de 2.000 millones de parámetros, es decir, un cross-encoder diseñado para reordenar por relevancia una lista de documentos candidatos devuelta por un sistema de recuperación (búsqueda léxica, densa o híbrida) en pipelines de generación aumentada por recuperación (RAG).
+Tencent-Yuanbao-Reranker-v1.5-2B es un modelo de reranking (cross-encoder) desarrollado por Tencent, disenado para la tarea de ordenar documentos o pasajes por relevancia respecto a una consulta. Esta ficha corresponde a la version cuantizada en formato GGUF publicada por mradermacher, que facilita su despliegue en entornos con recursos limitados mediante llama.cpp y herramientas compatibles. El modelo base cuenta con aproximadamente 2.370 millones de parametros y esta orientado a pipelines de recuperacion aumentada por generacion (RAG) y busqueda semantica.
 
-El interés de esta publicación concreta es que pone a disposición del ecosistema llama.cpp y Ollama una versión cuantizada del reranker original en safetensors, con múltiples niveles de cuantización que van desde Q2_K hasta Q8_0 y F16. Esto permite desplegar la etapa de reranking en hardware modesto, incluso en CPU o en GPU de consumo, sin necesidad de infraestructura de servidor dedicada.
+La relevancia de esta publicacion radica en que ofrece cuantizaciones estaticas en un rango amplio de precisiones (desde Q2_K hasta f16), permitiendo ejecutar un reranker de 2B en hardware de consumo. El modelo emplea tecnicas de poda estructurada y destilacion de conocimiento, segun las etiquetas de la model card, y utiliza atencion con query agrupada (GQA). Soporta ingles, chino y otros idiomas multilingues.
 
-La información disponible sobre esta ficha es muy limitada: la model card del repositorio GGUF solo indica que se trata de cuantizaciones estáticas del modelo original de Tencent y enumera los tipos de cuantización generados. No se han publicado en la información proporcionada datos sobre arquitectura interna, contexto, licencia, idiomas ni benchmarks.
+Al tratarse de un cross-encoder, el modelo no genera texto libre, sino que puntua pares consulta-documento, lo que lo hace adecuado como segunda etapa de reordenacion en sistemas de recuperacion de informacion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de reranking tipo cross-encoder, según el nombre del repositorio) |
-| Parámetros totales | 2B (según el nombre del repositorio) |
-| Parámetros activos | no disponible |
+| Arquitectura | Cross-encoder basado en transformer con GQA (query agrupada) |
+| Parametros totales | 2.370.212.864 (~2,37B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estáticas generadas con quantize_version 2, output_tensor_quantised 1, convert_type hf) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | en, zh, multilingual |
+| Licencia | tencent-yuanbao-reranker-license (other) |
+| Formato de pesos | GGUF (cuantizaciones estaticas); modelo base en transformers |
 
 ## Arquitectura y entrenamiento
 
-No se ha proporcionado información sobre la arquitectura interna del modelo original Tencent-Yuanbao-Reranker-v1.5-2B: no consta el tipo de transformer, el mecanismo de atención, la longitud máxima de secuencia ni la composición del dataset de entrenamiento. El nombre del repositorio indica que es un reranker de 2B parámetros, lo que en la práctica implica un modelo de tipo cross-encoder que puntúa pares (consulta, documento) para reordenar resultados de recuperación.
+El modelo es un cross-encoder, es decir, procesa conjuntamente la consulta y el documento candidato para producir una puntuacion de relevancia. Segun las etiquetas de la model card, la arquitectura emplea atencion con query agrupada (GQA), una tecnica que reduce el coste de memoria de la cache KV al compartir cabezas de clave y valor entre grupos de cabezas de query.
 
-Respecto al proceso de conversión a GGUF, la model card del repositorio de mradermacher indica que las cuantizaciones son estáticas y se generaron a partir del modelo original en formato Hugging Face (convert_type: hf), con quantize_version 2 y output_tensor_quantised 1. No se detalla si se omitió algún tensor (skip_mmproj vacío) ni el vocabulario utilizado (vocab_type vacío).
+El entrenamiento incluye poda estructurada (structured pruning) y destilacion de conocimiento (knowledge distillation), lo que sugiere que el modelo deriva de un modelo docente de mayor tamano y fue comprimido hasta los ~2,37B de parametros. No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se han publicado detalles sobre innovaciones adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Reranking de documentos: puntuación de relevancia de pares consulta-documento para reordenar listas de candidatos.
-- Integración en pipelines RAG: uso como etapa de segunda fase tras un recuperador inicial (BM25, embeddings densos o búsqueda híbrida).
-- Ejecución en llama.cpp y derivados: al estar en formato GGUF, es compatible con llama.cpp, Ollama y otros motores que soportan GGUF.
-- Cuantización flexible: 12 variantes de cuantización disponibles para ajustar el equilibrio entre calidad y uso de memoria.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (visión, audio, modo thinking): no disponible.
+- Reranking de documentos: puntua pares consulta-documento para reordenar resultados de busqueda.
+- Cross-encoder: procesa consulta y pasaje de forma conjunta, capturando interacciones finas entre ambos.
+- Multilingue: soporte declarado de ingles, chino y otros idiomas.
+- Integracion en pipelines RAG: actua como etapa de reordenacion tras un retriever inicial.
+- Compatibilidad con llama.cpp y ecosistema GGUF.
+- No es un modelo generativo: no produce texto libre ni soporta tool calling, agentes o razonamiento multi-paso.
 
 ## Casos de uso
 
-- Reranking en pipelines RAG: tras recuperar, por ejemplo, 50 documentos candidatos con un recuperador vectorial, el modelo puntúa cada par (consulta, documento) y reordena los resultados para que los más relevantes lleguen al generador de lenguaje. Es adecuado porque un cross-encoder captura interacciones token a token entre consulta y documento, algo que los modelos bi-encoder no pueden hacer.
-- Búsqueda empresarial sobre documentación interna: en un buscador corporativo, la primera fase recupera candidatos con BM25 o embeddings y este reranker refina el orden antes de mostrar resultados al usuario, mejorando la precisión en las primeras posiciones.
-- Atención al cliente con base de conocimiento: para consultas de usuarios, el sistema recupera artículos de la base de conocimiento y el reranker selecciona los fragmentos más pertinentes antes de que un LLM redacte la respuesta, reduciendo alucinaciones por contexto irrelevante.
-- Filtrado de resultados en motores de búsqueda de código: dado un problema descrito en lenguaje natural, reordenar fragmentos de código o documentación técnica recuperados para priorizar los más relevantes antes de pasarlos a un asistente de programación.
-- Evaluación de relevancia en datasets de anotación: uso del modelo para pre-anotar pares consulta-documento con puntuaciones de relevancia, acelerando el etiquetado humano en la construcción de datasets de evaluación de sistemas de recuperación.
-- Despliegue en entornos con recursos limitados: gracias a las cuantizaciones Q4_K_M o Q5_K_M, el modelo puede ejecutarse en CPU o en GPU de consumo para prototipos y entornos de desarrollo donde no hay acceso a GPUs de centro de datos.
-- Reranking multilingüe: si el modelo original soporta varios idiomas (dato no disponible en la información proporcionada), podría aplicarse a búsqueda en catálogos multilingües; esta capacidad debe verificarse en la model card del modelo original.
+- Reranking en pipelines RAG: tras una recuperacion inicial con un retriever vectorial o BM25, el modelo reordena los candidatos por relevancia antes de pasarlos al modelo generador, mejorando la calidad de las respuestas.
+- Busqueda empresarial: reordenacion de resultados en motores de busqueda internos sobre documentacion corporativa, aprovechando su capacidad multilingue para corpus en ingles y chino.
+- Sistemas de preguntas y respuestas: seleccion de los pasajes mas relevantes de una base documental para alimentar respuestas extractivas o generativas.
+- Filtrado de contenido en atencion al cliente: priorizacion de articulos de ayuda o tickets relevantes ante una consulta del usuario.
+- Recuperacion en comercio electronico: ordenacion de productos o fichas tecnicas segun la relevancia respecto a la consulta del cliente.
+- Despliegue en entornos con recursos limitados: gracias a las cuantizaciones GGUF (desde 1,2 GB en Q2_K), puede ejecutarse en estaciones de trabajo o servidores sin GPU de gran capacidad, integrándose en servicios de reranking de baja latencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa basada en el tamaño de 2B parámetros y las cuantizaciones listadas, Q4_K_M ocuparía del orden de 1,2-1,5 GB de pesos, Q8_0 del orden de 2-2,5 GB y F16 del orden de 4 GB, pero estos valores son estimaciones generales y no datos publicados para este modelo concreto.
-- GPU recomendadas: no disponible. Por tamaño, el modelo en cuantizaciones Q4-Q5 podría ejecutarse en GPUs de consumo como RTX 3060, RTX 4060 o RTX 4090; en F16 requeriría al menos una GPU con 4-6 GB de VRAM libre. No hay datos publicados que confirmen estos requisitos.
-- Cabe en consumer GPU: probablemente sí en cuantizaciones Q4_K_M y Q5_K_M, pero no confirmado por el autor.
-- Opciones de despliegue: llama.cpp, Ollama y otros motores compatibles con GGUF. No consta soporte específico en vLLM o TGI para este repositorio.
+- VRAM estimada para inferencia: aproximadamente 1,2 GB en Q2_K, 1,5-1,6 GB en Q4_K_S/Q4_K_M, 2,1 GB en Q6_K, 2,6 GB en Q8_0 y 4,8 GB en f16.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM para cuantizaciones bajas; para f16 se recomienda una GPU con 6 GB o mas. Modelos como RTX 3060, RTX 4060 o superiores son suficientes.
+- Cabe en GPU de consumo: si, practicamente cualquier GPU moderna con 4 GB o mas de VRAM puede ejecutar las cuantizaciones Q4_K_M o superiores.
+- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF; el modelo base puede servirse con transformers.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente en la búsqueda proporcionada para establecer una comparativa con alternativas concretas (como BGE-Reranker, Cohere Rerank o Jina Reranker). Los datos de parámetros, contexto, rendimiento y licencia de este modelo no están publicados en la información disponible, por lo que cualquier comparación numérica sería especulativa.
-
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Tencent-Yuanbao-Reranker-v1.5-2B-GGUF | 2B (según nombre) | no disponible | no disponible | GGUF | Hugging Face (mradermacher) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Tencent-Yuanbao-Reranker-v1.5-2B (GGUF) | ~2,37B | no disponible | tencent-yuanbao-reranker-license | GGUF | Cross-encoder multilingue (en, zh) |
+| BAAI/bge-reranker-v2-m3 | no disponible | no disponible | no disponible | safetensors/GGUF | Reranker multilingue popular |
+| jina-reranker-v2-base-multilingual | no disponible | no disponible | no disponible | safetensors | Reranker multilingue |
+
+Nota: los datos de los modelos comparables no se han verificado en la informacion proporcionada; se incluyen como referencia de categoria.
 
 ## Limitaciones y advertencias
 
-- Información muy escasa: la model card del repositorio GGUF no documenta arquitectura, contexto, idiomas, licencia ni benchmarks; antes de usar el modelo en producción debe consultarse la model card del modelo original de Tencent.
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; es imprescindible verificar la licencia del modelo original Tencent-Yuanbao-Reranker-v1.5-2B antes de desplegarlo.
-- Riesgo de alucinación: no aplica en el mismo sentido que a un modelo generativo, pero un reranker puede puntuar mal documentos ambiguos o fuera de dominio; conviene validar su comportamiento con datos propios.
-- Limitaciones de contexto: no se conoce la longitud máxima de secuencia; los documentos largos podrían truncarse sin que conste el límite.
-- Idiomas: no se especifica qué idiomas soporta; no asumir multilingüismo sin verificar la documentación del modelo original.
-- Cuantizaciones agresivas: las variantes Q2_K y Q3_K pueden degradar la precisión del ranking respecto a F16; para producción se recomienda Q5_K_M o superior salvo que la memoria sea crítica.
-- Conversión de terceros: este repositorio es una cuantización no oficial realizada por mradermacher; no hay garantía de que el proceso de conversión preserve exactamente el comportamiento del modelo original.
-- Sin descargas ni likes registrados en el momento de la consulta: el repositorio es muy reciente y no cuenta con validación de la comunidad.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: al ser un cross-encoder, no genera texto, por lo que el riesgo de alucinacion se limita a puntuaciones erroneas de relevancia.
+- Limitaciones de contexto o idioma: la longitud de contexto no esta documentada; el soporte multilingue se declara pero no se detalla la cobertura real.
+- Restricciones de licencia: la licencia tencent-yuanbao-reranker-license es de tipo "other"; es necesario revisar el archivo LICENSE del modelo base antes de uso comercial.
+- Caveats para produccion: las cuantizaciones Q2_K y Q3_K pueden degradar la calidad de las puntuaciones; se recomienda Q4_K_M o superior. Las cuantizaciones ponderadas/imatrix no estaban disponibles en el momento de la publicacion.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Tencent-Yuanbao-Reranker-v1.5-2B-GGUF
-- Modelo original: https://huggingface.co/tencent/Tencent-Yuanbao-Reranker-v1.5-2B
+- Hugging Face (GGUF): https://huggingface.co/mradermacher/Tencent-Yuanbao-Reranker-v1.5-2B-GGUF
+- Modelo base: https://huggingface.co/tencent/Tencent-Yuanbao-Reranker-v1.5-2B
+- Pagina de resumen de cuantizaciones: https://hf.tst.eu/model#Tencent-Yuanbao-Reranker-v1.5-2B-GGUF
+- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y solicitudes de modelos: https://huggingface.co/mradermacher/model_requests

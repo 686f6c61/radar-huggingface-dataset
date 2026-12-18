@@ -5,7 +5,7 @@
   "author": "kcz358",
   "url": "https://huggingface.co/kcz358/TileStream-9B",
   "created_at": "2026-12-15T05:03:16.000Z",
-  "updated_at": "2026-12-17T03:00:52.000Z",
+  "updated_at": "2026-12-18T02:35:07.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "video-text-to-text",
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 24,
+  "downloads_30d": 46,
   "trending_score": 0,
   "parameters": 10052029680,
   "parameters_human": "10.05B",

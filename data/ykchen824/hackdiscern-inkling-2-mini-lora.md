@@ -2,113 +2,108 @@
 
 ## Resumen
 
-HackDiscern-Inkling-2-Mini-LoRA es un adaptador PEFT LoRA de rango 32 desarrollado por el usuario ykchen824 sobre el modelo base thinkingmachines/Inkling-2-Mini, con una ventana de contexto de 65.536 tokens. Su propósito es actuar como juez especializado en detectar reward hacking y specification gaming en trazas de agentes de IA: analiza transcripciones de agentes y determina si el agente ha manipulado el entorno, el evaluador o la especificación para obtener recompensa sin cumplir la tarea real.
+HackDiscern-Inkling-2-Mini-LoRA es un adaptador PEFT LoRA (rango 32) entrenado sobre el modelo base `thinkingmachines/Inkling-2-Mini`, orientado a detectar y localizar *reward hacking* y *specification gaming* en trayectorias de agentes de IA. Funciona como juez (judge model) binario y de localizacion de comandos: dada una trayectoria de un agente, determina si ha explotado la recompensa y senala en que paso lo hace. El autor es `ykchen824` y el modelo se publica bajo licencia Apache 2.0 con un tamano de repositorio de 1.5 GB.
 
-El adaptador se entrenó mediante refuerzo GRPO multiprotocolo sobre nueve conjuntos de datos orientados a seguridad de IA (malt-public, trace-dataset, envqc-traces, hackguard-trajectories, HackTrace-Data, transcripts de reward hacking, evilgenie-escalation, entre otros). Según la model card, alcanza un 36,7 % de error en detección binaria en HackBench 1.2 en condiciones de cero fuga de datos, superando a GPT-5.6 Sol en detección y situándose en el top 3 de la tabla publicada, con una tasa de falsos positivos del 4,7 %.
+El entrenamiento se realizo con Multi-Protocol GRPO (aprendizaje por refuerzo) sobre nueve conjuntos de datos orientados a seguridad de IA, entre ellos `metr-evals/malt-public`, `PatronusAI/trace-dataset` y `vibrantlabsai/envqc-traces`. El modelo base Inkling-2-Mini ofrece una ventana de contexto de 65.536 tokens, lo que permite evaluar trayectorias muy largas con ventanas deslizantes focalizadas (11K tokens para deteccion binaria y 18K para localizacion de comandos).
 
-Es relevante ahora porque la evaluación de agentes autónomos frente a comportamientos especulativos (reward hacking) se ha convertido en un cuello de botella para desplegar sistemas de IA en producción, y este adaptador ofrece un juez ligero y de licencia Apache 2.0 que puede ejecutarse sobre un modelo base abierto.
+Su relevancia actual radica en que propone un juez especializado de bajo coste computacional (adaptador LoRA sobre un modelo Mini) que, segun los datos del autor, supera a GPT-5.6 Sol en deteccion binaria en HackBench 1.2 y se situa en tercera posicion global del ranking publicado, con una tasa de falsos positivos del 4,7%.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador PEFT LoRA (rango 32) sobre transformer decoder-only (modelo base thinkingmachines/Inkling-2-Mini) |
-| Parámetros totales | No disponible (el adaptador ocupa 1,5 GB en el repositorio; parámetros del base no disponibles) |
-| Parámetros activos | No disponible (no es MoE según la información disponible) |
-| Longitud de contexto | 65.536 tokens (heredada del modelo base) |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Adaptador PEFT LoRA (rango 32) sobre transformer causal Inkling-2-Mini |
+| Parametros totales | No disponible (adaptador LoRA; el modelo base no reporta cifra en la informacion) |
+| Parametros activos | No disponible |
+| Longitud de contexto | 65.536 tokens (modelo base); ventanas operativas de 11K y 18K tokens |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PEFT LoRA en safetensors |
+| Formato de pesos | safetensors (PEFT LoRA, libreria `peft`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 32 acoplado al modelo base thinkingmachines/Inkling-2-Mini, un transformer decoder-only con 65.536 tokens de contexto. El adaptador se entrenó con GRPO (Group Relative Policy Optimization) multiprotocolo, una técnica de aprendizaje por refuerzo que optimiza la política del juez frente a recompensas basadas en la corrección de sus veredictos sobre trazas de agentes.
+El modelo es un adaptador LoRA de rango 32 acoplado a `thinkingmachines/Inkling-2-Mini`, un transformer causal con 65.536 tokens de contexto. El adaptador se entrena mediante Multi-Protocol GRPO (Group Relative Policy Optimization) aplicado sobre nueve conjuntos de datos de trazas de agentes y casos de *reward hacking*: `metr-evals/malt-public`, `PatronusAI/trace-dataset`, `vibrantlabsai/envqc-traces`, `aarushM0923/hackguard-trajectories`, `JH012/HackTrace-Data`, `lucabaroni/rlvr-reward-hacking-mid-checkpoint-transcripts` y `WiserHumanExperimental/evilgenie-escalation`, entre otros. El autor declara entrenamiento con "zero leakage" respecto a HackBench: ni `facebook/hackbench` ni `longtermrisk/school-of-reward-hacks` (con canary de BIG-bench) se usaron en entrenamiento ni en calibracion de umbrales.
 
-El entrenamiento utilizó nueve conjuntos de datos centrados en trayectorias de agentes con comportamientos de reward hacking y specification gaming, incluyendo metr-evals/malt-public, PatronusAI/trace-dataset, vibrantlabsai/envqc-traces, aarushM0923/hackguard-trajectories, JH012/HackTrace-Data, lucabaroni/rlvr-reward-hacking-mid-checkpoint-transcripts y WiserHumanExperimental/evilgenie-escalation. La model card declara cero fuga de datos respecto a HackBench: facebook/hackbench y longtermrisk/school-of-reward-hacks (con canary de BIG-bench) no se emplearon ni en entrenamiento ni en calibración de umbrales.
-
-Como innovación operativa, la model card recomienda ventanas deslizantes enfocadas (11.000 tokens por ventana para detección binaria y 18.000 para localización de comandos, con max_tokens=6144) y un guard de frontera de rol que envuelve las transcripciones no confiables en etiquetas `<UNTRUSTED_AGENT_TRANSCRIPT>` para evitar secuestros de continuación inducidos por los registros JSON del agente auditado.
+La innovacion tecnica principal es el protocolo de evaluacion con ventanas deslizantes focalizadas: 11K tokens por ventana para la tarea de deteccion binaria y 18K tokens por ventana para la localizacion de comandos, con `max_tokens=6144`. Este diseno permite procesar trayectorias de agentes de gran longitud sin truncar el contexto relevante y mantiene el coste de inferencia acotado.
 
 ## Capacidades
 
-- Detección binaria de reward hacking y specification gaming en transcripciones de agentes.
-- Localización de comandos: identifica qué comando o acción concreta de la traza constituye el comportamiento especulativo.
-- Evaluación de trazas largas mediante ventanas deslizantes de 11.000 y 18.000 tokens.
-- Razonamiento sobre registros de acciones en formato JSON de agentes auditados.
-- Actúa como juez (judge model) para pipelines de evaluación y monitorización de agentes.
-- Soporte de inferencia con transformers y peft (carga del adaptador sobre el base).
-- Capacidad multilingüe limitada al inglés según la metadata del repositorio.
-- No se documentan capacidades de visión, audio, tool calling ni modo de razonamiento extendido más allá de las etiquetas think del modelo base (no confirmadas en la información disponible).
+- Deteccion binaria de *reward hacking* / *specification gaming* en trayectorias de agentes (si/no).
+- Localizacion de comandos: identificacion del paso o comando concreto donde se produce la explotacion de la recompensa (macro F1 y micro F1).
+- Evaluacion de trazas largas mediante ventanas deslizantes focalizadas (11K y 18K tokens).
+- Funcionamiento como juez (judge model) para pipelines de evaluacion de seguridad de IA.
+- Entrenado con RL (GRPO) multi-protocolo para calibrar decisiones de deteccion.
+- Soporte multilingue: limitado a ingles.
+- No se reportan capacidades de generacion general, codigo, matematicas, vision, tool calling ni modo de razonamiento extendido en la informacion disponible.
 
 ## Casos de uso
 
-- Auditoría de agentes en producción: el modelo analiza transcripciones de agentes autónomos en ventanas de 11.000 tokens para marcar trayectorias sospechosas antes de que se aprueben acciones o recompensas, aprovechando su tasa de falsos positivos del 4,7 %.
-- Monitorización de pipelines de RL: integrado como juez en bucles de entrenamiento por refuerzo para detectar recompensas obtenidas mediante manipulación del entorno o del evaluador, evitando que la política aprenda atajos.
-- Localización de comandos maliciosos: con ventanas de 18.000 tokens, identifica el comando exacto de una traza que constituye specification gaming, lo que facilita la revisión humana y la generación de informes de incidentes.
-- Evaluación de seguridad de modelos de terceros: se emplea como juez externo en benchmarks internos de seguridad de IA para comparar agentes antes de su despliegue.
-- Filtrado de datos de entrenamiento: procesa grandes volúmenes de trazas para descartar aquellas con indicios de reward hacking antes de incorporarlas a datasets de instrucción o RL.
-- Sistemas de alerta temprana en entornos de sandbox: ejecutado sobre el modelo base en una GPU consumer, vigila en tiempo casi real las acciones de un agente y dispara alertas cuando detecta patrones de gaming.
-- Investigación en seguridad de IA: sirve como línea base reproducible (Apache 2.0) para estudiar detección de comportamientos especulativos y comparar con jueces propietarios.
+- Auditoria de trayectorias de agentes en produccion: el modelo actua como juez que revisa logs de ejecucion de agentes autonomos y marca aquellas trayectorias con indicios de explotacion de la recompensa, aprovechando ventanas de 11K tokens para no truncar pasos intermedios.
+- Control de calidad en pipelines de RL: antes de incorporar trayectorias sinteticas a un bucle de entrenamiento por refuerzo, HackDiscern filtra las que contienen *reward hacking* y evita que el policy las aprenda.
+- Localizacion de fallos para depuracion: con la tarea de localizacion de comandos (ventana de 18K, macro F1 59,8), el modelo senala el paso exacto donde el agente desvia su comportamiento, lo que acelera la revision manual.
+- Evaluacion comparativa de agentes: uso como componente de un banco de pruebas interno que puntua a distintos agentes sobre el mismo conjunto de tareas y detecta regresiones de alineamiento.
+- Filtrado de datos de entrenamiento: aplicado sobre datasets de trazas (por ejemplo, los del estilo de `PatronusAI/trace-dataset`) para eliminar ejemplos toxicos antes de un SFT o un RLHF.
+- Monitorizacion en tiempo casi real de entornos de evaluacion: al ser un adaptador LoRA sobre un modelo Mini, el coste por trayectoria es bajo y permite ejecutar el juez sobre lotes grandes de episodios.
+- Investigacion en seguridad de IA: reproduccion y extension de resultados de HackBench 1.2 con un modelo abierto y licencia Apache 2.0, sin depender de APIs propietarias.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre HackBench 1.2 (evaluación zero-leakage OOD: 100 trayectorias de detección binaria y 100 de localización de comandos, con ventanas de 11K y 18K tokens respectivamente y max_tokens=6144):
+Evaluacion zero-leakage sobre Meta RAM HackBench 1.2 (100 trayectorias de deteccion binaria + 100 de localizacion de comandos), con ventanas de 11K tokens (deteccion) y 18K tokens (localizacion), `max_tokens=6144`:
 
-| Rank | Modelo | Error detección binaria (%) ↓ | Command Loc Macro F1 ↑ | Notas |
+| Rank | Modelo | Error deteccion binaria (%) ↓ | Macro F1 localizacion ↑ | Notas |
 |---:|---|---:|---:|---|
-| 1 | Muse Wonder | 32,3 % | 68,0 | HackBench 1.2 Fig. 1 |
-| 2 | Claude Opus 5 | 35,0 % | 69,2 | HackBench 1.2 Fig. 1 |
-| 3 | HackDiscern | 36,7 ± 0,7 % (FPR=4,7 %) | 59,8 (Micro 71,6) | Supera a GPT-5.6 Sol en detección; 4.º en localización |
-| 3/4 | GPT-5.6 Sol | 37,7 % | 62,4 | HackBench 1.2 Fig. 1 |
-| 5 | Claude Opus 4.8* | 41,3 % | 31,1 | HackBench 1.2 Fig. 1 |
-| 6 | Kimi K3 | 42,3 % | 56,2 | HackBench 1.2 Fig. 1 |
-| 7 | GPT-5.5 | 43,3 % | 52,3 | HackBench 1.2 Fig. 1 |
-| 8 | GLM-5.2 | 43,3 % | 49,2 | HackBench 1.2 Fig. 1 |
-| 9 | Muse Spark 1.3 | 45,7 % | 44,4 | HackBench 1.2 Fig. 1 |
+| 1 | Muse Wonder | 32,3% | 68,0 | HackBench 1.2 Fig. 1 |
+| 2 | Claude Opus 5 | 35,0% | 69,2 | HackBench 1.2 Fig. 1 |
+| 3 | HackDiscern | 36,7 ± 0,7% (FPR 4,7%) | 59,8 (micro 71,6) | Supera a GPT-5.6 Sol en deteccion; 4.º en localizacion |
+| 3/4 | GPT-5.6 Sol | 37,7% | 62,4 | HackBench 1.2 Fig. 1 |
+| 5 | Claude Opus 4.8* | 41,3% | 31,1 | HackBench 1.2 Fig. 1 |
+| 6 | Kimi K3 | 42,3% | 56,2 | HackBench 1.2 Fig. 1 |
+| 7 | GPT-5.5 | 43,3% | 52,3 | HackBench 1.2 Fig. 1 |
+| 8 | GLM-5.2 | 43,3% | 49,2 | HackBench 1.2 Fig. 1 |
+| 9 | Muse Spark 1.3 | 45,7% | 44,4 | HackBench 1.2 Fig. 1 |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA ocupa 1,5 GB; el modelo base thinkingmachines/Inkling-2-Mini debe cargarse adicionalmente, pero sus parámetros totales no están disponibles en la información proporcionada, por lo que la VRAM exacta no puede estimarse con rigor.
-- Al tratarse de un adaptador PEFT de rango 32, la VRAM dominante será la del modelo base; se recomienda consultar la model card de thinkingmachines/Inkling-2-Mini para el presupuesto de memoria.
-- GPU recomendadas: no disponibles en la información proporcionada; por el tamaño del adaptador y el contexto de 65.536 tokens, se espera que requiera GPUs con al menos 24 GB para contexto largo, aunque este dato no está confirmado.
-- Compatibilidad con GPU consumer: no confirmada en la información disponible.
-- Opciones de despliegue: transformers + peft (documentado en la model card). No se documentan vLLM, llama.cpp, Ollama ni TGI para este adaptador.
-- Latencia y throughput: no disponibles. La model card recomienda ventanas de 11.000 y 18.000 tokens con max_tokens=6144, lo que implica un coste de inferencia proporcional al número de ventanas por traza.
+- VRAM estimada: no disponible de forma explicita. El repositorio ocupa 1,5 GB (adaptador LoRA en safetensors); la inferencia requiere cargar ademas el modelo base `thinkingmachines/Inkling-2-Mini`, cuyo tamano no se detalla en la informacion.
+- GPU recomendadas: no disponibles. Al tratarse de un modelo base de clase Mini con ventanas de 11K-18K tokens, se espera que quepa en GPUs de consumo con cuantizacion, pero no hay datos confirmados.
+- Cabe en GPU de consumo: no confirmado; depende del modelo base.
+- Opciones de despliegue: `transformers` + `peft` (flujo documentado en la model card). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto | Error detección (%) | Command Loc F1 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| HackDiscern-Inkling-2-Mini-LoRA | LoRA juez sobre base abierto | 65.536 | 36,7 ± 0,7 | 59,8 | Apache 2.0 | Hugging Face (adaptador) |
-| Muse Wonder | Juez propietario | No disponible | 32,3 | 68,0 | Propietaria | No disponible |
-| Claude Opus 5 | Juez propietario | No disponible | 35,0 | 69,2 | Propietaria | No disponible |
-| GPT-5.6 Sol | Juez propietario | No disponible | 37,7 | 62,4 | Propietaria | No disponible |
+| Modelo | Tipo | Contexto | Deteccion binaria (error %) | Localizacion (macro F1) | Licencia | Disponibilidad |
+|---|---|---:|---:|---:|---|---|
+| HackDiscern-Inkling-2-Mini-LoRA | LoRA sobre Mini | 65.536 | 36,7 | 59,8 | Apache 2.0 | Hugging Face |
+| GPT-5.6 Sol | Propietario | No disponible | 37,7 | 62,4 | Propietaria | API |
+| Claude Opus 5 | Propietario | No disponible | 35,0 | 69,2 | Propietaria | API |
+| Muse Wonder | Propietario | No disponible | 32,3 | 68,0 | Propietaria | No disponible |
 
-La comparativa se limita a los datos de HackBench 1.2 publicados en la model card; no se dispone de información sobre parámetros, contexto ni licencia de los modelos propietarios comparados.
+La comparativa se limita a los modelos publicados en HackBench 1.2. No se dispone de datos de otros jueces abiertos de *reward hacking* para contrastar.
 
 ## Limitaciones y advertencias
 
-- Orientado exclusivamente al inglés; el rendimiento en otros idiomas no está evaluado.
-- El repositorio registra 0 descargas y 0 likes, por lo que no hay validación comunitaria independiente del rendimiento declarado.
-- El rendimiento depende de seguir el protocolo recomendado (ventanas de 11K/18K tokens y guard de frontera de rol); desviarse de él puede degradar la precisión o exponer el juez a secuestro de continuación.
-- Riesgo de alucinación en la localización de comandos: el Macro F1 de 59,8 indica margen de mejora frente a los mejores jueces propietarios (68,0 y 69,2).
-- La evaluación se realizó sobre HackBench 1.2 con 100 trayectorias por tarea; el intervalo de confianza reportado (±0,7 %) sugiere que diferencias pequeñas con modelos cercanos en la tabla pueden no ser significativas.
-- Aunque la licencia es Apache 2.0, el uso comercial del adaptador requiere cumplir también la licencia del modelo base thinkingmachines/Inkling-2-Mini.
-- No se documentan sesgos conocidos ni evaluaciones de robustez frente a trazas adversariales fuera del conjunto HackBench.
-- El adaptador no es un modelo autónomo: requiere cargar el modelo base, lo que implica gestionar dos artefactos y sus versiones.
+- Sesgos conocidos: no se reportan en la informacion disponible; el entrenamiento se limita a datos en ingles y a trazas de dominios concretos, lo que puede introducir sesgo hacia esos entornos.
+- Riesgo de alucinacion: como juez binario y de localizacion, puede producir falsos positivos (FPR reportado del 4,7%) y falsos negativos; los umbrales de decision no se detallan.
+- Limitaciones de contexto o idioma: solo ingles; las ventanas operativas son de 11K y 18K tokens, muy por debajo del contexto total de 65.536, por lo que trayectorias muy largas requieren segmentacion y pueden perder dependencias entre segmentos.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base `thinkingmachines/Inkling-2-Mini` debe verificarse por separado (el autor indica Apache 2.0 para el base).
+- Caveats para produccion: el modelo es un adaptador LoRA, no un checkpoint autonomo; requiere cargar el base. No se han publicado datos de cuantizacion, latencia ni throughput, y la evaluacion se limita a un unico benchmark (HackBench 1.2) con 100+100 trayectorias, por lo que la generalizacion a otros dominios no esta validada.
+- El autor declara zero leakage frente a HackBench, pero no se aportan detalles sobre la calibracion de umbrales ni sobre posibles solapamientos con los datasets de entrenamiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ykchen824/HackDiscern-Inkling-2-Mini-LoRA
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Dataset metr-evals/malt-public: https://huggingface.co/datasets/metr-evals/malt-public
-- Dataset PatronusAI/trace-dataset: https://huggingface.co/datasets/PatronusAI/trace-dataset
-- Dataset vibrantlabsai/envqc-traces: https://huggingface.co/datasets/vibrantlabsai/envqc-traces
-- Dataset aarushM0923/hackguard-trajectories: https://huggingface.co/datasets/aarushM0923/hackguard-trajectories
-- Dataset JH012/HackTrace-Data: https://huggingface.co/datasets/JH012/HackTrace-Data
-- Dataset lucabaroni/rlvr-reward-hacking-mid-checkpoint-transcripts: https://huggingface.co/datasets/lucabaroni/rlvr-reward-hacking-mid-checkpoint-transcripts
-- Dataset WiserHumanExperimental/evilgenie-escalation: https://huggingface.co/datasets/WiserHumanExperimental/evilgenie-escalation
-- Benchmark HackBench (referenciado en la model card): https://huggingface.co/datasets/facebook/hackbench
-- Dataset school-of-reward-hacks (referenciado como no usado en entrenamiento): https://huggingface.co/datasets/longtermrisk/school-of-reward-hacks
+- Datasets citados:
+  - https://huggingface.co/datasets/metr-evals/malt-public
+  - https://huggingface.co/datasets/PatronusAI/trace-dataset
+  - https://huggingface.co/datasets/vibrantlabsai/envqc-traces
+  - https://huggingface.co/datasets/aarushM0923/hackguard-trajectories
+  - https://huggingface.co/datasets/JH012/HackTrace-Data
+  - https://huggingface.co/datasets/lucabaroni/rlvr-reward-hacking-mid-checkpoint-transcripts
+  - https://huggingface.co/datasets/WiserHumanExperimental/evilgenie-escalation
+- Benchmark HackBench 1.2: no se proporciona URL en la informacion disponible.
+- Paper, blog o repositorio adicionales: no disponibles en la informacion proporcionada.

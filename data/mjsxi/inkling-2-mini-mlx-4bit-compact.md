@@ -2,118 +2,121 @@
 
 ## Resumen
 
-Inkling-2-Mini-MLX-4bit-Compact es una cuantización mixta de 4 bits del modelo Thinking Machines Inkling 2 Mini, publicada por el usuario mjsxi y optimizada para Apple Silicon mediante MLX-Serve. El modelo original es un Mixture of Experts (MoE) de 26.400 millones de parámetros totales con 3.400 millones activos, y esta versión reduce la huella de pesos principales un 18,8 % (de 18,18 GiB a 14,77 GiB) manteniendo el 93,6 % de acuerdo top-1 con el modelo original y un aumento de perplejidad de solo el 1,5 %.
+Inkling-2-Mini-MLX-4bit-Compact es una cuantizacion mixta en 4 bits del modelo Thinking Machines Inkling 2 Mini, publicada por el usuario mjsxi y optimizada para Apple Silicon mediante MLX-Serve. El modelo base es una arquitectura MoE (Mixture of Experts) con 26.400 millones de parametros totales y 3.400 millones activos, disenada para tareas de razonamiento multimodal (image-text-to-text) con un contexto arquitectonico maximo de 1.048.576 tokens.
 
-La relevancia de esta ficha radica en que permite ejecutar un MoE multimodal de 26B con ventana de contexto arquitectónica de 1.048.576 tokens en hardware Apple Silicon de gama alta, algo inviable con los pesos BF16 originales. Incluye decodificación especulativa nativa (DSpark) y soporta entrada image-text-to-text, aunque la torre de visión se mantiene sin cuantizar y sin evaluar.
+La cuantizacion reduce el peso principal de 18,18 GiB a 14,77 GiB (un 18,8% menos) manteniendo los expertos enrutados NVFP4 originales y el cabezal de borrador DSpark byte a byte, mientras que las proyecciones de atencion pasan a 4 bits afines y los embeddings y el cabezal de salida a 8 bits. El resultado es un modelo que cabe en Macs de gama alta con memoria unificada y que acelera la decodificacion un 38% respecto al original (124,1 tok/s frente a 89,9 tok/s en un M5 Max).
+
+Es relevante ahora porque demuestra que es posible comprimir un MoE multimodal de 26B a ~15 GiB con una perdida minima de fidelidad (aumento de perplejidad del 1,5% y acuerdo top-1 del 93,6%), habilitando inferencia local de contexto largo en hardware de consumo Apple. El autor marca esta version como obsoleta y recomienda la variante iQ Compact.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), transformer multimodal image-text-to-text |
-| Parametros totales | 26.400 millones (26.4B) |
-| Parametros activos | 3.400 millones (3.4B) |
-| Longitud de contexto | 1.048.576 tokens (máximo arquitectónico) |
-| Tipos de cuantizacion | 4-bit mixto: NVFP4 nativo (expertos capas 0-19), affine 4-bit (expertos capas 20-23 y proyecciones de atención), affine 8-bit (embeddings y cabeza de salida), BF16 sin cambios (torre de visión), DSpark nativo; group size 64 |
-| Idiomas soportados | no disponible |
+| Arquitectura | MoE (Mixture of Experts) con atencion y torre de vision; decodificacion especulativa DSpark |
+| Parametros totales | 26.400 millones |
+| Parametros activos | 3.400 millones |
+| Longitud de contexto | 1.048.576 tokens (maximo arquitectonico); validacion completa no verificada |
+| Tipos de cuantizacion | Mixta: NVFP4 nativo (expertos capas 0-19), 4 bits afines (expertos 20-23, proyecciones de atencion), 8 bits afines (embeddings, cabezal de salida), BF16 sin cambios (torre de vision), DSpark sin cambios; grupo 64 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), 1.567 tensores en tres shards; tamaño total del repo 16,5 GB |
+| Formato de pesos | safetensors (libreria MLX); 1.567 tensores en tres shards |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Mixture of Experts multimodal con 26.400 millones de parámetros totales y 3.400 millones activos, orientado a tareas image-text-to-text y conversacionales. La cuantización conserva byte a byte los expertos NVFP4 originales (capas 0-19) y el borrador DSpark, mientras que los expertos MXFP8 de las capas 20-23 y las proyecciones de atención BF16 se convierten a affine 4-bit con group size 64. Los embeddings de tokens y la cabeza de salida se cuantizan a affine 8-bit. La torre de visión permanece en BF16.
+El modelo base es un transformer MoE con 26,4B de parametros totales y 3,4B activos por token, lo que permite un coste de computo por token cercano al de un modelo denso de ~3,4B pese a la capacidad total. Incorpora una torre de vision para entrada image-text-to-text y un cabezal de borrador DSpark que habilita decodificacion especulativa nativa, verificada con caches KV de BF16, 8 bits y 4 bits. La cuantizacion conserva los expertos enrutados NVFP4 originales (capas 0-19) y el DSpark byte a byte, y aplica cuantizacion afin de 4 y 8 bits con tamano de grupo 64 al resto de componentes; la arquitectura, el tokenizador y la plantilla de chat no se modifican.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo original; la model card de esta cuantización no los detalla. La innovación técnica destacable es la decodificación especulativa nativa DSpark, verificada con caché KV en BF16, 8 bits y 4 bits, que acelera la generación sin alterar la arquitectura subyacente ni el tokenizador ni la plantilla de chat.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base empleo RLHF o DPO. La unica evaluacion de fidelidad publicada es una comparacion KLD sobre 14.438 posiciones de token con teacher forcing de ocho ficheros de corpus congelados: perplejidad 5,509 en el original frente a 5,589 en el compacto, con un KLD medio de 0,0199 y un 93,6% de acuerdo top-1. El autor advierte que estas metricas miden fidelidad de cuantizacion, no precision en tareas downstream.
 
 ## Capacidades
 
-- Generación de texto y razonamiento conversacional multi-turno.
-- Entrada multimodal image-text-to-text (soporte de visión retenido, aunque no evaluado en esta cuantización).
-- Razonamiento analítico con asistencia de herramientas: la model card reporta escenarios sintéticos de análisis asistido por herramientas, interpretación estadística y descubrimiento independiente.
-- Decodificación especulativa mediante DSpark, con aceleración de decode y prefill.
-- Contexto largo de hasta 1.048.576 tokens con caché KV acotada por ventana deslizante.
-- Compatibilidad con MLX-Serve para servidor local en Apple Silicon.
-- Capacidades multilingües: no disponible (idiomas no especificados en la información proporcionada).
-- Tool calling / function calling: no disponible de forma explícita en la información proporcionada; el modelo se evaluó en escenarios de análisis asistido por herramientas.
+- Generacion de texto y razonamiento conversacional multi-turno.
+- Entrada multimodal image-text-to-text mediante torre de vision (soporte retenido pero no evaluado en benchmarks).
+- Razonamiento analitico y ejecucion de analisis asistido por herramientas, segun el benchmark sintetico del autor.
+- Decodificacion especulativa nativa DSpark para reducir latencia en generacion autoregresiva.
+- Contexto arquitectonico de hasta 1.048.576 tokens, adecuado para documentos y conversaciones extensas.
+- Capacidades multilingues: no disponibles (no se especifican idiomas soportados).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita, aunque el benchmark de analisis asistido por herramientas sugiere uso con herramientas.
+- Modo de razonamiento (thinking): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Análisis de documentos extensos en local: con 1M de tokens de contexto arquitectónico, el modelo puede ingerir informes, bases de código o expedientes completos en un Mac de gama alta sin trocear el contenido, manteniendo coherencia entre secciones distantes.
-- Asistente de razonamiento analítico con herramientas: la evaluación sintética de la model card cubre análisis asistido por herramientas e interpretación estadística, por lo que encaja en flujos donde el modelo invoca utilidades de cálculo y sintetiza resultados.
-- Procesamiento multimodal en Mac: al conservar la torre de visión en BF16, puede describir imágenes o responder preguntas sobre capturas y diagramas, aunque el rendimiento de visión no está verificado.
-- Servidor de inferencia local para desarrolladores: mediante MLX-Serve se expone una API HTTP local (por ejemplo en el puerto 11234) para integrar el modelo en herramientas internas sin depender de la nube.
-- Prototipado de agentes multi-paso: la combinación de contexto largo y decodificación especulativa permite iteraciones de razonamiento encadenado con latencia reducida en Apple Silicon.
-- Evaluación comparativa de cuantizaciones: el repositorio incluye scripts y métricas (KLD, acuerdo top-1, perplejidad) que sirven para estudiar el impacto de la cuantización mixta en modelos MoE antes de desplegarlos.
-- Generación de código y documentación técnica: como modelo conversacional de propósito general, puede asistir en tareas de redacción técnica y código, aunque no hay benchmarks de código publicados para esta variante.
+- Analisis de documentos largos en local: con hasta 1.048.576 tokens de contexto arquitectonico, el modelo puede procesar informes, contratos o bases de codigo extensas en un Mac con memoria unificada suficiente, manteniendo el dato dentro del dispositivo.
+- Atencion al cliente automatizada multi-turno: el contexto largo permite conservar historiales de conversacion extensos sin truncamiento, y el MoE de 3,4B activos mantiene un coste de generacion moderado por turno.
+- Asistente de analisis de datos con herramientas: el benchmark del autor evalua escenarios de analisis asistido por herramientas y ejecucion analitica, donde el modelo completo alcanzo un 100% de precision en los ensayos completados; encaja en flujos de interpretacion estadistica asistida.
+- Prototipado de aplicaciones multimodales en Apple Silicon: la entrada image-text-to-text permite construir demos de descripcion de imagenes, extraccion de informacion de capturas o documentos escaneados sin salir del ecosistema MLX.
+- Inferencia local con privacidad en portatiles de gama alta: el modelo cabe en Macs con 64 GB o mas de memoria unificada usando cache KV de 8 bits (unos 16,9 GiB a 64K de contexto), lo que habilita despliegues offline en entornos con requisitos de confidencialidad.
+- Evaluacion de cuantizacion y reproducibilidad: el repositorio incluye el script del conversor y detalles de cuantizacion, util para investigadores que quieran reproducir la conversion o comparar variantes de cuantizacion sobre el mismo modelo base.
+- Generacion de codigo y razonamiento tecnico: aunque no hay benchmarks de codigo publicados, el modelo base de 26,4B con 3,4B activos y contexto de 1M es aplicable a tareas de asistencia de codigo en editor, siempre que se valide la calidad en el caso concreto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card sí reporta métricas de fidelidad de cuantización y rendimiento de inferencia:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor publica metricas de fidelidad de cuantizacion y de rendimiento de inferencia:
 
-| Metrica | Original | Compact |
-|---|---:|---:|
-| Pesos principales | 18,18 GiB | 14,77 GiB |
-| Reducción de pesos | — | 18,8 % |
-| KLD medio | — | 0,0199 |
-| Acuerdo top-1 | — | 93,6 % |
-| Perplejidad | 5,509 | 5,589 (+1,5 %) |
-| Decode (tok/s, M5 Max) | 89,9 | 124,1 (+38,0 %) |
-| Prefill (tok/s, M5 Max) | 640,0 | 714,5 (+11,6 %) |
+| Metrica | Original | Compact | Diferencia |
+|---|---:|---:|---:|
+| Pesos principales | 18,18 GiB | 14,77 GiB | -18,8% |
+| Perplejidad | 5,509 | 5,589 | +1,5% |
+| KLD medio | — | 0,0199 | — |
+| Acuerdo top-1 | — | 93,6% | — |
+| Decode (tok/s, M5 Max) | 89,9 | 124,1 | +38,0% |
+| Prefill (tok/s, M5 Max) | 640,0 | 714,5 | +11,6% |
 
-Rendimiento de caché KV en M5 Max a ~4K de contexto con DSpark activado:
+Rendimiento de cache KV medido en M5 Max a ~4K de contexto con DSpark activado:
 
 | Precision KV | Decode (tok/s) | Prefill (tok/s) |
 |---|---:|---:|
 | BF16 | 137,8 | 3.658,8 |
-| 8-bit (recomendado) | 118,6 | 3.647,1 |
-| 4-bit | 118,6 | 3.658,8 |
+| 8 bits (recomendado) | 118,6 | 3.647,1 |
+| 4 bits | 118,6 | 3.658,8 |
 
-Evaluación analítica sintética (300 ensayos, cuatro variantes, 23 escenarios):
+Benchmark sintetico de razonamiento analitico (300 ensayos, 23 escenarios sinteticos, BF16 KV, temperatura 0,2, top-p 0,95):
 
 | Metrica | Original | Compact |
 |---|---:|---:|
 | Ensayos completados | 65/75 | 62/75 |
-| Tasa de finalización | 86,7 % | 82,7 % |
-| Precisión en ensayos completados | 100 % | 100 % |
+| Tasa de finalizacion | 86,7% | 82,7% |
+| Precision en ensayos completados | 100% | 100% |
 
-Ambos modelos tuvieron dificultades para descubrir relaciones retardadas y no lineales; la variante Compact rindió peor en el escenario de confusión (16,7 % frente a 63,3 %). Estas métricas reflejan fidelidad de cuantización, no precisión en tareas downstream.
+El autor advierte que el benchmark sintetico tiene repeticiones limitadas, puntuacion automatizada imperfecta y metadatos incompletos; ambos modelos fallaron en descubrir relaciones retardadas y no lineales, y el compacto rindio peor en el escenario de confusores (16,7% frente a 63,3%).
 
 ## Requisitos de hardware
 
-- Verificado en un Apple M5 Max con 128 GB de memoria unificada y MLX-Serve v26.12.2.
-- Huella estimada con caché KV de 8 bits y DSpark activado: ~16,2 GiB a 32K de contexto, ~16,9 GiB a 64K, ~18,2 GiB a 128K, ~20,8 GiB a 256K, ~26,1 GiB a 512K y ~36,6 GiB a 1M. Son estimaciones teóricas con ventanas deslizantes acotadas, sin búferes temporales ni sobrecarga del sistema operativo; el uso a contexto completo no está validado.
-- No recomendado para Mac de 24 GB: se observaron fallos de admisión de memoria. Se sugiere 64 GB o más para intentar inferencia a contexto completo con KV de 8 bits.
-- Despliegue mediante MLX-Serve (CLI o aplicación macOS); la compatibilidad fuera de MLX-Serve no está validada.
-- Throughput medido en M5 Max: 124,1 tok/s de decode y 714,5 tok/s de prefill en la variante Compact; 137,8 tok/s de decode con KV BF16 a ~4K de contexto.
-- No se dispone de requisitos para GPU NVIDIA (A100, H100, RTX 4090) ni de soporte documentado en vLLM, llama.cpp, Ollama o TGI.
+- VRAM/memoria unificada estimada con cache KV de 8 bits y DSpark activado: ~16,2 GiB a 32K, ~16,9 GiB a 64K, ~18,2 GiB a 128K, ~20,8 GiB a 256K, ~26,1 GiB a 512K y ~36,6 GiB a 1M de contexto (estimaciones teoricas, sin buffers temporales ni sobrecarga del sistema).
+- GPU recomendadas: Apple Silicon con memoria unificada; verificado en un Apple M5 Max con 128 GB. El autor no recomienda Macs de 24 GB por fallos observados de admision de memoria y sugiere 64 GB o mas para intentar inferencia a contexto completo con KV de 8 bits.
+- Cabe en GPU de consumo: si, en Macs de gama alta con memoria unificada suficiente (64 GB o mas para contexto largo); no hay datos de compatibilidad con GPUs NVIDIA o AMD.
+- Opciones de despliegue: MLX-Serve (v26.12.2 probado, via CLI o app macOS); compatibilidad fuera de MLX-Serve no validada. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: 124,1 tok/s de decodificacion y 714,5 tok/s de prefill en M5 Max con 128 GB; con KV de 8 bits a ~4K de contexto, 118,6 tok/s de decode y 3.647,1 tok/s de prefill. El rendimiento real varia con hardware, contexto y ajustes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-MLX-4bit-Compact | 26,4B totales / 3,4B activos | 1.048.576 | MLX safetensors 4-bit | Apache 2.0 | Hugging Face, MLX-Serve |
-| thinkingmachines/Inkling-2-Mini (original) | 26,4B totales / 3,4B activos | 1.048.576 | BF16 | no disponible | Hugging Face |
-| Otras cuantizaciones del mismo base | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Inkling-2-Mini-MLX-4bit-Compact | 26,4B totales / 3,4B activos | 1.048.576 | Apache 2.0 | Hugging Face (MLX) | Cuantizacion 4 bits mixta, 14,77 GiB de pesos; obsoleto segun el autor |
+| thinkingmachines/Inkling-2-Mini (original) | 26,4B totales / 3,4B activos | 1.048.576 | Apache 2.0 | Hugging Face | Pesos principales 18,18 GiB; 89,9 tok/s decode en M5 Max |
+| Inkling-2-Mini-MLX-Serve-iQ-4bit-Compact-Abliterated | No disponible | No disponible | Apache 2.0 (segun enlace del autor) | Hugging Face (MLX) | Variante recomendada por el autor en lugar de esta |
 
-No se dispone de datos de modelos comparables de otros fabricantes en la información proporcionada, por lo que la comparativa se limita a la variante original y a cuantizaciones hermanas del mismo modelo base.
+No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización introduce un aumento de perplejidad del 1,5 % y reduce el acuerdo top-1 al 93,6 %; la precisión en tareas downstream no está medida.
-- En la evaluación analítica sintética, la variante Compact rindió peor en escenarios de confusión (16,7 % frente a 63,3 %); la equivalencia estadística con el original no está establecida.
-- El uso de memoria a contexto completo (1M) no está validado; las cifras son estimaciones teóricas.
-- El soporte de visión se conserva pero no está evaluado; no hay benchmarks de calidad multimodal.
-- El contexto máximo estable y los requisitos mínimos de hardware no están verificados.
-- No se recomienda en Mac de 24 GB por fallos de memoria observados.
-- La compatibilidad fuera de MLX-Serve no está validada; no hay soporte documentado para ecosistemas CUDA.
-- Idiomas soportados no disponibles; no se puede garantizar calidad multilingüe.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia y condiciones del modelo base original.
-- Riesgo de alucinación inherente a modelos generativos; no se han publicado evaluaciones de sesgo ni de seguridad en la información disponible.
-- Las métricas de rendimiento proceden de un único hardware (M5 Max) y pueden variar con el equipo, la longitud de contexto y los ajustes de inferencia.
+- El autor marca esta ficha como obsoleta y recomienda la variante Inkling-2-Mini-MLX-Serve-iQ-4bit-Compact-Abliterated.
+- El contexto maximo estable y los requisitos minimos de hardware no estan verificados; el uso de memoria a contexto completo es una estimacion teorica.
+- La calidad de la cache KV y el rendimiento en contexto largo no se han evaluado de forma independiente.
+- El soporte de vision se conserva pero no se ha evaluado en benchmarks.
+- La compatibilidad fuera de MLX-Serve no se ha validado; no hay soporte documentado para otros motores de inferencia.
+- No recomendado para Macs de 24 GB por fallos de admision de memoria observados.
+- El benchmark de razonamiento analitico es sintetico, con repeticiones limitadas y puntuacion automatizada imperfecta; el compacto rindio peor en el escenario de confusores (16,7% frente a 63,3%).
+- Las metricas de fidelidad (KLD, perplejidad, acuerdo top-1) no miden precision en tareas downstream.
+- Riesgo de alucinacion y sesgos: no disponible en la informacion proporcionada.
+- Idiomas soportados: no disponibles.
+- Licencia Apache 2.0: permite uso comercial, pero deben revisarse las condiciones del modelo base y de los componentes derivados.
+- No hay datos de tool calling, function calling ni modo de razonamiento explicito.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mjsxi/Inkling-2-Mini-MLX-4bit-Compact
+- Hugging Face: https://huggingface.co/mjsxi/Inkling-2-Mini-MLX-4bit-Compact
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Variante recomendada: https://huggingface.co/mjsxi/Inkling-2-Mini-MLX-Serve-iQ-4bit-Compact-Abliterated
 - MLX-Serve (repositorio): https://github.com/ddalcu/mlx-serve
-- Script de conversión Inkling: https://github.com/ddalcu/mlx-serve/blob/v26.12.2/tests/convert_inkling2.py
+- Script de conversion: https://github.com/ddalcu/mlx-serve/blob/v26.12.2/tests/convert_inkling2.py

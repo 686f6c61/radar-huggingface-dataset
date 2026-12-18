@@ -5,7 +5,7 @@
   "author": "Z3NN001",
   "url": "https://huggingface.co/Z3NN001/Gemma-video-classifier-1-CoreML",
   "created_at": "2026-12-17T22:51:02.000Z",
-  "updated_at": "2026-12-17T23:03:34.000Z",
+  "updated_at": "2026-12-17T23:08:49.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "video-classification",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 13,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

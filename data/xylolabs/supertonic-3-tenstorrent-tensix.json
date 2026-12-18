@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/supertonic-3-Tenstorrent-Tensix",
   "created_at": "2026-11-12T02:18:50.000Z",
-  "updated_at": "2026-12-16T16:21:27.000Z",
+  "updated_at": "2026-12-17T16:01:04.000Z",
   "license": "openrail",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 99,
+  "downloads_30d": 91,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

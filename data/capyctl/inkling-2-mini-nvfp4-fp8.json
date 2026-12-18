@@ -5,7 +5,7 @@
   "author": "capyctl",
   "url": "https://huggingface.co/capyctl/Inkling-2-Mini-NVFP4-FP8",
   "created_at": "2026-11-21T16:57:03.000Z",
-  "updated_at": "2026-11-21T20:21:22.000Z",
+  "updated_at": "2026-12-17T20:49:35.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -17,7 +17,8 @@
     "inkling2_loop",
     "nvfp4",
     "fp8",
-    "capyctl",
+    "shardiolabs",
+    "keystone",
     "image-text-to-text",
     "conversational",
     "base_model:thinkingmachines/Inkling-2-Mini",
@@ -27,7 +28,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 281,
+  "downloads_30d": 282,
   "trending_score": 0,
   "parameters": 17598170664,
   "parameters_human": "17.60B",
@@ -44,8 +45,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "shardiolabs/Inkling-2-Mini-NVFP4-FP8",
+  "renamed_at": "2026-12-18T09:41:31.052Z",
   "benchmarks": [],
   "sources": []
 }

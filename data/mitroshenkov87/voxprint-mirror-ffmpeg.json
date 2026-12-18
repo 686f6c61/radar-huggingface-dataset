@@ -31,8 +31,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Mitroshenkov87/meais-mirror-ffmpeg",
+  "renamed_at": "2026-12-18T05:54:07.237Z",
   "benchmarks": [],
   "sources": []
 }

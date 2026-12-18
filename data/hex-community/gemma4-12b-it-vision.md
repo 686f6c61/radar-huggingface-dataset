@@ -2,93 +2,94 @@
 
 ## Resumen
 
-Gemma 4 12B it vision es una conversión del modelo multimodal Gemma 4 12B it de Google DeepMind al formato HNF v10 (Héctor Neural Format), empaquetada por el usuario hex-community para su uso con el motor de inferencia local Héctor (C++/CUDA). No se trata de un fine-tune ni de un modelo nuevo: los tensores originales se renombran y reempaquetan en un contenedor HNF v10, se cuantizan los pesos de texto (HQ44 y HQ52 calibrados) y se conserva el codificador de imagen en FP16. El resultado es un único archivo de 7,22 GB que acepta entrada de texto e imagen y produce salida de texto.
+`hex-community/gemma4-12b-it-vision` es una conversion del modelo multimodal `google/gemma-4-12B-it` de Google DeepMind a un contenedor propietario denominado HNF v10, publicada por la comunidad hex-community para su uso en el motor de inferencia local Héctor (C++/CUDA). El modelo acepta texto e imagen como entrada y produce texto como salida, y conserva el tokenizador, la plantilla de chat y las marcas de chat dentro del propio archivo.
 
-La relevancia de esta ficha es doble. Por un lado, documenta una alternativa de cuantización orientada a motores propietarios (Héctor) frente al ecosistema GGUF/llama.cpp. Por otro, aporta una métrica poco habitual: la tasa de acuerdo del siguiente token más probable con la implementación oficial en transformers (fp32) sobre 3.550 posiciones, que alcanza el 75,1 % frente al 73,1 % del GGUF Q4_K_M de Unsloth del mismo tamano. Esa comparación, con prueba de McNemar (p = 0,0079), sugiere una ventaja pequena pero estadísticamente significativa en fidelidad de cuantización.
+La relevancia de esta publicacion es practica: empaqueta los pesos de texto de un modelo de 12B en cuantizaciones calibradas HQ44 y HQ52 (7,12 GB de pesos de texto) junto con el embedder de imagen en FP16 (100 MB), de modo que el conjunto completo ocupa 7,22 GB y cabe en una GPU consumer de 12 GB, con un contexto automatico de 96k tokens y 43-47 tokens/s en una RTX 4070 Ti.
 
-El modelo hereda la arquitectura y capacidades de Gemma 4 12B it, incluida la entrada de imagen y una proyección de audio que en esta conversión se ha eliminado. La licencia declarada es Apache 2.0, aunque el enlace de licencia apunta a la página oficial de Gemma 4 de Google, por lo que conviene verificar los términos aplicables antes de un uso comercial.
+No se trata de un fine-tuning ni de un modelo nuevo: es una redistribucion con pesos renombrados, reempaquetados y cuantizados. La fidelidad medida frente a la implementacion oficial en transformers con computo fp32 es del 75,1 % de coincidencia del token mas probable en 3.550 posiciones, lo que mide fidelidad al original y no calidad de respuesta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (hereda la de google/gemma-4-12B-it); empaquetado en contenedor HNF v10 |
-| Parametros totales | 12B (según el nombre del modelo base; no se detalla el desglose) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 96k tokens con contexto automático en RTX 4070 Ti (según la model card); máximo nativo no disponible |
-| Tipos de cuantizacion | Pesos de texto en HQ44 con `attn.v` en HQ52, calibrados por columna; codificador de imagen en FP16 (100 MB) |
-| Idiomas soportados | no disponible (la evaluación usa prosa técnica y narrativa en espanol, una model card en inglés y código Python) |
-| Licencia | Apache 2.0 (con enlace a la licencia oficial de Gemma 4 de Google) |
-| Formato de pesos | HNF v10 (archivo único `.v10.hnf`, 7,22 GB); tokenizer, plantilla de chat y marcas de chat embebidos |
+| Arquitectura | no disponible (modelo base multimodal de Google DeepMind; el contenedor HNF v10 no detalla la arquitectura interna) |
+| Parametros totales | 12B (segun el nombre del modelo base `gemma-4-12B-it`) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 96k tokens con contexto automatico en el motor Héctor |
+| Tipos de cuantizacion | HQ44 y HQ52 calibradas (importancia por columna medida sobre 8.192 tokens); embedder de imagen en FP16 |
+| Idiomas soportados | no disponible (la evaluacion de fidelidad cubre espanol tecnico y narrativo, ingles y codigo Python) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | HNF v10 (`gemma4-12b-it-hq44i-v52-vision.v10.hnf`, 7,22 GB); no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-Esta publicacion no entrena el modelo: parte de google/gemma-4-12B-it y aplica una transformación de formato y cuantización. Los tensores se renombran y repaquetizan en el contenedor HNF v10; los pesos de texto se cuantizan con una importancia por columna para cada matriz, medida sobre 8.192 tokens de texto ajenos al conjunto de evaluación; el codificador de imagen se mantiene en FP16 y la proyección de audio se descarta. El archivo incluye tokenizer, plantilla de chat y marcas de chat, de modo que el motor no necesita artefactos externos.
+El modelo subyacente es `google/gemma-4-12B-it`, un modelo multimodal de Google DeepMind que procesa texto e imagen y genera texto. La model card de esta conversion no describe la arquitectura interna (tipo de transformer, mecanismos de atencion, composicion del dataset de entrenamiento ni si hubo RLHF o DPO), por lo que esos datos deben consultarse en la model card del modelo original.
 
-La innovación técnica destacable es el esquema de cuantización calibrada HQ44/HQ52 (con atención de valor en precisión superior) y su validación mediante acuerdo de siguiente token con la implementación oficial en transformers con cómputo fp32, forzado por profesor sobre 3.550 posiciones de cuatro textos. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset original ni si Gemma 4 12B it empleó RLHF o DPO; esos datos corresponden a la model card del modelo base, no incluida aquí.
+La innovacion tecnica de esta publicacion es el formato de empaquetado y la cuantizacion. Los tensores se renombran y repacketan en el contenedor HNF v10; los pesos de texto se cuantizan con una importancia por columna para cada matriz, medida sobre 8.192 tokens ajenos al conjunto de evaluacion, con atencion en HQ44 y `attn.v` en HQ52. El embedder de imagen se almacena en FP16 y la proyeccion de audio se elimina, de modo que el modelo resultante es solo texto e imagen, sin audio. El tokenizador, la plantilla de chat y las marcas de chat van embebidos en el archivo.
 
 ## Capacidades
 
-- Generación de texto a partir de entrada de texto e imagen (pipeline image-text-to-text).
-- Razonamiento y respuesta conversacional multi-turno, con plantilla de chat embebida en el archivo.
-- Procesamiento de imágenes mediante codificador en FP16 (100 MB), con salida exclusivamente textual.
-- Generación de código, evidenciada por la evaluación sobre texto Python en el conjunto de validación.
-- Capacidades multilingües: la evaluación cubre espanol e inglés, pero no se publica la lista oficial de idiomas.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades de audio: eliminadas en esta conversión (la proyección de audio se deja fuera).
-- Modo thinking: no disponible en la información proporcionada.
+- Generacion de texto a partir de entradas de texto e imagen (pipeline `image-text-to-text`).
+- Procesamiento de imagenes mediante un embedder de imagen en FP16 integrado en el contenedor.
+- Razonamiento y generacion de codigo: la evaluacion de fidelidad incluye codigo Python, con un 79,6 % de coincidencia con la implementacion oficial.
+- Soporte multilingue: la evaluacion cubre espanol (tecnico y narrativo) e ingles; no se declara una lista oficial de idiomas.
+- Contexto largo de hasta 96k tokens con la configuracion automatica del motor Héctor.
+- No se documentan capacidades de tool calling, function calling, agentes, modo thinking ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente técnico local con contexto largo: con 96k tokens de contexto automático en una RTX 4070 Ti, permite cargar documentación extensa, manuales o repositorios completos y hacer preguntas sobre ellos sin salir del equipo local.
-- Análisis de documentación técnica con imágenes: al aceptar entrada de imagen, puede interpretar diagramas de arquitectura, capturas de pantalla de errores o esquemas junto a texto explicativo, útil en soporte de ingeniería.
-- Generación y revisión de código en estaciones de trabajo sin conexión: el modelo se evaluó sobre Python y se ejecuta en un motor C++/CUDA local, lo que encaja en entornos con requisitos de confidencialidad donde no se permite enviar código a la nube.
-- Procesamiento de documentación en espanol: la evaluación incluye prosa técnica y narrativa en espanol, por lo que es adecuado para resumir informes, extraer datos de documentos y redactar borradores en ese idioma.
-- Prototipado de aplicaciones multimodales: al ser un archivo único con tokenizer y plantilla incluidos, simplifica el despliegue de demos de image-text-to-text en un solo equipo con GPU de 12 GB.
-- Inferencia de bajo coste en investigación: la cuantización calibrada de 7,12 GB de pesos de texto permite reproducir experimentos de evaluación de fidelidad de cuantización comparando con la implementación oficial en fp32.
-- Extracción de información de capturas y formularios: combinando visión y generación de texto, puede transcribir y estructurar contenido de imágenes en un pipeline local.
+- Inferencia local con privacidad de datos: el modelo cabe en una GPU de 12 GB y se ejecuta con el motor Héctor en C++/CUDA, por lo que es adecuado para desplegar analisis de texto e imagen sin enviar datos a la nube.
+- Analisis de documentos tecnicos en espanol: con 96k tokens de contexto puede ingerir manuales, informes o documentacion extensa y responder preguntas sobre ellos; la evaluacion en prosa tecnica en espanol muestra un 70,5 % de fidelidad al original.
+- Asistencia sobre capturas de pantalla e imagenes tecnicas: al aceptar imagen y texto, sirve para describir diagramas, extraer texto de capturas o responder preguntas sobre figuras en un flujo local.
+- Generacion y revision de codigo Python: la mayor fidelidad medida (79,6 %) se da en codigo Python, lo que lo hace util para autocompletado y explicacion de fragmentos en entornos de desarrollo locales.
+- Prototipado de aplicaciones multimodales: al incluir tokenizador y plantilla de chat en el archivo, se puede integrar en un pipeline de chat multimodal sin descargar artefactos adicionales.
+- Evaluacion de motores de inferencia: el propio autor lo usa para medir la fidelidad de una implementacion alternativa frente a transformers en fp32, por lo que sirve como banco de pruebas de cuantizacion y de motores CUDA.
+- Procesamiento por lotes en una sola GPU consumer: con 43-47 tokens/s en una RTX 4070 Ti, es viable para tareas de resumen y clasificacion de documentos e imagenes en volumen moderado.
 
 ## Benchmarks y rendimiento
 
-La model card no publica benchmarks estándar (MMLU, HumanEval, GSM8K). El único dato de calidad es la tasa de acuerdo del siguiente token más probable con la implementación oficial (transformers, fp32), forzado por profesor sobre 3.550 posiciones de cuatro textos:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El unico dato de calidad es la coincidencia del token mas probable con la implementacion oficial en transformers con computo fp32, en modo teacher-forced, sobre 3.550 posiciones:
 
-| Modelo | Tamano (texto) | Acuerdo |
-|---|---:|---:|
-| Este archivo (HNF v10, HQ44/HQ52) | 7,12 GB | 75,1 % |
-| Unsloth `gemma-4-12b-it-Q4_K_M.gguf` | 7,12 GB | 73,1 % |
+| Texto | Coincidencia |
+|---|---:|
+| Espanol, tecnico | 70,5 % |
+| Espanol, narrativo | 71,5 % |
+| Model card en ingles | 76,3 % |
+| Codigo Python | 79,6 % |
+| Total | 75,1 % |
 
-El autor indica que el archivo supera al GGUF en los cuatro textos evaluados, con prueba de McNemar p = 0,0079. En una RTX 4070 Ti (12 GB) carga en unos 18 s con contexto automático de 96k tokens y genera a 43-47 tokens/s.
+Este indicador mide fidelidad al modelo original, no calidad de respuesta. La cuantizacion se calibro con 8.192 tokens ajenos al conjunto de evaluacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 12 GB; el archivo pesa 7,22 GB en disco y los pesos de texto 7,12 GB, más overhead de contexto KV para 96k tokens.
-- GPU recomendadas: RTX 4070 Ti (12 GB) verificada por el autor; GPUs de 16 GB o más (RTX 4080, RTX 4090, A100, H100) ofrecen margen para contextos mayores y mayor throughput.
-- Cabe en GPU de consumo: sí, en tarjetas de 12 GB o más, según la prueba del autor.
-- Opciones de despliegue: exclusivamente el motor Héctor (`helios_runtime`), en la versión Hector-engine-v1.1 commit `6ed3d58` (rama `gemma-marcas-del-hnf`) o releases posteriores; las versiones antiguas no pueden abrir el archivo. No es compatible con llama.cpp, vLLM, TGI ni Ollama, que no leen HNF v10.
-- Latencia y throughput: 43-47 tokens/s en RTX 4070 Ti; tiempo de carga de aproximadamente 18 s con contexto automático.
+- VRAM estimada: unos 7,5 GB solo para los pesos de texto; el archivo completo ocupa 7,22 GB en disco (7,12 GB de texto mas 100 MB de embedder de imagen).
+- GPU recomendadas: RTX 4070 Ti (12 GB) como referencia del autor, con carga en unos 18 s, contexto automatico de 96k tokens y 43-47 tokens/s de generacion.
+- No cabe en GPU consumer de 8 GB; se requiere una tarjeta de 12 GB o mas.
+- Opciones de despliegue: exclusivamente el motor Héctor (C++/CUDA), a traves de `helios_runtime --model gemma4-12b-it-hq44i-v52-vision.v10.hnf --ctx auto`. El formato HNF v10 no es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Requisito de version: el componente de vision exige un motor que lea la configuracion del componente de vision desde sus propias propiedades (Hector-engine-v1.1 commit `6ed3d58`, rama `gemma-marcas-del-hnf`, y releases posteriores). Versiones anteriores no pueden abrir el archivo.
+- Latencia y throughput: 43-47 tokens/s en RTX 4070 Ti; no hay datos para otras GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / motor | Calidad | Licencia |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este archivo (HNF v10) | 12B | 96k (auto, verificado) | HNF v10 / Héctor | 75,1 % de acuerdo | Apache 2.0 |
-| Unsloth `gemma-4-12b-it-Q4_K_M.gguf` | 12B | no disponible | GGUF / llama.cpp | 73,1 % de acuerdo | Apache 2.0 |
-| google/gemma-4-12B-it (original) | 12B | no disponible | safetensors / transformers | referencia (fp32) | Apache 2.0 |
+| `hex-community/gemma4-12b-it-vision` | 12B | 96k (motor Héctor) | HNF v10 | Apache 2.0 | Hugging Face, requiere motor Héctor |
+| `google/gemma-4-12B-it` | 12B | no disponible | pesos originales de Google | Apache 2.0 | Hugging Face, ecosistema transformers |
+| Alternativas de 12B con vision | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación se limita al mismo modelo base en distintas cuantizaciones; no se dispone de datos de benchmarks frente a modelos de otros desarrolladores.
+La comparativa relevante es frente al modelo original: misma familia y licencia, pero la conversion elimina la proyeccion de audio, cuantiza los pesos de texto a HQ44/HQ52 y queda atada a un unico motor de inferencia. El modelo original es la opcion a elegir si se necesita audio o compatibilidad con el ecosistema transformers.
 
 ## Limitaciones y advertencias
 
-- Dependencia de un motor específico: el archivo solo se abre con Héctor en versiones recientes; no hay soporte en llama.cpp, vLLM, TGI, Ollama ni transformers.
-- La proyección de audio se ha eliminado, por lo que no hay capacidades de audio pese a que el modelo base podría tenerlas.
-- La tasa de acuerdo del 75,1 % implica que aproximadamente uno de cada cuatro tokens más probables difiere de la implementación oficial en fp32; en generación libre esto puede acumular desviaciones.
-- Riesgo de alucinación inherente al modelo base; no se documentan mitigaciones específicas en esta conversión.
-- Sesgos conocidos: no disponibles en la información proporcionada; deben consultarse en la model card de google/gemma-4-12B-it.
-- Idiomas: no se publica la lista oficial; la evidencia empírica se limita a espanol e inglés.
-- Licencia: se declara Apache 2.0, pero el enlace apunta a la página de licencia de Gemma 4 de Google; conviene verificar los términos exactos y las obligaciones de atribución antes de uso comercial.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validación comunitaria independiente de los resultados declarados.
-- El contexto de 96k se declara como "automático" en una GPU de 12 GB; contextos mayores pueden agotar la VRAM y requerir GPUs con más memoria.
+- La coincidencia del 75,1 % con el modelo oficial implica que aproximadamente una de cada cuatro predicciones del token mas probable difiere de la implementacion en fp32; en tareas sensibles a la exactitud esto puede degradar la calidad respecto al original.
+- La evaluacion de fidelidad se hizo en modo teacher-forced sobre 3.550 posiciones de cuatro textos; no es una evaluacion de calidad de respuesta ni de capacidades multimodales.
+- La proyeccion de audio se ha eliminado: el modelo no procesa audio.
+- Dependencia de un motor concreto: sin Héctor (commit `6ed3d58` o posterior) el archivo no se puede abrir; no hay soporte en vLLM, llama.cpp, Ollama ni TGI.
+- Requiere 12 GB de VRAM como minimo; no es desplegable en GPU de 8 GB.
+- No se declara la lista de idiomas soportados ni sesgos conocidos en la informacion disponible.
+- Riesgo de alucinacion: no documentado en la model card de la conversion; debe asumirse el del modelo base.
+- Licencia Apache 2.0, con enlace a la pagina de licencia de Gemma 4 de Google; conviene revisar los terminos de uso del modelo base antes de un despliegue comercial.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion de la comunidad sobre el artefacto.
 
 ## Enlaces
 

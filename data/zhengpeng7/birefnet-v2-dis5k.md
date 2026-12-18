@@ -2,50 +2,58 @@
 
 ## Resumen
 
-BiRefNet-V2-DIS5K es un modelo de segmentación de imágenes de alta resolución especializado en segmentación dicotómica de imágenes (DIS, por sus siglas en inglés), desarrollado por ZhengPeng7. Forma parte de la familia BiRefNet-V2, presentada en el artículo "BiRefNet-V2: Rethinking Bilateral Reference for High-Resolution Dichotomous Image Segmentation" (arXiv:2611.11272), y se distribuye como checkpoint entrenado sobre el conjunto de datos DIS5K-TR.
+BiRefNet-V2-DIS5K es un modelo de segmentacion de imagenes de alta resolucion especializado en segmentacion dicotomica de imagenes (DIS), es decir, la extraccion de primer plano de alta precision con bordes finos. Lo desarrolla ZhengPeng7 (Peng Zheng) como parte del proyecto BiRefNet-V2, presentado en el articulo "BiRefNet-V2: Rethinking Bilateral Reference for High-Resolution Dichotomous Image Segmentation" (arXiv:2611.11272).
 
-El modelo emplea un backbone DINOv3-L (ViT-Large con parches de 16x16, preentrenado por Meta) y una arquitectura de referencia bilateral para producir máscaras de segmentación de alta calidad, orientadas a tareas de eliminación de fondo, generación de máscaras y detección de objetos camuflados o salientes. Con 312 millones de parámetros, es un modelo de tamaño medio que prioriza la precisión de los contornos sobre la velocidad de inferencia.
+El modelo emplea un backbone DINOv3-L (timm/vit_large_patch16_dinov3.lvd1689m) con la arquitectura de referencia bilateral de BiRefNet-V2, y cuenta con 312.370.807 parametros. Se ha entrenado sobre el conjunto DIS5K-TR y es uno de los checkpoints oficiales publicados junto al articulo.
 
-Su relevancia actual radica en que ofrece resultados competitivos en los conjuntos de prueba DIS-TE1 a DIS-TE4 y DIS-VD, con métricas como max F de hasta 0,951 en DIS-TE3, y se distribuye con licencia MIT, lo que facilita su integración en pipelines de producción y en el ecosistema transformers.js para inferencia en navegador.
+Su relevancia actual radica en que ofrece resultados de segmentacion de primer plano de muy alta calidad (max F de hasta 0,951 en DIS-TE3 y MAE de 0,019) con licencia MIT, y con soporte nativo en ComfyUI desde la version v0.48.0, exportacion a ONNX y compatibilidad con transformers.js, lo que facilita su integracion tanto en entornos de investigacion como en pipelines de produccion de eliminacion de fondos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BiRefNet-V2 con backbone DINOv3-L (ViT-Large patch16) |
+| Arquitectura | BiRefNet-V2 con backbone DINOv3-L (ViT-L/16, timm/vit_large_patch16_dinov3.lvd1689m) |
 | Parametros totales | 312.370.807 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión, no de texto) |
-| Tipos de cuantizacion | no disponible (soporta ONNX y safetensors; cuantizaciones no especificadas) |
-| Idiomas soportados | no disponible (modelo de imagen) |
+| Longitud de contexto | no disponible (modelo de vision, no de texto) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de imagen, sin capacidades linguisticas) |
 | Licencia | MIT |
 | Formato de pesos | safetensors, ONNX |
+| Tarea (pipeline) | image-segmentation |
+| Libreria | transformers (custom_code) |
+| Tamano del repo | 3,2 GB |
+| Modelo base | timm/vit_large_patch16_dinov3.lvd1689m |
+| Dataset de entrenamiento | DIS5K-TR |
+| Descargas / likes | 1225 / 10 |
 
 ## Arquitectura y entrenamiento
 
-BiRefNet-V2-DIS5K se basa en la arquitectura BiRefNet-V2, una evolución del modelo BiRefNet original que emplea un mecanismo de referencia bilateral para refinar los mapas de segmentación en alta resolución. El backbone es DINOv3-L (ViT-Large con parches de 16x16, variante lvd1689m de timm), un modelo de visión autosupervisado de Meta. La cabeza de segmentación produce máscaras binarias de alta calidad orientadas a la separación figura-fondo.
+BiRefNet-V2 es una evolucion de la arquitectura BiRefNet, que combina una red troncal de vision (en este checkpoint, DINOv3-L, un ViT-Large con parches de 16x16) con modulos de referencia bilateral disenados para la segmentacion dicotomica de alta resolucion. La segmentacion dicotomica de imagenes busca separar el objeto de primer plano del fondo con precision subpixel en los contornos, algo especialmente exigente en objetos con estructuras finas (pelaje, ramas, encajes, etc.).
 
-El checkpoint está entrenado sobre DIS5K-TR, el conjunto de entrenamiento del benchmark DIS5K (Dichotomous Image Segmentation 5K), publicado en ECCV 2022. No se dispone en la información proporcionada de detalles sobre el número de tokens, composición exacta del dataset, ni si se emplearon técnicas de RLHF o DPO (no aplicables a un modelo de segmentación). La innovación técnica principal es el mecanismo de referencia bilateral que permite refinar los bordes de las máscaras a alta resolución, junto con el uso del backbone DINOv3-L para mejorar la representación semántica.
+El checkpoint se ha entrenado sobre la particion de entrenamiento del conjunto DIS5K (DIS5K-TR) y se evalua sobre las cuatro particiones de test DIS-TE1 a DIS-TE4 y el conjunto de validacion DIS-VD. En la informacion disponible no se detallan el numero exacto de tokens/imagenes de entrenamiento, la composicion completa del dataset ni si se emplearon tecnicas de refinamiento como RLHF o DPO (no aplicables directamente a un modelo de segmentacion). El articulo asociado (arXiv:2611.11272) contiene los detalles completos de la arquitectura y el procedimiento de entrenamiento.
 
 ## Capacidades
 
-- Segmentación dicotómica de imágenes (DIS): separación figura-fondo de alta precisión en imágenes de alta resolución.
-- Eliminación de fondo (background removal): generación de máscaras alfa para recorte de sujetos.
-- Generación de máscaras (mask generation): producción de máscaras binarias de objetos.
-- Detección de objetos camuflados (COD): identificación de objetos ocultos en escenas complejas.
-- Detección de objetos salientes (SOD): localización de elementos visualmente prominentes.
-- Soporte de inferencia en navegador mediante transformers.js y exportación ONNX.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (es un modelo puramente visual).
+- Segmentacion dicotomica de imagenes (DIS): extraccion de primer plano con contornos de alta precision.
+- Eliminacion de fondo (background removal) en imagenes de alta resolucion.
+- Generacion de mascaras (mask generation) para objetos individuales.
+- Deteccion de objetos camuflados (Camouflaged Object Detection, COD).
+- Deteccion de objetos sobresalientes (Salient Object Detection, SOD).
+- Exportacion a ONNX para despliegue en entornos sin PyTorch.
+- Compatibilidad con transformers.js para inferencia en navegador.
+- Soporte nativo en ComfyUI desde la version v0.48.0.
+- No dispone de capacidades de generacion de texto, razonamiento, codigo, tool calling ni agentes: es un modelo puramente de vision para segmentacion.
 
 ## Casos de uso
 
-- Eliminación de fondo en fotografía de producto: el modelo genera máscaras alfa de alta calidad para recortar productos sobre fondos complejos, adecuado por su precisión en contornos (max F de 0,914 a 0,951 en DIS-TE).
-- Edición de imagen y composición: integración en herramientas de diseño para separar sujetos de fondos y recomponer escenas, aprovechando la resolución de las máscaras.
-- Segmentación médica o científica de sujetos: extracción de regiones de interés en imágenes donde el contorno es crítico, gracias a la arquitectura de referencia bilateral.
-- Detección de objetos camuflados en vídeo vigilancia o análisis de fauna: el modelo está entrenado para COD, lo que permite localizar animales u objetos ocultos en entornos naturales.
-- Automatización de pipelines de recorte en e-commerce: procesamiento por lotes de imágenes de catálogo con inferencia ONNX o transformers.js para reducir costes de servidor.
-- Análisis de imágenes satelitales o aéreas: segmentación de edificios, vehículos o masas de agua donde se requiere separación figura-fondo de alta resolución.
-- Integración en aplicaciones web sin backend: mediante transformers.js y ONNX, el modelo puede ejecutarse en el navegador del cliente para tareas de recorte en tiempo real.
+- Eliminacion de fondos en comercio electronico: el modelo genera mascaras de alta precision para fotografias de producto, lo que permite sustituir fondos de forma automatizada en catalogos con miles de imagenes. Su max F superior a 0,93 en todos los conjuntos de test lo hace adecuado para producción.
+- Edicion fotografica y diseno grafico: extraccion de sujetos con contornos finos (pelo, tejidos, vegetacion) para composiciones en herramientas de diseno o flujos de trabajo en ComfyUI.
+- Segmentacion en imagenes medicas o cientificas (uso de investigacion): la alta sensibilidad en bordes es util para aislar estructuras en imagenes de microscopia o radiologia dentro de proyectos de investigacion no comerciales, respetando los terminos del dataset DIS5K.
+- Deteccion de objetos camuflados en imagen aerea o natural: aplicable a tareas de vigilancia, biologia o busqueda y rescate donde el objeto se confunde con el fondo, gracias a su entrenamiento en tareas COD.
+- Generacion de mascaras para pipelines de vision por computador: integracion del modelo como etapa previa de segmentacion en sistemas de analisis de imagen, con exportacion ONNX para despliegue en servidores o en el navegador via transformers.js.
+- Automatizacion de flujos en ComfyUI: nodos nativos de eliminacion de fondo en ComfyUI v0.48.0 o superior permiten incorporar el modelo en grafos de generacion de imagen sin escribir codigo.
+- Procesamiento por lotes en la nube: con 312 millones de parametros y pesos en safetensors, el modelo puede servirse en GPU de gama alta para lotes de imagenes de alta resolucion en pipelines de produccion.
 
 ## Benchmarks y rendimiento
 
@@ -59,41 +67,41 @@ Resultados declarados por el autor en la model card (fila `fish_d_2--epoch_32`).
 | DIS-TE4 | 0,939 | 0,908 | 0,027 | 0,933 | 0,959 | 2150 |
 | DIS-VD | 0,932 | 0,907 | 0,024 | 0,935 | 0,956 | 731 |
 
-Los conjuntos de prueba DIS-TE1 a DIS-TE4 contienen 500 imágenes cada uno, ordenados de menor a mayor complejidad de forma. DIS-VD es el conjunto de validación. Los datos de estos conjuntos tienen términos de uso no comerciales y no permiten redistribución.
+Los conjuntos DIS-TE1 a DIS-TE4 contienen 500 imagenes cada uno y estan ordenados en complejidad creciente de forma; DIS-VD es el conjunto de validacion. Los resultados no estan verificados por el Hub (verified: false). No se han publicado en la informacion disponible resultados comparativos con otros modelos en esta ficha.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 312 millones de parámetros en precisión completa (fp32) se estiman aproximadamente 1,25 GB solo para pesos, más memoria para activaciones; en fp16 serían unos 625 MB.
-- GPU recomendadas: no disponible. Por el tamaño del modelo, es plausible su ejecución en GPUs consumer como RTX 3060, RTX 4070 o RTX 4090, aunque no se especifican requisitos oficiales.
-- Cabe en GPU consumer: previsiblemente sí, dado el tamaño de 312M de parámetros, pero no se confirma en la información disponible.
-- Opciones de despliegue: transformers (librería principal), ONNX Runtime, transformers.js para navegador. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de segmentación de imágenes).
+- VRAM estimada para inferencia: no disponible de forma explicita; con 312 millones de parametros en precision completa (fp32) los pesos ocupan aproximadamente 1,25 GB, y en fp16/bf16 unos 0,62 GB, a lo que hay que sumar la memoria de activaciones para imagenes de alta resolucion.
+- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, el modelo es compatible con GPU de consumo modernas (por ejemplo, RTX 3090/4090) y con GPU de datacenter (A100, H100) para procesamiento por lotes.
+- Cabe en GPU de consumo: si, previsiblemente en GPU con 8 GB o mas de VRAM, aunque no se especifica en la documentacion disponible.
+- Opciones de despliegue: transformers (custom_code), ONNX Runtime, transformers.js (navegador), ComfyUI (soporte nativo desde v0.48.0). No se mencionan vLLM, llama.cpp ni Ollama, que no aplican a este tipo de modelo.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos comparativos con otros modelos de segmentación (como el BiRefNet original, SAM, U2-Net o IS-Net). No se han publicado tablas comparativas en la model card más allá de los resultados propios en DIS-TE1 a DIS-TE4 y DIS-VD.
+No se dispone en la informacion proporcionada de datos de rendimiento de modelos comparables (como versiones anteriores de BiRefNet, U2-Net, IS-Net o SAM) para realizar una comparativa cuantitativa. Los datos cualitativos disponibles son:
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| BiRefNet-V2-DIS5K | 312M | no disponible | max F 0,914-0,951 en DIS-TE | MIT | Hugging Face |
-| BiRefNet original | no disponible | no disponible | no disponible | no disponible | no disponible |
-| SAM | no disponible | no disponible | no disponible | no disponible | no disponible |
-| U2-Net | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| BiRefNet-V2-DIS5K | 312.370.807 | no disponible | MIT | Hugging Face, ONNX, transformers.js, ComfyUI |
+| Alternativas de segmentacion dicotomica | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos en la información proporcionada. Al estar entrenado sobre DIS5K, puede tener sesgos hacia los tipos de objetos y escenas presentes en ese dataset.
-- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero puede producir máscaras incorrectas en escenas fuera de la distribución de entrenamiento o con objetos poco definidos.
-- Limitaciones de contexto o idioma: no aplica (modelo de imagen). La resolución de entrada y el tamaño de las imágenes procesadas pueden afectar al rendimiento; no se especifican límites en la información disponible.
-- Restricciones de licencia: el modelo tiene licencia MIT, pero los datos de evaluación DIS5K tienen términos de uso no comerciales y no permiten redistribución. El uso comercial del modelo entrenado sobre DIS5K-TR debe evaluarse con cautela, ya que los datos de entrenamiento pueden estar sujetos a restricciones similares.
-- Caveats para producción: no se especifican requisitos de hardware ni latencias; el modelo está orientado a segmentación de alta resolución, por lo que el coste computacional puede ser elevado en imágenes grandes. La dependencia de DINOv3-L implica que el backbone debe estar disponible y compatible con la versión de transformers utilizada.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al entrenarse sobre DIS5K, el rendimiento puede degradarse en dominios de imagen muy alejados de la distribucion del dataset.
+- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero si existe riesgo de mascaras incorrectas en objetos con estructuras muy finas o fondos complejos; el HCE aumenta en conjuntos mas complejos (2150 en DIS-TE4 frente a 94 en DIS-TE1).
+- Limitaciones de contexto o idioma: el modelo no procesa texto ni tiene capacidades multilingues; la resolucion de entrada y el comportamiento en imagenes de muy alta resolucion no se detallan en la informacion disponible.
+- Restricciones de licencia: los pesos tienen licencia MIT, pero el dataset DIS5K tiene terminos de uso no comerciales (solo investigacion o educacion, sin redistribucion), lo que puede afectar a la interpretacion del uso comercial derivado del entrenamiento.
+- Caveats para produccion: los resultados de benchmarks son declarados por el autor y no estan verificados por el Hub; el modelo requiere `trust_remote_code` en transformers por usar `custom_code`; el repo ocupa 3,2 GB, lo que puede ser relevante en despliegues con almacenamiento limitado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ZhengPeng7/BiRefNet-V2-DIS5K
 - Repositorio GitHub: https://github.com/ZhengPeng7/BiRefNet-V2
-- Artículo BiRefNet-V2: https://arxiv.org/pdf/2611.11272
-- Artículo DIS (ECCV 2022): https://arxiv.org/abs/2203.03041
-- Página del dataset DIS5K: https://xuebinqin.github.io/dis/index.html
-- Términos de uso de DIS5K: https://github.com/xuebinqin/DIS/blob/main/DIS5K-Dataset-Terms-of-Use.pdf
-- DINOv3: https://github.com/facebookresearch/dinov3
+- Articulo BiRefNet-V2: https://arxiv.org/pdf/2611.11272
+- Articulo DIS (ECCV 2022): https://arxiv.org/abs/2203.03041
+- Demo online: https://huggingface.co/spaces/ZhengPeng7/BiRefNet_demo
+- Documentacion ComfyUI: https://docs.comfy.org/tutorials/utility/remove-background-birefnet-v2
+- Dataset DIS5K: https://xuebinqin.github.io/dis/index.html
+- Terminos de uso DIS5K: https://github.com/xuebinqin/DIS/blob/main/DIS5K-Dataset-Terms-of-Use.pdf
+- Backbone DINOv3: https://github.com/facebookresearch/dinov3

@@ -2,11 +2,11 @@
 
 ## Resumen
 
-`rishad0x01/disc-idor-test` es un repositorio alojado en Hugging Face bajo la autoría del usuario `rishad0x01`. Por el nombre y la ausencia total de contenido técnico en su model card, todo apunta a que se trata de un artefacto de prueba (test) relacionado con la comprobación de vulnerabilidades de tipo IDOR (Insecure Direct Object Reference), y no de un modelo de lenguaje entrenado y publicado con fines de uso real. La model card se limita a declarar la licencia Apache 2.0 y un título, sin descripción, sin arquitectura y sin datos de entrenamiento.
+`rishad0x01/disc-idor-test` es un repositorio publicado en Hugging Face por el usuario `rishad0x01` bajo licencia Apache 2.0. El identificador del modelo ("disc-idor-test") sugiere que se trata de un artefacto de prueba relacionado con vulnerabilidades IDOR (Insecure Direct Object Reference), probablemente creado para validar el comportamiento de la plataforma o de herramientas de seguridad, y no un modelo de lenguaje entrenado con un propósito de produccion.
 
-El repositorio no declara pipeline, no especifica idiomas, no incluye información sobre parámetros, contexto ni formato de pesos, y acumula cero descargas y cero likes en el momento de la consulta. No hay evidencia de que contenga pesos de modelo utilizables ni de que haya sido entrenado con un corpus documentado. Cualquier evaluación de capacidades, rendimiento o requisitos de hardware resulta, por tanto, imposible con la información disponible.
+La model card asociada no contiene informacion tecnica: unicamente repite el nombre del repositorio. No se declaran arquitectura, parametros, contexto, idiomas ni datos de entrenamiento. El repositorio registra cero descargas y cero likes, y no tiene pipeline asignado, lo que refuerza la hipotesis de que es un espacio de pruebas y no un modelo distribuible.
 
-La relevancia de esta ficha es, en todo caso, la de documentar un caso de repositorio vacío o de prueba: sirve como ejemplo de por qué conviene verificar la model card, los archivos y los metadatos antes de integrar un modelo en un pipeline. No debe confundirse con un modelo listo para producción.
+Se incluye esta ficha por completitud del catalogo, pero debe considerarse que no hay evidencia publica de que el repositorio contenga pesos de un modelo funcional. Cualquier evaluacion tecnica queda bloqueada por ausencia de informacion verificable.
 
 ## Especificaciones tecnicas
 
@@ -14,38 +14,38 @@ La relevancia de esta ficha es, en todo caso, la de documentar un caso de reposi
 |---|---|
 | Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Licencia | apache-2.0 |
 | Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No consta que sea un transformer, un modelo de mezcla de expertos (MoE), un modelo de espacio de estados (SSM) ni una arquitectura híbrida. Tampoco se documenta el número de tokens de entrenamiento, la composición del dataset, la existencia de fases de ajuste supervisado, RLHF o DPO, ni ninguna innovación técnica asociada.
+No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No consta que exista un proceso de entrenamiento documentado, ni datos sobre volumen de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO) o innovaciones tecnicas asociadas.
 
-El único dato estructural disponible es la etiqueta de licencia `apache-2.0` y la región `us` en los metadatos de Hugging Face. El nombre del repositorio sugiere un contexto de pruebas de seguridad (IDOR), pero no hay ninguna descripción que lo confirme ni que lo relacione con un proceso de entrenamiento.
+El nombre del repositorio y la ausencia total de documentacion tecnica apuntan a un artefacto de prueba de seguridad (IDOR) mas que a un modelo entrenado. Sin pesos, configuracion ni tokenizer publicados, no es posible inferir arquitectura ni regimen de entrenamiento.
 
 ## Capacidades
 
-- No se documenta ninguna capacidad de generación de texto, razonamiento, código, matemáticas o visión.
-- No consta soporte de tool calling ni de function calling.
-- No consta soporte de agentes ni de razonamiento multi-paso.
-- No se especifican capacidades multilingües ni idiomas cubiertos.
-- No se indica la existencia de modo de razonamiento (thinking), visión, audio ni ninguna otra modalidad.
-- No hay evidencia de que el repositorio contenga pesos utilizables para inferencia.
+- No se han documentado capacidades de generacion de texto, razonamiento, codigo o matematicas.
+- No consta soporte de tool calling ni function calling.
+- No consta soporte para agentes ni razonamiento multi-paso.
+- No consta soporte multilingue.
+- No se declaran capacidades especiales (modo thinking, vision, audio, etc.).
+- No se ha identificado ningun pipeline de inferencia asociado al repositorio.
 
 ## Casos de uso
 
-- Verificación de seguridad en pipelines de Hugging Face: el repositorio puede emplearse como caso de prueba para comprobar si un sistema de descarga o un orquestador maneja correctamente repositorios sin pipeline ni pesos declarados.
-- Pruebas de control de acceso (IDOR): dado el nombre del repositorio, podría usarse en entornos de laboratorio para validar que las comprobaciones de autorización sobre recursos identificados por ID funcionan como se espera.
-- Auditoría de metadatos: sirve para ejemplificar la validación de campos obligatorios (pipeline, idiomas, arquitectura) antes de aceptar un modelo en un catálogo interno.
-- Formación de equipos: como ejemplo didáctico de model card incompleta y de los riesgos de asumir capacidades no declaradas.
-- Pruebas de integración continua: validar que los scripts de CI/CD rechazan repositorios sin artefactos de modelo y no fallan de forma silenciosa.
-- Evaluación de gobernanza de modelos: documentar el ciclo de vida de artefactos de prueba y su retirada de entornos de producción.
+- Pruebas de seguridad de la plataforma Hugging Face: el nombre "idor-test" sugiere que el repositorio se creo para comprobar si un identificador de objeto directo permite acceder a recursos no autorizados; su uso seria exclusivamente de auditoria interna de la plataforma, no de inferencia.
+- Validacion de controles de acceso en repositorios publicos: un equipo de seguridad podria usar este tipo de artefactos para verificar que las politicas de permisos de la plataforma bloquean accesos indebidos a recursos privados.
+- Formacion en seguridad de APIs: el repositorio puede servir como ejemplo didactico de como se nombra y estructura un caso de prueba IDOR en un entorno controlado.
+- Registro de evidencias en auditorias: mantener repositorios de prueba con nombres descriptivos permite documentar que vectores de ataque se han comprobado y con que resultado.
+- Pruebas de regresion de permisos tras cambios en la plataforma: tras actualizar el modelo de autorizacion de Hugging Face, se podria reutilizar este artefacto para confirmar que el comportamiento esperado se mantiene.
+- Catalogacion de artefactos no-modelo: sirve como recordatorio de que no todo repositorio en Hugging Face contiene un modelo utilizable, algo relevante para pipelines automatizados de descubrimiento de modelos que deben filtrar repositorios sin pesos ni configuracion.
 
-En ninguno de estos casos el repositorio actúa como modelo de lenguaje; su utilidad es la de artefacto de prueba o ejemplo negativo.
+No se recomienda ningun caso de uso de inferencia con este repositorio, ya que no hay evidencia de que contenga un modelo funcional.
 
 ## Benchmarks y rendimiento
 
@@ -53,26 +53,27 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al no conocerse tamaño ni formato de pesos.
+- VRAM estimada para inferencia: no disponible (no consta que existan pesos).
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no consta que existan pesos desplegables.
-- Latencia y throughput estimados: no disponible.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles; no hay pesos ni configuracion que desplegar.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables porque no se ha identificado la categoría, el tamaño ni la tarea del repositorio.
+No disponible. No se ha identificado un modelo comparable porque el repositorio no declara arquitectura, parametros ni proposito de inferencia. Los artefactos de prueba de seguridad no tienen equivalentes en el catalogo de modelos de lenguaje.
 
 ## Limitaciones y advertencias
 
-- La model card no contiene descripción, arquitectura, datos de entrenamiento ni instrucciones de uso; no es posible evaluar el modelo.
-- Cero descargas y cero likes: no hay evidencia de uso ni de validación por parte de la comunidad.
-- No se declaran idiomas soportados, lo que impide garantizar un comportamiento multilingüe correcto.
-- No se especifica el formato de pesos; no se puede confirmar que el repositorio contenga artefactos de modelo.
-- Riesgo de alucinación y sesgos: no evaluables sin pesos ni documentación.
-- La licencia Apache 2.0 permite uso comercial del contenido del repositorio, pero al no existir un modelo documentado no hay garantía de idoneidad para producción.
-- El nombre sugiere un contexto de pruebas de seguridad; no debe tratarse como un modelo listo para integrar en sistemas reales sin una verificación previa de su contenido.
+- Ausencia total de documentacion tecnica: la model card solo repite el nombre del repositorio.
+- No consta que el repositorio contenga pesos, configuracion (`config.json`), tokenizer ni ningun archivo necesario para la inferencia.
+- Cero descargas y cero likes, sin pipeline asignado, lo que indica que no ha sido validado ni utilizado por la comunidad.
+- El nombre "idor-test" sugiere un proposito de prueba de seguridad; no debe tratarse como un modelo entrenado.
+- Aunque la licencia declarada es Apache 2.0, no hay informacion sobre autoria real de pesos ni sobre datos de entrenamiento que permita evaluar riesgos de sesgo o de propiedad intelectual.
+- Riesgo de alucinacion: no aplica, al no existir un modelo funcional identificado.
+- No debe integrarse en produccion ni en pipelines automatizados sin verificacion previa del contenido real del repositorio.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/rishad0x01/disc-idor-test
+- No se han encontrado papers, blogs, repositorios de codigo ni demos adicionales en la informacion disponible.

@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "Annab3114/whisper-small-sumi",
+  "slug": "annab3114-whisper-small-sumi",
+  "author": "Annab3114",
+  "url": "https://huggingface.co/Annab3114/whisper-small-sumi",
+  "created_at": "2026-12-15T15:02:55.000Z",
+  "updated_at": "2026-12-18T12:42:56.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "tensorboard",
+    "safetensors",
+    "whisper",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 41,
+  "trending_score": 0,
+  "parameters": 241734912,
+  "parameters_human": "241.7M",
+  "storage_bytes": 7736146377,
+  "storage_human": "7.7 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

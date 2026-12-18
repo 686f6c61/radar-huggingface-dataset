@@ -2,51 +2,50 @@
 
 ## Resumen
 
-VoiceInk Refine Mini es un modelo de lenguaje compacto especializado en la limpieza de transcripciones de voz a texto. Lo desarrolla beingpax como componente del ecosistema VoiceInk, una aplicación de dictado para macOS. El modelo resuelve un problema muy concreto: las transcripciones automáticas de voz contienen muletillas, repeticiones, correcciones habladas sin aplicar y formatos numéricos inconsistentes; este modelo recibe ese texto crudo y devuelve únicamente el texto limpio, preservando el idioma y las palabras del hablante.
+VoiceInk Refine Mini es un modelo de lenguaje compacto especializado en la limpieza de transcripciones de voz a texto (speech-to-text) para macOS. Lo desarrolla beingpax como parte del proyecto VoiceInk y es un fine-tune de Qwen3.5-0.8B, un modelo de 0,8 mil millones de parámetros con arquitectura Qwen3.5. Su función es recibir una transcripción en bruto y devolver el texto limpio: elimina muletillas, aplica correcciones habladas, interpreta puntuación dictada por voz y da formato a números, fechas, listas y correos.
 
-Técnicamente es un fine-tune de Qwen3.5-0.8B con 752.393.024 parámetros totales, distribuido en dos formatos: una versión MLX de 4 bits (cuantización afín con tamaño de grupo 64, 0,42 GB) pensada para inferencia en dispositivo, y una versión de 16 bits en bfloat16 con pesos fusionados (1,7 GB) para recuantización o reentrenamiento. La versión actual, publicada el 1 de diciembre de 2026, amplía el soporte a inglés, francés, alemán, español y polaco, frente a la primera release de octubre de 2026 que era solo en inglés.
-
-Su relevancia radica en el enfoque: en lugar de usar un modelo grande de propósito general para postprocesar dictados, ofrece una alternativa de menos de 1.000 millones de parámetros que cabe en un Mac con Apple Silicon y se ejecuta localmente. La licencia Apache 2.0 facilita su integración en productos comerciales.
+El modelo es relevante porque resuelve un problema muy concreto de los flujos de dictado por voz: las transcripciones automáticas contienen ruido (repeticiones, frases abandonadas, puntuación dictada literalmente) que un modelo generalista no siempre corrige de forma fiable sin alterar el contenido. VoiceInk Refine Mini se distribuye en formato MLX 4-bit (0,42 GB) para ejecutarse localmente en Apple Silicon, con soporte para inglés, francés, alemán, español y polaco. Su licencia Apache 2.0 permite uso comercial sin restricciones significativas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Qwen3.5-0.8B) |
-| Parametros totales | 752.393.024 |
-| Parametros activos | No aplica (modelo denso) |
+| Arquitectura | Transformer (Qwen3.5), fine-tune de Qwen/Qwen3.5-0.8B |
+| Parametros totales | 0,8 mil millones (modelo base Qwen3.5-0.8B) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4 bits afín con grupo de 64 (MLX); bfloat16 (16 bits) |
-| Idiomas soportados | Inglés, francés, alemán, español, polaco |
+| Tipos de cuantizacion | 4-bit (afín, group size 64, 0,42 GB); 16-bit disponible en revisión `22e0136` |
+| Idiomas soportados | Inglés, francés, alemán, español y polaco |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX (4 bits) y safetensors (bfloat16) |
+| Formato de pesos | MLX safetensors (4-bit en la raíz del repo; 16-bit en revisión anterior) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-0.8B, un transformer decoder-only denso de la familia Qwen, y se ha ajustado mediante fine-tuning supervisado para la tarea de limpieza de transcripciones. La model card no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO; esa información no está disponible.
+El modelo es un fine-tune de Qwen3.5-0.8B, un transformer denso de 0,8 mil millones de parámetros. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La model card indica que los pesos fueron modificados específicamente para la tarea de limpieza de transcripciones ("modified weights for transcript cleanup").
 
-La innovación principal no reside en la arquitectura, sino en la especialización: el modelo aprende a eliminar muletillas propias de cada idioma ("euh" en francés, "ähm" en alemán, "este" en español, "yyy" en polaco), a aplicar correcciones habladas del tipo "el martes, no, el jueves", a interpretar puntuación dictada oralmente ("coma", "punto y aparte", "virgule", "Komma") y a formatear importes, fechas, horas e identificadores según las convenciones de cada lengua. Además, respeta nombres deletreados y conserva el registro y las palabras del hablante. El prompt de sistema debe ser exacto y se recomienda desactivar el modo de razonamiento (etiquetas think) y usar temperatura 0,3.
+La innovación principal no es arquitectónica sino de especialización: el modelo se entrena para una tarea acotada (limpieza de transcripciones) con un system prompt fijo y temperatura recomendada de 0,3, desactivando el modo de razonamiento (etiquetas think). El historial de versiones muestra una evolución por idiomas: la primera versión (2026-10-28) era solo en inglés; la de 2026-12-01 añadió francés, alemán, español y polaco; la de 2026-12-18 mejoró el manejo de puntuación hablada ya puntuada por el modelo de voz.
 
 ## Capacidades
 
-- Limpieza de transcripciones: elimina muletillas, repeticiones accidentales y frases abandonadas en los cinco idiomas soportados.
-- Aplicación de correcciones habladas: resuelve autocorrecciones del tipo "el martes, no, el jueves" o sus equivalentes en francés, alemán, español y polaco.
-- Puntuación y maquetación dictadas: convierte indicaciones orales ("coma", "punto y aparte", "virgule", "nowa linia") en signos y saltos reales.
-- Formateo numérico localizado: escribe importes ("1 250 €", "2.400 €"), fechas ("23 de junio") y horas ("14:45") según la convención de cada idioma.
-- Formateo de listas, correos electrónicos y citas, con las comillas y convenciones propias de cada lengua.
-- Resolución de nombres deletreados: usa la forma escrita cuando el hablante deletrea un nombre.
-- Conservación del idioma y del registro: devuelve solo el texto limpio, sin añadir contenido nuevo.
-- No soporta tool calling, function calling, agentes, visión ni audio; es exclusivamente texto a texto.
+- Limpieza de transcripciones de voz a texto: elimina muletillas propias de cada idioma ("euh", "ähm", "este", "yyy"), repeticiones accidentales y frases abandonadas.
+- Aplicación de correcciones habladas: interpreta autocorrecciones como "on Tuesday, no, Thursday" o "jeudi, non pardon, vendredi".
+- Puntuación y maquetación dictadas por voz: convierte "comma", "virgule", "Komma", "punto y aparte" o "nowa linia" en puntuación y saltos reales.
+- Formateo de importes, fechas, horas e identificadores según las convenciones de cada idioma (por ejemplo `1 250 €`, `2.400 €`, `23 de junio`, `14:45`).
+- Formateo de listas, correos electrónicos y citas, usando las comillas y convenciones de cada idioma.
+- Resolución de nombres deletreados: usa la forma deletreada cuando el hablante la dicta.
+- Preservación del idioma y de las palabras del hablante: devuelve únicamente el texto limpio, sin responder preguntas ni reescribir el mensaje.
+- Soporte multilingüe en cinco idiomas (inglés, francés, alemán, español y polaco).
+- No soporta tool calling, ni agentes, ni visión, ni audio: es un modelo de texto puro.
 
 ## Casos de uso
 
-- Dictado en macOS con VoiceInk: el modelo es la pieza de postprocesado que la aplicación descarga para convertir la salida cruda del reconocimiento de voz en texto publicable, ejecutándose en local sobre Apple Silicon.
-- Transcripción de reuniones y notas de voz: limpia el texto generado por un motor ASR antes de archivarlo o enviarlo por correo, eliminando titubeos y aplicando la puntuación dictada.
-- Atención al cliente con agentes humanos: convierte notas de voz de operadores en mensajes formateados con importes y fechas correctos, reduciendo el trabajo manual de corrección.
-- Documentación clínica o legal dictada: aplica correcciones habladas y formatea identificadores y fechas, siempre que se revise el resultado por el riesgo en cifras grandes.
-- Localización multilingüe de subtítulos: limpia transcripciones en inglés, francés, alemán, español o polaco manteniendo el idioma original, útil en pipelines de subtitulado.
-- Automatización de correos dictados: formatea listas, citas y direcciones de correo con las convenciones de cada idioma antes de insertar el texto en un cliente de correo.
-- Prototipado de asistentes de voz en local: al ser un modelo de 0,42 GB en 4 bits, permite iterar en un portátil sin depender de APIs en la nube.
+- Dictado por voz en macOS: integrado en VoiceInk, el modelo recibe la transcripción bruta del motor de voz y devuelve el texto limpio listo para pegar en un editor, con puntuación y formato correctos.
+- Notas de reuniones multilingües: al soportar inglés, francés, alemán, español y polaco, puede limpiar transcripciones de reuniones en cualquiera de esos idiomas manteniendo el idioma original del hablante.
+- Corrección de autocorrecciones habladas: en flujos de dictado donde el usuario se corrige a mitad de frase ("el martes, no, el jueves"), el modelo aplica la corrección y elimina la versión descartada.
+- Formateo de importes y fechas en contextos administrativos: dictados de facturas, citas o pedidos donde el hablante dice cantidades y fechas en voz alta y el modelo las normaliza al formato local.
+- Redacción de correos por voz: el modelo aplica convenciones de correo y comillas del idioma, produciendo texto listo para enviar tras el dictado.
+- Listas y tareas dictadas: convierte enumeraciones habladas ("primero... segundo...") en listas con la maquetación adecuada.
+- Procesamiento local en Apple Silicon: al ser un modelo MLX 4-bit de 0,42 GB, puede ejecutarse en un Mac sin GPU dedicada, lo que permite limpiar transcripciones sin enviar datos a la nube.
 
 ## Benchmarks y rendimiento
 
@@ -54,34 +53,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: la versión de 4 bits ocupa 0,42 GB de pesos; la de 16 bits, 1,7 GB. El consumo real de memoria es algo superior por el contexto y el runtime.
-- Hardware objetivo: Apple Silicon Mac (requisito explícito de la model card) con un runtime MLX que soporte Qwen3.5.
-- GPU consumer: cabe holgadamente en cualquier Mac con Apple Silicon; no se documenta soporte para GPU NVIDIA en la información disponible.
-- Despliegue: `mlx_lm` con `load` y `generate`; la versión de 16 bits en safetensors puede cargarse en otros runtimes, pero no se detallan cuáles.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el modelo 4-bit ocupa 0,42 GB en disco; el consumo en memoria unificada de Apple Silicon es del orden de 0,5-1 GB, aunque no se proporcionan cifras oficiales.
+- GPU recomendadas: requiere un Mac con Apple Silicon (M1 o posterior) y un runtime MLX con soporte para Qwen3.5. No se indica compatibilidad con GPU NVIDIA.
+- Cabe en consumer GPU: sí, en cualquier Mac con Apple Silicon; es un modelo de 0,8B en 4-bit.
+- Opciones de despliegue: `mlx_lm` (librería `mlx`), con `snapshot_download` de `huggingface_hub`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| VoiceInk Refine Mini | 752 M | No disponible | 5 | Apache 2.0 | Hugging Face, MLX y safetensors |
-| Qwen3.5-0.8B (base) | ~0,8 B | No disponible | No disponible | No disponible en la información | Hugging Face |
-| Modelos ASR genéricos (Whisper y similares) | Variable | Variable | Amplio | Variable | Amplia |
+| VoiceInk Refine Mini | 0,8B (Qwen3.5-0.8B fine-tune) | No disponible | 5 (en, fr, de, es, pl) | Apache 2.0 | MLX 4-bit y 16-bit |
+| Qwen3.5-0.8B (base) | 0,8B | No disponible | No disponible | Apache 2.0 (según repo base) | Hugging Face |
+| Modelos generalistas de limpieza de texto | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparación con alternativas de la misma categoría (limpieza de transcripciones) no está disponible en la información proporcionada; la referencia más directa es el modelo base Qwen3.5-0.8B, del que hereda arquitectura y tamaño.
+El modelo base Qwen3.5-0.8B es el comparable más directo: mismo tamaño y arquitectura, pero sin el fine-tune específico para limpieza de transcripciones ni el system prompt especializado. No se dispone de información sobre otros modelos comparables de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Solo texto: no acepta audio ni puede recuperar palabras que falten en la transcripción original.
-- Cobertura limitada a cinco idiomas; el polaco es el más débil según el autor.
-- Riesgo de error en números grandes hablados ("quince mil", "hundertachtzig"); conviene verificar importes, fechas y nombres contra la transcripción original.
-- En inglés tiende a convertir números pequeños en dígitos ("twenty minutes" pasa a "20 minutes").
-- Puede fallar en casos límite de formato: nombres deletreados, negaciones, autocorrecciones, límites de comillas y maquetación de listas.
-- No debe usarse para responder preguntas, resumir ni reescribir el mensaje del hablante.
-- Licencia Apache 2.0: permite uso comercial, pero al derivar de Qwen3.5-0.8B conviene revisar también las condiciones del modelo base y conservar los avisos de licencia.
-- El prompt de sistema debe usarse de forma literal y con razonamiento desactivado; desviarse de esa configuración puede degradar la calidad.
+- Solo texto: no acepta audio y no puede recuperar palabras que falten en la transcripción.
+- Cinco idiomas únicamente: inglés, francés, alemán, español y polaco; otros idiomas no están soportados. El polaco es el más débil de los cinco.
+- Números: puede equivocarse con números hablados grandes, como "quince mil" o "hundertachtzig"; conviene revisar importes, fechas y nombres contra la transcripción original.
+- Números pequeños en inglés: a veces convierte números pequeños en dígitos, por ejemplo "twenty minutes" pasa a "20 minutes".
+- Casos límite de formato: puede fallar con nombres deletreados, negaciones, autocorrecciones, límites de comillas y maquetación de listas.
+- No sirve para otras tareas: no responde preguntas, no resume ni reescribe el mensaje del hablante.
+- Requiere un system prompt exacto y temperatura 0,3 con el modo de razonamiento desactivado; usar otra configuración puede degradar la calidad.
+- Dependencia de plataforma: requiere Apple Silicon y un runtime MLX con soporte para Qwen3.5.
+- Riesgo de alucinación: no se documenta explícitamente, pero al ser un modelo generativo de 0,8B puede introducir cambios no deseados en el texto; la model card recomienda verificar los datos críticos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/beingpax/VoiceInk-Refine-Mini
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Hugging Face: https://huggingface.co/beingpax/VoiceInk-Refine-Mini
+- Modelo base Qwen3.5-0.8B: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Licencia: https://huggingface.co/beingpax/VoiceInk-Refine-Mini/blob/main/LICENSE

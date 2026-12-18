@@ -2,56 +2,61 @@
 
 ## Resumen
 
-Kandinsky-ImageSR-2.0-GGUF es una compilación cuantizada en formato GGUF del modelo de superresolución de imagen Kandinsky-ImageSR-2.0, desarrollado originalmente por KandinskyLab y empaquetado por Xylolabs. El modelo realiza tareas de mejora de resolución nativa (×1) y reescalado ×2 y ×4 sobre imágenes de entrada, empleando una arquitectura de transformer de difusión (DiT) con 26 pasos temporales precalculados y condicionamiento de texto cero junto con modulación visual.
+Kandinsky-ImageSR-2.0-GGUF es la version cuantizada en formato GGUF del modelo de superresolucion de imagen Kandinsky-ImageSR-2.0, desarrollado originalmente por KandinskyLab y empaquetado por Xylolabs. Se trata de un modelo de difusion basado en transformer (DiT) disenado para mejora de resolucion nativa (x1) y escalado x2 y x4 de imagenes, con 26 pasos temporales precalculados y condicionamiento de texto cero integrado en el propio transformer.
 
-El paquete de Xylolabs incluye múltiples niveles de cuantización que van desde Q8_0 (4,244 GB) hasta Q2_K (1,362 GB), lo que permite desplegar el modelo en hardware con distintos presupuestos de VRAM. El modelo base cuenta con aproximadamente 3.958 millones de parámetros y se distribuye bajo licencia MIT, lo que facilita su integración en flujos de producción comerciales.
+El modelo resuelve el problema de la restauracion y ampliacion de imagenes con alta fidelidad, ofreciendo metricas de calidad muy elevadas en las cuantizaciones superiores (PSNR de 45,41 dB y SSIM de 0,99787 en Q8_0). La relevancia de esta version GGUF radica en que permite ejecutar el modelo en hardware con VRAM limitada mediante cuantizacion de 8 a 2 bits, manteniendo un equilibrio controlado entre tamano en disco (desde 4,24 GB hasta 1,36 GB) y calidad de reconstruccion.
 
-La relevancia de esta versión radica en la disponibilidad de builds GGUF compatibles con ComfyUI-GGUF y con el paquete oficial `kandinsky-image-sr`, junto con métricas detalladas de calidad (PSNR, SSIM, LPIPS) por cada nivel de cuantización, lo que permite elegir el compromiso óptimo entre tamaño y fidelidad de reconstrucción.
+Con aproximadamente 3.959 millones de parametros, licencia MIT y compatibilidad con la libreria oficial `kandinsky-image-sr` y con ComfyUI-GGUF, es una opcion practica para pipelines de mejora de imagen en produccion y para flujos de trabajo en ComfyUI.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusión (DiT) con condicionamiento de texto cero y modulación visual, 26 pasos temporales |
-| Parámetros totales | 3.958.950.976 |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | Diffusion Transformer (DiT) con condicionamiento visual y de texto cero precalculado |
+| Parametros totales | 3.958.950.976 (~3,96 mil millones) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible (modelo de imagen, no de texto) |
-| Tipos de cuantización | Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS, Q3_K_M, Q3_K_S, Q2_K (GGUF); el autor también publica MLX, NVFP4 y Tenstorrent-Tensix |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | GGUF: Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS, Q3_K_M, Q3_K_S, Q2_K |
+| Idiomas soportados | no disponible (modelo de imagen sin entrada de texto libre) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (también safetensors y diffusers en el modelo base) |
+| Formato de pesos | GGUF (repo base en safetensors/diffusers) |
+| Pasos temporales | 26 timesteps precalculados |
+| Escalas soportadas | x1 (mejora nativa), x2, x4 |
+| Tamano del repo | 20,1 GB |
+| Libreria | gguf |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de difusión (DiT) para superresolución de imagen que incorpora condicionamiento de texto cero precalculado y modulación visual para 26 pasos temporales. El transformer en BF16 ocupa 7,39 GiB en disco. La versión GGUF mantiene los 26 pasos temporales horneados (`x1`, `x2`, `x4`), de modo que la cuantización no elimina la capacidad de operar en los tres modos de escala.
+El modelo es un Diffusion Transformer (DiT) que opera como pipeline image-to-image para superresolucion. Incluye condicionamiento de texto cero precalculado y modulacion visual para 26 pasos temporales, lo que elimina la necesidad de un codificador de texto externo en inferencia. El transformer en BF16 ocupa 7,39 GiB en disco.
 
-La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO, ya que se trata de un modelo generativo de imagen y no de lenguaje. La innovación destacable de esta compilación es la aplicación de cuantización OBS/GPTQ sobre el transformer de difusión, con builds que van desde Q8_0 hasta Q2_K, preservando la estructura de pasos temporales y el condicionamiento precalculado.
+La version GGUF ha sido generada mediante cuantizacion OBS/GPTQ por Xylolabs, produciendo builds desde Q8_0 hasta Q2_K. Todos los builds incluyen los 26 timesteps precalculados y soportan las tres escalas (x1, x2, x4). No se dispone de informacion sobre el numero de tokens o imagenes de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO, ya que la model card proporcionada no detalla el proceso de entrenamiento del modelo base.
 
 ## Capacidades
 
-- Superresolución de imagen nativa a escala ×1 (mejora de detalle sin reescalado).
-- Reescalado ×2 y ×4 de imágenes de entrada.
-- Mejora de detalle y reducción de artefactos en imágenes de baja resolución.
-- Integración con el paquete oficial `kandinsky-image-sr` (>= 1.1.3) y con ComfyUI-GGUF.
-- Ejecución en CUDA con dtype bfloat16.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (es un modelo de imagen).
-- No dispone de modo thinking, visión general ni audio; su única tarea es la superresolución.
+- Superresolucion de imagen con escalas x1 (mejora de resolucion nativa), x2 y x4.
+- Restauracion de detalle fino en imagenes de baja resolucion.
+- Pipeline image-to-image compatible con la libreria oficial `kandinsky-image-sr` (>= 1.1.3).
+- Integracion con ComfyUI mediante el nodo `kandinsky-imagesr` y ComfyUI-GGUF.
+- Ejecucion con cuantizacion GGUF en GPU con VRAM limitada.
+- Inferencia en BF16 sobre CUDA (segun el ejemplo de uso de la model card).
+- No soporta generacion de texto, codigo, tool calling ni agentes (es un modelo puramente de imagen).
+- No dispone de modo de razonamiento ni capacidades multilingues de texto.
 
 ## Casos de uso
 
-- Restauración de fotografías antiguas o de baja resolución: el modelo aplica superresolución ×2 o ×4 para recuperar detalle en imágenes históricas o escaneos, con PSNR de 45,41 dB en Q8_0 según las métricas del autor.
-- Mejora de imágenes médicas o de satélite: el reescalado ×2 permite aumentar la resolución espacial de capturas con detalle limitado, manteniendo SSIM de 0,99787 en Q8_0.
-- Preparación de assets para impresión: el modo ×4 permite ampliar imágenes para impresión a mayor tamaño sin pérdida perceptible, con LPIPS de 0,00072 en Q8_0.
-- Integración en pipelines de ComfyUI: el nodo ComfyUI-GGUF permite encadenar la superresolución con otros nodos de generación o postprocesado en flujos de trabajo gráficos.
-- Optimización de imágenes para e-commerce: el reescalado ×2 mejora fotos de producto de baja resolución antes de publicarlas, con un coste de VRAM reducido usando Q4_K_M (2,283 GB).
-- Despliegue en hardware con VRAM limitada: la variante Q2_K (1,362 GB) permite ejecutar superresolución en GPUs de consumo, aceptando un PSNR de 25,57 dB y SSIM de 0,86944.
-- Procesado por lotes en servidores: la variante Q8_0 (4,244 GB) ofrece la máxima fidelidad (PSNR 45,41 dB) para pipelines de producción con GPUs de datacenter.
+- Mejora de imagenes de baja resolucion en pipelines de produccion: el modelo puede ampliar imagenes x2 o x4 con PSNR superior a 45 dB en Q8_0, adecuado para restaurar material fotografico o capturas de pantalla antes de publicacion.
+- Restauracion de archivo fotografico: con la escala x1 de mejora nativa, se pueden recuperar detalles perdidos en imagenes comprimidas o degradadas sin cambiar la resolucion original.
+- Integracion en ComfyUI para flujos creativos: el nodo oficial permite encadenar el modelo con otros nodos de generacion o edicion, usando las cuantizaciones Q4_K_M o Q5_K_M para equilibrar calidad y VRAM.
+- Procesamiento de imagenes medicas o satelitales de baja resolucion: la escala x4 y las metricas de fidelidad (SSIM 0,99787 en Q8_0) permiten ampliar imagenes tecnicas manteniendo estructura y bordes.
+- Mejora previa a OCR o analisis por vision artificial: ampliar x2 o x4 imagenes de documentos o escenas antes de pasarlas a un modelo de vision puede mejorar la legibilidad y la deteccion.
+- Despliegue en hardware consumer: las cuantizaciones Q3_K_M (2,04 GB) o Q2_K (1,36 GB) permiten ejecutar el modelo en GPUs con 4-6 GB de VRAM, aunque con perdida notable de calidad (PSNR 31,89 dB y 25,57 dB respectivamente).
+- Procesamiento por lotes en servidores con GPU de gama media: Q6_K (3,30 GB) o Q5_K_M (2,77 GB) ofrecen un compromiso razonable para ampliar lotes de imagenes en produccion.
 
 ## Benchmarks y rendimiento
 
-Métricas publicadas por el autor para los builds GGUF (frente al modelo base y otras variantes):
+Los datos de calidad provienen de la tabla comparativa de la model card de Xylolabs, medida sobre el conjunto de evaluacion del autor:
 
-| Build | Formato | Tamaño (GB) | DiT MSE | Cosine | PSNR (dB) | SSIM | LPIPS |
+| Build | Formato | Tamano (GB) | DiT MSE | Cosine | PSNR (dB) | SSIM | LPIPS |
 |---|---|---:|---:|---:|---:|---:|---:|
 | Q8_0 | GGUF | 4,244 | 0,001071 | 0,999790 | 45,41 | 0,99787 | 0,00072 |
 | Q6_K | GGUF | 3,296 | 0,002609 | 0,999520 | 41,43 | 0,99460 | 0,00184 |
@@ -62,54 +67,54 @@ Métricas publicadas por el autor para los builds GGUF (frente al modelo base y 
 | Q3_K_S | GGUF | 1,761 | 0,075855 | 0,986832 | 28,90 | 0,92965 | 0,02370 |
 | Q2_K | GGUF | 1,362 | 0,178715 | 0,967963 | 25,57 | 0,86944 | 0,04541 |
 
-Para comparación, el build Tensix-bfp8 del mismo autor alcanza PSNR 45,19 dB y SSIM 0,99772, y el MLX-8bit logra PSNR 45,35 dB y SSIM 0,99780. Las comparaciones completas con checkpoints de la comunidad (kandinskylab, Abiray, realrebelai, vanch007, typealias) están en `BENCHMARKS.md` y `accuracy-by-size.csv` del repositorio.
+La model card referencia tambien comparativas con builds de otros formatos (Tenstorrent-Tensix, MLX, NVFP4) en `BENCHMARKS.md` y `accuracy-by-size.csv`, no incluidos en la informacion proporcionada. No se han publicado resultados de benchmarks de referencia como MMLU o HumanEval, al no ser un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 4,3 GB para Q8_0, 3,3 GB para Q6_K, 2,8 GB para Q5_K_M, 2,3 GB para Q4_K_M, 2,2 GB para IQ4_XS, 2,0 GB para Q3_K_M, 1,8 GB para Q3_K_S y 1,4 GB para Q2_K (más overhead de activaciones y del pipeline).
-- GPU recomendadas: A100, H100 o RTX 4090 para Q8_0 y Q6_K; RTX 3090, RTX 4080 o RTX 4070 para Q4_K_M e IQ4_XS; GPUs de consumo con 4-6 GB de VRAM para Q3_K_S y Q2_K.
-- Cabe en GPU de consumo: sí, todas las variantes caben en GPUs con 6 GB o más de VRAM; Q2_K podría ejecutarse en GPUs con 4 GB.
-- Opciones de despliegue: paquete oficial `kandinsky-image-sr` (>= 1.1.3), ComfyUI-GGUF, y el nodo ComfyUI `kandinsky-imagesr`. No se mencionan vLLM, llama.cpp ni TGI, ya que no es un modelo de lenguaje.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: aproximadamente 1,4 GB en Q2_K hasta 4,3 GB en Q8_0 solo para los pesos; hay que anadir la memoria de activaciones y del pipeline de difusion (no cuantificada en la informacion disponible).
+- GPU recomendadas: el ejemplo oficial usa `device="cuda"` con `dtype=torch.bfloat16`; no se especifican modelos concretos de GPU.
+- Compatibilidad con GPU consumer: si, las cuantizaciones Q3_K_S (1,76 GB) y Q2_K (1,36 GB) caben en GPUs consumer con 4-6 GB de VRAM; Q4_K_M (2,28 GB) y Q5_K_M (2,77 GB) caben en GPUs de 8 GB o mas.
+- Opciones de despliegue: libreria oficial `kandinsky-image-sr` (>= 1.1.3) mediante `load_quantized_pipeline`, y ComfyUI-GGUF con el nodo `kandinsky-imagesr`.
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Tamaño (GB) | PSNR (dB) | SSIM | Licencia |
-|---|---|---:|---:|---:|---|
-| Kandinsky-ImageSR-2.0-GGUF Q8_0 | GGUF | 4,244 | 45,41 | 0,99787 | MIT |
-| Kandinsky-ImageSR-2.0-Tenstorrent-Tensix bfp8 | Tenstorrent-Tensix | 4,260 | 45,19 | 0,99772 | MIT |
-| Kandinsky-ImageSR-2.0-MLX-8bit | MLX | 4,244 | 45,35 | 0,99780 | MIT |
-| Kandinsky-ImageSR-2.0-NVFP4-W4A16 | NVFP4 | 2,278 | 32,41 | 0,96370 | MIT |
-| Kandinsky-ImageSR-2.0-MLX-4bit | MLX | 2,278 | 32,01 | 0,96225 | MIT |
+| Modelo | Parametros | Formato | Tamano | Licencia | Notas |
+|---|---|---|---|---|---|
+| Kandinsky-ImageSR-2.0-GGUF (Q8_0) | ~3,96 mil millones | GGUF | 4,24 GB | MIT | PSNR 45,41 dB, SSIM 0,99787 |
+| Kandinsky-ImageSR-2.0-GGUF (Q4_K_M) | ~3,96 mil millones | GGUF | 2,28 GB | MIT | PSNR 33,41 dB, SSIM 0,97082 |
+| Kandinsky-ImageSR-2.0-MLX-8bit | ~3,96 mil millones | MLX | 4,24 GB | MIT | PSNR 45,35 dB, SSIM 0,99780 |
+| Kandinsky-ImageSR-2.0-NVFP4-W4A16 | ~3,96 mil millones | NVFP4 | 2,28 GB | MIT | PSNR 32,41 dB, SSIM 0,96370 |
+| Kandinsky-ImageSR-2.0-Tenstorrent-Tensix (bfp8) | ~3,96 mil millones | Tenstorrent-Tensix | 4,26 GB | MIT | PSNR 45,19 dB, SSIM 0,99772 |
 
-No se dispone de datos de benchmarks frente a modelos de superresolución de otros autores (como Real-ESRGAN o SwinIR) en la información proporcionada.
+Las alternativas directas son los otros builds del mismo modelo base en distintos formatos (MLX, NVFP4, Tenstorrent-Tensix), todos con licencia MIT. No se dispone de informacion sobre modelos de superresolucion de otros autores para comparar en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización agresiva degrada la calidad: Q2_K baja a PSNR 25,57 dB y SSIM 0,86944, con LPIPS de 0,04541, lo que puede introducir artefactos visibles.
-- El modelo está especializado exclusivamente en superresolución de imagen; no genera texto, código ni mantiene conversaciones.
-- No se dispone de información sobre sesgos del dataset de entrenamiento ni sobre el origen de las imágenes empleadas.
-- Riesgo de alucinación visual: en niveles de cuantización bajos, el modelo puede inventar detalle no presente en la imagen original.
-- La licencia MIT permite uso comercial, pero se recomienda verificar las condiciones del modelo base y de los checkpoints de la comunidad citados.
-- No se detallan limitaciones de idioma porque el modelo no procesa texto de entrada.
-- Para producción, se recomienda usar Q8_0 o Q6_K si la VRAM lo permite, y validar la calidad con métricas propias antes de desplegar variantes Q3 o Q2.
+- La cuantizacion degrada la calidad de forma significativa por debajo de Q6_K: Q4_K_M pierde mas de 12 dB de PSNR respecto a Q8_0, y Q2_K cae a 25,57 dB con SSIM de 0,86944, lo que puede producir artefactos visibles.
+- El modelo esta disenado para superresolucion de imagen; no es un modelo de lenguaje y no admite prompts de texto libre ni conversacion.
+- No se dispone de informacion sobre sesgos del modelo base ni sobre sesgos introducidos por la cuantizacion.
+- Riesgo de alucinacion de detalle: como modelo generativo de difusion, puede inventar texturas o estructuras que no estaban en la imagen original, especialmente en cuantizaciones bajas.
+- La licencia MIT permite uso comercial, pero se recomienda verificar las condiciones del modelo base `kandinskylab/Kandinsky-ImageSR-2.0` y de los datasets de entrenamiento originales.
+- El repo ocupa 20,1 GB en total; descargar solo el archivo GGUF necesario, no el repositorio completo.
+- No se especifican requisitos de VRAM para las activaciones del pipeline de difusion, por lo que la VRAM real necesaria puede superar el tamano de los pesos.
+- El modelo solo soporta las escalas x1, x2 y x4; no se documentan otras escalas arbitrarias.
 
 ## Enlaces
 
-- [Hugging Face: Xylolabs/Kandinsky-ImageSR-2.0-GGUF](https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-GGUF)
-- [Modelo base: kandinskylab/Kandinsky-ImageSR-2.0](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0)
-- [Demo en Hugging Face Spaces](https://huggingface.co/spaces/kandinskylab/Kandinsky-ImageSR-2.0-Demo)
-- [GGUF Q8_0 oficial](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-GGUF)
-- [INT8 ConvRot](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-INT8-ConvRot)
-- [W4A8 ConvRot](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-W4A8-ConvRot)
-- [Nodo ComfyUI](https://registry.comfy.org/nodes/kandinsky-imagesr)
-- [GitHub kandinsky-image-sr](https://github.com/kandinskylab/kandinsky-image-sr)
-- [KandinskyLab](https://kandinskylab.ai/)
-- [Kandinsky 6.0 Video Super-Resolution (demo)](https://huggingface.co/spaces/kandinskylab/Kandinsky-6.0-VSR-Demo)
-- [Kandinsky 6.0 VSR (modelo)](https://huggingface.co/kandinskylab/Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers)
-- [GitHub kandinsky-video-sr](https://github.com/kandinskylab/kandinsky-video-sr)
-- [Xylolabs Tensix-bfp8](https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-Tenstorrent-Tensix)
-- [Xylolabs MLX-8bit](https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-MLX-8bit)
-- [Xylolabs MLX-6bit](https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-MLX-6bit)
-- [Xylolabs MLX-4bit](https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-MLX-4bit)
-- [Xylolabs NVFP4](https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-NVFP4)
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-GGUF
+- Modelo base: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0
+- GGUF oficial del autor del modelo base: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-GGUF
+- Build INT8 ConvRot: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-INT8-ConvRot
+- Build W4A8 ConvRot: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-W4A8-ConvRot
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/kandinskylab/Kandinsky-ImageSR-2.0-Demo
+- Repositorio GitHub: https://github.com/kandinskylab/kandinsky-image-sr
+- Guia de ComfyUI: https://github.com/kandinskylab/kandinsky-image-sr/tree/main/comfyui
+- Nodo ComfyUI: https://registry.comfy.org/nodes/kandinsky-imagesr
+- Web de KandinskyLab: https://kandinskylab.ai/
+- Builds MLX-8bit: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-MLX-8bit
+- Builds MLX-6bit: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-MLX-6bit
+- Builds MLX-4bit: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-MLX-4bit
+- Builds NVFP4: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-NVFP4
+- Builds Tenstorrent-Tensix: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-Tenstorrent-Tensix
+- Repositorio Tensix-bfp-GPTQ: https://github.com/XylolabsInc/tensix-bfp-gptq

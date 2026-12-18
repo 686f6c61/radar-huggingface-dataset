@@ -42,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "OpenVoiceOS-Model-Exports/styletts2-multi-kokoro-v1.1-misaki",
+  "renamed_at": "2026-12-18T06:26:33.562Z",
   "benchmarks": [],
   "sources": []
 }

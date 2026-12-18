@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "kuroken989/framedesk-illustration",
+  "slug": "kuroken989-framedesk-illustration",
+  "author": "kuroken989",
+  "url": "https://huggingface.co/kuroken989/framedesk-illustration",
+  "created_at": "2026-12-18T05:56:10.000Z",
+  "updated_at": "2026-12-18T05:57:37.000Z",
+  "license": "per-file-see-model-card",
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "sdxl",
+    "super-resolution",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 8561124080,
+  "storage_human": "8.6 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

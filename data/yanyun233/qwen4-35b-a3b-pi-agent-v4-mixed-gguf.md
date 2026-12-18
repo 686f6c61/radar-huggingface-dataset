@@ -2,104 +2,104 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Pi-Agent-v4-Mixed-GGUF es un paquete de cuantizaciones GGUF de precisión mixta publicadas por el usuario Yanyun233 sobre el modelo base Qwen/Qwen4-35B-A3B, un modelo MoE de 35.000 millones de parámetros totales con unos 3.000 millones activos por token. El paquete fusiona en BF16 el LoRA Pi-Agent v3.0 de jamesarslan (orientado a function calling y uso como agente) antes de cuantizar, y ofrece cuatro niveles de compresión (IQ3_S, Q4_K_M, Q4_K_L y Q6_K) con asignación de bits no uniforme por capa y por rol de tensor, guiada por divergencia KL en tres dominios (wiki, código y STEM).
+Qwen4-35B-A3B-Pi-Agent-v4-Mixed-GGUF es un conjunto de cuantizaciones GGUF de precisión mixta del modelo Qwen/Qwen4-35B-A3B (arquitectura MoE de 40 capas con atención híbrida GDN/full-attention) fusionado con el LoRA jamesarslan/Qwen4-35B-A3B-Pi-Agent-LoRA (v3.0, rev 08c9142) en BF16 antes de cuantizar. Lo publica el usuario Yanyun233 y está orientado a despliegue local con llama.cpp y el runtime Strata, con especial énfasis en function calling y uso como agente.
 
-La relevancia de esta publicación radica en su metodología de cuantización: mantiene en BF16 o Q8_0 los tensores estructuralmente sensibles (hyper-connections, parámetros de control GDN, indexadores de atención dispersa y proyecciones PLE) y degrada únicamente los expertos enrutados, consiguiendo una reducción del 16,8 % en KL ponderada respecto a una receta previa con solo 0,47 GiB adicionales. Los GGUF de texto omiten la tabla PLE y la cabeza MTP, por lo que deben emparejarse con una tabla PLE externa del repositorio strata-engine.
+El interés técnico de esta ficha reside en su metodología de cuantización: asignación no uniforme de bits por capa y por rol de tensor guiada por divergencia KL ponderada en tres dominios (wiki, código y STEM), con tensores estructurales críticos (hyper-connections, parámetros de control GDN, indexadores de atención dispersa y proyecciones PLE) mantenidos en BF16. Los GGUF de texto omiten la tabla PLE y la cabeza MTP (`--no-ple --no-nextn`), por lo que requieren emparejarse con una tabla PLE externa del repositorio strata-engine/Qwen4-35B-A3B-Strata.
 
-El modelo está pensado para despliegue local en llama.cpp y Strata, con soporte para function calling, modo agente y una variante v4.2-Uncensored obtenida mediante fusión ortogonal en FP32 de dos ediciones de desbloqueo. La licencia es Apache 2.0 y los idiomas declarados son chino e inglés.
+Existe además una variante v4.2-Uncensored obtenida mediante una fusión ortogonal de dos caminos en FP32, y builds alternativos en MLX 4-bit para Apple Silicon y en formato Basalt NVFP4 para NVIDIA Blackwell.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido GDN / atención completa con MoE, 40 capas (según la model card) |
-| Parametros totales | 35B (según el nombre del modelo; recuento sin verificar) |
-| Parametros activos | A3B, aproximadamente 3B activos por token (según el nombre del modelo) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ3_S, Q4_K_M, Q4_K_L, Q6_K (GGUF de precisión mixta); también MLX 4-bit mixto y NVFP4.basalt en repositorios hermanos |
+| Arquitectura | MoE híbrida GDN / full-attention de 40 capas (según la model card) |
+| Parámetros totales | No disponible (el recuento del Hub está marcado como no verificado y no debe inferirse de él) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | IQ3_S (15,43 GiB), Q4_K_M (18,22 GiB), Q4_K_L (20,58 GiB), Q6_K (26,15 GiB); además MLX 4-bit mixto (35,22 GB) y NVFP4.basalt (32,02 GiB) |
 | Idiomas soportados | zh, en |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp / Strata), MLX, .basalt (NVFP4) en repositorios separados |
+| Formato de pesos | GGUF (con tabla PLE externa), MLX 4-bit, Basalt NVFP4 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura híbrida de 40 capas que combina GDN (atención lineal de tipo gated delta network) con capas de atención completa, todo ello en configuración MoE. Sobre ese base se ha fusionado el LoRA Pi-Agent v3.0 (r=32, alpha=64, 310 objetivos densos) en FP32 y redondeado una sola vez a BF16 antes de cuantizar. La matriz de importancia (`imatrix/v4_golden_final.imatrix.gguf`) registró conteos distintos de cero en 10.235 de los 10.240 expertos enrutados a lo largo de las 40 capas.
+El modelo base Qwen4-35B-A3B emplea una arquitectura MoE de 40 capas que combina capas GDN (atención lineal) con capas de full-attention, e incluye mecanismos auxiliares como hyper-connections, indexadores de atención dispersa, proyecciones PLE y una cabeza MTP para decodificación especulativa. Sobre ese base se fusiona el LoRA Pi-Agent (r=32, alpha=64, 310 tensores densos objetivo) en FP32 y se redondea una sola vez a BF16 antes de cuantizar.
 
-La cuantización se realizó con asignación de bits no uniforme por capa y por rol de tensor, seleccionada mediante barrido de divergencia KL ponderada en tres dominios (0,25 wiki + 0,35 código + 0,40 STEM) frente al modelo BF16 fusionado. Los tensores estructurales (hyper-connections, `ssm_beta_alpha`, indexadores de atención dispersa y proyecciones PLE) permanecen en BF16; atención, GDN, expertos compartidos y `ple_key` se mantienen en Q8_0 o Q6_K. Los expertos enrutados se degradan de forma diferenciada: los de frontera (capas 0-2 y 37-39) reciben bits superiores a los centrales (capas 3-36), con sobrescrituras específicas en las capas 18-22, 3-7 y 28-32 para `Q4_K_M`. La receta `Q4_K_M` reduce la KL ponderada de 0,02453 (17,75 GiB) a 0,02041 (18,22 GiB).
-
-La variante v4.2-Uncensored aplica una fusión ortogonal de dos vías en FP32 sobre los mismos pesos BF16→Q4_K_M, combinando dos ediciones de desbloqueo Apache 2.0 (OS-Software Heretic-v3 y una segunda edición no detallada en el fragmento disponible).
+La cuantización se guía por divergencia KL ponderada por dominios (0,25 wiki + 0,35 código + 0,40 STEM) frente al modelo BF16 fusionado, con una matriz `imatrix` que registró conteos no nulos en 10.235 de los 10.240 expertos enrutados. La receta Q4_K_M reduce la KL ponderada de 0,02453 (receta C1, 17,75 GiB) a 0,02041 (P2_p512, 18,22 GiB), una mejora del 16,8 % con 0,47 GiB adicionales. La variante v4.2-Uncensored aplica una fusión ortogonal de dos caminos en FP32 seleccionada mediante un ablation de 7 vías sobre los mismos pesos v4-Standard BF16 → Q4_K_M.
 
 ## Capacidades
 
 - Generación de texto conversacional en chino e inglés.
-- Razonamiento y resolución de problemas, con modo de pensamiento (etiquetas think) según la nomenclatura de la model card.
-- Soporte de function calling y tool calling, reforzado por el LoRA Pi-Agent.
-- Uso como agente y razonamiento multi-paso (harness-adapter).
-- Capacidades de visión en las variantes MLX y Basalt (la model card indica "MTP + Vision included" para MLX y "MTP, Vision" para Basalt).
-- Decodificación especulativa mediante cabeza MTP (multi-token prediction) opcional, incluida en MLX y Basalt y omitida en los GGUF de texto.
-- Variante abliterated/uncensored (v4.2-Uncensored) con reducción de rechazos dañinos.
+- Function calling y tool calling, destacado explícitamente en las etiquetas del repositorio.
+- Uso como agente con adaptador de harness (`harness-adapter`) y flujos multi-paso.
+- Razonamiento y generación de código (la receta de cuantización pondera código y STEM con un 75 % del peso total de la KL).
+- Variante abliterated (v4.2-Uncensored) con menor tasa de rechazos según la evaluación del autor.
+- Decodificación especulativa mediante cabeza MTP (opcional, incluida en los builds MLX y Basalt; omitida en los GGUF de texto).
+- Capacidades de visión mencionadas en los builds MLX y Basalt; no disponibles en los GGUF de texto descritos.
 
 ## Casos de uso
 
-- Agente de código en local: el modelo soporta function calling y razonamiento multi-paso, por lo que puede integrarse en un bucle de agente que edita archivos, ejecuta comandos y consulta herramientas mediante llama.cpp o Strata, con pesos cuantizados a Q4_K_M (18,22 GiB) que caben en GPUs de consumo alto o en configuraciones híbridas CPU/GPU.
-- Asistente de terminal para portátiles con GPU modesta: la guía Strata CPU/GPU MoE permite ejecutar el modelo en un RTX 4060 Laptop de 8 GB con 32 GB de RAM manteniendo los expertos residentes en CPU, lo que habilita un asistente de código y shell offline.
-- Automatización de atención al cliente en chino e inglés: el modelo es conversacional y multilingüe en zh/en, y su naturaleza MoE con ~3B activos reduce el coste por token en despliegues con muchas peticiones concurrentes.
-- Generación y revisión de código en pipelines de CI/CD: la receta de cuantización está optimizada con peso 0,35 en código, y el LoRA Pi-Agent refuerza el uso de herramientas, lo que permite invocar al modelo como paso de revisión estática o generación de parches.
-- Evaluación de modelos y experimentos de cuantización: el repositorio incluye recetas por capa (`recipes/v4/`), matriz de importancia y registros de evaluación, útiles para investigadores que estudien el impacto de la precisión mixta en MoE.
-- Despliegue en Apple Silicon: las variantes MLX 4-bit (35,22 GB mixtos, con visión y MTP) permiten ejecutar el modelo en Macs con memoria unificada suficiente mediante `mlx-lm`.
-- Despliegue en NVIDIA Blackwell: el paquete `.basalt` NVFP4 (32,02 GiB) con expertos NVFP4, densos INT8 y PLE IQ4_NL está orientado a GPUs Blackwell con `jesdga95/basalt`.
-- Investigación sobre alineación y rechazos: la variante v4.2-Uncensored, con ablación de 7 vías documentada en `eval/refusal/v42/`, sirve para estudiar modos de fallo complementarios entre ediciones de desbloqueo.
+- Agentes de código en local: el modelo puede integrarse en un harness de agente que invoque herramientas de edición de ficheros y ejecución de tests, aprovechando el soporte de function calling y el adaptador de harness incluido en el LoRA.
+- Automatización de tareas STEM con razonamiento multi-paso: la receta de cuantización prioriza STEM (40 % de la KL), lo que lo hace adecuado para pipelines de resolución de problemas técnicos donde la fidelidad numérica importa.
+- Despliegue en portátil con GPU de 8 GB: la guía para Windows con RTX 4060 Laptop y 32 GB de RAM mantiene los expertos residentes en CPU mediante el runtime Strata, permitiendo inferencia local con el tier IQ3_S o Q4_K_M.
+- Servidor de inferencia con llama.cpp o ROCm: en Linux con GPU de mayor capacidad se puede servir el tier Q6_K con MTP activado tras validar una primera respuesta de texto.
+- Asistente conversacional bilingüe zh/en: el modelo cubre conversación multi-turno en chino e inglés, útil para atención al cliente o soporte técnico en esos dos idiomas.
+- Evaluación de cuantizaciones: los ficheros de receta (`recipes/v4/`) y los registros de evaluación permiten reproducir barridos de KL por capa para estudiar el impacto de la precisión mixta en MoE.
+- Integración en Apple Silicon: el build MLX 4-bit (35,22 GB) permite ejecutar el modelo en Mac con memoria unificada suficiente, incluyendo visión y MTP.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta métricas internas de cuantización: divergencia KL ponderada de 0,02041 para `Q4_K_M` frente a 0,02453 de una receta previa (reducción del 16,8 %), y una ablación de rechazos en la que OS-Software Heretic-v3 elimina la mayoría de rechazos dañinos (0/64 en inglés) pero retiene 10/24 en modo no-thinking para adultos.
+No se han publicado resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los únicos datos cuantitativos son métricas internas de fidelidad de cuantización:
+
+| Métrica | Valor |
+|---|---|
+| KL ponderada Q4_K_M (receta C1, 17,75 GiB) | 0,02453 |
+| KL ponderada Q4_K_M (receta P2_p512, 18,22 GiB) | 0,02041 |
+| Reducción de KL | 16,8 % |
+| Expertos con conteo no nulo en imatrix | 10.235 / 10.240 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: los tamaños en disco de los GGUF son 15,43 GiB (IQ3_S), 18,22 GiB (Q4_K_M), 20,58 GiB (Q4_K_L) y 26,15 GiB (Q6_K); a ellos se suma la tabla PLE externa Q4 de 11,52 GB. La model card advierte explícitamente que son tamaños de disco, no requisitos de VRAM.
-- Configuración mínima documentada: Windows con RTX 4060 Laptop de 8 GB y 32 GB de RAM, usando la guía Strata CPU/GPU MoE que mantiene los expertos en RAM y en la ruta de CPU.
-- GPUs recomendadas: no se especifican modelos concretos más allá del ejemplo de RTX 4060 Laptop; para Linux se remite a llama.cpp/ROCm en GPUs de mayor tamaño.
-- Apple Silicon: variante MLX 4-bit de 35,22 GB mixtos para memoria unificada.
-- NVIDIA Blackwell: paquete `.basalt` NVFP4 de 32,02 GiB.
-- Opciones de despliegue: llama.cpp, Strata (incluida la guía Windows CPU/GPU MoE), `mlx-lm` en Apple Silicon y `jesdga95/basalt` en Blackwell.
-- Latencia y throughput: no disponibles. La model card indica que el barrido de velocidad mencionado aplica solo a configuraciones concretas de v4.2 y no garantiza resultados para v4-Standard ni para otras máquinas.
-- Nota de despliegue: los GGUF de texto omiten la tabla PLE y la cabeza MTP (`--no-ple --no-nextn`); hay que emparejar cada GGUF con una tabla PLE upstream y elegir el nombre exacto de archivo, ya que los fragmentos automáticos del Hub con `:Q4_K_M` no distinguen Standard de v4.2 ni descargan la tabla PLE externa.
+- Tamaños en disco de los GGUF: IQ3_S 15,43 GiB, Q4_K_M 18,22 GiB, Q4_K_L 20,58 GiB, Q6_K 26,15 GiB. A estos hay que sumar la tabla PLE externa (11,52 GB en Q4), lo que da unos 31,1 GB de descarga para la configuración Q4_K_M recomendada.
+- El autor advierte explícitamente que esos tamaños son de disco y no requisitos de VRAM.
+- Configuración mínima documentada: Windows con RTX 4060 Laptop de 8 GB y 32 GB de RAM, usando Strata con expertos residentes en CPU.
+- GPU recomendadas: no se especifican modelos concretos más allá del ejemplo de la RTX 4060 Laptop; para Linux se mencionan builds de llama.cpp y ROCm.
+- Opciones de despliegue: llama.cpp, Strata (CPU/GPU MoE), `mlx-lm` en Apple Silicon y el runtime Basalt para NVIDIA Blackwell.
+- Latencia y throughput: no disponibles. La model card menciona un barrido de velocidad para configuraciones concretas de v4.2, pero no publica cifras en la información disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Pi-Agent-v4-Mixed-GGUF (este) | 35B totales / ~3B activos | no disponible | Sin benchmarks publicados; KL 0,02041 en Q4_K_M | Apache 2.0 | Hugging Face, GGUF/MLX/Basalt |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / ~3B activos | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| jamesarslan/Qwen4-35B-A3B-Pi-Agent-LoRA | LoRA sobre el base (r=32, alpha=64) | no disponible | no disponible | no disponible | Hugging Face |
-| Qwen4-35B-A3B-Strata (strata-engine) | 35B totales / ~3B activos | no disponible | no disponible | no disponible | Hugging Face (provee la tabla PLE) |
+| Qwen4-35B-A3B-Pi-Agent-v4-Mixed-GGUF | No disponible | No disponible | Sin benchmarks publicados; KL 0,02041 en Q4_K_M | apache-2.0 | GGUF, MLX, Basalt |
+| Qwen/Qwen4-35B-A3B (base) | No disponible | No disponible | No disponible | No disponible | Pesos originales en BF16 |
+| Qwen4-35B-A3B-Pi-Agent-v4-Standard-MLX-4bit | No disponible | No disponible | No disponible | No disponible | MLX 4-bit, 35,22 GB |
+| Qwen4-35B-A3B-Pi-Agent-v4-Basalt | No disponible | No disponible | No disponible | No disponible | NVFP4.basalt, 32,02 GiB |
 
-No se dispone de datos de benchmarks ni de contexto para establecer una comparación cuantitativa de rendimiento frente a alternativas de la misma categoría.
+No se dispone de datos de benchmarks ni de especificaciones de contexto que permitan una comparación de capacidad con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Riesgo de alucinación: no cuantificado; el modelo es de tipo conversacional y no se han publicado evaluaciones de fidelidad.
-- Limitaciones de idioma: solo se declaran chino e inglés; el rendimiento en castellano no está documentado.
-- Limitaciones de contexto: la longitud de contexto no está disponible en la información proporcionada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo deriva de un LoRA de terceros (jamesarslan) cuya licencia no se detalla en la información disponible; conviene verificar la licencia del LoRA antes de uso comercial.
-- La variante v4.2-Uncensored reduce rechazos dañinos, lo que implica un mayor riesgo de generar contenido sensible o inapropiado; no es adecuada para despliegues sin filtros adicionales.
-- Los GGUF de texto no incluyen la tabla PLE ni la cabeza MTP; un emparejamiento incorrecto con la tabla PLE provoca fallos de carga o degradación de calidad.
-- El recuento de parámetros (35B totales, 3B activos) procede del nombre del modelo y está marcado como no verificado en los metadatos del Hub; no debe inferirse VRAM a partir de él.
-- Los tamaños en disco no equivalen a requisitos de VRAM; el despliegue en GPU modesta requiere rutas híbridas CPU/GPU.
-- La cuantización IQ3_S y Q4_K_M degrada los expertos centrales a IQ3_XXS y Q3_K respectivamente; para tareas sensibles a precisión se recomienda Q6_K o Q4_K_L.
-- El barrido de velocidad documentado aplica solo a configuraciones concretas de v4.2 y no es extrapolable a v4-Standard ni a otras máquinas.
+- Los GGUF de texto omiten la tabla PLE y la cabeza MTP: sin emparejar la tabla PLE externa el modelo no funciona correctamente.
+- Los fragmentos automáticos del Hub con `:Q4_K_M` no distinguen entre Standard y v4.2 ni descargan la tabla PLE; hay que elegir el nombre de fichero exacto.
+- Solo se declaran los idiomas zh y en; el rendimiento en castellano no está documentado.
+- La variante v4.2-Uncensored está abliterated, con lo que se reduce el filtrado de contenidos: requiere controles adicionales en producción.
+- El recuento de parámetros del Hub está marcado como no verificado; no debe usarse para estimar VRAM.
+- Las métricas KL son comparaciones frente al BF16 fusionado del propio autor y no equivalen a resultados de capacidad frente a cuantizaciones de terceros.
+- No hay benchmarks públicos de capacidad, por lo que la calidad real en tareas downstream no está acreditada en la información disponible.
+- La licencia apache-2.0 se declara en el repositorio, pero conviene verificar las condiciones del modelo base y del LoRA de origen antes de uso comercial.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Yanyun233/Qwen4-35B-A3B-Pi-Agent-v4-Mixed-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- LoRA Pi-Agent: https://huggingface.co/jamesarslan/Qwen4-35B-A3B-Pi-Agent-LoRA
+- LoRA de origen: https://huggingface.co/jamesarslan/Qwen4-35B-A3B-Pi-Agent-LoRA
 - Tabla PLE externa (strata-engine): https://huggingface.co/strata-engine/Qwen4-35B-A3B-Strata
-- Variante MLX 4-bit Standard: https://huggingface.co/Yanyun233/Qwen4-35B-A3B-Pi-Agent-v4-Standard-MLX-4bit
-- Variante MLX 4-bit Uncensored: https://huggingface.co/Yanyun233/Qwen4-35B-A3B-Pi-Agent-v4.2-Uncensored-MLX-4bit
-- Variante Basalt NVFP4: https://huggingface.co/Yanyun233/Qwen4-35B-A3B-Pi-Agent-v4-Basalt
-- Repositorio GitHub con documentación, recetas y scripts: https://github.com/YanYunCY/qwen4-ultra-pi-agent
-- Guía Windows Strata CPU/GPU MoE: https://github.com/YanYunCY/qwen4-ultra-pi-agent/blob/main/docs/WINDOWS.md
-- Guía Linux llama.cpp / ROCm: https://github.com/YanYunCY/qwen4-ultra-pi-agent/blob/main/docs/RUNTIME.md
-- Matriz de importancia: https://huggingface.co/Yanyun233/Qwen4-35B-A3B-Pi-Agent-v4-Mixed-GGUF/blob/main/imatrix/v4_golden_final.imatrix.gguf
+- Demo ZeroGPU v4 Standard: https://huggingface.co/spaces/Yanyun233/qwen4-pi-agent-zerogpu-test
+- Demo ZeroGPU v4.2 Uncensored: https://huggingface.co/spaces/Yanyun233/qwen4-pi-agent-v42-zerogpu-test
+- Build MLX 4-bit Standard: https://huggingface.co/Yanyun233/Qwen4-35B-A3B-Pi-Agent-v4-Standard-MLX-4bit
+- Build MLX 4-bit Uncensored: https://huggingface.co/Yanyun233/Qwen4-35B-A3B-Pi-Agent-v4.2-Uncensored-MLX-4bit
+- Build Basalt NVFP4: https://huggingface.co/Yanyun233/Qwen4-35B-A3B-Pi-Agent-v4-Basalt
+- Repositorio GitHub con documentación y recetas: https://github.com/YanYunCY/qwen4-ultra-pi-agent
+- Guía Windows/Strata: https://github.com/YanYunCY/qwen4-ultra-pi-agent/blob/main/docs/WINDOWS.md
+- Guía Linux/llama.cpp/ROCm: https://github.com/YanYunCY/qwen4-ultra-pi-agent/blob/main/docs/RUNTIME.md

@@ -2,88 +2,96 @@
 
 ## Resumen
 
-MiniCPM-V-4.7-35B-A3B-NVFP4 es una version cuantizada en NVFP4 del modelo multimodal openbmb/MiniCPM-V-4.7-35B-A3B, publicada por IteraCompute. Se trata de un modelo de vision-lenguaje con arquitectura MoE dispersa (35B parametros totales, 3B activos) que combina un tower de vision con un backbone de atencion hibrida (Gated DeltaNet lineal mas atencion completa) y 256 expertos enrutados por capa a lo largo de 40 capas. La cuantizacion NVFP4 (E2M1, group_size=16, escalas FP8-E4M3) reduce el checkpoint de 65,59 GiB en BF16 a 22,46 GiB, una compresion del 65,8 %, permitiendo ejecutarlo en una unica GPU de 32 GB como la RTX 5090 o en A100/L40S de 40-48 GB.
+MiniCPM-V-4.7-35B-A3B-NVFP4 es una cuantización NVFP4 (W4A16, `compressed-tensors`) del modelo multimodal `openbmb/MiniCPM-V-4.7-35B-A3B`, publicada por IteraCompute bajo licencia Apache-2.0. El modelo base es un vision-language model (VLM) con arquitectura Mixture-of-Experts (MoE) de 40 capas y 256 expertos enrutados, con un total de 35B parámetros de los que 3B permanecen activos por token (de ahí el sufijo A3B).
 
-La relevancia de esta variante radica en que preserva en BF16 nativo todos los subsistemas sensibles a la precision: los 453 tensores del vision tower, los 6 tensores del merger multimodal, los 30 bloques Gated DeltaNet, los 10 bloques de atencion completa, los 40 expertos compartidos, los 40 routers, embeddings y lm_head. Solo se cuantizan los 80 stacks 3D de FusedMoE (20.480 slices de experto), lo que mantiene una fidelidad de pesos de 20,459 dB de SQNR medio. El modelo esta pensado para despliegue en vLLM con el formato compressed-tensors y licencia Apache-2.0.
+El objetivo de esta build es reducir el checkpoint BF16 de 65,59 GiB a 22,46 GiB (−65,8%) para que el modelo quepa en una única GPU de 32 GB (RTX 5090) o en A100/L40S de 40–48 GB, manteniendo intactos en BF16 todos los subsistemas de visión, merger, atención híbrida (Gated DeltaNet y full attention), expertos compartidos y routers. Es relevante ahora porque permite desplegar un VLM MoE de 35B en hardware de consumo de gama alta (Blackwell) sin sacrificar fidelidad en el tower de visión.
+
+La cuantización aplica NVFP4 E2M1 con `group_size=16` y escalas FP8-E4M3 por bloque únicamente a los stacks `FusedMoE` (80 stacks, 20.480 slices de expertos), con una SQNR media de 20,459 dB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MiniCPMV4_7ForConditionalGeneration, MoE disperso con atencion hibrida (Gated DeltaNet lineal + atencion completa) y tower de vision |
-| Parametros totales | 35B (segun nombre del modelo; recuento no verificado) |
-| Parametros activos | 3B (segun nombre del modelo; recuento no verificado) |
+| Arquitectura | Transformer multimodal MoE híbrido (Gated DeltaNet + full attention), con vision tower y merger; clase `MiniCPMV4_7ForConditionalGeneration` |
+| Parametros totales | 35B (etiqueta del modelo; recuento no verificado) |
+| Parametros activos | 3B (etiqueta A3B; no verificado) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (E2M1, group_size=16) con escalas FP8-E4M3 y weight_global_scale FP32 por experto; W4A16 en FusedMoE; resto en BF16 nativo |
+| Tipos de cuantizacion | NVFP4 (E2M1, `group_size=16`, escalas FP8-E4M3, W4A16), `compressed-tensors`; resto de pesos en BF16 nativo |
 | Idiomas soportados | en, zh, multilingual |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (formato compressed-tensors), 6 shards, 1.312 tensores, 22,46 GiB |
+| Formato de pesos | safetensors (6 shards, 1.312 tensores) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base MiniCPM-V-4.7-35B-A3B emplea una arquitectura MoE dispersa de 40 capas con 256 expertos enrutados por capa y 40 expertos compartidos. La atencion es hibrida: 30 capas usan Gated DeltaNet (atencion lineal) y 10 capas usan atencion completa, lo que reduce el coste computacional en contextos largos. El componente multimodal incluye un vision tower de 453 tensores y un merger de 6 tensores que proyectan las representaciones visuales al espacio del modelo de lenguaje. El tag qwen3_5_moe sugiere que el backbone de lenguaje deriva de la familia Qwen3.5 MoE.
+El modelo base emplea una arquitectura MoE multimodal con 40 capas y 256 expertos enrutados por capa, combinada con atención híbrida: 30 capas de Gated DeltaNet (`linear_attn.*`) y 10 capas de atención completa (`self_attn.*`), además de expertos compartidos (`shared_expert.*`) y routers MoE en cada capa. Incluye un vision tower de 453 tensores y un merger multimodal de 6 tensores para la proyección de características visuales al espacio del lenguaje.
 
-La cuantizacion aplicada por IteraCompute afecta exclusivamente a los 80 stacks 3D de FusedMoE (20.480 slices de experto, 16,88 GiB en NVFP4), dejando 5,59 GiB en BF16 para vision, merger, atencion, expertos compartidos, routers, embeddings y lm_head. El proceso se construyo desde el commit fijado 98e79ba972b586ac6146d3505771ce1467e199ba con verificacion estructural previa, SHA256SUMS bit-exacto y un pipeline abierto en el repositorio IteraCompute/qwen4-35b-a3b-quant. No se dispone de informacion sobre el dataset de entrenamiento, numero de tokens, ni si hubo RLHF o DPO en el modelo base.
+Esta build concreta no reentrena el modelo: es una cuantización post-entrenamiento. Solo se cuantizan a NVFP4 los 80 stacks 3D `FusedMoE` (20.480 slices de expertos, 16,88 GiB), mientras que los 5,59 GiB restantes (vision tower, merger, atención, expertos compartidos, routers, `embed_tokens` y `lm_head`) se conservan en BF16 byte a byte. La cuantización se generó desde el commit fijado `98e79ba972b586ac6146d3505771ce1467e199ba` con verificación estructural previa y `SHA256SUMS` bit-exacto. No se dispone de información sobre datos de entrenamiento, número de tokens ni si el modelo base usó RLHF/DPO.
 
 ## Capacidades
 
-- Generacion de texto multimodal image-text-to-text: el pipeline declarado es image-text-to-text, con soporte de entrada de imagenes y texto.
-- Razonamiento visual y OCR de documentos: el vision tower y el merger se mantienen en BF16 nativo para preservar fidelidad en OCR y vision de alta resolucion.
-- Procesamiento de video: la model card menciona fidelidad en video como motivo de preservar el vision tower en BF16.
-- Capacidades multilingues: ingles, chino y multilingue segun los tags.
-- Modo conversacional: tag conversational y pipeline image-text-to-text.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo thinking: no disponible en la informacion proporcionada.
+- Generación de texto e inferencia multimodal image-text-to-text (pipeline `image-text-to-text`).
+- Comprensión de imágenes, documentos (OCR de alta resolución) y vídeo, gracias a la preservación en BF16 del vision tower y del merger.
+- Razonamiento y conversación multi-turno (tag `conversational`).
+- Capacidades multilingües, con soporte declarado de inglés, chino y otros idiomas (`multilingual`).
+- Arquitectura MoE con 3B parámetros activos, lo que reduce el coste computacional por token frente a un denso de 35B.
+- Soporte de despliegue en vLLM con `compressed-tensors` y kernels NVFP4 para Blackwell.
+- No se ha documentado en la información disponible soporte explícito de tool calling, function calling, modo thinking ni audio.
 
 ## Casos de uso
 
-- OCR y extraccion de documentos: el modelo procesa imagenes de documentos y extrae texto estructurado; al mantener el vision tower y el merger en BF16 nativo, conserva la precision necesaria para OCR en produccion sin las perdidas tipicas de cuantizar la torre visual.
-- Analisis de video y vision de alta resolucion: la preservacion del 100 % de los tensores de vision en BF16 permite tareas de inspeccion visual, subtitulado o descripcion de video en entornos con una sola GPU de 32 GB.
-- Asistente multimodal en escritorio: con 22,46 GiB de pesos cabe en una RTX 5090 de 32 GB, lo que habilita un asistente de vision-lenguaje local (la model card enlaza IteraBot Desktop como caso de uso).
-- Servicio de inferencia en vLLM: el formato compressed-tensors y la libreria vllm permiten desplegar el modelo como endpoint OpenAI-compatible en A100/L40S de 40-48 GB para cargas de image-text-to-text.
-- Atencion al cliente con imagenes: conversaciones multi-turno donde el usuario adjunta capturas o fotos; el modelo combina comprension visual con generacion de texto en ingles y chino.
-- Analisis de documentos tecnicos en entornos con VRAM limitada: frente al BF16 de 65,59 GiB que exige 80 GB, la version NVFP4 reduce el requisito a 32 GB manteniendo 20,459 dB de SQNR medio en los expertos.
-- Prototipado e investigacion de MoE multimodal: el pipeline abierto de cuantizacion y los artefactos de verificacion permiten reproducir y auditar el proceso de compresion en proyectos de investigacion.
+- Procesamiento de documentos y OCR: el vision tower y el merger se mantienen en BF16 nativo, por lo que la extracción de texto de documentos de alta resolución conserva la fidelidad del modelo original mientras el backbone MoE cuantizado reduce el coste de generación.
+- Atención al cliente multimodal: el modelo puede gestionar conversaciones multi-turno con entradas de imagen (capturas, fotos de productos) en un único servidor con una RTX 5090 de 32 GB.
+- Análisis de vídeo e imágenes en edge o estaciones de trabajo: al caber en 24–32 GB, permite desplegar un VLM de 35B en hardware local para tareas de inspección visual o moderación de contenido.
+- Asistentes de accesibilidad: descripción de imágenes y lectura de documentos en tiempo real en un equipo con GPU Blackwell de consumo.
+- Pipelines de investigación en visión-lenguaje: evaluación de modelos MoE multimodales en un solo nodo sin necesidad de A100/H100 de 80 GB.
+- Prototipado con vLLM: integración directa mediante `compressed-tensors` y kernels NVFP4 en entornos Blackwell, útil para benchmarking de cuantización y despliegue de API compatible con OpenAI.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas de fidelidad de cuantizacion: SQNR medio de 20,459 dB (minimo 20,41 dB) y RMSE aproximado del 9,48 % en los pesos cuantizados.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La única métrica de calidad reportada es la fidelidad de cuantización:
+
+| Metrica | Valor |
+|---|---|
+| SQNR media (pesos lineales) | 20,459 dB |
+| SQNR mínima | 20,41 dB |
+| RMSE | ≈ 9,48% |
+| Reducción de tamaño vs BF16 | −65,8% (65,59 GiB → 22,46 GiB) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 22,46 GiB de pesos en NVFP4; con overhead de KV cache y activaciones, la model card indica que cabe en una GPU de 32 GB (RTX 5090) o en A100/L40S de 40-48 GB, y menciona que es posible en 24 GB "ajustado".
-- GPU recomendadas: RTX 5090 (32 GB, Blackwell, soporte nativo NVFP4), A100 40/48 GB, L40S, RTX PRO 6000, B200.
-- Cabe en consumer GPU: si, en RTX 5090 de 32 GB; en 24 GB solo de forma ajustada segun la model card.
-- Opciones de despliegue: vLLM (libreria declarada), formato compressed-tensors; no se mencionan llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: 22,46 GiB de pesos en safetensors; el repo ocupa 24,1 GB. Con overhead de KV cache y activaciones, el autor indica que funciona en una RTX 5090 de 32 GB o en A100/L40S de 40–48 GB, y de forma ajustada en 24 GB.
+- GPU recomendadas: RTX 5090 (32 GB), RTX PRO 6000, B200 (Blackwell con kernels NVFP4); A100/L40S de 40–48 GB.
+- GPU de consumo: sí, en RTX 5090 de 32 GB; en 24 GB solo de forma ajustada.
+- Despliegue: vLLM con `compressed-tensors` (librería declarada). No se documenta soporte de llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / tamano | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| openbmb/MiniCPM-V-4.7-35B-A3B (BF16) | 35B totales, 3B activos | no disponible | BF16, 65,59 GiB | Apache-2.0 | Hugging Face |
-| IteraCompute/MiniCPM-V-4.7-35B-A3B-NVFP4 (este) | 35B totales, 3B activos | no disponible | NVFP4, 22,46 GiB | Apache-2.0 | Hugging Face |
-| IteraCompute/MiniCPM-V-4.7-35B-A3B-MXFP4 | 35B totales, 3B activos | no disponible | MXFP4, ~21,6 GiB | Apache-2.0 | Hugging Face |
+| Modelo | Parametros | Formato | Tamano | SQNR | Licencia | Hardware objetivo |
+|---|---|---|---|---|---|---|
+| openbmb/MiniCPM-V-4.7-35B-A3B (BF16) | 35B (A3B) | BF16 | 65,59 GiB | referencia | Apache-2.0 | 1× 80 GB o 2× 48 GB |
+| IteraCompute/MiniCPM-V-4.7-35B-A3B-NVFP4 (este) | 35B (A3B) | NVFP4 W4A16 | 22,46 GiB | 20,459 dB | Apache-2.0 | 1× 32 GB RTX 5090 / 40–48 GB |
+| IteraCompute/MiniCPM-V-4.7-35B-A3B-MXFP4 | 35B (A3B) | MXFP4 | 21,53 GiB | 18,989 dB | Apache-2.0 | 1× 24–32 GB (Blackwell, Marlin, ROCm) |
 
-La diferencia principal entre las dos variantes cuantizadas es el esquema de microescalado: NVFP4 usa group_size=16 con escalas FP8-E4M3 y esta orientado a NVIDIA Blackwell, mientras que MXFP4 apunta a un rango mas amplio de hardware (Blackwell, Marlin, AMD ROCm) con un tamano ligeramente menor. No se dispone de datos de benchmarks comparativos de rendimiento entre estas variantes en la informacion proporcionada.
+La build NVFP4 prioriza fidelidad (mayor SQNR, `group_size=16`) y está orientada a Blackwell; la MXFP4 es ligeramente más pequeña y portable a ROCm/Marlin, con menor SQNR. No se dispone de comparativas con otros VLM MoE de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion NVFP4 introduce un error de cuantizacion en los expertos enrutados (RMSE aproximado del 9,48 %, SQNR medio de 20,459 dB); el impacto en tareas downstream no esta medido en la informacion disponible.
-- El soporte NVFP4 requiere hardware compatible, principalmente NVIDIA Blackwell (RTX 5090, RTX PRO 6000, B200); en GPUs anteriores el despliegue puede no ser viable o requerir kernels alternativos.
-- El recuento de parametros (35B totales, 3B activos) proviene del nombre del modelo y no ha sido verificado, segun advierte la propia informacion de Hugging Face.
-- No se dispone de datos sobre sesgos, riesgo de alucinacion, longitud de contexto efectiva ni comportamiento fuera de ingles y chino.
-- La licencia Apache-2.0 permite uso comercial, pero se recomienda verificar los terminos del modelo base openbmb/MiniCPM-V-4.7-35B-A3B y de los componentes derivados.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de validacion en produccion.
-- No se dispone de informacion sobre soporte de tool calling, agentes o modo thinking, lo que limita su uso en pipelines agenticos sin validacion previa.
+- El recuento de parámetros (35B totales, 3B activos) está sin verificar y no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
+- La cuantización NVFP4 requiere kernels específicos (Blackwell) y `compressed-tensors`; en GPUs sin soporte NVFP4 el rendimiento o la compatibilidad pueden degradarse.
+- La SQNR de 20,459 dB implica una pérdida de fidelidad en los expertos enrutados; no se han publicado evaluaciones de tareas que cuantifiquen el impacto real en precisión.
+- Riesgo de alucinación inherente a los VLM; no se documentan mitigaciones específicas.
+- Idiomas: soporte declarado de inglés, chino y multilingüe, sin garantías detalladas por idioma.
+- Licencia Apache-2.0 permisiva para uso comercial, pero conviene verificar las condiciones del modelo base y de los datos de entrenamiento no documentados.
+- No se documenta soporte de tool calling, agentes ni modo thinking; no asumir estas capacidades en producción.
+- El modelo tiene pocas descargas (37) y 0 likes en el momento de la consulta, lo que indica una build reciente y poco validada por la comunidad.
 
 ## Enlaces
 
-- Hugging Face (este modelo): https://huggingface.co/IteraCompute/MiniCPM-V-4.7-35B-A3B-NVFP4
+- Hugging Face: https://huggingface.co/IteraCompute/MiniCPM-V-4.7-35B-A3B-NVFP4
 - Modelo base: https://huggingface.co/openbmb/MiniCPM-V-4.7-35B-A3B
-- Variante MXFP4: https://huggingface.co/IteraCompute/MiniCPM-V-4.7-35B-A3B-MXFP4
-- Coleccion de cuantizaciones FP4 de IteraCompute: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775
-- Pipeline de cuantizacion (GitHub): https://github.com/IteraCompute/qwen4-35b-a3b-quant
-- Web de IteraCompute (modelos): https://iteracompute.com/models/
+- Build hermana MXFP4: https://huggingface.co/IteraCompute/MiniCPM-V-4.7-35B-A3B-MXFP4
+- Colección de cuantizaciones FP4: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775
+- Repositorio del pipeline de cuantización: https://github.com/IteraCompute/qwen4-35b-a3b-quant
+- Web de IteraCompute: https://iteracompute.com/models/
 - IteraBot Desktop: https://iteracompute.com/harness/

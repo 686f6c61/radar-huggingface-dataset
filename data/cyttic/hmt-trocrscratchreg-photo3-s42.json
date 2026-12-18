@@ -5,9 +5,9 @@
   "author": "cyttic",
   "url": "https://huggingface.co/cyttic/hmt-trocrscratchreg-photo3-s42",
   "created_at": "2026-11-06T18:44:35.000Z",
-  "updated_at": "2026-11-06T18:45:00.000Z",
-  "license": "mit",
-  "license_family": "oss",
+  "updated_at": "2026-12-17T10:05:00.000Z",
+  "license": "cc-by-nc-sa-4.0",
+  "license_family": "non-commercial",
   "pipeline_tag": null,
   "library": null,
   "languages": [
@@ -18,7 +18,7 @@
     "htr",
     "ctc",
     "he",
-    "license:mit",
+    "license:cc-by-nc-sa-4.0",
     "region:us"
   ],
   "likes": 0,

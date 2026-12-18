@@ -2,104 +2,108 @@
 
 ## Resumen
 
-`loom-draft/unsloth-gemma-3-12b-it-loom` es un paquete de despliegue para el runtime Loom (ecosistema ROCm/hrx-system) que empaqueta el checkpoint GGUF `gemma-3-12b-it-UD-Q4_K_XL.gguf` de Unsloth, derivado de Gemma 3 12B Instruct de Google. No es un modelo nuevo ni un fine-tuning: es una conversión del GGUF a programas `.loom` y una tarjeta `model.json` generados automáticamente con la herramienta `loom-port`, sin intervención de un LLM en el proceso.
+`loom-draft/unsloth-gemma-3-12b-it-loom` es un paquete de despliegue para el runtime AMD Loom (proyecto `ROCm/hrx-system`) que empaqueta el checkpoint GGUF `gemma-3-12b-it-UD-Q4_K_XL.gguf` de Unsloth, derivado a su vez de Gemma 3 12B Instruct de Google. No es un modelo nuevo ni un fine-tune: es una traduccion del GGUF a programas `.loom` y una tarjeta `model.json` generadas con la herramienta `loom-port`, pensadas para ejecutarse sobre GPUs AMD, en particular el Ryzen AI Max+ 395 "Strix Halo" (gfx1151).
 
-El objetivo es ejecutar Gemma 3 12B cuantizado en Q4_K_XL sobre aceleradores AMD, en particular el APU Ryzen AI Max+ 395 "Strix Halo" (gfx1151), a través de `loom-serve` con una API compatible con OpenAI (`/v1/chat/completions`). El paquete se publica como borrador ("draft runtime"): requiere compilar `loom-serve` desde un commit concreto de `loom-port` porque las versiones publicadas de hrx-loom 0.3.0 y Lemonade todavía no pueden servirlo.
+El interes practico esta en que permite servir Gemma 3 12B Instruct cuantizado en Q4_K_XL sobre hardware AMD con una API compatible con OpenAI (`/v1/chat/completions`), sin pasar por llama.cpp. El paquete expone 40.960 tokens de contexto por peticion, un maximo de 4.096 tokens de salida y una concurrencia de 1 peticion simultanea.
 
-Su relevancia es de nicho pero clara: ofrece una vía alternativa a llama.cpp para inferencia local de un modelo de 12B en hardware AMD integrado, con métricas de correctitud y rendimiento definidas por el propio ecosistema Loom. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamaño de 0,0 GB (los pesos no están incluidos en el repo; se obtienen vía `loom-fetch`).
+Es un artefacto en estado de borrador ("Draft runtime"): las versiones publicadas de `hrx-loom` 0.3.0 y Lemonade no pueden servirlo todavia, y las medidas de rendimiento y las puertas de correccion sobre Strix Halo figuran como "not yet re-measured". Su utilidad hoy es experimental, para evaluar el ecosistema Loom, no para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 3 12B Instruct, checkpoint GGUF de Unsloth) |
-| Parametros totales | 12B (según el nombre del modelo base; no se detalla en la ficha) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 40.960 tokens por petición |
-| Tipos de cuantizacion | Q4_K_XL (UD-Q4_K_XL, cuantización dinámica de Unsloth) |
-| Idiomas soportados | No disponible en la información proporcionada |
-| Licencia | MIT (según metadatos del repo y model card) |
-| Formato de pesos | GGUF de origen, empaquetado como programas `.loom` y `weights.loom` |
-| Tokens máximos de salida | 4.096 (preset `max_tokens`) |
-| Concurrencia | 1 petición concurrente |
-| API | `/v1/chat/completions` estilo OpenAI |
-| Herramientas de generación | `loom-port` commit `40c6eb6cf9`, contra ROCm/hrx-system `4804a0259e` |
-| Esquema de tarjeta | `loom-card/3` |
+| Arquitectura | Transformer (Gemma 3 12B Instruct, checkpoint GGUF de Unsloth); empaquetado como programas Loom (`.loom`) |
+| Parametros totales | 12B (segun el checkpoint base `gemma-3-12b-it`) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 40.960 tokens por peticion |
+| Tipos de cuantizacion | UD-Q4_K_XL (unica incluida en el paquete) |
+| Idiomas soportados | no disponible en la informacion del paquete |
+| Licencia | MIT (declarada en la tarjeta del paquete) |
+| Formato de pesos | GGUF de origen (`gemma-3-12b-it-UD-Q4_K_XL.gguf`), empaquetado como `weights.loom` y `program/*.loom` |
+| Maximo de tokens de salida | 4.096 (preset `max_tokens`) |
+| Concurrencia | 1 peticion simultanea |
+| API | Compatible con OpenAI (`/v1/chat/completions`) |
+| Version del esquema de tarjeta | `loom-card/3` |
+| Generador | `loom-port` commit `c78994a957`, contra `ROCm/hrx-system` `4804a0259e` |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Gemma 3 12B Instruct de Google, un transformer decoder-only de 12.000 millones de parámetros. El paquete no modifica el checkpoint: toma el GGUF `gemma-3-12b-it-UD-Q4_K_XL.gguf` de `unsloth/gemma-3-12b-it-GGUF` (revisión `d15e4c7`) y lo traduce a programas `.loom` mediante `loom-port`, un generador que produce kernels y artefactos de ejecución para el runtime Loom sobre ROCm.
+El paquete no entrena ni modifica el modelo: toma el GGUF `gemma-3-12b-it-UD-Q4_K_XL.gguf` de `unsloth/gemma-3-12b-it-GGUF` en la revision `d15e4c7` y genera, con `loom-port` (sin LLM en el bucle), programas `.loom` y kernels que ejecutan el modelo sobre el runtime Loom de ROCm. La arquitectura subyacente es la de Gemma 3 12B Instruct: un transformer denso de 12.000 millones de parametros. Los detalles de entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO) no se documentan en la informacion proporcionada.
 
-No se proporcionan detalles sobre datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF o DPO; esa información pertenece a la ficha de Gemma 3 de Google, no a este paquete. La innovación técnica relevante aquí no está en el modelo sino en el runtime: Loom compila el grafo a programas específicos para AMD (gfx1151 en Strix Halo) y expone métricas de correctitud (gates `kernel_tests`, `golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `sampling`, `logits`, `decision`) frente a una referencia de llama.cpp sobre el mismo GGUF. En esta publicación todos los gates aparecen como "not yet re-measured".
+Los ficheros del paquete incluyen `model.json` y `model.json.lock` (con hashes sha256 verificados por `loom-fetch`), `program/*.loom`, `weights.loom`, `tokenizer.json`, `llm_config.json`, `info.json` y `REPORT.md` con la metodologia de medida. El paquete esta construido contra una revision concreta de `hrx-system` con backports del runtime de `loom-port`; las versiones publicadas de `hrx-loom` 0.3.0 y Lemonade no lo sirven, por lo que es necesario compilar `loom-serve` desde el mismo commit de `loom-port`.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato chat mediante API compatible con OpenAI.
-- Ventana de contexto de 40.960 tokens por petición, suficiente para documentos largos y conversaciones multi-turno extensas.
-- Salida limitada a 4.096 tokens por respuesta (preset `max_tokens`).
+- Generacion de texto conversacional mediante API compatible con OpenAI (`/v1/chat/completions`).
+- Contexto de 40.960 tokens por peticion y hasta 4.096 tokens de salida.
+- Concurrencia limitada a 1 peticion simultanea.
 - Tool calling: no aplicable en este paquete.
-- Razonamiento / modo thinking: no aplicable.
-- Decodificación especulativa: no aplicable.
-- Entrada de imagen: no soportada por Loom, aunque el modelo Gemma 3 original sí la soporta.
+- Razonamiento / modo thinking: no aplicable en este paquete.
+- Esfuerzo de razonamiento (reasoning effort): no aplicable.
+- Decodificacion especulativa: no aplicable.
+- Entrada de imagen: no soportada por Loom, aunque el modelo original de Gemma 3 si la admite.
 - Entrada/salida de audio: no aplicable.
-- Muestreo (temperature, top_k, seed, penalizaciones): estado "no determinado" en la ficha.
-- Concurrencia: 1 petición simultánea.
-- Capacidades multilingües: no disponibles en la información proporcionada (dependen del modelo base).
+- Muestreo (temperature, top_k, seed, penalizaciones): estado "no determinado".
+- Capacidades multilingues: no disponibles en la informacion del paquete.
 
 ## Casos de uso
 
-- Asistente conversacional local en un equipo con APU Strix Halo: el paquete se sirve con `loom-serve` y expone `/v1/chat/completions`, de modo que cualquier cliente compatible con OpenAI puede conectarse sin adaptadores. Es adecuado para prototipos y uso personal en hardware AMD integrado.
-- Procesamiento de documentos largos en local: la ventana de 40.960 tokens permite resumir, extraer información o responder preguntas sobre contratos, informes o código de varios miles de líneas sin trocear en exceso, siempre que la salida quepa en 4.096 tokens.
-- Evaluación de runtimes alternativos a llama.cpp: los gates de correctitud (`golden`, `compare`, `kl`, `consistency`) están diseñados para comparar Loom contra llama.cpp token a token sobre el mismo GGUF; útil para ingenieros que evalúan portabilidad de inferencia en ROCm.
-- Integración en Lemonade: el paquete se instala con `lemonade pull loom-draft/unsloth-gemma-3-12b-it-loom`, lo que facilita probar Gemma 3 12B cuantizado dentro del gestor de modelos de Lemonade una vez que la versión de hrx-loom incluya el commit necesario.
-- Generación de código y texto técnico asistido: Gemma 3 12B Instruct rinde razonablemente en tareas de código y redacción; en este paquete se usaría como backend de un IDE o CLI local, con la limitación de una sola petición concurrente.
-- Benchmarking de cuantización Q4_K_XL en AMD: el paquete fija la cuantización UD-Q4_K_XL de Unsloth y permite medir latencia y throughput en gfx1151 frente a otras configuraciones, aunque las métricas de rendimiento de esta publicación aún no están re-medidas.
-- Despliegue de un chatbot interno de baja concurrencia: con 1 petición concurrente y 4.096 tokens de salida, encaja en escenarios de un solo usuario o demos, no en servicios con tráfico paralelo.
+- Evaluacion del runtime Loom en hardware AMD: sirve para medir la viabilidad de ejecutar Gemma 3 12B cuantizado en Q4_K_XL sobre Strix Halo (gfx1151) mediante `loom-serve` y comparar frente a llama.cpp, una vez se publiquen las medidas pendientes.
+- Prototipos de chat local con API OpenAI: el endpoint `/v1/chat/completions` permite conectar clientes existentes (por ejemplo, scripts con `curl` o SDK compatibles con OpenAI) apuntando a `http://127.0.0.1:8080` sin reescribir integraciones.
+- Pruebas de integracion con Lemonade: el paquete se puede descargar con `lemonade pull loom-draft/unsloth-gemma-3-12b-it-loom`, util para validar el flujo de distribucion de paquetes Loom, aunque la ejecucion requiere el `loom-serve` compilado desde el commit indicado.
+- Analisis de documentos de hasta 40.960 tokens: el contexto por peticion permite pasar articulos, informes o ficheros de codigo largos en una sola consulta, siempre que la latencia sea aceptable con concurrencia 1.
+- Generacion de respuestas de hasta 4.096 tokens: adecuado para resumenes extensos, redaccion de informes o explicaciones largas en un unico turno.
+- Banco de pruebas de correccion frente a llama.cpp: el paquete define puertas (`kernel_tests`, `golden`, `compare`, `kl`, `consistency`, `sampling`, `logits`, `decision`) que permiten validar la fidelidad numerica de los kernels generados respecto a la referencia de llama.cpp sobre el mismo GGUF.
+- Desarrollo de kernels y backends ROCm: los programas `.loom` generados y el `REPORT.md` sirven como material de partida para quien trabaje en `hrx-system` o en `loom-port`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La ficha del paquete incluye una sección "Performance vs llama.cpp" para Strix Halo (gfx1151) pero indica explícitamente que "the results for this package are not yet re-measured", y todos los gates de correctitud figuran como "not yet re-measured". No hay datos de MMLU, HumanEval, GSM8K ni de latencia/throughput medidos.
+No se han publicado resultados de benchmarks en la informacion disponible. La tarjeta indica explicitamente que los resultados para este paquete en Strix Halo (gfx1151) "are not yet re-measured", y todas las puertas de correccion (`kernel_tests`, `golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `agent_think_off`, `sampling`, `logits`, `decision`) figuran como "not yet re-measured". Una puerta sin ejecucion registrada no aporta evidencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la información proporcionada. Como referencia orientativa, un GGUF Q4_K_XL de 12B suele ocupar del orden de 7-8 GB de pesos, pero este dato no está confirmado en la ficha.
-- GPU objetivo: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), según la model card. No se mencionan otras GPU.
-- Compatibilidad con GPU de consumo: no confirmada; el runtime Loom está orientado a ROCm/AMD y no se documenta soporte para NVIDIA ni para GPU de consumo discreta.
-- Opciones de despliegue: `loom-serve` (con `--device=amdgpu://?completion_spin_ns=4294967295 --pool_backing=fixed`), Lemonade (`lemonade pull`), y `loom-fetch` para descargar el paquete. Requiere compilar `loom-serve` desde el commit `40c6eb6cf9625d77c28349cc395771493739cc54` de `loom-port` con `bazel build -c opt --features=-thin_lto @hrx_system//loom/src/loom/tools/loom-serve`.
-- Latencia y throughput: no disponibles; la model card indica que las mediciones de rendimiento para este paquete aún no se han re-medido.
-- Concurrencia máxima: 1 petición simultánea.
+- VRAM estimada: no disponible de forma explicita; el checkpoint es un GGUF de 12B en cuantizacion UD-Q4_K_XL, lo que en la practica ronda los 7-8 GB de pesos, mas overhead del runtime y del pool de memoria (el paquete recomienda `--pool_backing=fixed`, que reserva el pool por adelantado).
+- GPU objetivo: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), con el dispositivo `amdgpu://`.
+- Cabe en GPU de consumo: no hay datos confirmados para este paquete; el perfil de memoria de un 12B en Q4_K_XL es compatible con GPUs de 12-16 GB, pero no se ha medido en Loom.
+- Despliegue: `loom-serve` (compilado desde el commit `c78994a957` de `loom-port` con `bazel build -c opt --features=-thin_lto @hrx_system//loom/src/loom/tools/loom-serve`), `loom-fetch` para descargar el paquete y Lemonade como cliente de descarga. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI para este paquete.
+- Ajustes recomendados: `--device=amdgpu://?completion_spin_ns=4294967295` (espera activa de finalizaciones de GPU, consume CPU mientras hay trabajo en vuelo; es el ajuste usado en las medidas de la tarjeta) y `--pool_backing=fixed`.
+- Latencia y throughput: no disponibles; las medidas en Strix Halo estan pendientes de repetir.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `loom-draft/unsloth-gemma-3-12b-it-loom` | 12B | 40.960 tokens | `.loom` (desde GGUF Q4_K_XL) | MIT | Hugging Face, runtime Loom (borrador) |
-| `unsloth/gemma-3-12b-it-GGUF` | 12B | 40.960 tokens (modelo base) | GGUF | MIT (según ficha) | Hugging Face, ampliamente usado con llama.cpp |
-| Gemma 3 12B Instruct (Google) | 12B | 40.960 tokens | safetensors | Gemma Terms of Use | Hugging Face, vLLM/TGI |
+| Aspecto | `loom-draft/unsloth-gemma-3-12b-it-loom` | `unsloth/gemma-3-12b-it-GGUF` | Gemma 3 12B Instruct (original) |
+|---|---|---|---|
+| Naturaleza | Paquete Loom (programas `.loom` + `model.json`) | Checkpoint GGUF para llama.cpp y derivados | Modelo base de Google |
+| Parametros | 12B | 12B | 12B |
+| Contexto | 40.960 tokens por peticion | Segun runtime (no disponible aqui) | No disponible en la informacion |
+| Cuantizacion | UD-Q4_K_XL | Multiples variantes GGUF | Pesos originales |
+| Hardware objetivo | AMD (Strix Halo, gfx1151) via Loom | CPU/GPU con llama.cpp | GPUs TPU/GPU |
+| Tool calling / thinking | No aplicable | Depende del runtime | Si (en el modelo original) |
+| Vision | No soportada por Loom | Depende del runtime | Si |
+| Licencia | MIT (segun la tarjeta del paquete) | Ver la del repo de Unsloth | Ver la licencia de Gemma |
+| Estado | Borrador, medidas pendientes | Publicado | Publicado |
 
-La comparativa se limita al mismo modelo base en distintos empaquetados: el paquete Loom no cambia pesos ni arquitectura, solo el runtime de ejecución. Frente a `unsloth/gemma-3-12b-it-GGUF`, la diferencia es el motor (Loom sobre ROCm frente a llama.cpp) y la ausencia de soporte de imagen y tool calling en esta versión. Frente al Gemma 3 12B original, cambia el formato (safetensors frente a `.loom`/GGUF), la licencia declarada (MIT en este repo frente a los términos de Google) y las herramientas de despliegue. No se dispone de datos de rendimiento comparativos medidos.
+No se dispone de datos de rendimiento comparativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Runtime en estado de borrador: las versiones publicadas de hrx-loom 0.3.0 y Lemonade no pueden servir el paquete; es necesario compilar `loom-serve` desde un commit concreto de `loom-port`.
-- Sin métricas de correctitud ni rendimiento re-medidas: todos los gates y la comparativa frente a llama.cpp figuran como "not yet re-measured", por lo que no hay evidencia publicada de que la salida coincida con la referencia.
-- Sin soporte de imagen: aunque Gemma 3 12B es multimodal, Loom no soporta entrada de imagen en este paquete.
-- Sin tool calling, sin modo thinking y sin decodificación especulativa: no aplicables en esta versión.
-- Concurrencia limitada a 1 petición: no apto para servicios con tráfico paralelo.
-- Salida máxima de 4.096 tokens: puede truncar respuestas largas o razonamientos extensos.
-- Estado del muestreo "no determinado": temperature, top_k, seed y penalizaciones no están verificados.
-- Licencia: el repo declara MIT, pero el modelo base Gemma 3 de Google tiene sus propios términos de uso; conviene revisar la compatibilidad antes de uso comercial.
-- Idiomas soportados no documentados en esta ficha; dependen del modelo base.
-- Repositorio con 0 descargas y 0 likes y tamaño de 0,0 GB: los pesos se descargan aparte con `loom-fetch`, no están incluidos en el repo.
-- Riesgo de alucinación: no evaluado en esta ficha; es una característica heredada del modelo base y no hay datos de benchmarks que lo cuantifiquen aquí.
-- Sesgos conocidos: no documentados en la información proporcionada.
+- Estado de borrador: las versiones publicadas de `hrx-loom` 0.3.0 y Lemonade no pueden servir el paquete; hace falta compilar `loom-serve` desde el commit `c78994a957` de `loom-port`.
+- Sin evidencia de correccion: todas las puertas de la tarjeta figuran como "not yet re-measured"; no hay pruebas registradas de fidelidad frente a llama.cpp ni de estabilidad.
+- Sin medidas de rendimiento: no hay latencia ni throughput publicados para Strix Halo.
+- Concurrencia 1: no apto para cargas con multiples usuarios simultaneos.
+- Sin tool calling, sin modo thinking, sin decodificacion especulativa y sin entrada de imagen (aunque el modelo base si soporta vision).
+- Muestreo no determinado: el comportamiento de temperature, top_k, seed y penalizaciones no esta verificado.
+- Tamano del repo reportado como 0.0 GB en Hugging Face, lo que no refleja el contenido real; conviene verificar los ficheros antes de desplegar.
+- Licencia: la tarjeta declara MIT para el paquete, pero el modelo base Gemma 3 tiene su propia licencia que debe revisarse antes de uso comercial; el paquete no sustituye esas condiciones.
+- Idiomas soportados no documentados en el paquete.
+- Riesgo de alucinacion y sesgos: no hay evaluaciones publicadas para este empaquetado; son los del modelo base Gemma 3 12B Instruct.
+- El ajuste `completion_spin_ns=4294967295` mantiene la CPU ocupada mientras hay trabajo en GPU, lo que puede afectar a despliegues con otros procesos en la misma maquina.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/loom-draft/unsloth-gemma-3-12b-it-loom
-- Modelo base GGUF: https://huggingface.co/unsloth/gemma-3-12b-it-GGUF
-- Runtime Loom (ROCm/hrx-system): https://github.com/ROCm/hrx-system
-- Generador loom-port: https://github.com/loom-fun/loom-port
-- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/40c6eb6cf9625d77c28349cc395771493739cc54
+- Hugging Face: https://huggingface.co/loom-draft/unsloth-gemma-3-12b-it-loom
+- Checkpoint base: https://huggingface.co/unsloth/gemma-3-12b-it-GGUF (revision `d15e4c7`)
+- Runtime Loom (ROCm/hrx-system): https://github.com/ROCm/hrx-system (revision `4804a0259e`)
+- Generador loom-port: https://github.com/loom-fun/loom-port (commit `c78994a9570a94d0da032681a66503a79bf138f7`)
 - Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
 - Lemonade: https://lemonade-server.ai/docs/guide/install/

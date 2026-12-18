@@ -2,52 +2,56 @@
 
 ## Resumen
 
-Talk2Me, Robyn (Immediately) es un modelo de lenguaje conversacional de pequeno tamano (SLM) entrenado desde cero en PyTorch por el autor badgaitintin. Se trata de un transformer decoder-only de 14,45 millones de parametros con una arquitectura piramidal propia denominada `Talk2MePyramid`, que combina RoPE, ALiBi, convoluciones depthwise causales y conexiones residuales densas entre etapas. Su objetivo es reproducir la inmediatez y el caracter de asistentes virtuales clasicos (SimSimi, Cortana, Google Assistant) en un formato compacto que pueda ejecutarse en hardware muy limitado.
+Talk2Me, Robyn (Immediately) es un modelo de lenguaje conversacional de 14,45 millones de parametros, entrenado desde cero en PyTorch por el autor badgaitintin. Pertenece a la familia Talk2Me y esta disenado como un small language model (SLM) orientado a dialogo multi-turno, con un enfoque explicito en la recuperacion de informacion a largo plazo dentro de la conversacion y en la atribucion de contexto.
 
-El modelo es relevante como ejercicio de ingenieria de SLM: reduce el vocabulario a un tokenizador BPE de 8.192 tokens con distincion de mayusculas para reasignar parametros desde la matriz de embeddings hacia las capas del transformer, y separa el entrenamiento en una fase de preentrenamiento amplio (297.236 pares) y una fase de ajuste supervisado alineado con objetivos conversacionales (126.000 pares). La ventana de contexto alcanza 1.024 tokens de entrada mas 48 tokens de respuesta generada.
+El modelo emplea una arquitectura propietaria denominada Talk2MePyramid, un transformer decoder-only con cuatro etapas jerarquicas de anchura decreciente (640, 512, 384 y 256), atencion hibrida RoPE mas ALiBi, convoluciones depthwise causales y conexiones residuales densas entre etapas. Su ventana de contexto alcanza 1.024 tokens de entrada mas 48 tokens de respuesta generada (max_seq_len = 1072).
 
-La model card documenta mejoras sustanciales frente a la version anterior de 22,99M de parametros: el BPB en SQuAD cae de 2,56 a 1,09 y el F1 en CoQA sube de 12,38 a 18,89. Todos los resultados estan declarados por el autor y no estan verificados de forma independiente.
+Es relevante porque demuestra que un modelo de menos de 15 millones de parametros puede superar a un prototipo anterior de 22,99 millones en tareas de comprension lectora de contexto largo y QA conversacional, reduciendo el numero de parametros un 37,1 % y mejorando el F1 de CoQA un 52,6 % en terminos relativos. Su licencia Apache 2.0 y su reducido tamano lo hacen adecuado para experimentacion en entornos con recursos limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only piramidal (`Talk2MePyramid`, `rope_alibi_cnn_dense`), 4 etapas con anchos 640 -> 512 -> 384 -> 256 |
-| Parametros totales | 14,45M |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 1.024 tokens de contexto + 48 tokens de respuesta generada (`max_seq_len = 1072`) |
-| Tipos de cuantizacion | No disponible (no se documentan formatos cuantizados) |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | Talk2MePyramid (decoder-only causal LM, pyramid transformer con RoPE + ALiBi, convoluciones depthwise y conexiones densas) |
+| Parametros totales | 14,45 M |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 1.024 tokens de contexto + 48 tokens de respuesta (max_seq_len = 1072) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`pytorch`); no se indica safetensors ni GGUF |
+| Formato de pesos | PyTorch (libreria pytorch); no se especifica safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura `Talk2MePyramid` organiza el modelo en cuatro etapas progresivas con anchos decrecientes (640 -> 512 -> 384 -> 256): las primeras capas retienen mayor capacidad para detalles lexicos y de entidades, mientras que las posteriores comprimen hacia la cabeza de salida. La atencion hibrida combina RoPE (para geometria relativa fina entre tokens) con ALiBi (para extrapolacion estable en contextos multi-turno largos). Antes de la autoatencion global se aplican convoluciones depthwise causales que capturan continuidad de n-gramas y frases, y conexiones de salto densas entre etapas (inspiradas en DenseNet) propagan representaciones multiescala para evitar que las entidades tempranas se diluyan antes de la decodificacion. El tokenizador es un BPE con distincion de mayusculas de 8.192 tokens; en la version previa el vocabulario de 30.524 tokens consumia unos 11,72M de parametros solo en la matriz de embeddings, por lo que reducirlo libero capacidad para las capas piramidales.
+Talk2MePyramid es un transformer decoder-only causal con cuatro etapas piramidales de anchura decreciente (640, 512, 384 y 256). Las etapas iniciales, mas anchas, capturan detalles lexicos y de entidades; las posteriores comprimen la representacion hacia la cabeza de salida. La atencion combina Rotary Position Embeddings (RoPE) para geometria relativa de tokens con Attention with Linear Biases (ALiBi) para extrapolacion estable en contextos largos. Antes de la autoatencion global se aplican convoluciones depthwise causales que capturan continuidad local de n-gramas y frases, y conexiones residuales densas entre etapas (inspiradas en DenseNet) propagan representaciones multiescala para evitar que las caracteristicas tempranas de entidades se diluyan.
 
-El entrenamiento se divide en dos fases para evitar el comportamiento perseverativo y repetitivo que aparece al ajustar un SLM sobre un unico corpus conversacional estrecho. La fase 1 (preentrenamiento amplio, 297.236 pares) mezcla dialogo abierto (`allenai/soda`, `Estwld/empathetic_dialogues_llm`) con corpus enciclopedicos y de conocimiento (Topical-Chat, dialogos de Wikipedia, MedQuAD), con una longitud media de contexto de 239,6 tokens y de objetivo de 31,1 tokens. La fase 2 (SFT, 126.000 pares) alinea el modelo con comprension lectora multi-turno, consistencia de persona, respuestas empaticas y recuperacion de entidades a larga distancia, usando CoQA (25k), Persona-Chat (20k), sesiones 2-4 de Multi-Session Chat (12k), EmpatheticDialogues (8k), SODA (7k), recuperacion con plantillas (6k) y 20.000 pares de contexto largo de SQuAD. No se documenta el uso de RLHF ni DPO.
+El tokenizador es un BPE cased de 8.192 tokens, frente a los 30.524 tokens uncased del prototipo anterior. El autor justifica este cambio por eficiencia de parametros: la matriz de embeddings de 30.524 x 384 consumia unos 11,72 M de parametros (mas de la mitad del modelo) en la version v1; reducir el vocabulario a 8.192 libera capacidad para las capas piramidales y preserva mayusculas en nombres propios y acronimos.
+
+El entrenamiento se divide en dos fases. La fase 1 es un preentrenamiento amplio de dominio con 297.236 pares, usando fuentes como allenai/soda, Estwld/empathetic_dialogues_llm, Topical-Chat, dialogos multi-turno de Wikipedia y MedQuAD (media de contexto 239,6 tokens; mediana 145; media de objetivo 31,1 tokens). La fase 2 es un SFT alineado con objetivos con 126.000 pares, que incluye 98.000 pares de dialogo/QA (stanfordnlp/coqa 25k, AlekseyKorshuk/persona-chat 20k, Multi-Session Chat sesiones 2-4 12k, EmpatheticDialogues 8k, SODA 7k, recall con plantillas 6k) mas 20.000 pares de contexto largo de SQuAD. El autor indica que separar preentrenamiento amplio y postentrenamiento alineado evita el comportamiento perseverativo y repetitivo que aparece al entrenar un SLM sobre un unico corpus conversacional estrecho. No se menciona uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles con soporte de turnos usuario/bot mediante tokens especiales (`<user> = 4`, `<bot> = 5`).
-- Comprension lectora de contexto largo: la model card reporta capacidad de recuperacion de entidades a 12 turnos de distancia (recall entre 0,80 y 1,00).
-- Razonamiento multi-turno y coherencia de persona en conversaciones (entrenado con Persona-Chat y Multi-Session Chat).
-- Respuestas empaticas (entrenado con EmpatheticDialogues).
-- Atribucion de contexto: la model card reporta picos de NLL de +8,71 a +9,23 sobre los turnos que contienen el hecho relevante, en lugar del sesgo de recencia de la version anterior.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito (etiquetas think).
+- Generacion de texto conversacional en ingles, con soporte de dialogo multi-turno.
+- Comprension lectora de contexto largo (hasta 1.024 tokens de contexto) con recuperacion de entidades a larga distancia (recall de 12 turnos entre 0,80 y 1,00 segun el autor).
+- Atribucion de contexto: el modelo muestra un mayor incremento de NLL (+8,71 a +9,23) sobre los turnos que contienen el hecho relevante, lo que indica foco en la informacion util.
+- Consistencia de persona y respuestas empaticas, segun los datasets de entrenamiento (persona-chat, EmpatheticDialogues).
+- Tokens especiales de rol: `<pad> = 0`, `<eos> = 3`, `<user> = 4`, `<bot> = 5`.
+- Capacidad de respuesta en modo greedy para evaluacion reproducible.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Chatbot conversacional ligero en produccion: con 14,45M de parametros y 1.024 tokens de contexto, el modelo puede gestionar conversaciones multi-turno basicas en entornos con recursos muy limitados (dispositivos embebidos, moviles, CPU), donde un LLM de mayor tamano no es viable.
-- Asistente de lectura comprensiva sobre documentos cortos: el modelo esta entrenado especificamente para responder preguntas sobre un contexto dado (SQuAD, CoQA), por lo que encaja en tareas de QA extractivo sobre parrafos o transcripciones breves.
-- Prototipado rapido de pipelines conversacionales: al ser un checkpoint PyTorch pequeno (repositorio de 0,3 GB) y de entrenamiento propio, sirve como base para experimentar con arquitecturas piramidales, RoPE/ALiBi o tokenizadores reducidos sin coste de GPU.
-- Investigacion en explicabilidad (XAI): la model card menciona atribucion de contexto y NLL por turno, lo que permite estudiar que turnos influyen en la respuesta en un modelo pequeno y controlable.
-- Educacion y demostraciones: un modelo de 14M entrenado desde cero es util para ilustrar el ciclo completo de preentrenamiento y SFT en cursos o talleres, con tiempos de entrenamiento e inferencia asequibles.
-- Filtrado o enrutado previo en sistemas mayores: puede actuar como clasificador o generador de respuestas candidatas de bajo coste antes de invocar un modelo mayor, reduciendo latencia y coste en la primera capa de un pipeline.
+- Chatbot conversacional ligero: el modelo puede gestionar conversaciones multi-turno en ingles con hasta 1.024 tokens de contexto, adecuado para asistentes embebidos o prototipos donde el coste computacional es critico.
+- Recuperacion de informacion a largo plazo en dialogo: su recall de 12 turnos (0,80-1,00) permite recordar datos mencionados muchas intervenciones antes, util en asistentes de soporte que necesitan referenciar informacion previa del usuario.
+- Comprension lectora sobre documentos cortos: con 1.024 tokens de contexto puede responder preguntas sobre pasajes o articulos breves, como se evalua en el holdout de SQuAD.
+- Investigacion en arquitecturas piramidales y atencion hibrida: el codigo y los pesos permiten reproducir y extender el diseno Talk2MePyramid (RoPE + ALiBi + CNN depthwise + DenseNet) en entornos academicos.
+- Experimentacion educativa con SLMs desde cero: su tamano de 14,45 M parametros y su entrenamiento from-scratch lo hacen viable para estudiar el ciclo completo de tokenizacion, preentrenamiento y SFT en una sola GPU.
+- Evaluacion de atribucion de contexto y XAI: el comportamiento de NLL por turno permite analizar que partes del contexto influyen en la generacion, util en investigacion sobre interpretabilidad.
+- Despliegue en entornos con recursos muy limitados: el repo ocupa 0,3 GB y el modelo cabe en CPU o en GPUs de gama baja para inferencia de baja latencia en tareas de chat simple.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente):
+Datos declarados por el autor (no verificados):
 
 | Tarea | Dataset | Metrica | Valor |
 |---|---|---|---|
@@ -56,45 +60,43 @@ Resultados declarados por el autor (no verificados de forma independiente):
 | Multi-Turn Conversational QA | CoQA Validation (n=300, greedy) | Token F1 | 18,89 |
 | Multi-Turn Conversational QA | CoQA Validation (n=300, greedy) | Exact Match | 15,0 |
 
-Comparacion con la version anterior del mismo autor (`Talk2Me, Robyn`, 22,99M):
+Comparacion declarada por el autor frente al prototipo Talk2Me, Robyn (22,99 M):
 
-| Dimension | Talk2Me, Robyn (v1) | Immediately |
-|---|---|---|
-| Parametros | 22,99M | 14,45M (-37,1%) |
-| Tokenizador | 30.524 uncased (DistilBERT) | 8.192 cased BPE |
-| SQuAD Long-Context BPB | 2,56 | 1,09 (-57,4%) |
-| CoQA Multi-Turn Greedy F1 | 12,38 | 18,89 (+52,6% relativo) |
-| Recall a 12 turnos | ~0,50 (azar) | 0,80 - 1,00 |
-| Atribucion de contexto | Sesgo de recencia (31,1% ultimo turno) | Pico NLL de +8,71 a +9,23 |
+| Dimension | Talk2Me, Robyn | Immediately | Impacto |
+|---|---|---|---|
+| Parametros | 22,99 M | 14,45 M | -37,1 % |
+| Tokenizador | 30.524 uncased (DistilBERT) | 8.192 cased BPE | Preserva nombres propios y mayusculas |
+| SQuAD Long-Context BPB | 2,56 | 1,09 | -57,4 % (vocab-fair) |
+| CoQA Multi-Turn Greedy F1 | 12,38 | 18,89 | +52,6 % relativo |
+| 12-Turn Gap Recall | ~0,50 (azar) | 0,80-1,00 | Recuperacion a largo plazo fiable |
+| Context Attribution | Sesgo de recencia (31,1 % ultimo turno) | +8,71 a +9,23 NLL spike | Foco en turnos con hechos |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de 14,45M de parametros, los pesos en FP32 ocupan aproximadamente 58 MB; en FP16 unos 29 MB; en cuantizacion de 4 bits, alrededor de 8 MB. La VRAM real dependera del framework y del tamano de lote, pero cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es mas que suficiente; tambien es viable en CPU y en dispositivos embebidos. No se requieren A100 ni H100.
-- Cabe en consumer GPU: si, en practicamente todas, incluida la inferencia en CPU.
-- Opciones de despliegue: el modelo se distribuye como checkpoint PyTorch (`library_name: pytorch`), por lo que la via natural es cargarlo directamente con PyTorch. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y no hay pesos GGUF publicados.
+- VRAM estimada para inferencia: al tratarse de un modelo de 14,45 M parametros, en FP32 ocupa aproximadamente 58 MB de pesos; en FP16 unos 29 MB. No se dispone de datos oficiales de VRAM para el contexto completo de 1.072 tokens, pero es previsible que quepa en menos de 1 GB.
+- GPU recomendadas: cualquier GPU moderna es suficiente; no se requieren A100 ni H100. Una RTX 4090 o incluso una GPU integrada pueden ejecutarlo.
+- Cabe en consumer GPU: si, en practicamente cualquier GPU consumer, y tambien en CPU.
+- Opciones de despliegue: el modelo se distribuye en PyTorch; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI. Seria necesario exportar a GGUF u otro formato para usar esos motores.
 - Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con modelos externos en la informacion disponible. La unica comparacion documentada es con la version anterior del mismo autor (`Talk2Me, Robyn`, 22,99M), recogida en la seccion de benchmarks. Como referencia de categoria, los SLM conversacionales de tamano comparable suelen rondar entre 10M y 100M de parametros, pero no se dispone de datos de rendimiento de esos modelos en esta ficha para establecer una comparativa rigurosa.
+No se han publicado comparativas con modelos de terceros en la informacion disponible. La unica comparacion documentada es con el prototipo anterior Talk2Me, Robyn (22,99 M), incluida en la seccion de benchmarks. Como referencia de categoria, los SLM conversacionales de menos de 50 M de parametros son poco frecuentes en el ecosistema open source; no se dispone de datos verificados de alternativas comparables.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos, pero al entrenarse sobre corpus en ingles (CoQA, Persona-Chat, EmpatheticDialogues, SODA, SQuAD) heredara los sesgos de esas fuentes.
-- Riesgo de alucinacion: al ser un modelo de 14,45M de parametros con conocimiento limitado, es esperable una tasa alta de respuestas incorrectas o inventadas fuera de los dominios de entrenamiento; el Exact Match de 15,0 en CoQA indica margen amplio de mejora.
-- Limitaciones de contexto e idioma: solo ingles y ventana de 1.024 tokens de contexto mas 48 de respuesta; no apto para contextos largos ni para otros idiomas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no se documentan restricciones adicionales.
-- Caveats para produccion: los benchmarks son declarados por el autor y no estan verificados; no hay pesos cuantizados ni integracion documentada con servidores de inferencia estandar (vLLM, TGI, Ollama); el modelo esta orientado a conversacion y QA basico, no a tareas de codigo, matematicas avanzadas ni agentes con tool calling.
-- El modelo no dispone de modo de razonamiento explicito ni de capacidades multimodales.
+- Solo soporta ingles; no hay capacidades multilingues documentadas.
+- Ventana de contexto limitada a 1.024 tokens de entrada, insuficiente para documentos largos o conversaciones extensas.
+- Tamano de 14,45 M parametros: la capacidad de conocimiento factual y de razonamiento es muy limitada en comparacion con modelos de miles de millones de parametros.
+- Riesgo de alucinacion alto en preguntas factuales fuera del dominio de entrenamiento; el F1 de 18,89 en CoQA y el Exact Match de 15,0 indican un rendimiento modesto en QA conversacional.
+- Los resultados de benchmarks estan declarados por el autor y marcados como no verificados (`verified: false`).
+- No se documenta soporte de tool calling, function calling ni uso en agentes, lo que limita su integracion en pipelines automatizados.
+- El autor advierte que entrenar un SLM sobre un corpus conversacional estrecho induce comportamiento perseverativo y repetitivo; aunque el diseno de dos fases mitiga este problema, el riesgo de bucles en generacion libre no puede descartarse.
+- Licencia Apache 2.0: permite uso comercial con atribucion y sin restricciones copyleft, pero conviene revisar las licencias de los datasets de entrenamiento (CoQA, SQuAD, SODA, etc.) por si imponen condiciones adicionales.
+- No se documentan tipos de cuantizacion ni formatos GGUF, lo que complica el despliegue en motores de inferencia estandar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/badgaitintin/Talk2Me
-- Paper RoPE (referenciado en tags): https://arxiv.org/abs/2104.09864
-- Paper ALiBi (referenciado en tags): https://arxiv.org/abs/2108.12409
-- Paper DenseNet (referenciado en tags): https://arxiv.org/abs/1608.06993
-- Paper referenciado en tags: https://arxiv.org/abs/2102.12122
-- Paper referenciado en tags: https://arxiv.org/abs/2005.08100
-- Paper referenciado en tags: https://arxiv.org/abs/1508.07909
-- Paper referenciado en tags: https://arxiv.org/abs/1910.07467
+- Datasets referenciados en la model card: stanfordnlp/coqa, AlekseyKorshuk/persona-chat, Estwld/empathetic_dialogues_llm, allenai/soda, rajpurkar/squad.
+- No se han encontrado en la informacion proporcionada enlaces a papers, blogs, repositorios de codigo ni demos adicionales.

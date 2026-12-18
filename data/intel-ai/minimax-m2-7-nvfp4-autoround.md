@@ -2,98 +2,99 @@
 
 ## Resumen
 
-MiniMax-M2.7-NVFP4-AutoRound es una versión cuantizada a 4 bits del modelo MiniMaxAI/MiniMax-M2.7, publicada por Intel AI mediante su herramienta AutoRound. Se trata de un checkpoint de pesos y activaciones en FP4 (W4A4) con formato NVFP4 E5M3, generado con un flujo de cuantización *model-free* sobre el modelo original. El objetivo es reducir el coste de memoria y cómputo en inferencia de un modelo de gran tamaño sin degradar de forma apreciable la calidad, manteniendo la recuperación de puntuación en benchmarks por encima del 99 % en la mayoría de las tareas evaluadas.
+MiniMax-M2.7-NVFP4-AutoRound es una version cuantizada en NVFP4 (formato E5M3, W4A4) del modelo MiniMaxAI/MiniMax-M2.7, publicada por el equipo de Intel AI (intel-ai) mediante su herramienta AutoRound 0.17.0. Se trata de un checkpoint de generacion de texto de arquitectura MoE (mixture of experts) con codigo personalizado (`custom_code`) y soporte para tool calling y modo de razonamiento, segun los parsers `minimax_m2` que aparecen en la configuracion de despliegue de vLLM.
 
-El modelo base es un transformer de tipo mezcla de expertos (MoE) con 228.689.764.864 parámetros totales según los safetensors del repositorio (aproximadamente 228,7 mil millones). El repositorio ocupa 130,6 GB, lo que refleja la compresión respecto a los pesos originales en bfloat16. La ficha no detalla el número de parámetros activos por token, la longitud de contexto nativa ni la composición del dataset de entrenamiento del modelo base.
+El modelo resuelve un problema de eficiencia: reducir el coste de memoria y computo de un modelo MoE grande permitiendo su despliegue en hardware con FP4 (Blackwell o posteriores), manteniendo una recuperacion muy alta del rendimiento del modelo original (entre el 98,11 % y el 100,00 % en los benchmarks publicados). Es relevante ahora porque la cuantizacion NVFP4 con escalas de bloque E5M3 y group size 16 es una de las tecnicas que permiten servir modelos de frontera en menos GPUs, y este checkpoint documenta de forma reproducible el flujo completo (AutoRound, plugin QDQ de Intel Neural Compressor y comandos de vLLM).
 
-La relevancia de esta publicación es práctica: demuestra que un modelo MoE de gran escala puede servirse en FP4 con kernels Marlin y un plugin QDQ de Intel Neural Compressor sobre vLLM, con una recuperación de rendimiento casi completa en tareas de razonamiento matemático, ciencia y sentido común. Está pensada para equipos que ya operan el modelo original y buscan reducir requisitos de VRAM y aumentar el throughput en despliegues de producción.
+El repositorio ocupa 130,6 GB, aunque el autor advierte que el recuento de parametros no esta verificado y no debe inferirse de el el tamano real ni la VRAM necesaria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (según tags del modelo base); detalles de capas y atención no disponibles |
-| Parametros totales | 228.689.764.864 |
+| Arquitectura | MoE (mixture of experts) sobre transformer; codigo personalizado (`minimax_m2`, `custom_code`) |
+| Parametros totales | no disponible (el recuento del repositorio no esta verificado) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible en la ficha; el ejemplo de despliegue usa `--max-model-len 102400` |
-| Tipos de cuantizacion | NVFP4 E5M3 W4A4 (pesos y activaciones FP4 E2M1, escalas de bloque E5M3 sin signo, grupo 16, sin escala global por tensor) |
+| Longitud de contexto | no disponible en la model card; el ejemplo de vLLM usa `--max-model-len 102400` |
+| Tipos de cuantizacion | NVFP4 E5M3 W4A4 (pesos y activaciones en FP4 E2M1, escalas de bloque sin signo E5M3, group size 16, sin escala global por tensor); KV cache opcional en FP8 a nivel de runtime |
 | Idiomas soportados | no disponible |
-| Licencia | other (se remite a la licencia del modelo original MiniMaxAI/MiniMax-M2.7) |
+| Licencia | other (hereda la licencia del modelo base MiniMaxAI/MiniMax-M2.7) |
 | Formato de pesos | safetensors, empaquetado `auto_round:llm_compressor_nvfp4_e5m3` |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es una cuantización del modelo MiniMaxAI/MiniMax-M2.7, que según las etiquetas del repositorio es un transformer de mezcla de expertos (MoE) orientado a generación de texto conversacional. La cuantización se aplica sobre capas lineales seleccionadas, incluidas las proyecciones de atención y las proyecciones de los expertos MoE. Quedan excluidos de la cuantización los routers MoE, los embeddings y el `lm_head`, que conservan su precisión original. La caché KV y el softmax de atención no forman parte de la cuantización W4A4 de este checkpoint.
+El checkpoint parte de MiniMaxAI/MiniMax-M2.7, un modelo MoE de generacion de texto. La cuantizacion se realizo con AutoRound 0.17.0 en modo *model-free* (sin necesidad de datos de calibracion), aplicando el esquema NVFP4_E5M3. En este esquema, los elementos de peso y activacion son FP4 E2M1, las escalas de bloque son enteros sin signo E5M3 con group size 16 y no hay escala global por tensor; las activaciones usan escalado dinamico por bloque.
 
-El esquema NVFP4 E5M3 emplea elementos FP4 E2M1 tanto para pesos como para activaciones, con escalas de bloque E5M3 sin signo y tamaño de grupo 16, sin escala global por tensor. Las activaciones usan escalado dinámico por bloque. El flujo de generación es *model-free*, realizado con AutoRound 0.17.0 mediante el comando `auto_round ... --model_free --scheme NVFP4_E5M3 --format auto_round`. No se dispone de información sobre el número de tokens de entrenamiento del modelo base, la composición del dataset ni si hubo fases de RLHF o DPO.
+Solo se cuantizan capas Linear seleccionadas, incluidas las proyecciones de atencion y las proyecciones de los expertos MoE. Quedan excluidos de la cuantizacion los routers MoE, los embeddings y `lm_head`, que conservan su precision original. La KV cache y el softmax de atencion no forman parte de la cuantizacion W4A4 del checkpoint; la KV cache en FP8 es una opcion de runtime independiente. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base uso RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, según el pipeline declarado (`text-generation`) y las etiquetas `conversational`.
-- Razonamiento matemático y científico: los benchmarks reportados incluyen AIME 2025 y GPQA Diamond, con puntuaciones superiores al 85 % en ambos casos.
-- Razonamiento de sentido común y resolución de problemas verbales: PIQA y GSM8K evaluados con recuperación cercana al 100 %.
-- Soporte de *tool calling* / *function calling*: el ejemplo de despliegue activa `--tool-call-parser minimax_m2` y `--enable-auto-tool-choice`.
-- Soporte de modo de razonamiento explícito: el despliegue incluye `--reasoning-parser minimax_m2`.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Visión, audio u otras modalidades: no disponibles; el pipeline es únicamente de texto.
+- Generacion de texto conversacional en un solo turno y multi-turno.
+- Razonamiento y modo de pensamiento: el ejemplo de vLLM activa `--reasoning-parser minimax_m2`, lo que indica soporte de etiquetas think.
+- Tool calling y function calling nativo: el despliegue usa `--tool-call-parser minimax_m2 --enable-auto-tool-choice`.
+- Razonamiento agente multi-paso: se evalua en SWE-bench Verified Mini Agentic con un 69,33 %.
+- Matematicas y razonamiento cientifico: evaluado en AIME 2025, GPQA Diamond y GSM8K.
+- Generacion de codigo y resolucion de tareas de ingenieria de software (SWE-bench).
+- Capacidades multilingues: no disponibles.
+- Vision, audio y otras modalidades: no disponibles.
 
 ## Casos de uso
 
-- Asistencia conversacional de largo contexto: el modelo puede mantener diálogos multi-turno con ventanas de hasta 102.400 tokens en la configuración de ejemplo, adecuado para asistentes que necesitan recordar historial extenso o documentos largos dentro de la conversación.
-- Razonamiento matemático en producción: con una puntuación de 87,78 en AIME 2025 y 96,34 en GSM8K tras la cuantización, es apto para sistemas de resolución de problemas cuantitativos, tutoría matemática o verificación de cálculos.
-- Evaluación científica y técnica: la puntuación de 88,38 en GPQA Diamond lo hace utilizable en flujos de preguntas de nivel experto en física, química y biología, por ejemplo para triaje de consultas técnicas o generación de explicaciones razonadas.
-- Agentes con uso de herramientas: la integración con `--tool-call-parser minimax_m2` y `--enable-auto-tool-choice` permite construir agentes que invocan APIs externas, consultan bases de datos o ejecutan pasos multi-etapa dentro de un pipeline de automatización.
-- Despliegue en clústeres con VRAM limitada: al reducir los pesos a FP4 (130,6 GB de repositorio frente a los ~457 GB que ocuparía el modelo en bfloat16), permite servir el modelo en menos GPUs o en GPUs con menos memoria por dispositivo, manteniendo la calidad del original.
-- Servicio de inferencia a gran escala con vLLM: la combinación de FP4 Marlin, caché KV en FP8 y *chunked prefill* permite aumentar el throughput y el número de peticiones concurrentes en entornos de serving, con una penalización de calidad medida inferior al 1 % en la mayoría de benchmarks.
-- Sustitución directa del modelo original en pipelines existentes: al conservar la misma arquitectura y tokenizador, puede reemplazar a MiniMax-M2.7 en aplicaciones ya desplegadas sin cambios en el código de aplicación, solo en la configuración de serving.
+- Agente de ingenieria de software automatizado: el modelo obtiene un 69,33 % en SWE-bench Verified Mini Agentic (98,11 % de recuperacion frente al original), por lo que es adecuado para agentes que leen repositorios, editan ficheros y ejecutan pruebas dentro de un bucle multi-paso con tool calling.
+- Asistente de programacion con herramientas: el soporte de `tool-call-parser minimax_m2` y `--enable-auto-tool-choice` permite integrarlo en IDEs o pipelines de CI/CD para invocar linters, ejecutar tests y consultar documentacion mediante function calling.
+- Atencion al cliente automatizada: el despliegue de referencia admite contextos de hasta 102.400 tokens (`--max-model-len 102400`), suficiente para conversaciones multi-turno largas con historial extenso y base de conocimiento inyectada.
+- Razonamiento matematico y cientifico asistido: con un 87,78 % en AIME 2025 y un 88,38 % en GPQA Diamond, sirve para tutoria, resolucion de problemas de competicion y asistencia a investigadores que necesitan cadenas de razonamiento largas.
+- Despliegue de bajo coste en GPUs Blackwell: al ser un checkpoint NVFP4 W4A4 con escalas E5M3, reduce el peso en memoria frente al modelo en BF16 y permite servir el modelo en menos GPUs usando vLLM con el plugin QDQ de Intel Neural Compressor.
+- Evaluacion y benchmarking de tecnicas de cuantizacion: el flujo es completamente reproducible con `auto_round --model_free --scheme NVFP4_E5M3`, lo que lo convierte en una referencia para comparar recuperacion de precision entre esquemas de cuantizacion.
+- Clasificacion y respuesta a preguntas de sentido comun: con un 94,23 % en PIQA, puede usarse como componente de sistemas de QA y validacion de respuestas en pipelines internos.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados en la model card corresponden a la media de cinco ejecuciones, descartando la puntuación más alta y la más baja. La columna de recuperación es la puntuación cuantizada dividida por la del modelo original.
+Las puntuaciones cuantizadas se calculan a partir de cinco ejecuciones, eliminando la mas alta y la mas baja y promediando las tres restantes. La recuperacion es la puntuacion cuantizada dividida por la del modelo original. Todas las cifras son porcentajes.
 
-| Benchmark | Modelo original | NVFP4 E5M3 | Recuperación |
+| Benchmark | Modelo original | NVFP4 E5M3 | Recuperacion |
 |---|---:|---:|---:|
-| AIME 2025 | 85,56 | 87,78 | 102,59 % |
-| GPQA Diamond | 88,72 | 88,38 | 99,62 % |
-| GSM8K | 96,36 | 96,34 | 99,98 % |
-| PIQA | 94,00 | 94,23 | 100,24 % |
+| AIME 2025 | 87,78 | 87,78 | 100,00 % |
+| GPQA Diamond | 88,55 | 88,38 | 99,81 % |
+| GSM8K | 96,67 | 96,34 | 99,66 % |
+| PIQA | 94,51 | 94,23 | 99,70 % |
+| SWE-bench Verified Mini Agentic | 70,67 | 69,33 | 98,11 % |
 
-No se han publicado en la información disponible resultados de benchmarks adicionales (MMLU, HumanEval u otros) ni comparaciones con modelos de la competencia.
+No se han publicado resultados de benchmarks comparativos frente a otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio de pesos ocupa 130,6 GB, por lo que se necesita al menos esa cantidad de memoria para los pesos, más la caché KV y los buffers de activación. Con caché KV en FP8 y una ventana de 102.400 tokens, el requisito efectivo es considerablemente mayor.
-- GPU recomendadas: el ejemplo de la model card usa vLLM 0.32.0 con el plugin QDQ de Intel Neural Compressor y kernels FP4 Marlin. Los kernels Marlin FP4 están soportados en GPUs NVIDIA de arquitectura Hopper (H100, H200) y Ada Lovelace (L40S, RTX 4090); no se especifica en la ficha una lista oficial de GPUs validadas.
-- ¿Cabe en GPU de consumo? No en una sola GPU de consumo: los 130,6 GB de pesos exceden la VRAM de cualquier tarjeta consumer actual (máximo 24 GB en RTX 4090). Requiere múltiples GPUs o GPUs de centro de datos.
-- Opciones de despliegue: vLLM 0.32.0 con el plugin QDQ de Intel Neural Compressor (PR #2621). No se mencionan llama.cpp, Ollama ni TGI como compatibles con este formato de cuantización.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 130,6 GB, pero el autor advierte que no debe inferirse el tamano real de los pesos ni la VRAM a partir del recuento de parametros del repositorio.
+- GPU recomendadas: no disponibles de forma explicita. El checkpoint esta pensado para hardware con soporte FP4 (familia Blackwell); el ejemplo de vLLM usa `--kv-cache-dtype fp8` y `--gpu-memory-utilization 0.85`.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: vLLM 0.32.0 con el plugin QDQ de Intel Neural Compressor (PR #2621), que usa kernels FP4 Marlin con cuantizacion-descuantizacion de activaciones en lugar de computo NVFP4 nativo. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MiniMax-M2.7-NVFP4-AutoRound (este) | 228,7 B | no disponible (ejemplo: 102.400) | NVFP4 E5M3 W4A4 | other | Hugging Face, vLLM + plugin QDQ |
-| MiniMaxAI/MiniMax-M2.7 (base) | 228,7 B | no disponible | bfloat16 (original) | other | Hugging Face |
-| Alternativas de misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de información sobre modelos comparables de la misma categoría (MoE de más de 200 mil millones de parámetros) en la documentación proporcionada, por lo que no se puede establecer una comparativa adicional fiable.
+| MiniMax-M2.7-NVFP4-AutoRound | no disponible | no disponible (ejemplo con 102.400 tokens) | AIME 2025 87,78; GPQA 88,38; GSM8K 96,34; PIQA 94,23; SWE-bench 69,33 | other (hereda la del base) | Hugging Face, 76 descargas, 1 like |
+| MiniMaxAI/MiniMax-M2.7 (original) | no disponible | no disponible | AIME 2025 87,78; GPQA 88,55; GSM8K 96,67; PIQA 94,51; SWE-bench 70,67 | other | Hugging Face |
+| Otros modelos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo puede generar contenido factualmente incorrecto; no debe usarse como fuente de información veraz sin verificación.
-- Puede producir salidas sesgadas, ofensivas o inapropiadas heredadas del modelo base y de sus datos de entrenamiento; se recomienda realizar pruebas de seguridad antes de cualquier despliegue.
-- La licencia es "other" y remite a la del modelo original MiniMaxAI/MiniMax-M2.7; es necesario revisar dicha licencia antes de un uso comercial, y la model card advierte explícitamente de que su texto no constituye asesoramiento legal.
-- La cuantización excluye routers MoE, embeddings y `lm_head`, y no cubre la caché KV ni el softmax de atención; el rendimiento puede variar según la configuración de serving (por ejemplo, el tipo de caché KV).
-- El checkpoint requiere una implementación de inferencia que soporte el tipo de datos `nvfp4_v2` de AutoRound y las escalas de bloque E5M3; no es compatible con vLLM estándar sin el plugin QDQ.
-- La ruta de inferencia evaluada usa kernels FP4 Marlin con cuantización-descuantización de activaciones (QDQ), no cómputo nativo NVFP4 en hardware, lo que puede afectar al rendimiento real frente a una implementación nativa.
-- No se dispone de información sobre idiomas soportados, sesgos específicos por idioma ni limitaciones de contexto del modelo base.
-- El modelo tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una validación comunitaria muy limitada.
+- El modelo puede producir salidas factualmente incorrectas y no debe usarse como fuente de informacion precisa; el autor recomienda realizar pruebas de seguridad antes de desplegarlo.
+- Riesgo de sesgos y de generar contenido soez, sesgado u ofensivo por las limitaciones del modelo preentrenado y de los datasets de ajuste.
+- La licencia es "other" y hereda la del modelo base MiniMaxAI/MiniMax-M2.7; el autor indica que la licencia no constituye asesoramiento legal y recomienda consultar a un abogado antes de un uso comercial.
+- El checkpoint requiere una implementacion de inferencia que soporte el tipo de dato `nvfp4_v2` de AutoRound y las escalas de bloque E5M3; sin el plugin QDQ de Intel Neural Compressor en vLLM, no funciona con una instalacion estandar.
+- La ruta de inferencia evaluada usa kernels FP4 Marlin con cuantizacion-descuantizacion de activaciones, no computo NVFP4 nativo en hardware, por lo que el rendimiento real puede diferir del esperado en GPUs con aceleracion FP4 nativa.
+- La KV cache y el softmax de atencion no estan cuantizados en el checkpoint; la KV cache en FP8 es una opcion de runtime que debe configurarse aparte.
+- El contexto maximo real no esta documentado; el valor de 102.400 tokens corresponde al ejemplo de despliegue y debe ajustarse al hardware disponible.
+- El recuento de parametros del repositorio no esta verificado y no debe usarse para estimar el tamano del modelo ni la memoria necesaria.
+- Idiomas soportados no documentados, por lo que no se garantiza un comportamiento adecuado fuera de los idiomas del modelo base.
 
 ## Enlaces
 
-- [Hugging Face: intel-ai/MiniMax-M2.7-NVFP4-AutoRound](https://huggingface.co/intel-ai/MiniMax-M2.7-NVFP4-AutoRound)
-- [Modelo base: MiniMaxAI/MiniMax-M2.7](https://huggingface.co/MiniMaxAI/MiniMax-M2.7)
-- [AutoRound (GitHub)](https://github.com/intel/auto-round)
-- [Intel Neural Compressor (GitHub)](https://github.com/intel/neural-compressor)
-- [Intel Neural Compressor PR #2621 (plugin QDQ para vLLM)](https://github.com/intel/neural-compressor/pull/2621)
-- [Paper AutoRound: Optimize weight rounding via signed gradient descent (arXiv:2309.05516)](https://arxiv.org/abs/2309.05516)
+- Hugging Face: https://huggingface.co/intel-ai/MiniMax-M2.7-NVFP4-AutoRound
+- Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-M2.7
+- AutoRound (GitHub): https://github.com/intel/auto-round
+- Intel Neural Compressor (GitHub): https://github.com/intel/neural-compressor
+- Plugin QDQ para vLLM (PR #2621): https://github.com/intel/neural-compressor/pull/2621
+- Paper de AutoRound (arXiv 2309.05516): https://arxiv.org/abs/2309.05516

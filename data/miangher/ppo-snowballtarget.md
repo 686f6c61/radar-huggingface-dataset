@@ -2,84 +2,90 @@
 
 ## Resumen
 
-`miangher/ppo-SnowballTarget` es un modelo de aprendizaje por refuerzo entrenado con PPO (Proximal Policy Optimization) sobre el entorno SnowballTarget del curso de Deep Reinforcement Learning de Hugging Face, implementado con Unity ML-Agents. No es un modelo de lenguaje ni tiene arquitectura transformer: se trata de una política neuronal que controla un agente en un simulador de Unity, exportada en formato ONNX para su ejecución con ONNX Runtime.
+`ppo-SnowballTarget` es un agente de aprendizaje por refuerzo entrenado con el algoritmo PPO (Proximal Policy Optimization) sobre el entorno SnowballTarget del framework Unity ML-Agents. Lo publica el desarrollador Miguel Angel Hernandez Martinez (usuario `miangher`) como practica de la unidad 5 del curso de aprendizaje por refuerzo de Hugging Face, con el entrenamiento y la evaluacion automatizados localmente con asistencia de OpenAI Codex.
 
-El modelo se entrenó desde cero durante 151.008 pasos y se evaluó en 30 episodios, obteniendo una recompensa media de 20,8667 con una desviación estándar poblacional de 2,4998. Es un artefacto educativo y de práctica, no un modelo de producción: el autor lo publica como entrega de la unidad 5 del curso, sin un objetivo mínimo de rendimiento exigido.
+No es un modelo de lenguaje: es una politica neuronal exportada en formato ONNX que controla un agente dentro de un simulador de Unity. Los pesos se entrenaron desde cero durante 151.008 pasos de entrenamiento y se evaluaron sobre 30 episodios, obteniendo una recompensa media de 20,8667 con una desviacion estandar poblacional de 2,4998.
 
-Su relevancia es acotada: sirve como ejemplo reproducible de un flujo completo de entrenamiento y exportación con ML-Agents, y como referencia para quienes siguen el mismo curso y quieren comparar resultados en el mismo entorno. No tiene uso fuera del simulador SnowballTarget.
+Su relevancia es exclusivamente educativa y de demostracion: sirve como ejemplo reproducible de un flujo completo de entrenamiento y exportacion en ML-Agents, no como componente para produccion. El repositorio de Hugging Face ocupa 0,0 GB y acumula 17 descargas y 0 likes en el momento de la consulta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Política neuronal de aprendizaje por refuerzo (PPO) sobre ML-Agents; detalles de capas no disponibles |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de RL, no de lenguaje) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no aplica |
+| Arquitectura | Red neuronal de politica (PPO) para ML-Agents; topologia exacta no disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible; el artefacto publicado es un ONNX sin cuantizar segun la informacion disponible |
+| Idiomas soportados | no disponible (no aplica; no procesa lenguaje natural) |
 | Licencia | no disponible |
-| Formato de pesos | ONNX |
+| Formato de pesos | ONNX (exportado con Unity ML-Agents 1.1.0) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una política entrenada con el algoritmo PPO dentro del framework Unity ML-Agents, versión 1.1.0 según la model card. Los pesos se entrenaron desde cero, sin inicialización desde un modelo preexistente, durante 151.008 pasos de entrenamiento. La model card no detalla el número de capas, el tamaño de las capas ocultas ni la composición de observaciones y acciones del entorno.
+El agente se entrena con PPO, un algoritmo de gradiente de politica con recorte de la funcion objetivo, implementado en Unity ML-Agents. La model card no detalla la topologia de la red (numero de capas, unidades ocultas ni funciones de activacion), por lo que esos datos figuran como no disponibles. El entorno es SnowballTarget, un simulador de Unity incluido en el curso de deep RL de Hugging Face, en el que el agente debe lanzar bolas de nieve contra un objetivo.
 
-El entrenamiento y la evaluación se automatizaron localmente con asistencia de OpenAI Codex, según indica el autor. La evaluación se realizó con acciones estocásticas en el simulador oficial del curso, con 30 episodios registrados. El archivo `eval.json` del repositorio contiene los retornos individuales y la suma SHA-256 de los pesos, lo que permite verificar la integridad del artefacto. El autor advierte que los resultados corresponden a esa ejecución concreta y pueden variar con otras semillas.
+El entrenamiento partio de pesos inicializados desde cero y se ejecuto durante 151.008 pasos. La evaluacion se realizo con acciones estocasticas en el simulador oficial y con ONNX Runtime como motor de inferencia. El archivo `eval.json` del repositorio contiene los retornos individuales de los 30 episodios evaluados junto con la suma SHA-256 de los pesos. No se documenta el uso de tecnicas adicionales como reward shaping, curricula, imitacion o ajuste fino con preferencias.
 
 ## Capacidades
 
-- Control de agente en el entorno SnowballTarget de Unity ML-Agents mediante política PPO.
-- Inferencia exportada a ONNX, ejecutable con ONNX Runtime.
-- Evaluación con acciones estocásticas en el simulador oficial del curso.
-- No es un modelo de lenguaje: no genera texto, no razona en lenguaje natural, no soporta tool calling ni agentes multi-paso.
-- No tiene capacidades multilingües, de visión, audio ni modo de razonamiento.
-- Solo es funcional dentro del simulador SnowballTarget; no se incluyen los recursos del entorno en el repositorio.
+- Control de politica en el entorno SnowballTarget de Unity ML-Agents mediante acciones estocasticas.
+- Inferencia portable a traves de ONNX Runtime, sin dependencia del runtime de Python de ML-Agents.
+- Exportacion compatible con Unity ML-Agents 1.1.0.
+- Reproducibilidad parcial: el repositorio incluye los retornos individuales de evaluacion y el hash de los pesos.
+- No dispone de generacion de texto, razonamiento simbolico, codigo, matematicas, vision, tool calling, capacidades de agente multi-paso ni soporte multilingue.
 
 ## Casos de uso
 
-- Reproducción de la práctica de la unidad 5 del curso de Deep RL de Hugging Face: el modelo sirve como entrega de referencia y permite verificar el flujo completo de entrenamiento, exportación a ONNX y evaluación.
-- Comparación de resultados entre estudiantes del mismo curso: al estar entrenado sobre el mismo entorno y con la misma versión de ML-Agents (1.1.0), permite contrastar recompensas medias y desviaciones con otras ejecuciones.
-- Integración en pipelines de Unity ML-Agents: el archivo ONNX se puede cargar con ONNX Runtime para ejecutar la política sin depender del framework de entrenamiento.
-- Docencia de PPO y ML-Agents: como ejemplo mínimo de un modelo entrenado desde cero con PPO y exportado a un formato portable.
-- Verificación de integridad de artefactos de RL: el `eval.json` con la suma SHA-256 de los pesos sirve como plantilla para auditar que un modelo publicado corresponde a la ejecución declarada.
-- Punto de partida para experimentos de ajuste fino o cambio de semilla en el mismo entorno: el autor indica que los resultados pueden variar con otras semillas, lo que invita a repetir el entrenamiento y comparar.
+- Practica docente de aprendizaje por refuerzo: el modelo sirve como referencia para estudiantes que completan la unidad 5 del curso de deep RL de Hugging Face y necesitan comparar su recompensa media con una ejecucion publicada.
+- Verificacion de un pipeline de entrenamiento y exportacion: permite comprobar de extremo a extremo el flujo entrenamiento en ML-Agents, exportacion a ONNX y evaluacion con ONNX Runtime antes de aplicarlo a entornos propios.
+- Integracion en Unity como politica de inferencia: el archivo ONNX puede cargarse en un proyecto de Unity con ML-Agents 1.1.0 para reproducir el comportamiento del agente en el simulador SnowballTarget.
+- Benchmark de referencia para entornos de juguete: la recompensa media de 20,8667 +/- 2,4998 sobre 30 episodios sirve como linea base al comparar variantes de hiperparametros de PPO en el mismo entorno.
+- Automatizacion de evaluaciones locales: el patron de evaluacion con `eval.json`, retornos individuales y hash SHA-256 de los pesos puede reutilizarse como plantilla para registrar experimentos propios.
+- Pruebas de despliegue con ONNX Runtime: permite validar la carga de politicas exportadas en un runtime ligero y medir latencia de inferencia en el entorno del simulador.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index de la model card (no verificados):
+Datos declarados por el autor en el model-index de la model card (no verificados):
 
-| Tarea | Dataset | Métrica | Valor |
-|---|---|---|---|
-| Reinforcement Learning | ML-Agents-SnowballTarget | Mean reward | 20,8667 +/- 2,4998 |
+| Metrica | Valor | Entorno | Episodios | Verificado |
+|---|---|---|---|---|
+| Mean reward | 20,8667 +/- 2,4998 | ML-Agents-SnowballTarget | 30 | No |
+| Puntuacion neta (media - desviacion) | 18,3669 | ML-Agents-SnowballTarget | 30 | No |
 
-Datos adicionales de la model card: 151.008 pasos de entrenamiento, 30 episodios evaluados, desviación estándar poblacional de 2,4998. El autor señala que la práctica no fija un objetivo mínimo de rendimiento y que los resultados pueden variar con otras semillas. No se han publicado otros resultados de benchmarks en la información disponible.
+El autor indica que la practica exige publicar un modelo entrenado y no fija un objetivo minimo de rendimiento. Los resultados corresponden a una unica ejecucion y pueden variar con otras semillas. No se han publicado resultados de benchmarks adicionales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamaño del repositorio es de 0,0 GB y no se detalla el número de parámetros de la política.
-- GPU recomendadas: no disponible. Al ser un modelo de RL de tamaño no especificado y exportado a ONNX, es probable que quepa en GPU de consumo, pero no hay datos que lo confirmen.
-- Cabe en GPU de consumo: no confirmado por falta de datos de tamaño.
-- Opciones de despliegue: ONNX Runtime (evaluado por el autor con esta herramienta) y Unity ML-Agents 1.1.0 para el entorno de simulación. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de RL.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible; el tamano del repositorio es de 0,0 GB y la topologia de la red no se documenta, por lo que la huella de memoria es previsiblemente muy reducida.
+- GPU recomendadas: no disponibles. Por el tipo de artefacto (politica ONNX para un simulador de Unity), la inferencia es viable en CPU y en GPU de gama baja.
+- Compatibilidad con GPU de consumo: no hay datos especificos, pero el formato ONNX y el reducido tamano del repositorio hacen esperable que quepa en cualquier GPU de consumo e incluso en CPU.
+- Opciones de despliegue: ONNX Runtime (metodo de evaluacion empleado por el autor), Unity ML-Agents 1.1.0 y el propio simulador SnowballTarget del curso. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado modelos comparables de la misma categoría (políticas PPO para el entorno SnowballTarget de ML-Agents) en la información disponible.
+| Modelo | Tipo | Entorno | Recompensa media | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ppo-SnowballTarget (miangher) | PPO / ONNX | SnowballTarget | 20,8667 +/- 2,4998 (30 episodios) | no disponible | Hugging Face, 17 descargas |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de informacion sobre otros modelos publicados para el mismo entorno SnowballTarget ni sobre politicas comparables del curso de Hugging Face, por lo que no es posible establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Modelo educativo: el autor lo describe explícitamente como un modelo para este simulador y no incluye los recursos del entorno.
-- No es un modelo de lenguaje: no debe evaluarse ni desplegarse como tal.
-- Resultados dependientes de la semilla: el autor advierte que las recompensas pueden variar con otras semillas.
-- Evaluación no verificada: el model-index marca el resultado como `verified: false`.
-- Sin licencia declarada: no hay información sobre permisos de uso comercial o redistribución.
-- Sin idiomas declarados: no aplica, pero el campo está vacío en los metadatos.
-- Tamaño del repositorio de 0,0 GB: no se detalla el tamaño real de los pesos ni el número de parámetros.
-- Dependencia de versión: el ONNX se exportó con Unity ML-Agents 1.1.0; otras versiones pueden requerir reexportación.
-- Sin datos de sesgos, alucinación o limitaciones de contexto, porque no aplican a un modelo de RL de este tipo.
+- Modelo educativo y de un unico entorno: no generaliza fuera del simulador SnowballTarget y no se incluyen los recursos del entorno.
+- Sesgos conocidos: no disponibles. Al no operar sobre datos de lenguaje o vision, no aplican los sesgos tipicos de los modelos generativos, pero la politica puede heredar sesgos del diseno de recompensas del simulador.
+- Riesgo de alucinacion: no aplica en el sentido habitual; el riesgo relevante es de sobreajuste al entorno y de degradacion del rendimiento con otras semillas.
+- Limitaciones de contexto o idioma: no aplica; el modelo no procesa texto ni lenguaje natural.
+- Restricciones de licencia: la licencia no esta disponible, por lo que no puede asumirse su uso comercial sin consultar al autor.
+- Caveats para produccion: los resultados provienen de 30 episodios en una unica ejecucion y no estan verificados; la topologia de la red no se documenta, lo que dificulta auditar el modelo; el autor advierte de que los resultados pueden variar con otras semillas.
+- Dependencia de version: la exportacion se realizo con Unity ML-Agents 1.1.0 y la evaluacion con ONNX Runtime, por lo que la compatibilidad con otras versiones no esta garantizada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/miangher/ppo-SnowballTarget
-- Curso de Deep Reinforcement Learning de Hugging Face (unidad 5): https://huggingface.co/learn/deep-rl-course/en/unit0/introduction
+- Perfil de Hugging Face del autor: https://huggingface.co/miangher
+- GitHub del autor: https://github.com/miangher
+- LinkedIn del autor: https://www.linkedin.com/in/miangher
+- Curso de aprendizaje por refuerzo de Hugging Face: https://huggingface.co/learn/deep-rl-course/en/unit0/introduction

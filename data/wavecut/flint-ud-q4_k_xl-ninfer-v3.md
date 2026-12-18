@@ -2,51 +2,52 @@
 
 ## Resumen
 
-Flint-UD-Q4_K_XL-NInfer-v3 es un artefacto de inferencia en formato propietario `.ninfer` (version 3) creado por WaveCut a partir del modelo Flint de RecursiveSI, un modelo de mezcla de expertos (MoE) de 39.800 millones de parametros con aproximadamente 2.500 millones activos por token, disenado para agentes de programacion. El artefacto se deriva del GGUF UD-Q4_K_XL publicado por Unsloth y conserva los bloques ggml byte a byte, sin recuantizar.
+Flint-UD-Q4_K_XL-NInfer-v3 es un artefacto de inferencia en formato `.ninfer` (v3) del modelo Flint, un modelo de mezcla de expertos (MoE) de 39,8 mil millones de parametros con aproximadamente 2,5 mil millones de parametros activos por token, desarrollado originalmente por RecursiveSI y orientado a agentes de programacion. El artefacto lo publica WaveCut y se construye a partir de la cuantizacion UD-Q4_K_XL en GGUF de Unsloth, sin recuantizar: cada matriz conserva los bloques ggml del GGUF byte a byte y el motor los multiplica en su sitio.
 
-El modelo base Flint esta orientado a tareas de codigo, razonamiento, uso de herramientas (tool calling) y flujos de agentes. Este artefacto concreto solo funciona con NInfer-all, un fork del motor NInfer mantenido por el propio autor, y no es compatible con NInfer estandar ni con otros motores de inferencia como llama.cpp o vLLM. El archivo ocupa 23,4 GiB y contiene 589 objetos en distintas cuantizaciones (FP32, Q8_0, Q5_K, IQ4_XS, Q4_K, Q6_K, IQ3_S).
+El modelo resuelve el problema de ejecutar localmente un MoE grande de codigo con razonamiento y tool calling en hardware de consumo, manteniendo la fidelidad numerica de la cuantizacion original. Es relevante porque el formato `.ninfer` v3 y la familia Flint solo existen en la linea `iamwavecut/ninfer-all` (fork de NInfer), que anade decodificacion especulativa por busqueda de contexto, salida estructurada, decisiones tipadas y soporte para tool calls con formato GLM-4.7 devueltos como tool calls de OpenAI.
 
-La relevancia de esta ficha radica en que documenta un caso de empaquetado especializado: el modelo no se distribuye en safetensors ni GGUF estandar, sino en un formato de motor concreto con requisitos de version estrictos (commits especificos de NInfer-all), lo que condiciona por completo su despliegue en produccion.
+El archivo ocupa 25.109.604.096 bytes (23,4 GiB) y contiene 589 objetos: 293 FP32, 159 Q8_0, 85 Q5_K, 43 IQ4_XS, 3 Q4_K, 1 Q6_K y 1 IQ3_S. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion hibrida: 49 bloques (35 de ventana deslizante de 513 posiciones con RoPE y 14 de atencion completa sin codificacion posicional) |
-| Parametros totales | 39.800 millones (39,8B) |
-| Parametros activos | Aproximadamente 2.500 millones (2,5B) por token |
-| Longitud de contexto | No disponible de forma explicita; la ventana deslizante es de 513 posiciones en 35 de los 49 bloques |
-| Tipos de cuantizacion | Mezcla por bloque: Q8_0, Q5_K, IQ4_XS, Q4_K, Q6_K, IQ3_S y FP32 para routers, normas y sinks |
+| Arquitectura | Transformer MoE con atencion hibrida: 49 bloques, 35 de ventana deslizante (513 posiciones, RoPE) y 14 de atencion completa (sin codificacion posicional) |
+| Parametros totales | 39,8B |
+| Parametros activos | ~2,5B por token |
+| Longitud de contexto | No disponible (ventana deslizante de 513 posiciones en 35 de los 49 bloques; longitud maxima no especificada) |
+| Tipos de cuantizacion | Q8_0, Q5_K, IQ4_XS, Q4_K, Q6_K, IQ3_S (segun bloque, tal como eligio el GGUF); router, normas, QK norms y attention sinks en FP32 |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.ninfer` v3 (formato propietario de NInfer-all), derivado de GGUF UD-Q4_K_XL |
+| Formato de pesos | `.ninfer` v3 (un unico archivo de 23,4 GiB, SHA-256 `601165e76d16a6e9abe46a0cbec007215b47936cc8085a463a872d9fc37d8d97`) |
+
+Detalles adicionales del contenido: 2 bloques densos con MLP SwiGLU (6144) en Q8_0; 47 bloques MoE con 256 expertos enrutados, 6 por token, puntuaciones sigmoid renormalizadas, y un experto compartido (1024) por bloque MoE; tabla de tokens y cabeza no atada (150.144 tokens) en Q8_0.
 
 ## Arquitectura y entrenamiento
 
-Flint es un modelo MoE con 49 bloques transformer. Los bloques 0 y 1 contienen un MLP denso SwiGLU de 6144 dimensiones; los 47 bloques restantes son bloques MoE con 256 expertos enrutados, de los cuales se activan 6 por token mediante puntuaciones sigmoideas renormalizadas, mas un experto compartido de 1024 dimensiones. La atencion es hibrida: 35 bloques usan ventana deslizante de 513 posiciones con RoPE y 14 bloques usan atencion completa sin codificacion posicional. El modelo tiene una tabla de tokens de 150.144 entradas y cabeza de salida no atada (untied head).
+Flint es un transformer de mezcla de expertos con atencion hibrida: 35 de los 49 bloques usan atencion de ventana deslizante de 513 posiciones con RoPE, y 14 bloques usan atencion completa sin codificacion posicional. Los dos primeros bloques son densos (MLP SwiGLU de 6144) y los 47 restantes son MoE con 256 expertos enrutados, activando 6 por token con puntuaciones sigmoid renormalizadas, mas un experto compartido de 1024 en cada bloque MoE. La cabeza de salida no esta atada a la tabla de tokens (150.144 tokens).
 
-El artefacto NInfer-v3 no recuantiza: cada matriz conserva los bloques ggml del GGUF original (Q8_0, Q5_K, IQ4_XS, Q4_K, Q6_K, IQ3_S) y el motor multiplica los bloques en su sitio. Los routers, normas, normas QK por cabeza y attention sinks se almacenan en FP32 (las filas BF16 del router se ensanchan de forma exacta). El tokenizador, la plantilla de chat y la configuracion de generacion provienen de `RecursiveSI/flint` en la revision `2a247be0`. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO.
+El artefacto no entrena el modelo: convierte el GGUF `flint-UD-Q4_K_XL.gguf` de Unsloth (revision `20468edf`) a formato `.ninfer` v3 mediante la receta `flint_gguf` del repositorio `iamwavecut/ninfer-all` en la revision `25fda583`, tomando tokenizer, chat template y generation config de `RecursiveSI/flint` en la revision `2a247be0`. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento, con el razonamiento del modelo en un canal propio.
-- Programacion y tareas de codigo, segun la orientacion declarada del modelo base.
-- Tool calling: las llamadas a herramientas en formato GLM-4.7 se devuelven como llamadas OpenAI.
-- Soporte de agentes y razonamiento multi-paso, con decisiones tipadas (typed decisions).
-- Salida estructurada.
-- Decodificacion especulativa por busqueda en contexto (context lookup).
-- Reutilizacion de prefijo de prompt para entre 1 y 8 peticiones concurrentes.
-- Los expertos enrutados pueden residir en GPU, en memoria host fijada (pinned) o leerse desde el propio archivo.
+- Generacion de texto y razonamiento en un canal propio del modelo (el motor separa el razonamiento en su canal).
+- Programacion y agentes de codigo: el modelo esta etiquetado como `coding`, `agent` y `reasoning`.
+- Tool calling / function calling con formato GLM-4.7, devuelto como tool calls de OpenAI.
+- Salida estructurada y decisiones tipadas.
+- Decodificacion especulativa por busqueda de contexto.
+- Prompt-prefix reuse y de 1 a 8 peticiones concurrentes.
+- Expertos enrutados ejecutables en GPU, en memoria de host fijada o leidos directamente del archivo.
 - Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Agentes de programacion autonomos: el modelo esta disenado para flujos de agente con tool calling y razonamiento multi-paso, y el motor devuelve las llamadas a herramientas como llamadas OpenAI, lo que facilita integrarlo en frameworks de agentes existentes.
-- Asistentes de codigo integrados en IDE o CLI: con 2,5B parametros activos por token, la latencia por token es menor que la de un modelo denso de 39,8B, lo que lo hace adecuado para autocompletado y edicion asistida en tiempo interactivo.
-- Pipelines de CI/CD con decisiones tipadas: la salida estructurada y las decisiones tipadas permiten que el modelo emita resultados parseables para automatizar revisiones o clasificaciones dentro de un pipeline.
-- Servicio de inferencia multi-cliente: el soporte de 1 a 8 peticiones concurrentes con reutilizacion de prefijo de prompt encaja en un servidor que atiende varias sesiones de agente compartiendo contexto inicial.
-- Despliegue con memoria limitada en GPU: al poder colocar los expertos enrutados en memoria host fijada o leerlos del archivo, el modelo puede ejecutarse en GPU con menos VRAM que la requerida para alojar los 39,8B completos.
-- Generacion con salida estructurada para extraccion de datos: la combinacion de salida estructurada y razonamiento en canal separado permite tareas de extraccion y clasificacion con formato garantizado.
+- Agentes de programacion autonomos: el modelo puede encadenar pasos de razonamiento y tool calls (formato GLM-4.7) para tareas de edicion de codigo, ejecucion de comandos y verificacion, con hasta 8 peticiones concurrentes y reutilizacion de prefijos de prompt.
+- Asistentes integrados en IDE: con ~2,5B parametros activos por token, la generacion es rapida aunque el modelo tenga 39,8B totales, lo que permite autocompletado y refactorizacion interactiva en estaciones de trabajo con GPU consumer.
+- Pipelines de CI/CD con salida estructurada: el soporte de structured output y decisiones tipadas permite integrar el modelo en validaciones automaticas, generacion de parches y revision de codigo con respuestas parseables.
+- Servicio de atencion tecnica a desarrolladores: el modelo puede gestionar conversaciones multi-turno con tool calling para consultar documentacion o repositorios, siempre que el contexto efectivo se mantenga dentro de la ventana deslizante de 513 posiciones de los bloques locales.
+- Despliegue privado en local: al ser Apache 2.0 y ejecutarse sobre el fork NInfer-all, se puede usar en entornos sin salida a Internet, con los expertos enrutados en memoria de host fijada si la VRAM es limitada.
+- Evaluacion comparativa de cuantizaciones: al conservar los bloques ggml byte a byte, sirve para medir el impacto de la cuantizacion UD-Q4_K_XL frente a otras recetas sin introducir una segunda recuantizacion.
 
 ## Benchmarks y rendimiento
 
@@ -54,35 +55,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El archivo `.ninfer` ocupa 23,4 GiB (25.109.604.096 bytes); esa es la referencia minima de almacenamiento.
-- VRAM estimada para inferencia: no disponible de forma explicita. El diseno permite mantener los expertos enrutados en GPU, en memoria host fijada o leerlos del archivo, por lo que la VRAM necesaria depende de esa eleccion.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; el modelo base tiene 39,8B parametros totales, lo que sugiere que no cabe completo en GPU de consumo, aunque el reparto de expertos en host podria reducir el requisito.
-- Opciones de despliegue: exclusivamente NInfer-all (rama `master` de `iamwavecut/ninfer-all`), desde sus releases de GitHub o mediante la imagen Docker `ghcr.io/iamwavecut/ninfer-all`. NInfer estandar rechaza el archivo; se requiere un build desde el commit `e1f2d961` en adelante (los anteriores decodifican algunos prompts como basura). La familia Flint y los formatos `gguf_*` solo existen en esa linea, con Flint desde el commit `25fda583`.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: el archivo completo ocupa 23,4 GiB; con los expertos enrutados en memoria de host fijada o leidos del archivo, la VRAM necesaria puede ser inferior, pero no se especifica la cifra exacta en la informacion disponible.
+- GPU recomendadas: no disponible en la informacion proporcionada. El autor menciona que paga alquileres de GPU para probar NInfer-all, sin detallar modelos.
+- GPU consumer: no se confirma compatibilidad ni modelos concretos; el requisito de 23,4 GiB de pesos completos supera la VRAM de las GPU consumer habituales salvo que se usen las opciones de expertos en host o streaming desde archivo.
+- Opciones de despliegue: exclusivamente NInfer-all (`iamwavecut/ninfer-all`, rama `master`, build `2026-12-17.4` o posterior a `e1f2d961`), disponible en releases de GitHub o en la imagen Docker `ghcr.io/iamwavecut/ninfer-all`. Las builds estandar de NInfer rechazan este archivo.
+- Latencia y throughput: no disponible. Se menciona soporte de decodificacion especulativa por busqueda de contexto y de 1 a 8 peticiones concurrentes, sin cifras.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones de modelos alternativos comparables.
+| Modelo | Parametros | Contexto | Licencia | Formato / disponibilidad |
+|---|---|---|---|---|
+| Flint-UD-Q4_K_XL-NInfer-v3 | 39,8B totales, ~2,5B activos | No disponible (ventana deslizante de 513 en 35 bloques) | Apache 2.0 | `.ninfer` v3, solo NInfer-all |
+| RecursiveSI/flint (original) | 39,8B totales, ~2,5B activos | No disponible | Apache 2.0 | Pesos originales en Hugging Face |
+| unsloth/flint-GGUF (UD-Q4_K_XL) | 39,8B totales, ~2,5B activos | No disponible | Apache 2.0 | GGUF, ejecutable en motores ggml |
+
+No se dispone de datos de rendimiento para comparar numericamente con otros modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Dependencia total de un motor no estandar: el artefacto solo funciona con NInfer-all, un fork mantenido por el autor del artefacto; NInfer estandar lo rechaza y no hay soporte en llama.cpp, vLLM, TGI ni Ollama.
-- Requisito de version estricta: builds de NInfer-all anteriores al commit `e1f2d961` decodifican algunos prompts como basura.
-- Sostenibilidad del proyecto: el autor declara que paga las GPU de NInfer-all de su bolsillo y busca patrocinadores a largo plazo, lo que supone un riesgo de continuidad para uso en produccion.
-- Idiomas soportados no disponibles: no se puede confirmar el comportamiento multilingue.
+- Compatibilidad restringida: el archivo solo funciona en NInfer-all; las builds estandar de NInfer lo rechazan. La familia Flint y los formatos `gguf_*` solo existen en esa linea desde el commit `25fda583`.
+- Builds anteriores a `e1f2d961` decodifican algunos prompts como basura; es obligatorio usar una build igual o posterior.
+- El autor advierte que el archivo publicado se genero con una revision anterior de la misma receta de conversion.
+- Ventana de atencion local de 513 posiciones en 35 de los 49 bloques: las tareas que requieran contexto largo dependen de los 14 bloques de atencion completa, y la longitud maxima efectiva no esta documentada.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fiabilidad ni benchmarks.
 - Sesgos conocidos: no disponible.
-- Riesgo de alucinacion: no disponible; no hay evaluaciones publicadas en la informacion proporcionada.
-- Contexto: no se documenta una longitud de contexto global; solo la ventana deslizante de 513 posiciones en 35 de los 49 bloques.
-- Licencia Apache 2.0: permite uso comercial, pero la dependencia del motor y de sus versiones concretas es una restriccion practica relevante.
-- El artefacto se genero con una revision anterior de la receta de conversion; el autor indica que el conversor en `25fda583` produce una salida distinta.
+- Idiomas soportados: no disponible.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribucion y aviso de cambios.
+- Dependencia de un fork mantenido por una sola persona que solicita patrocinadores para costear el alquiler de GPU; riesgo de continuidad del proyecto.
 
 ## Enlaces
 
-- Hugging Face del artefacto: https://huggingface.co/WaveCut/Flint-UD-Q4_K_XL-NInfer-v3
-- Modelo base Flint: https://huggingface.co/RecursiveSI/flint
-- GGUF de Unsloth: https://huggingface.co/unsloth/flint-GGUF
-- NInfer-all (GitHub): https://github.com/iamwavecut/ninfer-all
-- Releases de NInfer-all: https://github.com/iamwavecut/ninfer-all/releases/latest
+- Hugging Face: https://huggingface.co/WaveCut/Flint-UD-Q4_K_XL-NInfer-v3
+- Modelo base: https://huggingface.co/RecursiveSI/flint
+- GGUF de origen: https://huggingface.co/unsloth/flint-GGUF
+- NInfer-all (fork): https://github.com/iamwavecut/ninfer-all
+- Build compatible: https://github.com/iamwavecut/ninfer-all/releases/tag/2026-12-17.4
 - NInfer upstream: https://github.com/Neroued/ninfer
-- Contacto del autor (patrocinio): https://selit.ski/#contact
+- Contacto del autor: https://selit.ski/#contact

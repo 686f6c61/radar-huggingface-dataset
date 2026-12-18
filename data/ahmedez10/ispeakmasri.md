@@ -2,49 +2,54 @@
 
 ## Resumen
 
-IspeakMasri es un modelo publicado en Hugging Face por el usuario ahmedez10 bajo licencia MIT. Por el nombre ("I speak Masri", es decir, "hablo egipcio" en referencia al dialecto arabe egipcio o *masri*), el modelo parece orientado a tareas de procesamiento de lenguaje natural en arabe egipcio, aunque la model card no aporta ninguna descripcion funcional, tecnica ni de uso.
+IspeakMasri es una aplicación de estudio de texto a voz (TTS) y clonación de voz en árabe egipcio, construida sobre el modelo Chatterbox Multilingual TTS (`ChatterboxMultilingualTTS`). No es un modelo de lenguajes entrenado desde cero, sino un proyecto de despliegue que empaqueta los pesos de Chatterbox junto con un backend FastAPI, una interfaz web RTL y una capa de preprocesado y postprocesado de audio orientada específicamente al dialecto egipcio. Lo publica el usuario ahmedez10 en Hugging Face con licencia MIT.
 
-La informacion disponible es minima: no se especifica arquitectura, numero de parametros, longitud de contexto, datos de entrenamiento ni resultados de evaluacion. El repositorio registra 0 descargas y 1 like en el momento de la consulta, y fue creado y actualizado el mismo dia (27 de noviembre de 2026), lo que sugiere una publicacion reciente y sin validacion por parte de la comunidad.
+El problema que resuelve es la generación de voz en árabe egipcio con clonación zero-shot: permite subir una muestra de audio, grabar desde el micrófono o usar una voz por defecto, y sintetizar habla con la identidad del hablante de referencia. Incluye calibración automática de parámetros por voz, generación best-of-N con puntuación heurística de calidad y una tubería de audio que remuestrea a 24 kHz, recorta silencios y normaliza a -3 dBFS.
 
-Dado que la model card solo contiene la linea de licencia (`license: mit`) y carece de cualquier otra documentacion, esta ficha se limita a reflejar los metadatos disponibles y marca explicitamente como "no disponible" todo aquello que el autor no ha hecho publico. Cualquier evaluacion practica requeriria inspeccionar los archivos del repositorio, que no se han proporcionado en la informacion de referencia.
+Es relevante porque ejecuta todo en local y sin conexión a partir del directorio `checkpoint/` (con `HF_HUB_OFFLINE=1` por defecto), lo que facilita el despliegue en entornos sin acceso a la red. El repositorio en Hugging Face ocupa 0.0 GB, por lo que los pesos no están alojados allí y deben obtenerse por separado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Arquitectura | Pipeline TTS: encoder de voz + tokenizador de grafemas + T3 (backbone Llama) + S3Gen (flow-matching + vocoder HiFi-GAN) |
+| Parametros totales | no disponible (pesos locales de aproximadamente 3 GB) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible; límite de generación de 300 caracteres por petición en `/api/generate`, troceado por frases de hasta 120 caracteres |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (por el nombre, posible orientacion al arabe egipcio, sin confirmar) |
+| Idiomas soportados | árabe egipcio (tokenizador multilingüe con `language_id="ar"`); resto de idiomas de Chatterbox Multilingual no detallados |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | `t3_mtl23ls_v2.safetensors`, `ve.pt`, `s3gen.pt`, `conds.pt`, `grapheme_mtl_merged_expanded_v1.json` |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo (transformer, MoE, SSM u otra), el numero de parametros, la composicion del corpus de entrenamiento, el volumen de tokens procesados ni si se aplicaron tecnicas de alineacion como RLHF, DPO o SFT. La model card unicamente declara la licencia MIT, sin secciones de entrenamiento, datos o metodologia.
+La síntesis se implementa en `src/chatterbox/mtl_tts.py` mediante la clase `ChatterboxMultilingualTTS`, que carga cinco componentes desde `checkpoint/`. El encoder de voz (`ve.pt`) extrae un embedding de identidad del hablante a partir de audio de referencia a 16 kHz. El tokenizador (`grapheme_mtl_merged_expanded_v1.json`) normaliza y tokeniza texto árabe con `language_id="ar"`. El módulo T3 (`t3_mtl23ls_v2.safetensors`) es un transformer con backbone Llama que predice tokens discretos de habla S3 token a token. S3Gen (`s3gen.pt`) combina flow-matching con un vocoder HiFi-GAN para convertir tokens de habla y prompt en audio a 24 kHz. `conds.pt` aporta condicionales precomputados de hablante y prompt como respaldo.
 
-Tampoco hay constancia de innovaciones tecnicas destacables (atencion lineal, decodificacion especulativa, modos de razonamiento extendido, etc.) ni de decisiones de diseno documentadas por el autor. Cualquier afirmacion al respecto seria especulativa.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. Las innovaciones destacables del proyecto son de ingeniería de inferencia: detección automática de género por estimación de F0 mediante autocorrelación (`detect_voice_gender()`), calibración de voz con 6 sondas de parámetros sobre una frase egipcia, generación best-of-N con 2, 3, 5 o 7 candidatos y jitter de parámetros puntuados por heurísticas de señal (ratio de silencio, suavidad RMS, duración, clipping, calidad espectral), y valores de muestreo por defecto con `repetition_penalty=2.5` y `min_p=0.02`.
 
 ## Capacidades
 
-- No se documentan capacidades especificas en la model card.
-- No hay evidencia publicada de soporte de tool calling o function calling.
-- No hay evidencia publicada de capacidades de agente o razonamiento multi-paso.
-- No se detalla el soporte multilingue; por el nombre del modelo podria estar especializado en arabe egipcio, pero no esta confirmado.
-- No se documentan capacidades de vision, audio ni modos de pensamiento extendido.
+- Síntesis de voz (TTS) en árabe egipcio con salida a 24 kHz.
+- Clonación de voz zero-shot a partir de una muestra WAV, arrastrando un archivo, grabando desde el micrófono o usando la voz por defecto `female_voice.wav`.
+- Detección automática de género del hablante y aplicación de presets de parámetros ajustados a `female`, `male` o `unknown`.
+- Calibración automática de voz mediante el endpoint `/api/calibrate-voice`.
+- Generación best-of-N con puntuación y ranking automático de candidatos mediante `/api/generate-best`.
+- Preprocesado de referencia: remuestreo a 24 kHz, selección del segmento vocalizado de 8 s con mayor energía y normalización de pico a -3 dBFS.
+- Troceado de texto por puntuación árabe (`. ! ? ؟ ،`) y unión con crossfade de 25 ms.
+- Postprocesado de audio: filtro paso alto de 80 Hz, recorte de silencios inicial y final, y normalización de pico a -3 dBFS.
+- Reproductor interactivo con forma de onda de 80 barras, búsqueda por clic, resaltado tipo karaoke palabra a palabra, velocidades de 0.75x, 1x y 1.25x, y descarga en WAV.
+- Persistencia local de las últimas 5 tomas en IndexedDB del navegador (`ispeakmasri_db`).
+- No se documentan capacidades de tool calling, agentes, visión, audio de entrada distinto de la referencia de voz, ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Procesamiento de texto en arabe egipcio (hipotesis basada en el nombre del modelo): podria emplearse en tareas de normalizacion o generacion de texto en dialecto, pero sin documentacion tecnica ni evaluaciones no es posible garantizar su idoneidad.
-- Prototipado experimental: al estar bajo licencia MIT, puede integrarse en pruebas de concepto sin restricciones de uso comercial, siempre que se valide su comportamiento empiricamente.
-- Investigacion sobre dialectos arabes: podria servir como punto de partida para comparativas, previa verificacion de los pesos y la tokenizacion disponibles en el repositorio.
-- Fine-tuning posterior: si los pesos son accesibles, el modelo podria adaptarse a tareas concretas de PLN en arabe, aunque se desconoce su tamano y los requisitos de computo.
-- Clasificacion o etiquetado de textos dialectales: uso plausible si el modelo es un encoder o un modelo pequeno, pero no confirmado.
-- Docencia y experimentacion con modelos de Hugging Face: util como ejemplo de publicacion minima de un modelo bajo licencia permisiva.
-
-En todos los casos, la ausencia de model card detallada, benchmarks y ejemplos de uso implica que cualquier aplicacion practica exigiria una evaluacion propia previa.
+- Doblaje de contenido en árabe egipcio: clonar la voz de un locutor a partir de una muestra y generar narraciones nuevas manteniendo su timbre, útil para vídeos y audiolibros.
+- Atención al cliente con voz personalizada: el endpoint `/api/generate` permite sintetizar respuestas de hasta 300 caracteres con una voz corporativa concreta, y el troceado por frases mantiene una cadencia estable en mensajes más largos.
+- Accesibilidad y lectura de texto: la interfaz RTL y el reproductor con velocidad ajustable (0.75x, 1x, 1.25x) facilitan la escucha de documentos en árabe egipcio para personas con dificultades de lectura.
+- Generación de voces para prototipos de asistentes conversacionales: la calibración automática de parámetros por voz reduce el ajuste manual al integrar una voz nueva en un flujo de desarrollo.
+- Producción de audio sin conexión: con `HF_HUB_OFFLINE=1` y los pesos en `checkpoint/`, el sistema funciona en máquinas aisladas de red, adecuado para entornos con requisitos de privacidad.
+- Selección de la mejor toma en producción: `/api/generate-best` con 5 o 7 candidatos y puntuación heurística permite elegir automáticamente la toma de mayor calidad sin revisión manual.
+- Investigación sobre TTS dialectal: el proyecto sirve como base reproducible para experimentar con Chatterbox Multilingual TTS en árabe egipcio y comparar configuraciones de parámetros.
 
 ## Benchmarks y rendimiento
 
@@ -52,25 +57,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el numero de parametros).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; depende del formato de pesos, que no se ha especificado.
+- VRAM estimada para inferencia: no disponible de forma explícita; los pesos locales ocupan aproximadamente 3 GB, por lo que se requiere al menos esa cantidad de memoria más el overhead de activaciones y del vocoder.
+- GPU recomendadas: no disponible. El proyecto incluye un script `test cuda.py` para verificar la disponibilidad de CUDA con PyTorch.
+- Compatibilidad con GPU de consumo: no confirmada en la documentación; el tamaño de pesos de aproximadamente 3 GB sugiere que puede caber en GPU de consumo con 8 GB o más, pero no se aporta dato verificado.
+- Opciones de despliegue: servidor FastAPI propio (`python app.py`) escuchando en el puerto 7860, con PyTorch y torchaudio (build CUDA 12.4 como ejemplo en la documentación). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponible.
+- Entorno: Python 3.10 a 3.12, instalación mediante `requirements.txt`, ejecución offline desde `checkpoint/`.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion sobre parametros, contexto ni rendimiento que permita una comparacion rigurosa con otros modelos orientados al arabe o al arabe egipcio.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| IspeakMasri (Chatterbox Multilingual TTS) | TTS con clonación de voz | no disponible (pesos ~3 GB) | no aplica (límite de 300 caracteres por petición) | MIT | Hugging Face (repo sin pesos) y despliegue local |
+| Chatterbox Multilingual TTS | TTS multilingüe base | no disponible | no aplica | no disponible | modelo base sobre el que se construye el proyecto |
+| Alternativas TTS open source (p. ej. XTTS, Bark) | TTS con clonación | no disponible | no aplica | no disponible | no disponible en la información proporcionada |
+
+No se dispone de datos comparativos de rendimiento ni de especificaciones detalladas de los modelos alternativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay informacion sobre arquitectura, datos de entrenamiento ni evaluaciones, lo que impide valorar sesgos, robustez o calidad.
-- Riesgo elevado de alucinacion y comportamiento impredecible al no existir documentacion sobre alineacion o evaluacion.
-- Idiomas y cobertura dialectal sin confirmar; el nombre sugiere arabe egipcio, pero no hay evidencia en la informacion proporcionada.
-- Licencia MIT: permite uso comercial y modificacion, pero no exime de validar el origen de los datos de entrenamiento ni posibles reclamaciones de terceros.
-- Repositorio con 0 descargas y 1 like: sin validacion por parte de la comunidad, lo que desaconseja su uso en produccion sin auditoria previa.
-- No se especifica el formato de pesos ni si los archivos del modelo estan realmente disponibles en el repositorio.
+- El repositorio de Hugging Face ocupa 0.0 GB: los pesos no están incluidos y deben obtenerse por separado en el directorio `checkpoint/` (aproximadamente 3 GB).
+- El límite de 300 caracteres por petición en `/api/generate` obliga a trocear textos largos; el troceado automático por frases de hasta 120 caracteres mitiga el problema pero no lo elimina.
+- No hay información sobre sesgos del modelo base ni sobre su comportamiento fuera del árabe egipcio.
+- Riesgo de alucinación y de artefactos de audio: la documentación menciona el uso de `repetition_penalty=2.5` y `min_p=0.02` para reducir bucles, lo que indica que el modelo base puede producir repeticiones sin esos ajustes.
+- La clonación de voz plantea riesgos de uso indebido (suplantación de identidad); la licencia MIT no impone restricciones específicas de uso responsable, por lo que la responsabilidad recae en el desplegador.
+- La detección de género es heurística (estimación de F0 por autocorrelación) y puede fallar en voces atípicas, lo que afecta a los presets aplicados.
+- La puntuación de calidad en best-of-N se basa en heurísticas de señal, no en una evaluación perceptual, por lo que la toma mejor puntuada no necesariamente es la mejor percibida.
+- No se documentan requisitos mínimos de hardware verificados ni métricas de latencia.
+- El proyecto se actualizó por última vez el 2026-12-13 y tiene 14 descargas y 1 like, lo que indica un nivel de validación comunitario muy bajo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ahmedez10/IspeakMasri
+- Documentación de PyTorch para builds CUDA: https://pytorch.org/get-started/locally/
+- Repositorio local del proyecto: `app.py`, `static/index.html`, `src/chatterbox/mtl_tts.py`, `TUTORIAL.md`, `requirements.txt`, `test cuda.py` (referenciados en la model card, sin URL pública adicional)

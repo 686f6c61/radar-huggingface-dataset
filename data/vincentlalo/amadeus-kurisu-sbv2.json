@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "vincentlalo/amadeus-kurisu-sbv2",
+  "slug": "vincentlalo-amadeus-kurisu-sbv2",
+  "author": "vincentlalo",
+  "url": "https://huggingface.co/vincentlalo/amadeus-kurisu-sbv2",
+  "created_at": "2026-12-18T06:11:34.000Z",
+  "updated_at": "2026-12-18T06:12:06.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-to-speech",
+  "library": null,
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "text-to-speech",
+    "style-bert-vits2",
+    "jp-extra",
+    "ja",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 251152132,
+  "storage_human": "251 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -5,7 +5,7 @@
   "author": "gwenlake",
   "url": "https://huggingface.co/gwenlake/alambic-l",
   "created_at": "2026-12-14T09:17:06.000Z",
-  "updated_at": "2026-12-14T09:33:54.000Z",
+  "updated_at": "2026-12-18T09:38:10.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-ranking",
@@ -24,6 +24,7 @@
     "clinical",
     "text-ranking",
     "en",
+    "arxiv:2612.26959",
     "base_model:thomas-sounack/BioClinical-ModernBERT-large",
     "base_model:finetune:thomas-sounack/BioClinical-ModernBERT-large",
     "license:apache-2.0",
@@ -32,7 +33,7 @@
     "region:us"
   ],
   "likes": 3,
-  "downloads_30d": 17,
+  "downloads_30d": 26,
   "trending_score": 0,
   "parameters": 310031361,
   "parameters_human": "310.0M",
@@ -52,5 +53,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Gwenlake - L’intelligence artificielle, sous votre contrôle",
+      "url": "https://gwenlake.com/fr/",
+      "snippet": "Firewatch est un projet de recherche sur Gwenlake Atlas. Détections de feux par satellite, météo, relief et couvert forestier sont …Read more"
+    },
+    {
+      "title": "Gwenlake - Artificial Intelligence, under your control",
+      "url": "https://gwenlake.com/",
+      "snippet": "Gwenlake Atlas Your data, your models and your agents on one platform. Atlas takes an AI project from your source systems to …Read more"
+    },
+    {
+      "title": "Gwenlake - LinkedIn",
+      "url": "https://fr.linkedin.com/company/gwenlake",
+      "snippet": "Gwenlake | 583 abonnés sur LinkedIn. Build next-gen apps using AI | Nous aidons nos clients à déployer des solution de Data …Read more"
+    },
+    {
+      "title": "Gwenlake Atlas documentation - Gwenlake Atlas",
+      "url": "https://docs.gwenlake.com/atlas/",
+      "snippet": "The Python library (gwenlake). A single Gwenlake client exposes your catalog (projects, datasets, files, connections, SQL) and the …Read more"
+    },
+    {
+      "title": "Société GWENLAKE : Chiffre d'affaires, statuts, extrait d ... - Pappers",
+      "url": "https://www.pappers.fr/entreprise/gwenlake-895408003",
+      "snippet": "Aug 30, 2026 · Les déclarations de comptes de GWENLAKE nous permettent de déduire que son chiffre d'affaires était inférieur à …Read more"
+    }
+  ]
 }

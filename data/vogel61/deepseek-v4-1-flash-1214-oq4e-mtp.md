@@ -2,55 +2,55 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214 es una revisión del modelo multimodal DeepSeek-V4.1-Flash publicada por DeepSeek-AI, distribuida en el Hub por el usuario vogel61 como una cuantización oQ4e con soporte de multi-token prediction (mtp). El modelo acepta texto e imagen como entrada (pipeline image-text-to-text) y está orientado a tareas de razonamiento, código y uso agéntico con herramientas, con una ventana de contexto de 1M de tokens según la model card.
+DeepSeek-V4.1-Flash-1214-oQ4e-mtp es una cuantizacion comunitaria en formato MLX del modelo DeepSeek-V4.1-Flash-1214, publicado por el usuario vogel61 y derivado del repositorio oficial deepseek-ai/Deepseek-V4.1-Flash-1214. El modelo base es un modelo multimodal de tipo image-text-to-text desarrollado por DeepSeek-AI, orientado a tareas de razonamiento, generacion de codigo, uso de herramientas y agentes autonomos, con una ventana de contexto de 1M de tokens segun la model card del modelo original.
 
-La ficha del repositorio declara 129.060.546.354 parámetros totales en los metadatos del Hub y un tamaño de repositorio de 432 GB, coherente con pesos en safetensors de precisión reducida. La model card destaca mejoras sustanciales frente a DeepSeek-V4.1-Flash-1017 en benchmarks de agentes de código y tareas de horizonte largo (Terminal-Bench, SWE-sweep, OSWorld), atribuidas en parte al uso de llamadas paralelas a herramientas que reducen el número de rondas y el tiempo de finalización de tareas.
+La relevancia de esta variante concreta radica en que aplica cuantizacion oQ (quantized) en formato MLX, pensada para ejecucion en hardware Apple Silicon, e incluye la etiqueta mtp, que en el ecosistema DeepSeek se asocia a multi-token prediction. El repositorio ocupa 432,0 GB y declara 129.060.546.354 parametros en los metadatos del Hub, lo que lo situa en la categoria de modelos de gran escala.
 
-Es relevante ahora porque combina contexto de 1M tokens, modo de razonamiento con esfuerzo numérico configurable, soporte de imágenes intercaladas y licencia MIT, lo que facilita su evaluación y despliegue en pipelines propios. No obstante, al tratarse de una cuantización de terceros con 0 descargas y 0 likes, conviene verificar la fidelidad de los pesos frente al modelo original antes de usarla en producción.
+La model card incluida en el repositorio corresponde a la del modelo base DeepSeek-V4.1-Flash-1214 y documenta mejoras sustanciales frente a la version anterior (1017) en benchmarks de agentes de codigo y tareas de horizonte largo, con una licencia MIT que permite uso comercial sin restricciones significativas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta de arquitectura en el Hub: deepseek_v41) |
-| Parametros totales | 129.060.546.354 (metadatos del Hub) |
+| Arquitectura | deepseek_v41 (transformer, detalles internos no disponibles) |
+| Parametros totales | 129.060.546.354 |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1M tokens (según la model card) |
-| Tipos de cuantizacion | oQ4e (según el nombre del repositorio); no se detallan otras variantes |
+| Longitud de contexto | 1M tokens (segun model card del modelo base) |
+| Tipos de cuantizacion | oQ4e (cuantizacion oQ de 4 bits, formato MLX) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (libreria MLX) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo: la etiqueta del Hub indica `deepseek_v41` y el pipeline es `image-text-to-text`, lo que confirma que es un modelo multimodal de entrada de texto e imagen, pero no se especifica si emplea transformer denso, mezcla de expertos (MoE) u otra variante híbrida. El sufijo `mtp` del nombre del repositorio sugiere soporte de multi-token prediction, aunque la model card no lo describe explícitamente.
+La informacion disponible no detalla la arquitectura interna del modelo base. La etiqueta deepseek_v41 y el pipeline image-text-to-text indican que se trata de un modelo multimodal con capacidad de procesar imagenes y texto, construido sobre la familia DeepSeek V4.1. La model card del modelo base menciona que se trata de una version mejorada de DeepSeek-V4.1-Flash y DeepSeek-V4.1-Flash-1017, con mejoras sistematicas sobre limitaciones de versiones anteriores.
 
-Tampoco se publican en la información proporcionada el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO. La model card sí menciona tres elementos técnicos destacables: un formato de prompt propio con implementación de referencia en Python (`encoding.py`) y una librería en Rust con bindings de Python (`deepseek-recipe`) para codificar peticiones y parsear salidas; un modo de razonamiento con esfuerzo numérico configurable; y el uso de llamadas paralelas a herramientas para reducir rondas de interacción. La cita asociada al modelo lleva el título "Pushing the Limits of KV Cache Compression", lo que apunta a compresión de caché KV como línea de trabajo del equipo, si bien no se aportan detalles técnicos al respecto.
+El titulo de la cita bibliografica de la model card ("Pushing the Limits of KV Cache Compression") sugiere que una de las innovaciones tecnicas clave es la compresion de la cache KV, lo que explicaria la ventana de contexto de 1M de tokens. La model card tambien menciona el uso de llamadas a herramientas en paralelo (parallel tool calling) para reducir el numero de rondas de llamadas y el tiempo de espera en tareas de agente. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La etiqueta mtp del repositorio cuantizado apunta a soporte de multi-token prediction, aunque no se detallan los detalles de implementacion.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal con entrada de imagen y texto.
-- Modo de razonamiento (thinking mode) con esfuerzo numérico configurable, según la documentación de codificación de prompts.
-- Soporte de tool calling y function calling, incluyendo llamadas paralelas a herramientas.
-- Capacidades agénticas y de razonamiento multi-paso, evaluadas en benchmarks de agentes de código y de interacción con sistemas operativos.
-- Manejo de conversaciones multi-turno con mensajes de sistema intercalados en mitad de la conversación.
-- Contenido de imagen intercalado en la conversación.
-- Ventana de contexto de 1M tokens y generación con `max_tokens` recomendado de al menos 256K.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generacion de texto y razonamiento multimodal (image-text-to-text).
+- Generacion de codigo y resolucion de tareas de ingenieria de software, segun los benchmarks de agentes de codigo reportados (Terminal-Bench, SWE-sweep).
+- Razonamiento matematico de nivel investigacion, evaluado en THU-ResearchMath.
+- Soporte de tool calling y function calling, incluyendo llamadas a herramientas en paralelo.
+- Soporte de agentes y razonamiento multi-paso, con modo thinking y esfuerzo de razonamiento numerico segun la documentacion de prompt encoding.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Capacidad de vision: si, por el pipeline image-text-to-text y la mencion a contenido de imagen intercalado en el prompt encoding.
+- Modo thinking con etiquetas think, segun la documentacion del encoding.
 
 ## Casos de uso
 
-- Agentes de código autónomos: el modelo está evaluado con el harness de Claude Code en Terminal-Bench y SWE-sweep, de modo que puede integrarse en flujos que editan repositorios y ejecutan comandos, aprovechando las llamadas paralelas a herramientas para reducir el tiempo total de tarea.
-- Automatización de tareas de escritorio y navegador: los resultados en OSWorld V2.1 (83,3 en el subconjunto offline) indican que el modelo puede operar interfaces gráficas y flujos de sistema operativo dentro de un agente con control de herramientas.
-- Asistencia a la investigación matemática: la evaluación en THU-ResearchMath (65,7) sugiere utilidad en problemas de nivel de investigación, por ejemplo para generar y revisar borradores de demostraciones con verificación humana posterior.
-- Análisis de documentos largos con imágenes: con 1M de tokens de contexto y entrada de imagen intercalada, puede procesar informes extensos, manuales técnicos o expedientes con figuras y tablas en una sola pasada.
-- Atención al cliente multi-turno: la ventana de 1M tokens permite mantener historiales largos y mensajes de sistema intercalados, útil en conversaciones con cambios de política a mitad de sesión.
-- Pipelines de revisión de código en CI/CD: el soporte de tool calling y la salida estructurada mediante `deepseek-recipe` permiten parsear respuestas y ejecutar acciones sobre el repositorio de forma programática.
-- Generación de código con razonamiento explícito: el modo de razonamiento con esfuerzo configurable permite ajustar el coste computacional por petición según la dificultad de la tarea.
+- Agentes de codigo autonomos: el modelo puede integrarse en harnesses como Claude Code para resolver tareas de terminal y de repositorio (Terminal-Bench 4.1 con 61,1 puntos), gracias a su soporte de tool calling en paralelo y contexto de 1M tokens.
+- Automatizacion de tareas de escritorio y navegador: el benchmark OSWorld V2.1 (83,3 puntos en el subconjunto offline) indica que el modelo puede operar interfaces graficas y flujos de trabajo de oficina en entornos controlados.
+- Asistencia a la investigacion matematica: con 65,7 puntos en THU-ResearchMath, es adecuado para explorar problemas de matematicas de nivel avanzado, siempre con supervision humana.
+- Pipelines de revision de codigo en CI/CD: el soporte de tool calling y el contexto largo permiten analizar diffs extensos y ejecutar herramientas de analisis estatico dentro de un flujo automatizado.
+- Atencion al cliente multimodal: el pipeline image-text-to-text permite gestionar conversaciones multi-turno con imagenes adjuntas (capturas, documentos) y contexto de hasta 1M tokens.
+- Procesamiento de documentos largos: la ventana de 1M tokens y la compresion de cache KV facilitan el analisis de contratos, informes o bases de codigo completas en una sola pasada.
+- Ejecucion local en Apple Silicon: la cuantizacion oQ4e en MLX permite desplegar el modelo en equipos Mac con memoria unificada, util para prototipado y evaluacion sin infraestructura cloud.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (evaluación con el harness de Claude Code para los benchmarks de agentes de código):
+Los datos de la model card corresponden al modelo base DeepSeek-V4.1-Flash-1214, no a esta cuantizacion concreta:
 
 | Benchmark | DS-V4.1-Flash-1214 | DS-V4.1-Flash-1017 | Minimax M4 | Kimi K3.1 Pro | GPT 6.2 Sol | Claude Opus 5.5 |
 |---|---|---|---|---|---|---|
@@ -60,48 +60,48 @@ Datos publicados en la model card (evaluación con el harness de Claude Code par
 | OSWorld V2.1 | 83,3* | 74,9* | 80,0 | 79,6 | 75,5* | 87,2* |
 | THU-ResearchMath | 65,7 | 42,7 | 44,3 | 53,9 | 86,2 | 81,3 |
 
-Notas de la model card: los valores con asterisco en OSWorld V2.1 corresponden al subconjunto offline oficial (82 tareas sin acceso a internet); el resto se cita de los informes oficiales de cada modelo. THU-ResearchMath es un benchmark privado de la Universidad de Tsinghua con 65 problemas de matemáticas de nivel de investigación. No se publican en la información disponible resultados de MMLU, HumanEval, GSM8K ni de benchmarks estándar de conocimiento general.
+Los benchmarks de agentes de codigo se evaluaron con el harness Claude Code. En OSWorld V2.1, los valores con asterisco corresponden al subconjunto offline oficial de 82 tareas sin acceso a internet. THU-ResearchMath es un benchmark privado de la Universidad de Tsinghua con 65 problemas de matematicas de nivel investigacion. No hay datos de rendimiento especificos de la version cuantizada oQ4e.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. Con 129.060.546.354 parámetros y pesos en una cuantización de 4 bits (oQ4e), el peso en memoria sería del orden de 65-75 GB, más la caché KV; no obstante, el tamaño del repositorio (432 GB) indica que los ficheros almacenados no están únicamente en 4 bits, por lo que la cifra debe verificarse en el repositorio antes de planificar el despliegue.
-- GPU recomendadas: no disponibles en la información proporcionada. Por el tamaño de parámetros, un despliegue completo requeriría múltiples aceleradores de gama alta (por ejemplo, nodos con varias A100/H100 de 80 GB), pero esto es una estimación y no un dato publicado.
-- GPU de consumo: no se confirma que quepa en GPUs de consumo (RTX 4090 u otras) en esta cuantización; no hay datos de despliegue en una sola GPU de consumo.
-- Opciones de despliegue: la model card remite a la carpeta `inference` del repositorio para conversión de pesos e inferencia local, y a `deepseek-recipe` para la codificación de prompts. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: no disponibles. La model card menciona mejoras en la frontera de Pareto rendimiento-tiempo de reloj en DeepSWE v1.1 y Terminal-Bench 4.1 gracias a las llamadas paralelas a herramientas, pero sin cifras concretas.
+- El repositorio ocupa 432,0 GB en disco, por lo que la inferencia requiere un equipo con memoria unificada o VRAM muy superior a ese tamano para cargar los pesos completos.
+- Al tratarse de MLX, el despliegue esta orientado a Apple Silicon (Mac Studio, Mac Pro con memoria unificada alta); no se especifica el minimo exacto de memoria.
+- No cabe en GPUs de consumo convencionales (RTX 4090 de 24 GB) ni en GPUs de datacenter estandar (A100 80 GB, H100 80 GB) sin tecnicas adicionales de offload o sharding, dado el tamano de 432 GB del repositorio.
+- Opciones de despliegue: MLX (libreria declarada), con la carpeta inference del modelo base para conversion de pesos y ejecucion local. No se documentan opciones para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Terminal-Bench 4.1 | SWE-sweep | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214 | 129.060.546.354 (total) | 1M tokens | 61,1 | 13,1 | MIT | Hub (cuantización de terceros) |
-| DeepSeek-V4.1-Flash-1017 | no disponible | no disponible | 39,2 | 4,9 | no disponible | Hub (deepseek-ai) |
-| Minimax M4 | no disponible | no disponible | 56,6 | 3,9 | no disponible | no disponible |
-| Kimi K3.1 Pro | no disponible | no disponible | 68,2 | 2,9 | no disponible | no disponible |
-| GPT 6.2 Sol | no disponible | no disponible | 61,5 | 11,6 | propietaria | API |
-| Claude Opus 5.5 | no disponible | no disponible | 66,4 | 10,1 | propietaria | API |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1214-oQ4e-mtp (esta ficha) | 129.060.546.354 | 1M tokens (base) | MIT | Hugging Face, MLX |
+| DeepSeek-V4.1-Flash-1214 (base) | no disponible | 1M tokens | MIT | Hugging Face |
+| DeepSeek-V4.1-Flash-1017 (version anterior) | no disponible | no disponible | MIT | Hugging Face |
+| Minimax M4 | no disponible | no disponible | no disponible | citado en benchmarks |
+| Kimi K3.1 Pro | no disponible | no disponible | no disponible | citado en benchmarks |
 
-La comparativa se limita a los datos de benchmarks publicados en la model card; no se dispone de parámetros, contexto ni licencias de los modelos alternativos en la información proporcionada.
+En los benchmarks de la model card, DeepSeek-V4.1-Flash-1214 supera a la version anterior 1017 en todas las metricas reportadas y compite con Minimax M4 y Kimi K3.1 Pro, quedando por debajo de GPT 6.2 Sol y Claude Opus 5.5 en la mayoria de tareas.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la información disponible.
-- Riesgo de alucinación: la model card no aporta tasas de alucinación; en tareas matemáticas y de investigación conviene validación humana, dado que el modelo queda por detrás de los modelos propietarios de referencia en THU-ResearchMath.
-- Idiomas soportados: no disponibles; no se puede confirmar el rendimiento en castellano ni en otros idiomas distintos del inglés.
-- Licencia MIT: permite uso comercial, pero el repositorio es una cuantización de terceros (usuario vogel61) con 0 descargas y 0 likes; no hay verificación independiente de la fidelidad de los pesos respecto al modelo original de DeepSeek-AI.
-- El tamaño del repositorio (432 GB) es muy superior al que correspondería a una cuantización de 4 bits de 129.000 millones de parámetros, lo que sugiere que puede contener múltiples ficheros o precisiones; conviene revisar el contenido antes de descargarlo.
-- La model card indica que la implementación de `encoding` es la autoritativa frente a la plantilla Jinja de chat, por lo que el uso de la plantilla de referencia puede producir discrepancias en el formato de prompt.
-- Los benchmarks de agentes se han evaluado con el harness de Claude Code, por lo que los resultados pueden no transferirse a otros harness o configuraciones.
-- No se detallan requisitos de hardware ni guías de despliegue en servidores de inferencia estándar, lo que incrementa el coste de puesta en producción.
+- La model card indica que el modelo base aun queda por detras de los principales modelos propietarios en rendimiento global.
+- La cuantizacion oQ4e introduce perdida de precision respecto al modelo base; no se han publicado evaluaciones del impacto de esta cuantizacion en los benchmarks.
+- El modelo puede alucinar; no se documentan tasas concretas de alucinacion.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Idiomas soportados: no disponibles; no se garantiza un rendimiento uniforme fuera de los idiomas principales del entrenamiento.
+- La licencia MIT permite uso comercial sin restricciones significativas, pero el modelo base y esta cuantizacion deben verificarse por separado en cuanto a atribucion.
+- El despliegue requiere hardware de gran memoria (432 GB de repositorio) o tecnicas de offload; no es viable en GPUs de consumo.
+- El repositorio tiene 0 likes y 272 descargas, lo que indica una validacion comunitaria limitada; conviene verificar la integridad de los pesos antes de usarlo en produccion.
+- El contenido de la model card corresponde al modelo base, no a la cuantizacion; los detalles especificos de la cuantizacion oQ4e y de la etiqueta mtp no estan documentados en la informacion disponible.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/vogel61/DeepSeek-V4.1-Flash-1214-oQ4e-mtp
-- Modelo base citado (DeepSeek-V4.1-Flash): https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
-- Versión anterior citada (DeepSeek-V4.1-Flash-1017): https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Organización DeepSeek-AI en Hugging Face: https://huggingface.co/deepseek-ai
-- Página principal de DeepSeek: https://www.deepseek.com/
+- Modelo base: https://huggingface.co/deepseek-ai/Deepseek-V4.1-Flash-1214
+- Version anterior del modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
+- DeepSeek-V4.1-Flash: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
+- Organizacion DeepSeek en Hugging Face: https://huggingface.co/deepseek-ai
+- Web oficial de DeepSeek: https://www.deepseek.com/
 - Chat de DeepSeek: https://chat.deepseek.com/
-- Librería deepseek-recipe: https://github.com/deepseek-ai/deepseek-recipe
-- Perfil de Twitter de DeepSeek: https://twitter.com/deepseek_ai
-- Contacto: service@deepseek.com
+- Repositorio deepseek-recipe: https://github.com/deepseek-ai/deepseek-recipe
+- Twitter de DeepSeek: https://twitter.com/deepseek_ai

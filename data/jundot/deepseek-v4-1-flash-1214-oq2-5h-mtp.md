@@ -2,92 +2,97 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-oQ2.5h-mtp es un checkpoint cuantizado en formato oQh trellis (oQh v2) del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, publicado por el usuario Jundot. Se trata de una version de precision mixta pensada para el runtime MLX de Apple (oMLX 0.8.6rc2 o superior), que reduce el modelo original a una media efectiva de 3.585 bits por peso (3.094 bits/weight excluyendo las tablas Engram) manteniendo el modulo de prediccion multi-token (MTP) y el codificador de vision.
+DeepSeek-V4.1-Flash-1214-oQ2.5h-mtp es un checkpoint cuantizado con precision mixta en formato oQh trellis, publicado por el usuario Jundot, del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214. El modelo original es un vision-language de arquitectura mixture-of-experts (MoE) con 552B parametros en el modelo de lenguaje, 197B adicionales en tablas Engram de n-gramas y un modulo MTP (multi-token prediction) de 14B. La release 1214 se presenta como una mejora sobre DeepSeek-V4.1-Flash y DeepSeek-V4.1-Flash-1017, con mejores resultados en coding-agent, tareas de largo horizonte, matematicas de investigacion y tool calling en paralelo.
 
-El modelo subyacente es un modelo de lenguaje y vision de arquitectura mixture-of-experts (MoE) con 552B parametros en el modelo de lenguaje, 197B en tablas Engram de n-gramas y un modulo MTP de 14B, lo que da un total logico de unos 763B parametros y un tamano de repositorio de 342 GB. La ficha es relevante porque documenta una tecnica de cuantizacion agresiva (trellis codes con planificador de bits por tensor) que permite ejecutar un modelo de esta escala en hardware Apple con offload de las tablas Engram a SSD.
-
-La licencia es MIT, heredada del modelo fuente, y el pipeline declarado es image-text-to-text.
+La relevancia de esta ficha concreta radica en la cuantizacion: el checkpoint comprime 763.205B pesos logicos a 342.006 GB (318.518 GiB) con una media efectiva de 3.585 bits/peso, lo que permite ejecutar un modelo de esta escala en memoria unificada de Apple Silicon mediante la libreria MLX y el runtime oMLX (version 0.8.6rc2 o superior). El formato oQh almacena la mayoria de pesos como codigos trellis en lugar de niveles equiespaciados, lo que segun el autor reduce la divergencia KL frente al formato oQe en un 51% en Aya y un 62% en codigo al mismo nivel de cuantizacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) vision-lenguaje con tablas Engram y cabeza MTP |
-| Parametros totales | 763,205B logicos en el checkpoint (551,881B LM + 196,614B Engram + 14,225B MTP + 0,485B vision); metadatos del Hub: 93.682.351.746 |
+| Arquitectura | Transformer MoE vision-language con tablas Engram de n-gramas y modulo MTP (multi-token prediction) |
+| Parametros totales | 763.205B logicos en el checkpoint (551.881B LM + 196.614B Engram + 0.485B vision + 14.225B MTP); el modelo base declara 552B en el LM, 197B en Engram y 14B en MTP |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Trellis 2-bit, 2.5-bit, 3-bit y 6-bit con row scale; MXFP4 group 32; MXFP8 group 32; affine 8-bit group 64; affine 4-bit group 32 (Engram); BF16; FP32 |
+| Tipos de cuantizacion | Trellis 2-bit, 2.5-bit, 3-bit y 6-bit con row scale; MXFP4 grupo 32; MXFP8 grupo 32; affine 8-bit grupo 64; affine 4-bit grupo 32 para Engram; BF16 y FP32 para capas sensibles. Media efectiva de 3.585 bits/peso (3.094 excluyendo Engram) |
 | Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | safetensors en formato oQh trellis (oQh v2), libreria mlx |
+| Licencia | MIT (heredada del modelo base) |
+| Formato de pesos | safetensors en formato oQh trellis v2, para MLX/oMLX |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE vision-lenguaje de DeepSeek que combina un modelo de lenguaje de 552B parametros con 197B de tablas Engram de n-gramas y un modulo de prediccion multi-token (MTP) de 14B, ademas de un codificador de vision de 0,485B. El checkpoint incluye el modelo de lenguaje, las tablas Engram, el codificador de vision y la cabeza MTP. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo base es un mixture-of-experts vision-language de DeepSeek. El checkpoint incluye el modelo de lenguaje (551.881B parametros logicos), las tablas Engram de n-gramas (196.614B), el encoder de vision (0.485B) y la cabeza MTP (14.225B). La arquitectura Engram almacena n-gramas en tablas consultables, de las que el runtime oMLX puede leer solo las filas necesarias por token si se activa el modo SSD N-gram Offload, manteniendo 122.9 GB de tablas en disco. La cabeza MTP permite decodificacion especulativa multi-token.
 
-La innovacion tecnica principal de este checkpoint es el formato oQh trellis (oQh v2), que almacena la mayoria de los pesos como codigos trellis en lugar de niveles equiespaciados, lo que conserva mas calidad por bit. El planificador oQ elige los bits por tensor para mantener el tamano de archivo similar al de oQe en el mismo nivel. Segun la model card, la decodificacion es unos pocos por ciento mas lenta que oQe. Frente a oQe en el nivel oQ2.5, la divergencia KL respecto a la referencia oQ4e-ngram-mtp baja de 0.101 a 0.0554 en Aya (-45%) y de 0.00562 a 0.00238 en codigo Python (-58%). El checkpoint requiere oMLX 0.8.6rc2 o superior; versiones anteriores no pueden cargarlo.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La cuantizacion del checkpoint se realizo con oQ, el planificador de precision mixta de oMLX, que asigna bits por tensor segun un score de sensibilidad de capa. En la actualizacion del 17 de diciembre de 2026 se recuantizaron los expertos enrutados con el nuevo score de sensibilidad de capa oQ, reduciendo la KL aproximadamente un 11% sin cambiar el tamano del archivo. La distribucion de bits resultante concentra el 64.1% de los pesos logicos en trellis 3-bit y el 25.8% en tablas Engram affine 4-bit.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento, con mejoras declaradas en coding-agent, long-horizon y research-math respecto a DeepSeek-V4.1-Flash y DeepSeek-V4.1-Flash-1017.
-- Capacidades de vision: el pipeline es image-text-to-text e incluye codificador de vision.
-- Llamada a herramientas en paralelo (parallel tool calling), que segun la model card acorta el tiempo de tarea de extremo a extremo.
-- Prediccion multi-token (MTP) mediante la cabeza incluida en el checkpoint.
-- Soporte de agentes y razonamiento multi-paso (declarado en la model card como coding-agent y long-horizon).
-- Capacidades multilingues: no disponible (la evaluacion Aya cubre 304 documentos en 7 idiomas, pero no se listan los idiomas soportados).
-- Modo de razonamiento: no disponible.
+- Generacion de texto y razonamiento en el modelo de lenguaje subyacente.
+- Procesamiento de imagen y texto (pipeline image-text-to-text) mediante el encoder de vision de 0.485B parametros.
+- Programacion y tareas de coding-agent, segun la model card del modelo base.
+- Razonamiento matematico de investigacion y tareas de largo horizonte.
+- Tool calling en paralelo, que segun el autor reduce el tiempo total de ejecucion de tareas.
+- Decodificacion especulativa mediante la cabeza MTP incluida en el checkpoint.
+- Modo de razonamiento con etiquetas think (el benchmark de calidad del autor se midio con thinking desactivado).
+- Soporte multilingue: no disponible en detalle; el benchmark de calidad usa 304 documentos en 7 idiomas.
 
 ## Casos de uso
 
-- Ejecucion local en Apple Silicon con oMLX: el checkpoint esta disenado para el runtime MLX de Apple y permite cargar un MoE de 763B parametros logicos en un Mac con suficiente memoria unificada, con la opcion de mantener las tablas Engram en SSD mediante el ajuste SSD N-gram Offload.
-- Agentes de codigo de largo horizonte: el modelo declara mejoras en coding-agent y long-horizon, y el MTP acelera la generacion, por lo que es adecuado para tareas de edicion de codigo multi-archivo con tool calling en paralelo.
-- Investigacion matematica asistida: la model card cita mejoras en research-math, util para flujos de resolucion de problemas con verificacion paso a paso.
-- Pipelines de vision-lenguaje: el pipeline image-text-to-text y el codificador de vision permiten tareas de descripcion de imagenes, extraccion de informacion de documentos o QA visual, siempre que el runtime MLX soporte la entrada de imagen.
-- Evaluacion de cuantizacion en investigacion: el checkpoint publica metricas de divergencia KL frente a oQe y oQ4e, lo que lo hace util como referencia para estudiar el impacto de trellis codes a baja precision.
-- Servicio de inferencia con offload de memoria: las tablas Engram de 122.9 GB pueden residir en SSD y leerse solo las filas necesarias por token, lo que permite servir el modelo en maquinas con memoria limitada a costa de latencia de disco.
-- Prototipado de agentes con herramientas paralelas: el parallel tool calling reduce el tiempo de tarea en escenarios con multiples llamadas independientes, como consultas a APIs o busquedas.
+- Agentes de programacion autonomos: el modelo base esta optimizado para coding-agent y tool calling en paralelo, de modo que un pipeline de agentes puede lanzar varias llamadas a herramientas en una sola vuelta y reducir la latencia total de tareas de edicion de codigo.
+- Asistente de analisis de documentos con imagenes: al combinar encoder de vision y LM en un solo checkpoint, permite extraer informacion de capturas, diagramas o PDF renderizados y razonar sobre ella en la misma sesion.
+- Investigacion matematica asistida: la release 1214 mejora los resultados en research-math respecto a versiones anteriores del modelo, lo que lo hace adecuado para exploracion de demostraciones y comprobacion de pasos intermedios.
+- Ejecucion local en Apple Silicon: con 219.1 GB de pesos en memoria (modo SSD N-gram Offload activado) y 122.9 GB de tablas Engram en disco, es viable en estaciones Mac con memoria unificada muy alta, sin depender de GPUs de datacenter.
+- Prototipado de agentes de largo horizonte: las tareas multi-paso con muchas llamadas a herramientas se benefician del tool calling paralelo y de la cabeza MTP para acelerar la generacion.
+- Evaluacion de tecnicas de cuantizacion: el checkpoint publica tablas de KL frente a la referencia oQ4e y la distribucion de bits por tensor, lo que lo convierte en un caso de estudio para medir el impacto de la cuantizacion trellis en modelos MoE de gran escala.
+- Despliegue de bajo consumo energetico en entornos de desarrollo: al ejecutarse sobre MLX en hardware Apple, permite experimentar con un modelo de 552B parametros en LM sin infraestructura de GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica cuantitativa publicada es la divergencia KL frente a la referencia oQ4e-ngram-mtp:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card solo reporta divergencia KL frente a la referencia oQ4e-ngram-mtp (oQ4e con tablas Engram FP8 originales), con thinking desactivado:
 
-| Metrica | oQe oQ2.5 | oQh oQ2.5 | Variacion |
+| Nivel | Tamano oQe / oQh | Aya KL (oQe -> oQh) | Code KL (oQe -> oQh) |
 |---|---|---|---|
-| Aya KL (304 documentos, 7 idiomas) | 0.101 | 0.0554 | -45% |
-| Code KL (64 documentos Python) | 0.00562 | 0.00238 | -58% |
+| oQ2.5 | 342.7 GB / 342.0 GB | 0.101 -> 0.0494 (-51%) | 0.00562 -> 0.00212 (-62%) |
+
+El conjunto Aya son 304 documentos en 7 idiomas y el conjunto Code son 64 documentos Python. La referencia comparativa oQe es mlx-community/DeepSeek-V4.1-Flash-1214-oQ2.5e-mtp.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada para inferencia: 219.1 GB / 204.1 GiB con SSD N-gram Offload activado (las tablas Engram de 122.9 GB permanecen en SSD). El KV cache y los buffers de runtime se suman a esa cifra.
-- GPU recomendadas: no disponible; el checkpoint es para MLX, orientado a Apple Silicon con memoria unificada.
-- Cabe en consumer GPU: no disponible; el tamano de 342 GB y los 204.1 GiB en memoria con offload exceden la memoria de GPUs de consumo convencionales.
-- Opciones de despliegue: oMLX 0.8.6rc2 o superior (requisito obligatorio); otros motores MLX no pueden cargar el formato oQh trellis (solo oQe usa el formato MLX estandar).
-- Latencia y throughput estimados: no disponible; la model card indica que la decodificacion es unos pocos por ciento mas lenta que oQe.
+- Memoria en inferencia: 219.1 GB (204.1 GiB) de pesos en memoria con SSD N-gram Offload activado; la cache KV y los buffers de runtime se suman a esa cifra.
+- Almacenamiento: 342.006 GB (318.518 GiB) de pesos en el repositorio, mas 122.9 GB de tablas Engram que pueden residir en SSD con el modo de offload.
+- GPU recomendadas: no disponible; el checkpoint esta disenado para MLX en Apple Silicon con memoria unificada muy alta, no para GPUs NVIDIA.
+- Cabe en GPU consumer: no, con 219.1 GB de pesos en memoria no cabe en ninguna GPU consumer actual.
+- Opciones de despliegue: exclusivamente oMLX 0.8.6rc2 o superior, por el formato oQh trellis v2; versiones anteriores de oMLX no pueden cargarlo. No es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible. El autor indica que la decodificacion es unos pocos por ciento mas lenta que en oQe.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros logicos | Contexto | Calidad (KL vs oQ4e) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-oQ2.5h-mtp (este) | 763,205B | no disponible | Aya 0.0554 / Code 0.00238 | MIT | Hugging Face, requiere oMLX 0.8.6rc2+ |
-| mlx-community/DeepSeek-V4.1-Flash-1214-oQ2.5e-mtp | mismo modelo base | no disponible | Aya 0.101 / Code 0.00562 | MIT | Hugging Face, formato MLX estandar |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | mismo modelo base | no disponible | referencia | MIT | Hugging Face |
+| DeepSeek-V4.1-Flash-1214-oQ2.5h-mtp (este) | 763.205B logicos (552B LM + 197B Engram + 14B MTP) | no disponible | KL 0.0494 en Aya y 0.00212 en Code frente a oQ4e | MIT | Hugging Face, solo oMLX 0.8.6rc2+ |
+| mlx-community/DeepSeek-V4.1-Flash-1214-oQ2.5e-mtp | mismos pesos logicos | no disponible | KL 0.101 en Aya y 0.00562 en Code frente a oQ4e | MIT | Hugging Face, formato MLX estandar |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | 552B LM + 197B Engram + 14B MTP | no disponible | referencia de alta precision | MIT | Hugging Face |
+
+El checkpoint oQh ofrece mejor fidelidad que el oQe al mismo nivel de bits, a cambio de requerir un runtime especifico (oMLX) y una decodificacion ligeramente mas lenta. El oQe, al usar el formato MLX estandar, es portable a cualquier motor MLX compatible con el modelo.
 
 ## Limitaciones y advertencias
 
-- Requiere oMLX 0.8.6rc2 o superior; versiones anteriores no pueden cargar el formato oQh v2.
-- El formato oQh trellis es especifico de oMLX; otros motores MLX que soporten el modelo no podran ejecutar este checkpoint (para eso existe la variante oQe).
-- La decodificacion es unos pocos por ciento mas lenta que oQe.
-- El offload de las tablas Engram a SSD introduce latencia dependiente del almacenamiento y de las filas leidas por token.
-- Con 3.585 bits/weight de media, la cuantizacion es agresiva y puede degradar tareas sensibles a precision; la model card solo reporta KL frente a la referencia, no benchmarks de tarea.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion, longitud de contexto ni idiomas soportados.
-- Licencia MIT, por lo que no hay restricciones adicionales conocidas para uso comercial, pero el modelo base puede tener condiciones propias no reflejadas en esta ficha.
-- Los metadatos del Hub indican 93.682.351.746 parametros de pesos completos, cifra que no coincide con los 763,205B logicos del checkpoint; conviene verificar antes de planificar recursos.
+- Dependencia de runtime: el formato oQh trellis v2 solo se carga en oMLX 0.8.6rc2 o superior; no hay soporte en vLLM, llama.cpp, Ollama ni TGI.
+- Requisitos de memoria muy altos: 219.1 GB en memoria con offload activado, fuera del alcance de cualquier GPU consumer y de la mayoria de estaciones de trabajo.
+- Checkpoint actualizado el 17 de diciembre de 2026: las descargas anteriores a esa fecha deben repetirse para obtener la recuantizacion con el nuevo score de sensibilidad (KL aproximadamente 11% menor).
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad o tasas de alucinacion en la informacion disponible.
+- Sesgos: no se documentan sesgos conocidos en la model card proporcionada.
+- Idiomas: no se detalla la cobertura linguistica; el benchmark de calidad solo cubre 7 idiomas.
+- Contexto: la longitud de contexto no esta disponible, lo que impide planificar cargas de trabajo con ventanas largas sin verificar el modelo base.
+- Licencia MIT: permite uso comercial, pero conviene revisar el LICENSE del repositorio y las condiciones del modelo base.
+- La cuantizacion a 3.585 bits/peso implica perdida de precision frente al modelo original; el autor solo reporta KL, no evaluaciones de tareas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Jundot/DeepSeek-V4.1-Flash-1214-oQ2.5h-mtp
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Variante oQe: https://huggingface.co/mlx-community/DeepSeek-V4.1-Flash-1214-oQ2.5e-mtp
-- Repositorio oQ / oMLX: https://github.com/jundot/omlx
+- Referencia oQe: https://huggingface.co/mlx-community/DeepSeek-V4.1-Flash-1214-oQ2.5e-mtp
+- Repositorio oMLX: https://github.com/jundot/omlx
 - Ultima release de oMLX: https://github.com/jundot/omlx/releases/latest
 - PR del formato oQh trellis: https://github.com/jundot/omlx/pull/6211
+- PR del score de sensibilidad oQ: https://github.com/jundot/omlx/pull/6554

@@ -2,47 +2,54 @@
 
 ## Resumen
 
-Fennecseg-limbs28 es un modelo de segmentación de imágenes médicas desarrollado por el usuario amine0110 y publicado en Hugging Face bajo el identificador `amine0110/fennecseg-limbs28`. Está diseñado específicamente para la segmentación de extremidades (limbs) en estudios de tomografía computarizada (CT), según indican sus etiquetas de repositorio (`medical-imaging`, `ct`, `segmentation`, `fennecseg`). Se trata, por tanto, de un modelo de visión por computador orientado a tareas de delineación anatómica, no de un modelo de lenguaje generativo.
+FennecSeg limbs28 es un modelo de segmentación 3D para imagen médica (tomografía computarizada, CT) desarrollado por el autor de Hugging Face amine0110 dentro del proyecto FennecSeg. Su tarea específica es la segmentación de huesos de las extremidades: 28 estructuras correspondientes a huesos de brazo, mano, pierna y pie. Se distribuye como un repositorio de 0,1 GB con licencia Apache-2.0 y se consume a través de la librería `fennecseg`, que expone el modelo mediante el comando `fennecseg predict`.
 
-El modelo se distribuye bajo una licencia propietaria denominada "fennecseg-premium" y con acceso restringido (gated), lo que implica que cualquier uso requiere aceptar condiciones adicionales en la plataforma de Hugging Face. El repositorio tiene un tamaño de aproximadamente 0,1 GB, lo que sugiere un modelo de dimensiones reducidas, coherente con arquitecturas de segmentación tipo U-Net o similares, aunque no se proporcionan detalles sobre la arquitectura concreta.
+Este repositorio concreto (`amine0110/fennecseg-limbs28`) es un repositorio legado: según la model card, el modelo se ha movido al repositorio principal `amine0110/fennecseg` (carpeta `limbs28/`, etiqueta `limbs28-v0.1.0`) y es gratuito desde diciembre de 2026 sin necesidad de solicitud de acceso. El repositorio se mantiene abierto para que las versiones antiguas de la librería (0.3.0 y anteriores) y la extensión de 3D Slicer que buscan `limbs28` en esta ruta sigan funcionando.
 
-La relevancia de este modelo radica en su especialización en un dominio clínico concreto (segmentación de extremidades en CT), un tipo de tarea con aplicaciones directas en planificación quirúrgica, radioterapia y análisis cuantitativo de imagen. No obstante, la ausencia de documentación técnica pública, benchmarks y model card detallada limita seriamente la evaluación de su rendimiento real.
+La relevancia actual es práctica: permite segmentar automáticamente estructuras óseas de extremidades en estudios CT 3D sin entrenamiento propio, integrándose en flujos clínicos o de investigación mediante la CLI de `fennecseg` y la extensión de 3D Slicer. No es un modelo de lenguaje: es un modelo de segmentación de imágenes médicas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (modelo de segmentación 3D para CT; no se detalla backbone) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no aplica (modelo de segmentación de imagen) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica; entrada en volumen 3D CT) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | fennecseg-premium (licencia propietaria "other") |
-| Formato de pesos | no disponible (tamaño de repo ~0,1 GB) |
+| Idiomas soportados | no disponible (no aplica; modelo de imagen) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | no disponible (repo de 0,1 GB; librería `fennecseg`) |
+| Libreria | fennecseg |
+| Tarea | Segmentación 3D de 28 huesos de extremidades (brazo, mano, pierna, pie) |
+| Modalidad de entrada | CT (volumen NIfTI, segun el ejemplo `scan.nii.gz`) |
+| Tamano del repositorio | 0,1 GB |
+| Estado del repositorio | Legado; el modelo activo vive en `amine0110/fennecseg` (carpeta `limbs28/`, tag `limbs28-v0.1.0`) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información pública sobre la arquitectura del modelo. Las etiquetas del repositorio (`medical-imaging`, `ct`, `segmentation`, `fennecseg`) indican que se trata de un modelo de segmentación aplicado a imágenes de tomografía computarizada, pero no se especifica si emplea una U-Net, una arquitectura transformer tipo Swin-UNETR, un modelo basado en SAM adaptado, o cualquier otra familia. El tamaño del repositorio (aproximadamente 0,1 GB) es compatible con una red de segmentación de tamaño moderado, pero este dato por sí solo no permite inferir la arquitectura.
+No se dispone de información detallada sobre la arquitectura interna del modelo en la información proporcionada. Los tags indican que se trata de un modelo de segmentación 3D para CT (`medical-imaging`, `ct`, `segmentation`, `3d`), y la librería asociada es `fennecseg`. No se especifica si emplea una U-Net 3D, un transformer de segmentación, un híbrido u otra topología, ni el número de parámetros.
 
-Tampoco se documentan los datos de entrenamiento: no se indica el número de volúmenes CT utilizados, su procedencia, la resolución, el número de clases segmentadas (aunque el sufijo "limbs28" podría sugerir 28 estructuras o regiones relacionadas con extremidades, si bien esto es una especulación no confirmada), ni si se aplicaron técnicas de aumento de datos, validación cruzada o ajuste fino. No hay información sobre procesos de RLHF, DPO ni sobre innovaciones técnicas destacables.
+Tampoco se han publicado en la información disponible detalles sobre el conjunto de datos de entrenamiento (número de volúmenes CT, procedencia, anotaciones, resolución), el proceso de optimización, ni si hubo aumentación de datos o validación cruzada. La única información operativa es la salida esperada: 28 clases de huesos de extremidades (brazo, mano, pierna y pie) sobre un volumen CT de entrada en formato NIfTI.
 
 ## Capacidades
 
-- Segmentación de imágenes médicas de tomografía computarizada (CT) orientada a estructuras de las extremidades.
-- Procesamiento de imágenes volumétricas 3D, presumiblemente, dado el dominio de aplicación (CT), aunque no se confirma el formato de entrada exacto.
-- Salida de máscaras de segmentación por clase o región anatómica (número de clases no disponible).
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión general, tool calling, agentes ni multilingüismo, al tratarse de un modelo especializado en segmentación.
-- No se documentan modos especiales como thinking mode, visión general, audio o similares.
+- Segmentación 3D automática de 28 estructuras óseas de extremidades (brazo, mano, pierna y pie) en volúmenes CT.
+- Procesamiento de imágenes médicas en formato NIfTI (entrada `scan.nii.gz`, salida `seg.nii.gz`).
+- Ejecución mediante interfaz de línea de comandos: `fennecseg predict scan.nii.gz -o seg.nii.gz --model limbs28`.
+- Integración con la extensión de 3D Slicer para visualización y flujo clínico.
+- Compatibilidad con versiones antiguas de la librería `fennecseg` (0.3.0 y anteriores) que resuelven el modelo en este repositorio.
+- No es un modelo de lenguaje: no soporta generación de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
 
 ## Casos de uso
 
-- Planificación quirúrgica ortopédica: el modelo podría emplearse para delimitar automáticamente estructuras óseas y de partes blandas en extremidades a partir de volúmenes CT, facilitando la reconstrucción 3D previa a cirugía. Su especialización en extremidades lo hace teóricamente adecuado para este nicho, aunque la falta de benchmarks impide confirmar su precisión.
-- Radioterapia guiada por imagen: en el contorneado de órganos y estructuras de extremidades para el cálculo de dosis, un modelo de segmentación automática puede reducir el tiempo de delineación manual por parte del oncólogo radioterapeuta.
-- Análisis cuantitativo de masa muscular y ósea: la segmentación de extremidades permite calcular volúmenes y áreas de tejido, útil en estudios de sarcopenia, osteoporosis o seguimiento de pacientes.
-- Investigación clínica retrospectiva: procesamiento por lotes de cohortes de CT para extraer métricas morfológicas de extremidades y correlacionarlas con variables clínicas.
-- Docencia y anatomía computacional: generación de atlas o máscaras de referencia para entrenamiento de residentes y validación de otras herramientas de segmentación.
-- Preprocesado en pipelines de imagen médica: integración como etapa de segmentación dentro de flujos más amplios de registro, reconstrucción o análisis de imagen, siempre que se cumplan las condiciones de la licencia premium.
+- Planificación quirúrgica ortopédica: el modelo segmenta automáticamente huesos de brazo, mano, pierna y pie en CT preoperatorios, proporcionando máscaras 3D que el cirujano puede revisar en 3D Slicer para planificar osteotomías o colocación de implantes.
+- Análisis cuantitativo de densidad ósea y morfometría: a partir de las 28 máscaras generadas se pueden calcular volúmenes, longitudes y ángulos de estructuras óseas de extremidades para estudios de investigación o seguimiento.
+- Integración en pipelines de investigación con NIfTI: el comando `fennecseg predict` permite procesar lotes de estudios CT en scripts de Python o shell, generando segmentaciones reproducibles para cohortes de estudio.
+- Soporte a radiología en 3D Slicer: la extensión de 3D Slicer puede invocar el modelo para cargar segmentaciones preliminares que el radiólogo corrige manualmente, reduciendo el tiempo de delineación.
+- Educación y formación médica: visualización de anatomía ósea de extremidades segmentada en 3D para material docente y simulaciones.
+- Control de calidad de estudios CT: la segmentación de huesos de extremidades permite detectar volúmenes incompletos o artefactos en estudios de miembros antes de su uso clínico.
+- Prototipado de aplicaciones de imagen médica: al ser Apache-2.0 y de tamaño reducido (0,1 GB), es adecuado para integrar en prototipos y demos sin restricciones de licencia comercial.
 
 ## Benchmarks y rendimiento
 
@@ -50,28 +57,36 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión. Dado el tamaño del repositorio (~0,1 GB), es plausible que el modelo quepa en GPUs de consumo con 4-8 GB de VRAM, pero este dato no está confirmado.
-- GPU recomendadas: no disponible. Por el tamaño del modelo, una GPU de consumo (RTX 3060, RTX 4090) podría ser suficiente, pero no hay especificaciones oficiales.
-- Compatibilidad con GPU de consumo: probable, no confirmada.
-- Opciones de despliegue: no se documentan. Al ser un modelo de segmentación, podría requerir frameworks como PyTorch, MONAI o similares, pero no se especifica.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El tamaño del repositorio (0,1 GB) sugiere un modelo compacto, pero no se especifica el pico de memoria durante la inferencia sobre volúmenes CT 3D, que depende del tamaño del volumen y de la estrategia de parcheo.
+- GPU recomendadas: no disponible. No se indican GPU concretas (A100, H100, RTX 4090, etc.) en la documentación.
+- Compatibilidad con GPU de consumo: no disponible; no se confirma ni descarta.
+- Opciones de despliegue: librería `fennecseg` (CLI `fennecseg predict`) y extensión de 3D Slicer. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de segmentación de imagen).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa fiable con modelos de segmentación de extremidades en CT, dado que no se conocen los parámetros, el contexto, el rendimiento ni la licencia de alternativas directamente comparables en la información proporcionada. Se indica "no disponible".
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia cualitativa de la categoría (segmentación 3D de CT), existirían propuestas como TotalSegmentator o nnU-Net entrenados para CT, pero no se aportan datos de comparación en la información disponible y no se inventan cifras.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| FennecSeg limbs28 | no disponible | no aplica (volumen CT) | Apache-2.0 | Hugging Face (repo legado) + repo principal `amine0110/fennecseg` |
+| Alternativas de segmentación 3D CT | no disponible | no aplica | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card técnica: no se documentan arquitectura, datos de entrenamiento, métricas ni validación clínica, lo que impide evaluar su fiabilidad.
-- Licencia propietaria "fennecseg-premium": el uso comercial, la redistribución y la modificación están sujetos a condiciones que no se detallan en la información disponible; es imprescindible revisar los términos completos antes de cualquier uso.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar la reproducibilidad y la auditoría independiente.
-- Riesgo de alucinación o error de segmentación: como todo modelo de segmentación médica, puede producir delineaciones incorrectas en anatomías atípicas, artefactos de imagen o pacientes pediátricos, sin que se hayan documentado métricas de robustez.
-- Sesgos potenciales: al desconocerse la composición del dataset de entrenamiento, no se puede descartar un sesgo hacia determinadas poblaciones, equipos de CT o protocolos de adquisición.
-- Sin validación clínica publicada: no debe utilizarse como única herramienta en decisiones clínicas sin supervisión de un especialista.
-- Idiomas: no aplica al ser un modelo de imagen, pero la documentación disponible está en inglés y no se garantiza soporte multilingüe en la interfaz o metadatos.
+- Repositorio legado: el modelo activo se ha movido a `amine0110/fennecseg` (carpeta `limbs28/`, tag `limbs28-v0.1.0`). Este repositorio solo se mantiene por compatibilidad con versiones antiguas de la librería y con la extensión de 3D Slicer; para nuevos desarrollos debe usarse el repositorio principal.
+- No es un modelo de lenguaje: no debe esperarse generación de texto, razonamiento, tool calling ni capacidades multilingües.
+- Sin datos de rendimiento: no hay benchmarks publicados en la información disponible, por lo que no se puede evaluar su precisión (Dice, HD95, etc.) frente a alternativas.
+- Sin detalles de entrenamiento: se desconoce la distribución de datos, la resolución de los CT de entrenamiento y la robustez ante artefactos, metales, contraste o anatomías atípicas.
+- Uso clínico: al tratarse de un modelo de investigación sin validación clínica documentada en la información disponible, no debe usarse como único criterio en decisiones diagnósticas o terapéuticas; se recomienda revisión por personal cualificado.
+- Licencia Apache-2.0: permite uso comercial y modificación, pero no se especifican restricciones adicionales ni cláusulas de responsabilidad clínica en la información disponible.
+- Idiomas y sesgos: no aplica en el sentido lingüístico; no se documentan sesgos demográficos ni de adquisición de imagen.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/amine0110/fennecseg-limbs28
+- Hugging Face (repositorio legado): https://huggingface.co/amine0110/fennecseg-limbs28
+- Repositorio principal FennecSeg: https://huggingface.co/amine0110/fennecseg
 - Perfil del autor: https://huggingface.co/amine0110
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.
+- Librería `fennecseg` (CLI): no se proporciona URL en la información disponible
+- Extensión de 3D Slicer: no se proporciona URL en la información disponible
+- Paper o blog técnico: no disponible en la información proporcionada

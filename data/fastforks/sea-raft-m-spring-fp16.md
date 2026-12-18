@@ -2,101 +2,90 @@
 
 ## Resumen
 
-sea-raft-m-spring-fp16 es una conversión a float16 de los pesos del modelo SEA-RAFT (Simple, Efficient, Accurate RAFT for Optical Flow), desarrollado por Wang, Lipson y Deng en el Princeton Vision & Learning Lab y presentado en ECCV 2024. No se trata de un modelo de lenguaje ni de un transformer generativo, sino de una red neuronal especializada en estimación de flujo óptico denso entre pares de imágenes, es decir, el cálculo del movimiento aparente píxel a píxel entre dos fotogramas consecutivos.
+`fastforks/sea-raft-m-spring-fp16` es una conversión a FP16 del checkpoint SEA-RAFT (Wang et al., Princeton Vision & Learning Lab), un modelo de estimación de flujo óptico (optical flow) orientado a inferencia eficiente. El modelo original, `MemorySlices/Tartan-C-T-TSKH-spring540x960-M`, ha sido transformado por FastForks para reducir el tamaño de descarga de 78,78 MB a 40,43 MB mediante la fusión de 58 capas BatchNorm y la conversión de pesos a FP16, manteniendo determinados tensores en FP32.
 
-El modelo original, publicado bajo el identificador MemorySlices/Tartan-C-T-TSKH-spring540x960-M, se distribuye en float32 con un tamaño de 78,8 MB. La versión que nos ocupa, publicada por el proyecto fastforks, reduce ese peso a 39,5 MB mediante una conversión determinista a float16 sin reentrenamiento, manteniendo en float32 los tensores sensibles (estadísticas de normalización, embeddings y tensores de 0 y 1 dimensiones) para preservar la precisión numérica.
-
-La relevancia de esta ficha radica en que documenta un artefacto de inferencia listo para producción en pipelines de visión por computador con requisitos de memoria reducidos, y en que aclara que no debe confundirse con un modelo fundacional de texto. La licencia BSD-3-Clause permite uso comercial con atribución, lo que facilita su integración en productos de vídeo, robótica o conducción autónoma.
+La relevancia de esta ficha radica en que no se trata de un modelo de lenguaje, sino de un modelo de visión por computador especializado en correspondencia de píxeles entre fotogramas. La conversión no implica reentrenamiento: es una optimización de despliegue que preserva la salida bit a bit respecto al checkpoint original en FP16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RAFT (Recurrent All-Pairs Field Transforms) con backbone ResNet, variante SEA-RAFT |
-| Parametros totales | no disponible (pesos float16 de 39,5 MB; original float32 de 78,8 MB) |
+| Arquitectura | SEA-RAFT (red de flujo óptico basada en RAFT con refinamiento iterativo) |
+| Parametros totales | no disponible (tamaño de checkpoint: 40,43 MB en FP16; 78,78 MB el original) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada por pares de imágenes) |
-| Tipos de cuantizacion | float16 (conversión desde float32; 78 de 394 tensores flotantes en float16, resto en float32) |
-| Idiomas soportados | no aplica (modelo de visión, sin capacidades linguisticas) |
-| Licencia | BSD-3-Clause (Copyright (c) 2024, Princeton Vision & Learning Lab) |
-| Formato de pesos | safetensors (float16 y float32 mixtos) |
-| Tamano del repositorio | 0,0 GB (archivo unico de 39,5 MB) |
-| Modelo base | MemorySlices/Tartan-C-T-TSKH-spring540x960-M (revision eb97ef34) |
-| SHA-256 del archivo | f6887d5014b90f1ad0601e9ba6eec8555c059e63d056d523010563b3cb23a8f0 |
+| Longitud de contexto | no disponible (modelo de visión, no de texto) |
+| Tipos de cuantizacion | FP16 con prefijos FP32 seleccionados (58 BatchNorm plegadas) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | BSD-3-Clause |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-SEA-RAFT es una evolución de la arquitectura RAFT para flujo óptico. Emplea un backbone ResNet (inicializado con pesos ImageNet de torchvision) para extraer características de ambos fotogramas, construye un volumen de correlación 4D y refina iterativamente el campo de flujo mediante un módulo recurrente. La variante "M" corresponde a un tamaño medio del modelo, y el sufijo "spring540x960" indica la resolución de entrenamiento y el conjunto de datos de ajuste fino (Spring). El checkpoint concreto combina entrenamiento sobre TartanAir, FlyingChairs, FlyingThings3D (C+T) y ajuste sobre Sintel, KITTI, HD1K (TSKH) y Spring/KITTI.
+El modelo sigue la arquitectura SEA-RAFT (Simple and Efficient Accurate RAFT), una red de estimación de flujo óptico que refina iterativamente un campo de flujo a partir de un extractor de características y un bloque de actualización. La conversión realizada por FastForks pliega 58 capas BatchNorm en las convoluciones adyacentes y mantiene en FP32 las vectores internos, la primera convolución de flujo, los filtros depthwise y las dos proyecciones combinadas por el runner de kernels.
 
-La conversión a float16 realizada por fastforks es puramente numérica: cada valor float16 es el redondeo del float32 original, sin reentrenamiento ni destilación. Se mantienen en float32 116 tensores por nombre (estadísticas de normalización y embeddings de posición/token) y 200 tensores de 0 y 1 dimensiones (sesgos, afines de normalización, escalas), además de cualquier matriz que float16 alteraría de forma apreciable (|x| > 65504 o error relativo > 1e-3); en este archivo no hay ninguna de estas últimas. Los nombres de claves, las formas y los tensores enteros permanecen inalterados.
+No se ha realizado reentrenamiento ni se incluyen datos de entrenamiento en el repositorio. La validación en una RTX 5060 Ti muestra coincidencia bit a bit con la ejecución FP16 original en dos modos CUDA: `portable` (162 tensores, 1 llamada de referencia) y `kernels` (156 tensores, 2 llamadas de referencia). El SHA-256 esperado del archivo convertido es `d5705c801e0a8a3c683147c4f04ad661c324b2698a8fb0ab808fe6e91f258673`.
 
 ## Capacidades
 
-- Estimación de flujo óptico denso entre pares de imágenes de resolución 540x960 (entrada típica del checkpoint).
-- Cálculo de movimiento aparente píxel a píxel, útil para seguimiento, estabilización y análisis de vídeo.
-- Inferencia en dos modos del runtime fastforks: "portable" (compatible con cualquier backend) y "kernels" (optimizado para GPU).
-- No soporta tool calling, function calling ni razonamiento multi-paso: no es un modelo de lenguaje.
-- No tiene capacidades multilingües ni de generación de texto.
-- No dispone de modo thinking, visión semántica, audio ni otras capacidades generativas.
-- Verificado numéricamente contra la salida de referencia del modelo original con tolerancias de GPU (ver sección de benchmarks).
+- Estimación de flujo óptico denso entre pares de imágenes o fotogramas consecutivos de vídeo.
+- Refinamiento iterativo del campo de flujo mediante el bloque de actualización de SEA-RAFT.
+- Ejecución en FP16 con precisión mixta selectiva (prefijos FP32) para reducir el tamaño de descarga sin perder fidelidad numérica.
+- Compatibilidad con dos modos de ejecución CUDA: `portable` y `kernels`.
+- No soporta generación de texto, tool calling, agentes ni capacidades multilingües, al no ser un modelo de lenguaje.
+- Requiere el loader de FastForks que interpreta los metadatos de plegado de BatchNorm.
 
 ## Casos de uso
 
-- Estabilización de vídeo: el modelo calcula el flujo entre fotogramas consecutivos para estimar el movimiento global de cámara y compensarlo, reduciendo el temblor en grabaciones handheld. Su tamaño reducido (39,5 MB) permite ejecutarlo en tiempo real sobre secuencias 540x960.
-- Interpolación de fotogramas: a partir del flujo denso entre dos fotogramas se pueden sintetizar fotogramas intermedios para aumentar la tasa de refresco en reproducción o slow-motion, un caso clásico de RAFT.
-- Seguimiento de objetos y puntos: el flujo óptico alimenta algoritmos de tracking (por ejemplo, Lucas-Kanade o correlación) para propagar regiones de interés entre fotogramas en pipelines de vigilancia o análisis deportivo.
-- Odometría visual para robótica y drones: el flujo entre imágenes de una cámara monocular permite estimar el movimiento relativo de la plataforma, integrándose en sistemas de navegación con recursos limitados.
-- Conducción autónoma y ADAS: el flujo óptico complementa la detección de obstáculos y la estimación de profundidad en módulos de percepción que necesitan movimiento denso a bajo coste computacional.
-- Análisis de movimiento en vídeo médico o biomecánico: cuantificación del desplazamiento de tejidos o articulaciones entre fotogramas, donde la precisión subpíxel del flujo es relevante.
-- Preprocesado para modelos generativos de vídeo: el flujo sirve como condición de control para difusión de vídeo o para tareas de edición que requieren coherencia temporal.
+- Estimación de movimiento en vídeo: el modelo calcula el campo de flujo denso entre fotogramas consecutivos, adecuado para tareas de seguimiento y análisis de movimiento en pipelines de visión por computador.
+- Estabilización de vídeo: el flujo óptico generado permite alinear fotogramas y compensar movimiento de cámara en postproducción.
+- Interpolación de fotogramas: los vectores de flujo entre dos fotogramas sirven para sintetizar fotogramas intermedios en vídeo de alta tasa de refresco.
+- Odometría visual y robótica: la estimación de flujo entre imágenes consecutivas alimenta módulos de navegación y localización en robots y vehículos.
+- Segmentación guiada por movimiento: el flujo óptico se usa como señal auxiliar para separar objetos en movimiento del fondo en tareas de segmentación.
+- Despliegue en GPU de consumo: al reducir el checkpoint a 40,43 MB en FP16, el modelo cabe holgadamente en GPUs consumer como la RTX 5060 Ti, donde fue validado, y puede integrarse en aplicaciones de escritorio o edge con CUDA.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados en la información disponible son los de verificación numérica de la conversión, medidos como error absoluto medio y máximo (px) del flujo óptico frente a la salida de referencia almacenada, ejecutados en una RTX 5060 Ti con torch 2.14.1+cu130 el 2026-12-07.
+No se han publicado resultados de benchmarks en la información disponible. La única métrica de validación reportada es la coincidencia bit a bit con la ejecución FP16 original en RTX 5060 Ti:
 
-| Modo | Este archivo (media / max) | Original float32 (media / max) | Cota | Este archivo vs original | Resultado |
-|---|---|---|---|---|---|
-| portable | 0,000725 / 0,00269 | 0,000725 / 0,00269 | 0,002 / 0,014 | idéntico | PASS |
-| kernels | 0,00145 / 0,00691 | 0,00146 / 0,00681 | 0,0041 / 0,024 | 0,000648 / 0,00722 | PASS |
-
-No se han publicado resultados de benchmarks estándar de flujo óptico (Sintel, KITTI, Spring) en la información disponible para este checkpoint concreto.
+| Modo | Tensores | Llamadas de referencia |
+|---|---:|---:|
+| portable | 162 | 1 |
+| kernels | 156 | 2 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en float16 para resolución 540x960; el archivo de pesos ocupa 39,5 MB y el consumo dominante es el de las activaciones y el volumen de correlación.
-- GPU recomendadas: cualquier GPU con soporte float16, incluidas RTX 3060, RTX 4060, RTX 4090, RTX 5060 Ti, A100 y H100. La verificación se realizó en una RTX 5060 Ti.
-- Cabe holgadamente en GPU de consumo e incluso en iGPU modernas con soporte float16.
-- Opciones de despliegue: runtime fastforks (`fastforks.flow.load`), o carga directa con `safetensors` y `load_state_dict` sobre el modelo de los autores (que castea los tensores float16 al dtype original).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: no disponible de forma explícita; el checkpoint ocupa 40,43 MB en disco, por lo que la huella en VRAM es reducida y depende de la resolución de entrada (el checkpoint base referencia 540x960).
+- GPU recomendadas: RTX 5060 Ti (validada por el autor); cualquier GPU CUDA compatible con FP16 debería ser suficiente.
+- Cabe en GPU consumer: sí, validado en RTX 5060 Ti.
+- Opciones de despliegue: loader de FastForks con soporte de metadatos de plegado; PyTorch 2.14.1+cu130 y kernels CUDA según la reproducción del autor. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros / tamano | Contexto / entrada | Licencia | Disponibilidad |
+| Modelo | Tipo | Tamaño checkpoint | Licencia | Notas |
 |---|---|---|---|---|
-| sea-raft-m-spring-fp16 (este) | 39,5 MB float16 | pares de imágenes 540x960 | BSD-3-Clause | Hugging Face (fastforks) |
-| SEA-RAFT original (MemorySlices/Tartan-C-T-TSKH-spring540x960-M) | 78,8 MB float32 | pares de imágenes 540x960 | BSD-3-Clause | Hugging Face |
-| RAFT original (princeton-vl) | no disponible | pares de imágenes variable | BSD-3-Clause | GitHub / Hugging Face |
-| FlowFormer / GMFlow | no disponible | pares de imágenes variable | no disponible | repositorios académicos |
+| fastforks/sea-raft-m-spring-fp16 | Flujo óptico (SEA-RAFT, FP16 plegado) | 40,43 MB | BSD-3-Clause | Conversión sin reentrenamiento, prefijos FP32 |
+| MemorySlices/Tartan-C-T-TSKH-spring540x960-M | Flujo óptico (SEA-RAFT, original) | 78,78 MB | BSD-3-Clause | Checkpoint base de referencia |
+| Otros modelos SEA-RAFT de Princeton | Flujo óptico | no disponible | BSD-3-Clause | Variantes del mismo trabajo |
 
-La comparativa se limita a variantes de la misma familia porque la información disponible no incluye métricas de otros modelos de flujo óptico. La diferencia principal frente al original es el tamaño (mitad) y el dtype (float16), con precisión numérica prácticamente idéntica en modo portable.
+No se dispone de datos de benchmarks comparativos entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona, no soporta tool calling ni agentes. Cualquier uso en esos contextos es un error de categoría.
-- La conversión a float16 puede introducir desviaciones numéricas en casos límite; la verificación cubre solo la entrada de test almacenada del modelo, no un conjunto amplio de imágenes.
-- El modo "kernels" muestra un error ligeramente superior al original (0,00145 vs 0,00146 de media, dentro de la cota), por lo que en aplicaciones de alta precisión conviene validar con datos propios.
-- Resolución de entrenamiento fija en 540x960; usos a otras resoluciones requieren reescalado y pueden degradar la precisión.
-- Entrenado principalmente con datos sintéticos (TartanAir, FlyingChairs, FlyingThings3D) y ajustado con Sintel/KITTI/HD1K/Spring; puede generalizar peor en dominios muy distintos (vídeo médico, imágenes térmicas, etc.).
-- La licencia BSD-3-Clause permite uso comercial con atribución al Princeton Vision & Learning Lab; el copyright de los pesos originales permanece con los autores y la conversión es de los mantenedores de fastforks.
-- fastforks no usa este repositorio por defecto: su model card de `sea-raft-m-spring` sigue apuntando al archivo float32 original, por lo que hay que descargar y cargar el archivo explícitamente.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin comunidad de validación independiente.
+- No es un modelo de lenguaje: no genera texto ni soporta instrucciones, tool calling ni razonamiento multi-paso.
+- La conversión FP16 requiere un loader de FastForks que lea los metadatos de plegado; otros loaders pueden no interpretar correctamente el checkpoint.
+- Para precisión completa debe usarse el archivo original de `MemorySlices/Tartan-C-T-TSKH-spring540x960-M`.
+- La validación bit a bit se realizó únicamente en RTX 5060 Ti; el comportamiento en otras GPUs no está documentado.
+- Riesgo de alucinación: no aplica en el sentido de modelos de lenguaje, pero la calidad del flujo óptico depende de la resolución de entrada y de las condiciones de la escena (oclusiones, movimiento no rígido, cambios de iluminación).
+- Licencia BSD-3-Clause: permite uso comercial con atribución y sin endoso; debe revisarse el aviso del editor original en el repositorio de Princeton.
+- El repositorio tiene 0,0 GB reportados y 16 descargas en el momento de la consulta; el modelo es reciente (creado el 2026-12-17) y con poca validación comunitaria.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/fastforks/sea-raft-m-spring-fp16
-- Modelo base: https://huggingface.co/MemorySlices/Tartan-C-T-TSKH-spring540x960-M/tree/eb97ef34ba5d856c3fa2cdcd073150c057ac8b69
-- Repositorio fastforks: https://github.com/kleinicke/fastforks
-- Script de conversión: https://github.com/kleinicke/fastforks/blob/f1afffdf1c2590a1c9bab0541e8f1ee54c69dda4/tools/convert_fp16.py
-- Script de verificación: https://github.com/kleinicke/fastforks/blob/f1afffdf1c2590a1c9bab0541e8f1ee54c69dda4/results/weights_16bit_survey/verify_batch1.py
-- Código y paper de SEA-RAFT: https://github.com/princeton-vl/SEA-RAFT
-- Licencia upstream: https://github.com/princeton-vl/SEA-RAFT/blob/main/LICENSE
+- Hugging Face: https://huggingface.co/fastforks/sea-raft-m-spring-fp16
+- Modelo base: https://huggingface.co/MemorySlices/Tartan-C-T-TSKH-spring540x960-M
+- Checkpoint original (safetensors): https://huggingface.co/MemorySlices/Tartan-C-T-TSKH-spring540x960-M/resolve/eb97ef34ba5d856c3fa2cdcd073150c057ac8b69/model.safetensors
+- README del modelo base: https://huggingface.co/MemorySlices/Tartan-C-T-TSKH-spring540x960-M/blob/eb97ef34ba5d856c3fa2cdcd073150c057ac8b69/README.md
+- Aviso del editor (SEA-RAFT, Princeton): https://raw.githubusercontent.com/princeton-vl/SEA-RAFT/9137517ba24e628442aec097d3afe71d03503b75/LICENSE
+- Repositorio FastForks: https://github.com/kleinicke/fastforks
+- Herramientas FastForks (commit fijado): https://github.com/kleinicke/fastforks/tree/e7538f3379311b7e96cddcad3e310a16eee72d00/tools

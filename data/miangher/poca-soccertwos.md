@@ -2,90 +2,91 @@
 
 ## Resumen
 
-`miangher/poca-SoccerTwos` es un modelo de aprendizaje por refuerzo entrenado con el algoritmo MA-POCA (Multi-Agent POsthumous Credit Assignment) sobre el entorno `ML-Agents-SoccerTwos`, un simulador de fútbol 2 contra 2 de Unity ML-Agents. Lo publica el usuario `miangher` como práctica de la unidad 7 del curso de aprendizaje por refuerzo de Hugging Face, con entrenamiento y evaluación automatizados localmente y pesos entrenados desde cero.
+poca-SoccerTwos es una política de aprendizaje por refuerzo entrenada con el algoritmo MA-POCA (Multi-Agent POsthumous Credit Assignment) de Unity ML-Agents sobre el entorno SoccerTwos, un simulador de fútbol 2 contra 2 con agentes cooperativos y competitivos. Lo desarrolla Miguel Angel Hernandez Martinez (miangher) como práctica de la unidad 7 del curso de deep reinforcement learning de Hugging Face, con entrenamiento y evaluación automatizados localmente mediante asistencia de OpenAI Codex. Los pesos se entrenaron desde cero.
 
-El artefacto es un archivo ONNX exportado con Unity ML-Agents 1.1.0 y evaluado con ONNX Runtime, orientado a ejecutar políticas de agente dentro del simulador oficial. No es un modelo de lenguaje: no genera texto ni procesa lenguaje natural, sino que produce acciones a partir de observaciones del entorno. Su relevancia es exclusivamente educativa y de demostración de un flujo completo de entrenamiento con autojuego, exportación a ONNX y evaluación reproducible.
+El modelo no es un modelo de lenguaje ni una red neuronal generativa: es un archivo ONNX de una política de control que mapea observaciones del simulador a acciones discretas de movimiento y patada. Su relevancia es educativa y de investigación en sistemas multiagente, ya que ilustra el uso de autojuego y de asignación de crédito post-mortem para entornos con recompensa colectiva compartida.
 
-El resultado declarado tras 361.722 pasos de entrenamiento es una recompensa media de -0.1465 (desviación estándar poblacional 0.5314) en 30 episodios, lo que equivale a -0.6779 puntos al restar la desviación. La práctica no fijaba un umbral mínimo de rendimiento.
+El entrenamiento se detuvo tras 361.722 pasos y la evaluación sobre 30 episodios arroja una recompensa media de -0,1465 con una desviación estándar poblacional de 0,5314, lo que indica una política todavía muy lejos de un comportamiento competitivo consolidado.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Política de agente para ML-Agents entrenada con MA-POCA (multiagente, autojuego); topología de red no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no aplica |
-| Licencia | no disponible |
-| Formato de pesos | ONNX (exportado con Unity ML-Agents 1.1.0) |
+| Arquitectura | Política de red neuronal para RL multiagente (MA-POCA, Unity ML-Agents); topología de capas no disponible |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No aplica (política de control por episodio, no modelo de lenguaje) |
+| Tipos de cuantizacion | No disponible; se distribuye en ONNX sin cuantizar documentada |
+| Idiomas soportados | No disponible (no procesa lenguaje natural) |
+| Licencia | No disponible |
+| Formato de pesos | ONNX (exportado con Unity ML-Agents 1.1.0 y evaluado con ONNX Runtime) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se entrenó con MA-POCA, un algoritmo de aprendizaje por refuerzo multiagente con asignación póstuma de crédito, pensado para entornos cooperativos donde varios agentes comparten recompensa. En este caso se empleó autojuego: la política se enfrenta a sí misma en el escenario SoccerTwos de Unity ML-Agents, con dos agentes por equipo. El entrenamiento partió de pesos inicializados desde cero y se ejecutó durante 361.722 pasos.
+La política se entrena con MA-POCA, un algoritmo de aprendizaje por refuerzo multiagente de Unity ML-Agents diseñado para entornos cooperativos donde varios agentes comparten recompensa. MA-POCA combina PPO con una red de asignación de crédito post-mortem (critic network con atención sobre las trayectorias de los agentes) que permite atribuir contribuciones individuales dentro de un equipo. El entrenamiento emplea autojuego: la misma política controla a los dos equipos, de modo que la señal de recompensa es la recompensa colectiva del equipo 0 registrada una vez por partido.
 
-La evaluación se realizó con el archivo ONNX sobre ONNX Runtime, usando acciones estocásticas en el simulador oficial del curso. La métrica registrada es la recompensa colectiva del equipo 0, con una observación por partido frente a la misma política. El repositorio incluye un archivo `eval.json` con los retornos individuales de los 30 episodios y la suma SHA-256 de los pesos. No se documenta el número de tokens ni composición de dataset porque no aplica: el entrenamiento es por interacción con el simulador, no supervisado sobre texto.
+No se dispone de información sobre el número de tokens (no aplica), la composición del dataset (el entorno SoccerTwos actúa como generador de experiencias) ni sobre el uso de RLHF o DPO. La innovación técnica relevante es el propio MA-POCA con autojuego aplicado a un simulador de fútbol 2v2, junto con la exportación a ONNX para inferencia con ONNX Runtime en el simulador oficial del curso. La evaluación se realizó con acciones estocásticas sobre 30 episodios, y el archivo `eval.json` del repositorio contiene los retornos individuales y la suma SHA-256 de los pesos.
 
 ## Capacidades
 
-- Control de agentes en el entorno `ML-Agents-SoccerTwos` (fútbol 2 contra 2) a partir de observaciones del simulador.
-- Política multiagente entrenada con autojuego mediante MA-POCA.
-- Exportación a ONNX para inferencia con ONNX Runtime.
-- Ejecución con acciones estocásticas en el simulador oficial.
-- Evaluación reproducible con retornos por episodio y verificación de integridad de pesos (SHA-256).
-- No soporta generación de texto, razonamiento lingüístico, código, matemáticas, visión, audio, tool calling ni agentes basados en lenguaje.
+- Control de agentes en el entorno SoccerTwos de Unity ML-Agents (fútbol 2 contra 2).
+- Coordinación multiagente cooperativa mediante recompensa colectiva compartida.
+- Política entrenada con autojuego, apta para enfrentarse a sí misma.
+- Inferencia en ONNX Runtime con acciones estocásticas.
+- Exportación compatible con Unity ML-Agents 1.1.0.
+- No soporta generación de texto, razonamiento, código, matemáticas, visión, audio, tool calling, function calling ni capacidades multilingües.
+- No dispone de modo de razonamiento explícito ni de etiquetas think.
 
 ## Casos de uso
 
-- Práctica educativa del curso de RL de Hugging Face: sirve como referencia completa de la unidad 7, cubriendo entrenamiento, exportación a ONNX y evaluación con métricas registradas.
-- Reproducción de experimentos de autojuego: el `eval.json` con retornos individuales y el hash de pesos permite replicar la evaluación y comparar ejecuciones con otras semillas.
-- Integración en pipelines de Unity ML-Agents: el archivo ONNX se carga con ONNX Runtime dentro del simulador oficial para ejecutar la política entrenada.
-- Línea base para comparar algoritmos multiagente: al estar entrenado con MA-POCA y documentar pasos y recompensa, sirve como punto de partida frente a otros algoritmos o configuraciones en SoccerTwos.
-- Docencia de aprendizaje por refuerzo multiagente: ilustra conceptos de crédito compartido, autojuego y evaluación estocástica en un entorno cooperativo-competitivo sencillo.
-- Validación de flujos de exportación ONNX: útil para comprobar que un checkpoint de ML-Agents se exporta y ejecuta correctamente con ONNX Runtime antes de llevarlo a otros entornos.
-- Demostración de automatización de entrenamiento: el autor documenta que el entrenamiento y la evaluación se automatizaron localmente con asistencia de OpenAI Codex, lo que sirve de ejemplo de flujo reproducible.
+- Docencia en aprendizaje por refuerzo multiagente: el modelo sirve como ejemplo reproducible de la unidad 7 del curso de deep RL de Hugging Face, permitiendo a estudiantes inspeccionar una política MA-POCA entrenada con autojuego y comparar su recompensa media con la de sus propias ejecuciones.
+- Investigación sobre asignación de crédito multiagente: al ser un artefacto ONNX pequeño y de código abierto en su publicación, se puede cargar en scripts de evaluación para estudiar cómo MA-POCA reparte la contribución entre agentes en un entorno con recompensa compartida.
+- Evaluación de políticas en simuladores Unity: el archivo ONNX se integra directamente en el simulador oficial del curso mediante ONNX Runtime, lo que permite reproducir los 30 episodios de evaluación y verificar la suma SHA-256 de los pesos.
+- Línea base para experimentos de autojuego: su recompensa media de -0,1465 +/- 0,5314 tras 361.722 pasos sirve como referencia para medir si variantes con más pasos, otras semillas o ajustes de hiperparámetros mejoran el rendimiento en SoccerTwos.
+- Pruebas de integración de pipelines ML-Agents: el flujo completo (entrenamiento local, exportación a ONNX con ML-Agents 1.1.0, evaluación con ONNX Runtime y registro de métricas en `eval.json`) puede reutilizarse como plantilla para automatizar otros entornos de ML-Agents.
+- Estudio de estabilidad y varianza en RL: la desviación estándar poblacional de 0,5314 frente a una media de -0,1465 documenta un caso concreto de alta varianza entre episodios, útil para discutir técnicas de evaluación y número mínimo de episodios.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el model-index (no verificados):
+| Modelo | Tarea | Dataset | Metrica | Valor | Verificado |
+|---|---|---|---|---|---|
+| poca-SoccerTwos | Reinforcement Learning | ML-Agents-SoccerTwos | Mean reward | -0,1465 +/- 0,5314 | No |
 
-| Tarea | Dataset | Métrica | Valor |
-|---|---|---|---|
-| Reinforcement Learning | ML-Agents-SoccerTwos | Mean reward | -0.1465 +/- 0.5314 |
-
-Contexto de la medición: 30 episodios tras 361.722 pasos de entrenamiento; recompensa colectiva del equipo 0, una observación por partido frente a la misma política; acciones estocásticas. Al restar la desviación estándar poblacional se obtienen -0.6779 puntos. El autor indica que los resultados corresponden a esa ejecución concreta y pueden variar con otras semillas. No se han publicado otros resultados de benchmarks en la información disponible.
+Los datos anteriores son los declarados por el autor en el model-index de la model card. La evaluación se realizó sobre 30 episodios tras 361.722 pasos de entrenamiento, con acciones estocásticas y midiendo la recompensa colectiva del equipo 0, una observación por partido, frente a la misma política. El autor indica que los resultados corresponden a esa ejecución y pueden variar con otras semillas. No se han publicado otros resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamaño del repositorio es de 0.0 GB y no se documenta el número de parámetros de la política.
-- GPU recomendadas: no disponible; al ser una política pequeña de ML-Agents ejecutada con ONNX Runtime, es previsible que funcione en CPU, pero no hay datos publicados que lo confirmen.
-- Cabe en GPU de consumo: no disponible (sin datos de tamaño de red).
-- Opciones de despliegue: ONNX Runtime dentro del simulador oficial de Unity ML-Agents 1.1.0; no se documentan otros runners.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible; el tamaño del repositorio es de 0,0 GB y el artefacto es un ONNX de una política de control, por lo que la huella de memoria es muy reducida en comparación con modelos de lenguaje.
+- GPU recomendadas: no disponible; al evaluarse con ONNX Runtime, puede ejecutarse en CPU o en GPU genérica compatible con ONNX Runtime.
+- Compatibilidad con GPU de consumo: no disponible de forma explícita, pero por la naturaleza del artefacto (política de RL exportada a ONNX) es esperable que quepa en cualquier GPU de consumo e incluso en CPU.
+- Opciones de despliegue: ONNX Runtime (método documentado por el autor) y Unity ML-Agents 1.1.0 para el simulador. No se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia de categoría, el propio autor cita el curso de RL de Hugging Face y el entorno `ML-Agents-SoccerTwos`, pero no se aportan otros modelos entrenados en ese escenario con los que comparar parámetros, contexto, rendimiento o licencia.
+No se dispone de información sobre modelos comparables en la información proporcionada. Como referencia contextual, el propio entorno SoccerTwos de Unity ML-Agents se distribuye con políticas de ejemplo entrenadas con algoritmos como PPO y MA-POCA, pero no se han facilitado métricas de esos modelos para establecer una comparación cuantitativa.
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| miangher/poca-SoccerTwos | no disponible | no aplica | Mean reward -0.1465 +/- 0.5314 (30 episodios) | no disponible | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| poca-SoccerTwos | No disponible | No aplica | Mean reward -0,1465 +/- 0,5314 (30 episodios) | No disponible | Hugging Face (miangher/poca-SoccerTwos) |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al ser una política entrenada por autojuego en un simulador concreto, su comportamiento está sobreajustado a las dinámicas de `ML-Agents-SoccerTwos`.
-- Riesgo de alucinación: no aplica como modelo de lenguaje, pero la política puede producir acciones poco fiables fuera de la distribución de observaciones del simulador.
-- Limitaciones de contexto o idioma: no aplica; el modelo no procesa texto ni tiene ventana de contexto.
-- Restricciones de licencia: la licencia no está disponible, por lo que no se puede asumir uso comercial sin consultar al autor.
-- El rendimiento declarado es negativo en media (-0.1465) y con alta varianza (desviación 0.5314); no debe interpretarse como una política competitiva, sino como el resultado de una práctica educativa sin objetivo mínimo de rendimiento.
-- Los resultados son de una única ejecución y pueden variar con otras semillas, según el propio autor.
-- No se incluyen los recursos del entorno; el modelo solo funciona con el simulador SoccerTwos de ML-Agents.
-- El model-index marca los resultados como no verificados (`verified: false`).
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin señales de validación por parte de la comunidad.
+- Rendimiento limitado: la recompensa media es negativa (-0,1465) y la desviación estándar (0,5314) es mayor que la media en valor absoluto, lo que indica una política inestable y no consolidada tras 361.722 pasos.
+- Alta varianza entre semillas: el autor advierte explícitamente de que los resultados pueden variar con otras semillas; la evaluación se hizo con acciones estocásticas sobre solo 30 episodios.
+- Métrica restringida: se mide únicamente la recompensa colectiva del equipo 0 frente a la misma política, no el rendimiento frente a oponentes externos ni la posición en una clasificación.
+- Licencia no disponible: no se especifica licencia, por lo que el uso comercial y la redistribución no están autorizados de forma explícita.
+- Alcance educativo: el modelo está pensado para el simulador SoccerTwos del curso; no se incluyen los recursos del entorno y no es transferible a otras tareas sin reentrenamiento.
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinación: no aplica, al no ser un modelo generativo de lenguaje.
+- Limitaciones de contexto o idioma: no aplica; el modelo no procesa texto ni lenguaje natural.
+- Caveat para producción: no debe desplegarse en entornos reales de control sin un reentrenamiento y una evaluación exhaustiva; su uso previsto es docente y de investigación.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/miangher/poca-SoccerTwos
-- Curso de aprendizaje por refuerzo de Hugging Face (unidad 7): https://huggingface.co/learn/deep-rl-course/en/unit0/introduction
+- Hugging Face: https://huggingface.co/miangher/poca-SoccerTwos
+- Perfil de Hugging Face del autor: https://huggingface.co/miangher
+- GitHub del autor: https://github.com/miangher
+- LinkedIn del autor: https://www.linkedin.com/in/miangher
+- Curso de deep reinforcement learning de Hugging Face (unidad 7): https://huggingface.co/learn/deep-rl-course/en/unit0/introduction

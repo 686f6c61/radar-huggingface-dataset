@@ -5,7 +5,7 @@
   "author": "UCR-VLG",
   "url": "https://huggingface.co/UCR-VLG/EMCoP",
   "created_at": "2026-12-12T06:42:42.000Z",
-  "updated_at": "2026-12-16T20:43:08.000Z",
+  "updated_at": "2026-12-18T04:42:28.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "reinforcement-learning",
@@ -23,6 +23,7 @@
     "v2x-sim",
     "en",
     "dataset:ai4ce-drive/V2X-Sim-2.0",
+    "arxiv:2612.29142",
     "license:apache-2.0",
     "region:us"
   ],

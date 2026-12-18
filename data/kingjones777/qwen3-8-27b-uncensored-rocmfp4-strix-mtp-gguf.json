@@ -5,7 +5,7 @@
   "author": "kingjones777",
   "url": "https://huggingface.co/kingjones777/Qwen3.8-27B-Uncensored-ROCmFP4-STRIX-MTP-GGUF",
   "created_at": "2026-08-22T23:28:19.000Z",
-  "updated_at": "2026-12-14T17:38:13.000Z",
+  "updated_at": "2026-12-17T16:14:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -33,7 +33,7 @@
     "conversational"
   ],
   "likes": 9,
-  "downloads_30d": 4425,
+  "downloads_30d": 5213,
   "trending_score": 0,
   "parameters": 26895998464,
   "parameters_human": "26.90B",

@@ -2,96 +2,113 @@
 
 ## Resumen
 
-Swedish Lion es un modelo de reconocimiento de texto manuscrito (HTR, *handwritten text recognition*) para documentos historicos en sueco, desarrollado por el Archivo Nacional de Suecia (*Riksarkivet*) en el marco de una iniciativa de infraestructura de investigacion financiada por el Consejo Sueco de Investigacion (*Vetenskapsradet*). Su objetivo es hacer que los fondos de archivo sean legibles por maquina y plenamente consultables, tanto para la investigacion como para el publico general.
+Swedish Lion es un modelo de reconocimiento de texto manuscrito (HTR, *handwritten text recognition*) para documentos historicos en sueco, desarrollado por el Archivo Nacional de Suecia (*Riksarkivet*) dentro de una iniciativa de infraestructura de investigacion financiada por el Consejo Sueco de Investigacion (*Vetenskapsrådet*). El objetivo es hacer que los fondos documentales sean legibles por maquina y completamente consultables, tanto para investigadores como para el publico general.
 
-La variante descrita aqui, `swedish-lion-trocr-large-handwritten-char`, es un modelo a nivel de linea basado en `microsoft/trocr-large-handwritten` (arquitectura vision-encoder-decoder), afinado para sueco historico con tokenizacion a nivel de caracter. Cuenta con aproximadamente 507 millones de parametros, una entrada de imagen fija de 1024 x 192 pixeles (anchura x altura) y una longitud maxima de secuencia de 128 tokens durante el entrenamiento. Se publica bajo licencia CC BY 4.0, lo que permite uso comercial con atribucion.
+Tecnicamente es un ajuste fino (*fine-tuning*) de `microsoft/trocr-large-handwritten`, un modelo vision-encoder-decoder de 507 millones de parametros que transcribe lineas de texto manuscrito a partir de imagenes. La variante aqui descrita es la de mayor tamano y utiliza tokenizacion a nivel de caracter, lo que la hace mas lenta que la variante basada en tokens pero generalmente mas precisa. Todas las variantes trabajan con imagenes de 1024 x 192 pixeles, una resolucion y relacion de aspecto adaptadas a lineas de texto respecto al 384 x 384 del TrOCR original.
 
-El modelo forma parte de una familia de tres variantes (dos *base* y una *large*, con tokenizacion por tokens o por caracteres) que ofrecen distintos compromisos entre velocidad y precision. La variante *large* con tokenizacion por caracteres prioriza la exactitud sobre la velocidad de decodificacion, y esta pensada para integrarse en pipelines completos de transcripcion como HTRflow.
+Su relevancia actual radica en que cubre un nicho muy especifico y poco atendido: escritura manuscrita sueca historica de los siglos XVII a XIX, con un dataset de entrenamiento de unas 31 000 paginas (aproximadamente 1,7 millones de lineas) transcritas manualmente. Se publica bajo licencia CC BY 4.0, lo que facilita su reutilizacion en investigacion y en productos comerciales con atribucion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision encoder-decoder (TrOCR, tipo transformer) |
-| Parametros totales | 507.021.312 |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | Maximo de 128 tokens en entrenamiento (secuencia de salida); entrada de imagen fija de 1024 x 192 pixeles |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Sueco (sv), orientado a sueco historico (siglos XVII-XIX) |
+| Arquitectura | Vision-encoder-decoder (TrOCR, ViT + decoder tipo Transformer) |
+| Parametros totales | 507 021 312 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible como contexto textual; secuencia maxima de decodificacion fijada en 128 tokens durante el entrenamiento |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada |
+| Idiomas soportados | Sueco (`sv`), enfocado a sueco historico manuscrito |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | Safetensors (tamano del repo: 2.0 GB) |
+| Formato de pesos | Safetensors (`VisionEncoderDecoderModel`, compatible con `transformers`) |
+| Entrada de imagen | 1024 x 192 pixeles (ancho x alto), una linea de texto por imagen |
+| Tokenizacion de salida | A nivel de caracter (variante `char`) |
+| Tamano del repositorio | 2,0 GB |
+| Modelo base | `microsoft/trocr-large-handwritten` |
+| Pipeline | `image-to-text` |
+| Region | EU |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura TrOCR de tipo vision-encoder-decoder: un codificador de vision procesa la imagen de una linea de texto manuscrito y un decodificador autoregresivo genera la transcripcion. En esta variante el decodificador opera a nivel de caracter, transcribiendo un caracter por paso, lo que resulta mas lento que la tokenizacion por tokens pero generalmente mas preciso. La entrada se fija en 1024 x 192 pixeles, una resolucion mayor y con mejor relacion de aspecto para HTR que los 384 x 384 de los TrOCR originales y de versiones previas de Swedish Lion.
+El modelo sigue la arquitectura TrOCR: un codificador de vision que procesa la imagen de la linea de texto y un decodificador autorregresivo tipo Transformer que genera la transcripcion caracter a caracter. Se parte de los pesos de `microsoft/trocr-large-handwritten` y se realiza un ajuste fino sobre datos propios. La entrada se redimensiona a 1024 x 192 pixeles, y en generacion se usa `interpolate_pos_encoding=True` para acomodar esa resolucion.
 
-El entrenamiento empleo 31.000 paginas (aproximadamente 1,7 millones de lineas) de escritura manuscrita sueca historica, datada principalmente entre los siglos XVII y XIX, con transcripciones manuales del Archivo Nacional de Suecia e instituciones asociadas. El conjunto se dividio a nivel de pagina en 29.254 paginas de entrenamiento y 1.746 de evaluacion interna, resultando en unos 1,6 millones de lineas de entrenamiento y unas 90.000 de evaluacion. Cada linea se recorto mediante su poligono y se coloco sobre fondo blanco. Se aplico aumento de datos combinando aleatoriamente ajuste de brillo, ajuste de contraste, simulacion de *bleed-through*, ruido, desenfoque e intercambio de espacios de color. La longitud maxima se fijo en 128 para todas las variantes.
+El entrenamiento emplea 31 000 paginas (unas 1,7 millones de lineas) de escritura manuscrita sueca historica, principalmente de los siglos XVII a XIX, transcritas manualmente por el Archivo Nacional de Suecia e instituciones colaboradoras. El split se hizo a nivel de pagina: 29 254 paginas de entrenamiento (aproximadamente 1,6 millones de lineas) y 1 746 paginas de evaluacion interna (aproximadamente 90 000 lineas). Cada linea se recorta mediante su poligono y se coloca sobre fondo blanco. Como aumento de datos se aplica una combinacion aleatoria de ajuste de brillo, ajuste de contraste, simulacion de *bleed-through*, ruido, desenfoque e intercambio de espacios de color. La longitud maxima de secuencia se fijo en 128 para todas las variantes. Los datos de entrenamiento procedentes de los fondos del propio archivo se publicaran en formato Page XML en Zenodo; los aportados por socios externos no se publicaran por restricciones de procedencia y alojamiento.
 
 ## Capacidades
 
-- Reconocimiento de texto manuscrito (HTR) a nivel de linea sobre imagenes de documentos de archivo.
-- Transcripcion de sueco historico de los siglos XVII a XIX, incluyendo caligrafias y ortografias antiguas.
-- Generacion autoregresiva caracter a caracter con mayor precision que las variantes basadas en tokens.
-- Integracion en pipelines de segmentacion y transcripcion (HTRflow) para procesar paginas completas.
-- Entrada de imagen de alta resolucion relativa (1024 x 192) adaptada a lineas de texto largas.
-- No dispone de tool calling, function calling, modo agente, vision general, audio ni modo de razonamiento: es un modelo especializado exclusivamente en image-to-text.
+- Reconocimiento de texto manuscrito (HTR) a nivel de linea sobre documentos historicos en sueco.
+- Transcripcion caracter a caracter, lo que permite manejar grafias historicas y caracteres especiales del sueco.
+- Robustez frente a variaciones de calidad de imagen gracias al aumento de datos (ruido, desenfoque, *bleed-through*, cambios de contraste).
+- Integracion en pipelines HTR completos mediante HTRflow, combinando segmentacion de lineas (por ejemplo, `Riksarkivet/yolov9-lines-within-regions-1`) con reconocimiento.
+- Procesamiento de imagenes de linea de 1024 x 192 pixeles, con mejor relacion de aspecto para lineas de texto que el TrOCR original.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multimodales mas alla de imagen-a-texto.
+- No es un modelo de chat ni de generacion de texto libre: su unica funcion es transcribir imagenes de lineas manuscritas.
 
 ## Casos de uso
 
-- Digitalizacion masiva de fondos de archivo: transcripcion automatica de millones de lineas manuscritas de los siglos XVII-XIX para crear indices consultables, usando el modelo dentro de un pipeline HTRflow que segmenta lineas con un modelo YOLO y transcribe cada una con esta variante *large*.
-- Investigacion historica y genealogica: busqueda full-text sobre documentos que antes solo eran consultables manualmente, aprovechando la mayor precision de la tokenizacion por caracteres en caligrafias dificiles.
-- Extraccion de datos para humanidades digitales: generacion de corpus estructurados (por ejemplo, en Page XML o JSON) a partir de actas, registros parroquiales o correspondencia, con trazabilidad por linea.
-- Servicios publicos de consulta de archivos: transcripcion bajo demanda de documentos solicitados por ciudadanos, donde prima la exactitud sobre la latencia.
-- Control de calidad y revision asistida: transcripcion automatica previa que un paleografo revisa y corrige, reduciendo el esfuerzo manual gracias a la menor tasa de error de caracteres de la variante *large*.
-- Procesamiento por lotes en infraestructura de investigacion: ejecucion nocturna sobre volumenes grandes de paginas en servidores con GPU, donde el coste computacional de la decodificacion por caracteres es asumible frente al beneficio en precision.
+- Digitalizacion masiva de fondos de archivo: se integra en un pipeline HTRflow con segmentacion previa de lineas para transcribir paginas completas de documentos historicos y exportar el resultado a JSON u otros formatos, haciendo consultables colecciones que antes solo existian en papel.
+- Investigacion historica y linguistica: permite buscar y analizar automaticamente corpus manuscritos suecos de los siglos XVII a XIX sin transcripcion manual, acelerando estudios sobre evolucion del idioma, onomastica o demografia historica.
+- Busqueda full-text en archivos publicos: al convertir imagenes en texto indexable, los ciudadanos e investigadores pueden localizar nombres, lugares o fechas en documentos escaneados mediante un buscador.
+- Servicios de genealogia y archivos personales: transcripcion de registros parroquiales y documentos civiles manuscritos para plataformas de historia familiar, donde la precision a nivel de caracter es critica para nombres propios.
+- Preservacion y accesibilidad: generacion de transcripciones alternativas para personas con discapacidad visual o para publicar ediciones digitales de documentos historicos.
+- Procesamiento por lotes en infraestructura de archivo: ejecucion desatendida sobre grandes volumenes de paginas escaneadas, con la variante `char` priorizando la precision frente a la velocidad cuando la calidad de la transcripcion es el requisito principal.
+- Evaluacion comparativa de modelos HTR: uso como referencia en experimentos academicos sobre reconocimiento de escritura historica, dado que el proyecto publica un dataset de evaluacion fuera de dominio (`Riksarkivet/eval_htr_out_of_domain_lines`).
 
 ## Benchmarks y rendimiento
 
-La model card describe una evaluacion mediante tasa de error de caracteres (CER) sobre el conjunto `Riksarkivet/eval_htr_out_of_domain_lines`, compuesto por lineas muestreadas de 19 volumenes de archivo no presentes en el entrenamiento. Las transcripciones se generaron con busqueda por haces (*beam search*) de tamano 4, se normalizo el espacio en blanco y los errores se calcularon con `jiwer`. La model card cita como linea base el modelo previo `Riksarkivet/trocr-base-handwritten-hist-swe-2`.
+La model card describe una evaluacion mediante *character error rate* (CER) sobre el dataset `Riksarkivet/eval_htr_out_of_domain_lines`, compuesto por lineas muestreadas de 19 volumenes de archivo no presentes en el entrenamiento. Las transcripciones se generaron con busqueda por haz (*beam search*) de tamano 4, normalizando espacios en blanco y calculando los errores con `jiwer`. La tabla comparativa incluye las tres variantes de Swedish Lion y el modelo anterior `Riksarkivet/trocr-base-handwritten-hist-swe-2` como linea base.
 
-No obstante, la informacion proporcionada corta la tabla comparativa de CER antes de mostrar los valores numericos, por lo que no se dispone de cifras concretas.
+Sin embargo, en la informacion proporcionada la tabla de resultados aparece truncada (solo se muestra el encabezado y el inicio de la fila del modelo), por lo que no se dispone de las cifras concretas de CER.
 
-No se han publicado resultados de benchmarks numericos en la informacion disponible.
+| Modelo | CER (%) |
+|---|---|
+| `Riksarkivet/swedish-lion-trocr-large-handwritten-char` | No disponible (tabla truncada en la informacion proporcionada) |
+| `Riksarkivet/swedish-lion-trocr-base-handwritten-char` | No disponible (tabla truncada en la informacion proporcionada) |
+| `Riksarkivet/swedish-lion-trocr-base-handwritten-token` | No disponible (tabla truncada en la informacion proporcionada) |
+| `Riksarkivet/trocr-base-handwritten-hist-swe-2` (linea base) | No disponible (tabla truncada en la informacion proporcionada) |
+
+No se han publicado en la informacion disponible resultados de benchmarks estandar como MMLU, HumanEval o GSM8K, que no aplican a un modelo de HTR.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 507 millones de parametros en precision completa (fp32) el peso ronda los 2 GB, y en fp16/bf16 aproximadamente 1 GB, mas el coste de las activaciones del codificador de vision para imagenes de 1024 x 192.
-- GPU recomendadas: no especificadas por el autor; por tamano, el modelo cabe holgadamente en GPU de consumo modernas (por ejemplo, RTX 3060 12 GB, RTX 4070, RTX 4090) y en GPU de centro de datos (A100, H100) para procesamiento por lotes a gran escala.
-- Cabe en GPU de consumo: si, dado el tamano del modelo (unos 2 GB de pesos en el repositorio).
-- Opciones de despliegue: `transformers` (TrOCRProcessor + VisionEncoderDecoderModel) es la via documentada; para paginas completas, HTRflow con segmentacion YOLO previa. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles; la model card solo indica cualitativamente que la tokenizacion por caracteres es mas lenta que la basada en tokens porque requiere mas pasos de decodificacion.
+- VRAM estimada para inferencia: no disponible de forma explicita en la informacion proporcionada. Con 507 millones de parametros en precision completa (fp32) los pesos ocupan aproximadamente 2 GB; en fp16/bf16 alrededor de 1 GB, mas el coste de activaciones y del proceso de decodificacion.
+- GPU recomendadas: no se especifican en la model card. Por tamano, el modelo es ejecutable en GPU de consumo; una RTX 4090 o similar ofrece margen amplio, y tarjetas de gama media con 8-12 GB de VRAM deberian ser suficientes en fp16.
+- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU con al menos 4-6 GB de VRAM en fp16, aunque no hay cifras oficiales confirmadas.
+- Opciones de despliegue: `transformers` (`TrOCRProcessor` + `VisionEncoderDecoderModel`) de forma directa; HTRflow para pipelines completos de pagina con segmentacion previa. No se mencionan soportes especificos para vLLM, llama.cpp, Ollama o TGI, que no estan orientados a este tipo de modelo vision-encoder-decoder.
+- Latencia y throughput: no disponibles. La model card indica cualitativamente que las variantes basadas en caracter son mas lentas que la basada en tokens porque requieren mas pasos de decodificacion, pero no aporta cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano | Tokenizacion | Contexto/secuencia | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `Riksarkivet/swedish-lion-trocr-large-handwritten-char` (este) | large | Por caracteres | Max. 128; imagen 1024 x 192 | CC BY 4.0 | Hugging Face |
-| `Riksarkivet/swedish-lion-trocr-base-handwritten-char` | base | Por caracteres | Max. 128; imagen 1024 x 192 | CC BY 4.0 | Hugging Face |
-| `Riksarkivet/swedish-lion-trocr-base-handwritten-token` | base | Por tokens | Max. 128; imagen 1024 x 192 | CC BY 4.0 | Hugging Face |
-| `Riksarkivet/trocr-base-handwritten-hist-swe-2` | base | No disponible | No disponible | No disponible | Hugging Face (linea base) |
-| `microsoft/trocr-large-handwritten` | large | No disponible | Entrada 384 x 384 | No disponible | Hugging Face (modelo base) |
+| `Riksarkivet/swedish-lion-trocr-large-handwritten-char` | 507 M | Imagen 1024 x 192, salida max. 128 tokens | HTR sueco historico, caracter | CC BY 4.0 | Hugging Face |
+| `Riksarkivet/swedish-lion-trocr-base-handwritten-char` | No disponible (variante base) | Imagen 1024 x 192 | HTR sueco historico, caracter | CC BY 4.0 | Hugging Face |
+| `Riksarkivet/swedish-lion-trocr-base-handwritten-token` | No disponible (variante base) | Imagen 1024 x 192 | HTR sueco historico, tokens (mas rapido) | CC BY 4.0 | Hugging Face |
+| `Riksarkivet/trocr-base-handwritten-hist-swe-2` | No disponible | Imagen 384 x 384 (version anterior) | HTR sueco historico, linea base | No disponible en la informacion | Hugging Face |
+| `microsoft/trocr-large-handwritten` | No disponible en la informacion | Imagen 384 x 384 | HTR generico en ingles, modelo base | No disponible en la informacion | Hugging Face |
 
-La diferencia principal dentro de la familia Swedish Lion es el compromiso velocidad-precision: la variante *large* por caracteres es la mas precisa pero tambien la mas lenta en decodificacion; las variantes *base* y la basada en tokens son mas rapidas. Las cifras concretas de CER no estan disponibles en la informacion proporcionada.
+La comparativa se limita a las variantes del propio proyecto y al modelo base de Microsoft, ya que la informacion proporcionada no incluye otros modelos HTR comparables con datos verificables.
 
 ## Limitaciones y advertencias
 
-- El modelo esta especializado en sueco historico (siglos XVII-XIX); no es un OCR general ni soporta otros idiomas de forma fiable.
-- Procesa una sola linea de texto por imagen; para paginas completas requiere un paso de segmentacion previo (por ejemplo, con `Riksarkivet/yolov9-lines-within-regions-1` en HTRflow).
-- La decodificacion caracter a caracter implica mayor latencia que las variantes basadas en tokens, lo que puede penalizar el rendimiento en volumenes muy grandes.
-- La resolucion de entrada es fija (1024 x 192); imagenes con otras proporciones requieren redimensionado o el uso de `interpolate_pos_encoding=True`.
-- La longitud maxima de secuencia es de 128, lo que limita la longitud de las lineas transcribibles.
-- No se han publicado datos numericos de CER en la informacion disponible, por lo que no se puede cuantificar la precision frente a la linea base.
-- Los datos de entrenamiento aportados por socios externos no se publican por restricciones de procedencia y alojamiento, lo que limita la reproducibilidad completa del entrenamiento.
-- Licencia CC BY 4.0: permite uso comercial, pero exige atribucion al Archivo Nacional de Suecia.
-- Riesgo de errores en caligrafias no representadas en el corpus de entrenamiento (dominios fuera de distribucion) y ausencia de informacion sobre sesgos especificos.
+- Ambito restringido: el modelo esta entrenado para sueco historico manuscrito y no debe esperarse buen rendimiento en otros idiomas, en texto impreso o en escritura contemporanea.
+- Entrada de una sola linea: espera imagenes que contengan una unica linea de texto; para paginas completas es necesario un paso previo de segmentacion (por ejemplo, con el modelo YOLO del propio archivo).
+- Longitud maxima de 128 tokens: las lineas muy largas pueden truncarse o degradar la transcripcion.
+- Riesgo de alucinacion en HTR: como cualquier modelo generativo, puede producir caracteres o palabras plausibles pero incorrectas, especialmente en zonas danadas, borrosas o con grafias inusuales; se recomienda revision humana en contextos criticos.
+- Sesgos de dominio: el entrenamiento procede de fondos de archivo suecos y socios concretos, por lo que puede haber sesgo hacia ciertos tipos documentales, manos, epocas y estilos de escritura.
+- Datos de entrenamiento parcialmente no publicos: los datos aportados por socios externos no se publican por restricciones de procedencia, lo que limita la reproducibilidad completa del entrenamiento.
+- Licencia CC BY 4.0: permite uso comercial, pero exige atribucion al Archivo Nacional de Suecia y el cumplimiento de las condiciones de la licencia.
+- Sin datos publicados de cuantizacion, latencia ni requisitos de hardware en la informacion disponible; conviene medir el rendimiento en el entorno de despliegue real.
+- No es un modelo conversacional ni soporta tool calling; no debe emplearse para tareas distintas de la transcripcion de lineas manuscritas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Riksarkivet/swedish-lion-trocr-large-handwritten-char
-- Variante base por caracteres: https://huggingface.co/Riksarkivet/swedish-lion-trocr-base-handwritten-char
-- Variante base por tokens: https://huggingface.co/Riksarkivet/swedish-lion-trocr-base-handwritten-token
+- Variante base con tokenizacion por caracter: https://huggingface.co/Riksarkivet/swedish-lion-trocr-base-handwritten-char
+- Variante base con tokenizacion por tokens: https://huggingface.co/Riksarkivet/swedish-lion-trocr-base-handwritten-token
 - Modelo base original: https://huggingface.co/microsoft/trocr-large-handwritten
-- Linea base previa: https://huggingface.co/Riksarkivet/trocr-base-handwritten-hist-swe-2
-- Modelo de segmentacion de lineas: https://huggingface.co/Riksarkivet/yolov9-lines-within-regions-1
-- Conjunto de evaluacion: https://huggingface.co/datasets/Riksarkivet/eval_htr_out_of_domain_lines
+- Modelo linea base anterior: https://huggingface.co/Riksarkivet/trocr-base-handwritten-hist-swe-2
+- Dataset de evaluacion fuera de dominio: https://huggingface.co/datasets/Riksarkivet/eval_htr_out_of_domain_lines
+- Modelo de segmentacion de lineas asociado: https://huggingface.co/Riksarkivet/yolov9-lines-within-regions-1
 - Imagen de ejemplo: https://huggingface.co/Riksarkivet/swedish-lion-char-large/resolve/main/example_line_192_1024.jpg
+- Archivo Nacional de Suecia (Riksarkivet): https://riksarkivet.se/
+- Riksarkivet en ingles: https://riksarkivet.se/en

@@ -2,96 +2,93 @@
 
 ## Resumen
 
-Raon-1-mini-MLX-8bit es una cuantización de 8 bits en formato MLX del modelo KRAFTON/Raon-1-mini, publicada por Xylolabs para su ejecución en hardware Apple Silicon mediante la librería `mlx-lm`. El modelo base es un transformer de tipo mezcla de expertos (MoE) desarrollado por KRAFTON, orientado a generación de texto y conversación, con soporte para coreano e inglés y una ventana de contexto de 256K tokens según la tabla de asignación de hardware de la model card.
+Raon-1-mini-MLX-8bit es una cuantizacion en 8 bits del modelo KRAFTON/Raon-1-mini, realizada por Xylolabs para el ecosistema MLX de Apple. Se trata de un modelo de generacion de texto de arquitectura MoE (mixture of experts) orientado a conversacion, con soporte para coreano e ingles, y con un modo de razonamiento activado por defecto que puede desactivarse.
 
-La relevancia de esta ficha concreta reside en que permite ejecutar un modelo de gran tamaño en memoria unificada de equipos Mac Studio de gama alta, manteniendo una fidelidad numérica muy alta respecto a los pesos MXFP8 originales descomprimidos a BF16: la divergencia KL en WikiText-2 es de 0,009532 con un acuerdo top-1 del 95,42%, y en el conjunto de chat la KL baja a 0,004958 con top-1 del 96,55%.
+La relevancia de esta version radica en que permite ejecutar el modelo base en hardware Apple Silicon mediante MLX, reduciendo el peso del repositorio a 30,6 GB en 8 bits frente a los pesos originales en MXFP8. La cuantizacion mantiene una fidelidad alta respecto a los pesos de referencia, con una divergencia KL de 0,009532 en WikiText-2 y un acuerdo top-1 del 95,42 %, lo que la hace adecuada para desarrollo e investigacion en entornos locales.
 
-El modelo incluye un modo de razonamiento activado por defecto (etiquetas think) que puede desactivarse mediante configuración de la plantilla de chat, y el autor menciona un drafter DFlash2 para decodificación especulativa que no se incluye en este repositorio. La licencia es Apache 2.0 tanto para el modelo base como para la cuantización.
+El modelo esta publicado bajo licencia Apache 2.0 y hereda las caracteristicas del modelo base de KRAFTON, incluyendo su arquitectura MoE y su capacidad de razonamiento conversacional. No se dispone de informacion sobre el numero exacto de parametros totales o activos en la documentacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) sobre transformer; pesos en formato MLX |
+| Arquitectura | MoE (mixture of experts), segun tags del modelo |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | 256K (según tabla de hardware de la model card) |
-| Tipos de cuantizacion | 8 bits (este repo); existe una variante de 4 bits del mismo autor |
-| Idiomas soportados | Coreano (ko), inglés (en) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 8-bit (MLX); existe tambien una version 4-bit de Xylolabs |
+| Idiomas soportados | Coreano (ko), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors en formato MLX (librería `mlx`) |
+| Formato de pesos | MLX (safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base KRAFTON/Raon-1-mini es un transformer con arquitectura de mezcla de expertos, según las etiquetas del repositorio (`moe`). La model card de esta cuantización no detalla el número de parámetros totales ni activos, la composición del dataset de entrenamiento, el número de tokens vistos ni si se aplicaron etapas de RLHF o DPO; esos datos corresponden a la model card del modelo base y no se incluyen aquí.
+La model card indica que el modelo base es KRAFTON/Raon-1-mini y que la arquitectura es MoE, aunque no se detallan el numero de expertos, la dimension de las capas ni el mecanismo de enrutamiento. Se trata de una cuantizacion post-entrenamiento realizada por Xylolabs sobre los pesos MXFP8 originales de KRAFTON, dequantizados a BF16 como referencia para medir la fidelidad de la cuantizacion.
 
-La aportación técnica de esta publicación es el proceso de cuantización a 8 bits en MLX llevado a cabo por Xylolabs, con evaluación de fidelidad frente a los pesos MXFP8 oficiales descomprimidos a BF16. El repositorio incluye el fichero `raon_mlx_model.py` de KRAFTON y un fichero `NOTICE` con las atribuciones correspondientes. El autor menciona además un drafter DFlash2 para decodificación especulativa soportado por el runner MLX de KRAFTON, aunque no se distribuye con estos pesos y no se ha probado con estas cuantizaciones.
+La model card menciona un componente llamado DFlash2 drafter, asociado a decodificacion especulativa, que no viene incluido en este repositorio. El runner de MLX de KRAFTON lo soporta, pero segun la model card no ha sido probado con estas cuantizaciones. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno en coreano e inglés.
-- Modo de razonamiento activado por defecto mediante etiquetas think, desactivable con `--chat-template-config '{"enable_thinking": false}'`.
-- Ejecución local en Apple Silicon mediante `mlx-lm` (comandos `mlx_lm.generate` y `mlx_lm.chat`).
-- Soporte de contexto largo de hasta 256K tokens según la tabla de asignación de hardware.
-- Compatibilidad con decodificación especulativa mediante el drafter DFlash2 del runner de KRAFTON (no incluido ni validado en esta cuantización).
-- Soporte de tool calling, function calling, agentes o capacidades multimodales: no disponible en la información proporcionada.
+- Generacion de texto y conversacion multi-turno en coreano e ingles.
+- Modo de razonamiento activado por defecto, con posibilidad de desactivarlo mediante configuracion del chat template (`enable_thinking: false`).
+- Capacidad de decodificacion especulativa mediante el drafter DFlash2, aunque no incluido en este repositorio y no probado con estas cuantizaciones.
+- No se documentan capacidades de vision, audio, tool calling ni function calling en la informacion disponible.
+- No se documenta soporte explicito de agentes o razonamiento multi-paso mas alla del modo de razonamiento mencionado.
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac Studio: el modelo puede mantener conversaciones multi-turno con contexto de hasta 256K tokens, lo que permite cargar documentos extensos o historiales largos sin truncamiento en equipos con 48 GB o más de memoria unificada.
-- Procesamiento de documentación técnica en coreano e inglés: útil para equipos bilingües que necesitan resumir, traducir o extraer información de manuales y especificaciones en ambos idiomas sin enviar datos a la nube.
-- Generación de texto con razonamiento explícito: al mantener el modo think activado por defecto, es adecuado para tareas que se benefician de una cadena de razonamiento visible antes de la respuesta final, como análisis de problemas o explicaciones paso a paso.
-- Respuestas directas de baja latencia: desactivando el modo think se obtienen contestaciones inmediatas, apropiado para interfaces de chat interactivas donde la latencia percibida es crítica.
-- Desarrollo y pruebas de pipelines MLX: sirve como referencia para validar flujos de inferencia con `mlx-lm` antes de desplegar en producción sobre hardware Apple, dado que el autor documenta métricas de fidelidad de la cuantización.
-- Investigación sobre cuantización: los datos de KL y acuerdo top-1 publicados permiten comparar el impacto de 8 bits frente a 4 bits en un mismo modelo, útil para estudios de compromiso entre tamaño y precisión.
-- Prototipado de agentes conversacionales en local: aunque no se documenta tool calling, el contexto largo y el modo de razonamiento permiten experimentar con flujos de varios pasos en un entorno controlado.
+- Asistente conversacional local en macOS: el modelo puede ejecutarse con `mlx_lm.chat` en Apple Silicon, gestionando conversaciones multi-turno en coreano e ingles sin depender de la nube.
+- Generacion de texto en aplicaciones de escritorio para Mac: al estar en formato MLX, se integra directamente en aplicaciones nativas que usan el framework MLX, con un peso de 30,6 GB que cabe en equipos con memoria unificada de 32 GB o superior.
+- Prototipado de investigacion en cuantizacion: la ficha de precision (KL y top-1 frente a MXFP8) permite comparar el impacto de 8 bits frente a 4 bits en tareas de WikiText-2 y chat, util para estudios de compresion de modelos MoE.
+- Evaluacion de razonamiento en entornos sin GPU NVIDIA: el modo de razonamiento activado por defecto permite probar cadenas de razonamiento en hardware Apple, con la opcion de desactivarlo para respuestas directas.
+- Despliegue en pipelines de generacion de texto con `mlx_lm.generate`: adecuado para tareas por lotes de generacion de texto en servidores Mac o estaciones de trabajo con Apple Silicon.
+- Base para fine-tuning o adaptacion en MLX: al ser pesos safetensors en MLX, puede servir como punto de partida para ajuste fino en el ecosistema de Apple, siempre que el hardware lo permita.
 
 ## Benchmarks y rendimiento
 
-Métricas de fidelidad de la cuantización publicadas por el autor, calculadas como divergencia KL frente a los pesos MXFP8 descomprimidos a BF16:
+La model card proporciona metricas de fidelidad de la cuantizacion respecto a los pesos MXFP8 dequantizados a BF16:
 
-| Cuantización | Tamano | WikiText-2 KL | Top-1 | Chat KL | Top-1 | Held-out KL | Top-1 |
+| Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Xylolabs MLX 8-bit | 30,60 GB | 0,009532 | 95,42% | 0,004958 | 96,55% | 0,003637 | 96,47% |
-| Xylolabs MLX 4-bit | 19,90 GB | 0,044341 | 91,51% | 0,014744 | 94,24% | 0,013776 | 93,90% |
+| Xylolabs MLX 8-bit | 30,60 GB | 0,009532 | 95,42 % | 0,004958 | 96,55 % | 0,003637 | 96,47 % |
+| Xylolabs MLX 4-bit | 19,903927 GB | 0,044341 | 91,510 % | 0,014744 | 94,235 % | 0,013776 | 93,902 % |
 
-No se han publicado resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada estimada: 30,6 GB para los pesos de 8 bits; se recomienda al menos 48 GB de memoria unificada para dejar margen al contexto y al runtime.
-- Hardware validado por el autor: Mac Studio M5 Max con GPU de 40 núcleos y 48, 64 o 128 GB; Mac Studio M5 Ultra con 96, 256 o 512 GB. Para 36 GB de memoria unificada el autor recomienda la variante de 4 bits (19,9 GB).
-- No cabe en GPUs de consumo con memoria dedicada de 24 GB o menos en esta cuantización de 8 bits.
-- Opciones de despliegue: `mlx-lm` (versiones indicadas: `mlx==0.32.4`, `mlx-lm==0.32.2`, `transformers==5.20.1`), con `--trust-remote-code` obligatorio. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/memoria estimada: el repositorio ocupa 30,6 GB en 8 bits, por lo que se necesita al menos esa cantidad de memoria unificada en Apple Silicon para cargar los pesos, mas overhead de inferencia.
+- GPU recomendadas: hardware Apple Silicon con memoria unificada de 32 GB o superior (por ejemplo, Mac Studio o MacBook Pro con M-series Max/Ultra). No aplica a GPU NVIDIA, ya que el formato es MLX.
+- Cabe en GPU consumer: si, en equipos Apple con 32 GB o mas de memoria unificada; no en GPUs NVIDIA consumer por el formato MLX.
+- Opciones de despliegue: `mlx-lm` (version 0.32.2 segun la model card), con `mlx_lm.generate` y `mlx_lm.chat`. Requiere `mlx==0.32.4` y `transformers==5.20.1` segun las instrucciones del autor. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Plataforma |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/Raon-1-mini-MLX-8bit | no disponible (MoE) | 256K | 8 bits MLX | Apache 2.0 | Apple Silicon (mlx-lm) |
-| Xylolabs/Raon-1-mini-MLX-4bit | no disponible (MoE) | 256K | 4 bits MLX | Apache 2.0 | Apple Silicon (mlx-lm) |
-| KRAFTON/Raon-1-mini | no disponible (MoE) | 256K | MXFP8 | Apache 2.0 | MLX (runner de KRAFTON) |
+| Xylolabs/Raon-1-mini-MLX-8bit | no disponible (MoE) | no disponible | KL 0,009532 en WikiText-2 frente a MXFP8 | Apache 2.0 | Hugging Face, formato MLX |
+| Xylolabs/Raon-1-mini-MLX-4bit | no disponible (MoE) | no disponible | KL 0,044341 en WikiText-2 frente a MXFP8 | Apache 2.0 | Hugging Face, formato MLX |
+| KRAFTON/Raon-1-mini (base) | no disponible (MoE) | no disponible | referencia MXFP8 | no disponible en la informacion proporcionada | Hugging Face |
 
-No se dispone de datos de benchmarks de capacidad que permitan comparar el rendimiento frente a modelos de otras familias con parámetros similares.
+No se dispone de datos sobre otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización de 8 bits introduce una divergencia medible frente a los pesos originales (KL de 0,009532 en WikiText-2), aceptable para la mayoría de usos pero no idéntica al modelo completo.
-- El repositorio ocupa 30,6 GB, lo que exige hardware con memoria unificada abundante; en equipos de 36 GB el autor recomienda la variante de 4 bits.
-- Solo se declaran idiomas coreano e inglés; el rendimiento en castellano no está documentado y previsiblemente será inferior.
-- El drafter DFlash2 para decodificación especulativa no se incluye y no se ha probado con estas cuantizaciones, por lo que no debe asumirse que funcione.
-- Se requiere `--trust-remote-code`, lo que implica ejecutar código del repositorio; conviene auditar `raon_mlx_model.py` antes de usarlo en entornos sensibles.
-- No se documentan sesgos conocidos, tasas de alucinación ni evaluaciones de seguridad en la información disponible.
-- La licencia Apache 2.0 permite uso comercial, pero deben conservarse los avisos de `LICENSE` y `NOTICE` correspondientes a KRAFTON y Xylolabs.
-- El modelo base no está identificado con un número de parámetros verificable en esta ficha; no deben inferirse tamaños ni requisitos de memoria a partir del recuento de parámetros del repositorio, que el propio autor marca como no verificado.
+- Solo soporta coreano e ingles; no se documentan otros idiomas.
+- La cuantizacion a 8 bits introduce una divergencia pequena pero no nula respecto a los pesos MXFP8 (KL de 0,009532 en WikiText-2), que puede acumularse en tareas sensibles.
+- El drafter DFlash2 para decodificacion especulativa no esta incluido y no ha sido probado con estas cuantizaciones, por lo que no se puede asumir su funcionamiento.
+- El modelo esta en formato MLX, por lo que no es directamente utilizable en GPUs NVIDIA ni en frameworks como vLLM o llama.cpp sin conversion adicional.
+- No se documentan capacidades de tool calling, function calling ni agentes, lo que limita su uso en pipelines que requieran estas funciones.
+- Riesgo de alucinacion: no se documenta informacion especifica, pero al ser un modelo de generacion de texto de tipo conversacional, aplica el riesgo habitual.
+- La licencia Apache 2.0 permite uso comercial, pero el aviso de KRAFTON en `NOTICE` debe revisarse para cumplir con las atribuciones requeridas.
+- La model card no detalla sesgos conocidos ni limitaciones de contexto; se recomienda evaluar en el caso de uso concreto antes de produccion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Raon-1-mini-MLX-8bit
+- Hugging Face: https://huggingface.co/Xylolabs/Raon-1-mini-MLX-8bit
 - Modelo base: https://huggingface.co/KRAFTON/Raon-1-mini
-- Variante de 4 bits: https://huggingface.co/Xylolabs/Raon-1-mini-MLX-4bit
+- Version 4-bit: https://huggingface.co/Xylolabs/Raon-1-mini-MLX-4bit
 - Runner MLX de KRAFTON: https://huggingface.co/KRAFTON/Raon-1-mini-mlx
-- Repositorio de herramientas de cuantización de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio de Xylolabs (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
 - MLX: https://github.com/ml-explore/mlx
-- Benchmarks completos: fichero `BENCHMARKS.md` dentro del repositorio de Hugging Face

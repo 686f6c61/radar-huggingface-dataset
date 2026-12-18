@@ -2,101 +2,99 @@
 
 ## Resumen
 
-Gemma 4 E2B es un modelo multimodal de la familia Gemma 4 desarrollada por Google DeepMind, publicado con licencia Apache 2.0. Esta ficha concreta corresponde a `Xylolabs/gemma-4-E2B-MLX-4bit`, una cuantizacion a 4 bits en formato MLX de los pesos de texto del modelo original `google/gemma-4-E2B`, preparada por Xylolabs para su uso con la libreria `mlx-lm` en hardware Apple Silicon. La conversion omite deliberadamente las torres de vision y audio, por lo que el artefacto resultante es exclusivamente de generacion de texto.
+`Xylolabs/gemma-4-E2B-MLX-4bit` es una cuantización en 4 bits, en formato MLX, del modelo `google/gemma-4-E2B` de Google DeepMind. El modelo base pertenece a la familia Gemma 4, que combina arquitecturas densas y Mixture-of-Experts y está diseñada para despliegue en dispositivos locales, desde móviles hasta estaciones de trabajo. La variante E2B es el modelo más pequeño de la familia, con 2,3B parámetros efectivos (5,1B incluyendo embeddings) y una ventana de contexto de 128K tokens.
 
-El modelo base pertenece a la gama pequena de Gemma 4, disenada para ejecucion local en portatiles y dispositivos moviles. Segun la model card upstream, la familia incluye variantes densas y MoE en cinco tamanos (E2B, E4B, 12B, 26B A4B y 31B), con ventanas de contexto de 128K para los modelos pequenos y 256K para los medianos, soporte de mas de 140 idiomas y modos de razonamiento configurables.
+Esta conversión concreta está pensada para ejecutarse con `mlx-lm` en hardware Apple Silicon. A diferencia del modelo original, que es multimodal (texto, imagen y audio), esta versión elimina las torres de visión y audio y conserva únicamente los pesos de texto. El repositorio ocupa 3,2 GB y se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial y su integración en aplicaciones locales.
 
-La relevancia de esta publicacion es practica: ofrece un artefacto de 3,16 GB que cabe en un Mac con 8 GB de memoria unificada manteniendo una ventana de 32K tokens, con una divergencia KL de 0,027 frente a los pesos BF16 originales y un 92,676 % de acuerdo top-1. Es, por tanto, una opcion de despliegue local en macOS para tareas de texto, no un modelo nuevo.
+La relevancia de esta ficha radica en que permite ejecutar un modelo de la familia Gemma 4 en un portátil o un Mac con memoria unificada, manteniendo una calidad cercana al modelo en BF16 según las métricas publicadas por el autor de la cuantización.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (variante E2B de Gemma 4; densa o MoE segun familia, no confirmado para E2B) |
-| Parametros totales | 4.628.569.379 |
-| Parametros activos | no disponible |
-| Longitud de contexto | 32K tokens segun la guia de hardware del autor de la cuantizacion; la familia Gemma 4 pequena declara 128K en la model card upstream |
-| Tipos de cuantizacion | 4-bit (este repo); 8-bit disponible en repo hermano; GGUF en repo separado |
-| Idiomas soportados | no disponible en este repo; la familia Gemma 4 declara mas de 140 idiomas |
+| Arquitectura | Transformer denso con atención híbrida (sliding window + atención global) |
+| Parametros totales | 2,3B efectivos (5,1B con embeddings) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 128K tokens |
+| Tipos de cuantizacion | 4-bit (MLX) |
+| Idiomas soportados | No disponible en la ficha del repositorio; el modelo base declara soporte en más de 140 idiomas |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), libreria `mlx` |
+| Formato de pesos | Safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de la familia Gemma 4. La model card upstream describe una familia con variantes densas y de mezcla de expertos (MoE), con modos de razonamiento configurables y multimodalidad nativa (texto, imagen, video y audio en los modelos E2B, E4B y 12B). Para el modelo E2B concreto no se detalla en la informacion disponible el numero de parametros activos, la composicion del dataset de entrenamiento ni si se aplicaron fases de RLHF o DPO.
+El modelo base Gemma 4 E2B emplea una arquitectura transformer densa con 35 capas y un mecanismo de atención híbrido que intercala atención local con ventana deslizante de 512 tokens y atención global completa, garantizando que la última capa sea siempre global. Para optimizar memoria en contextos largos, las capas globales usan claves y valores unificados y aplican Proportional RoPE (p-RoPE). El vocabulario tiene 262.000 tokens.
 
-Esta publicacion de Xylolabs no reentrena el modelo: convierte los pesos de texto a formato MLX y los cuantiza a 4 bits, eliminando las torres de vision y audio. El resultado son 4.628.569.379 parametros en un repo de 3,2 GB. La model card documenta la fidelidad de la cuantizacion mediante divergencia KL y acuerdo top-1 frente a los pesos MLX BF16, que es el dato tecnico mas relevante del artefacto.
+El modelo original es multimodal (texto, imagen y audio), pero esta conversión MLX omite las torres de visión y audio, conservando solo los pesos de texto. La cuantización a 4 bits se realizó con herramientas de MLX y el autor publica métricas de degradación frente a los pesos BF16 del modelo base. No se dispone de información detallada sobre el dataset de entrenamiento, el número de tokens utilizados ni si hubo fases de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en castellano y otros idiomas (la familia declara mas de 140 idiomas; este repo no lista idiomas).
-- Razonamiento con modos de pensamiento configurables, heredado del modelo base Gemma 4 (etiquetas think en la familia).
-- Generacion de codigo y matematicas, segun las capacidades declaradas para la familia Gemma 4.
-- Capacidades agenticas y de codigo mejoradas respecto a generaciones anteriores, segun la model card upstream.
-- Vision y audio: no disponibles en este artefacto, ya que las torres correspondientes fueron omitidas en la conversion.
-- Tool calling y function calling: no confirmado de forma explicita en la informacion disponible.
-- Ejecucion local en Apple Silicon mediante `mlx-lm`.
+- Generación de texto en modo conversacional y de completado.
+- Razonamiento con modos de pensamiento configurables (etiquetas think) heredados del modelo base.
+- Generación de código y soporte para tareas de programación.
+- Soporte nativo de function calling y de rol `system` en el prompt.
+- Capacidades agénticas y de razonamiento multi-paso.
+- Multilingüe (más de 140 idiomas según el modelo base).
+- Sin capacidades de visión ni audio en esta conversión concreta (las torres fueron eliminadas).
 
 ## Casos de uso
 
-- Asistente de texto local en macOS: con 3,16 GB de pesos y 32K de contexto, se puede ejecutar en un Mac mini M1 de 8 GB para tareas de redaccion, resumen y Q&A sin conexion a servicios externos.
-- Prototipado rapido de aplicaciones LLM en portatiles Apple: la instalacion se reduce a `pip install mlx-lm==0.32.2` y un comando `mlx_lm.generate`, lo que permite iterar sobre prompts y flujos sin infraestructura GPU.
-- Procesamiento por lotes de documentos de hasta 32K tokens: clasificacion, extraccion y resumen de contratos o informes en un equipo de sobremesa con memoria unificada de 16-24 GB.
-- Generacion de codigo en editor local: el modelo base esta orientado a tareas de codigo y razonamiento; la cuantizacion 4-bit mantiene un 92,676 % de acuerdo top-1 con BF16, suficiente para autocompletado y explicacion de fragmentos en un IDE.
-- Chat multilingue de bajo coste: al heredar el soporte multilingue de Gemma 4, puede atender conversaciones en varios idiomas en entornos con recursos limitados, aunque la calidad por idioma no esta verificada en este repo.
-- Educacion y experimentacion: servir como modelo de referencia para comparar tecnicas de cuantizacion (4-bit frente a 8-bit) usando las metricas KL y top-1 publicadas, o como banco de pruebas de `mlx-lm` en docencia.
+- Asistentes locales en macOS: el modelo puede ejecutarse con `mlx-lm` en un Mac con Apple Silicon para generar respuestas conversacionales sin conexión, aprovechando la ventana de 128K tokens para mantener contexto de conversaciones largas.
+- Generación de código en el editor: integrado en flujos de autocompletado o revisión de código local, con soporte de function calling para invocar herramientas del entorno de desarrollo.
+- Agentes autónomos de escritorio: el soporte de rol `system` y de razonamiento multi-paso permite construir agentes que planifican y ejecutan tareas locales con llamadas a funciones.
+- Procesamiento de documentos largos: la ventana de 128K tokens permite resumir o extraer información de contratos, informes o transcripciones extensas sin dividir el texto en fragmentos.
+- Chatbot de atención al cliente en dispositivos: al ejecutarse localmente, se puede desplegar en entornos con requisitos de privacidad elevados, manteniendo conversaciones multi-turno con contexto extenso.
+- Prototipado rápido de aplicaciones MLX: sirve como modelo de referencia para desarrolladores que quieren validar pipelines de inferencia en Apple Silicon antes de escalar a modelos mayores de la familia Gemma 4.
+- Traducción y tareas multilingües: el soporte de más de 140 idiomas del modelo base permite tareas de traducción o generación multilingüe en local.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la informacion disponible son las metricas de fidelidad de cuantizacion del autor, medidas con WikiText-2 frente a los pesos MLX BF16:
+El autor de la cuantización publica métricas de fidelidad frente a los pesos MLX BF16 del modelo base, usando WikiText-2 y un conjunto held-out:
 
-| Cuantizacion | Tamano | WikiText-2 KL | Top-1 | Held-out KL | Top-1 | Answer check |
+| Cuantización | Tamaño | WikiText-2 KL | Top-1 | Held-out KL | Top-1 | Answer check |
 |---|---:|---:|---:|---:|---:|---:|
-| Xylolabs MLX 4-bit | 3,160 GB | 0,027355 | 92,676 % | 0,025299 | 93,069 % | 6/7 |
-| Xylolabs MLX 8-bit | 4,918266 GB | 0,002446 | 97,441 % | 0,002459 | 97,902 % | 6/7 |
+| Xylolabs MLX 4-bit | 3,160 GB | 0,027355 | 92,676% | 0,025299 | 93,069% | 6/7 |
+| Xylolabs MLX 8-bit | 4,918266 GB | 0,002446 | 97,441% | 0,002459 | 97,902% | 6/7 |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: 3,16 GB solo para los pesos en 4-bit; con overhead de contexto y cache, un equipo con 8 GB de memoria unificada es el minimo practico segun la guia del autor.
-- Hardware Apple Silicon soportado segun la model card: Mac mini M1 (8 GB), Mac mini M4 (16 y 24 GB), Mac Studio M5 Max (36, 48, 64 y 128 GB) y Mac Studio M5 Ultra (96, 256 y 512 GB), todos con contexto de 32K.
-- GPU NVIDIA: no aplicable a este artefacto MLX; para CUDA habria que usar los pesos GGUF del repo hermano o los pesos originales.
-- Opciones de despliegue: `mlx-lm` version 0.32.2 (requisito explicito de la model card); para GGUF, llama.cpp u Ollama con el repo `Xylolabs/gemma-4-E2B-GGUF`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/memoria estimada: el repositorio ocupa 3,2 GB en disco; en inferencia se necesita aproximadamente esa cantidad más el overhead de KV cache, que crece con la longitud de contexto.
+- GPU recomendadas: hardware Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) con memoria unificada suficiente. No está pensado para GPUs NVIDIA, ya que el formato MLX es específico de Apple.
+- Cabe en consumer hardware: sí, en Mac con al menos 8 GB de memoria unificada para contextos cortos; se recomienda 16 GB o más para contextos largos.
+- Opciones de despliegue: `mlx-lm` (versión 0.32.2 o superior según la model card), con el comando `mlx_lm.generate`. No es compatible directamente con vLLM, llama.cpp, Ollama o TGI, que requieren otros formatos de pesos.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---:|---|---|---|---|
-| Xylolabs/gemma-4-E2B-MLX-4bit | 4.628.569.379 | 32K (guia del autor) | MLX safetensors 4-bit | Apache 2.0 | Solo texto; 3,16 GB; KL 0,027 |
-| Xylolabs/gemma-4-E2B-MLX-8bit | no disponible | 32K (guia del autor) | MLX safetensors 8-bit | Apache 2.0 | Solo texto; 4,92 GB; KL 0,0024 |
-| google/gemma-4-E2B | no disponible | 128K (familia pequena) | safetensors originales | Apache 2.0 | Multimodal completo (texto, imagen, audio) |
-| Xylolabs/gemma-4-E2B-GGUF | no disponible | no disponible | GGUF | Apache 2.0 | Alternativa para llama.cpp/Ollama |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| Xylolabs/gemma-4-E2B-MLX-4bit | 2,3B efectivos (5,1B con embeddings) | 128K | Apache 2.0 | MLX 4-bit | Hugging Face |
+| Xylolabs/gemma-4-E2B-MLX-8bit | 2,3B efectivos (5,1B con embeddings) | 128K | Apache 2.0 | MLX 8-bit | Hugging Face |
+| google/gemma-4-E2B | 2,3B efectivos (5,1B con embeddings) | 128K | Apache 2.0 | BF16 (original) | Hugging Face |
 
-Los modelos comparables de otros fabricantes en el rango de 2-5B no se detallan en la informacion disponible.
+La comparativa se limita a variantes del mismo modelo base, ya que no se dispone de información sobre otros modelos comparables en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Este artefacto es solo de texto: las torres de vision y audio fueron eliminadas en la conversion, por lo que no puede procesar imagenes ni audio a pesar de que el modelo base si lo hace.
-- La ventana de contexto practica indicada por el autor es de 32K, inferior a los 128K que declara la familia Gemma 4 para modelos pequenos; conviene verificar el comportamiento en contextos largos antes de usarlo en produccion.
-- La cuantizacion 4-bit introduce degradacion medible: 92,676 % de acuerdo top-1 y KL de 0,027 frente a BF16, con un fallo en la comprobacion de respuesta (6/7). Para tareas sensibles a la precision, el 8-bit es preferible.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no hay evaluaciones de veracidad publicadas para este artefacto.
-- Sesgos: no se documentan evaluaciones de sesgo en la informacion disponible; al heredar el modelo base, arrastra los sesgos de sus datos de entrenamiento.
-- Idiomas: el repo no declara lista de idiomas; el soporte multilingue de la familia no esta verificado para esta cuantizacion concreta.
-- Licencia Apache 2.0 permite uso comercial, pero se debe conservar el aviso `NOTICE` y la atribucion a Google DeepMind y a Xylolabs.
-- Dependencia de version: la model card fija `mlx-lm==0.32.2`; otras versiones pueden no cargar los pesos correctamente.
-- Solo ejecutable en Apple Silicon; no hay soporte CUDA en este repo.
+- Esta conversión elimina las torres de visión y audio: no puede procesar imágenes ni audio, solo texto.
+- La cuantización a 4 bits introduce una degradación medible frente a BF16 (KL de 0,027 en WikiText-2 y top-1 del 92,676%), superior a la de la variante 8-bit.
+- El formato MLX es específico de Apple Silicon; no es portable a GPUs NVIDIA ni a otros runtimes sin reconversión.
+- El modelo base puede presentar sesgos y alucinaciones propios de los modelos de lenguaje; no se han publicado análisis específicos de sesgos para esta cuantización.
+- Aunque la licencia es Apache 2.0, conviene revisar las condiciones del modelo base y del uso de modelos derivados en producción.
+- El recuento de parámetros de la ficha de Hugging Face está marcado como no verificado; el dato de 2,3B efectivos proviene de la model card del modelo base.
+- No se dispone de información sobre el rendimiento en tareas específicas (código, matemáticas, razonamiento) para esta cuantización concreta.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Xylolabs/gemma-4-E2B-MLX-4bit
-- Cuantizacion MLX 8-bit: https://huggingface.co/Xylolabs/gemma-4-E2B-MLX-8bit
-- Pesos GGUF: https://huggingface.co/Xylolabs/gemma-4-E2B-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-E2B
-- Informe tecnico (arXiv): https://arxiv.org/abs/2607.02770
-- Blog de lanzamiento de Gemma 4: https://blog.google/innovation-and-ai/technology/developers-tools/gemma-4/
-- Documentacion de Gemma: https://ai.google.dev/gemma/docs/core
-- Coleccion Gemma 4 en Hugging Face: https://huggingface.co/collections/google/gemma-4
+- Variante 8-bit: https://huggingface.co/Xylolabs/gemma-4-E2B-MLX-8bit
+- Colección Gemma 4: https://huggingface.co/collections/google/gemma-4
 - GitHub de Google Gemma: https://github.com/google-gemma
+- Blog de lanzamiento: https://blog.google/innovation-and-ai/technology/developers-tools/gemma-4/
+- Documentación: https://ai.google.dev/gemma/docs/core
+- Informe técnico: https://arxiv.org/abs/2607.02770
 - Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Página de Gemma en Google DeepMind: https://deepmind.google/models/gemma/

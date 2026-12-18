@@ -1,0 +1,65 @@
+{
+  "schema": 2,
+  "id": "jrvr16f84/onb-devops-tools-qwen2.5-1.5b-instruct",
+  "slug": "jrvr16f84-onb-devops-tools-qwen2-5-1-5b-instruct",
+  "author": "jrvr16f84",
+  "url": "https://huggingface.co/jrvr16f84/onb-devops-tools-qwen2.5-1.5b-instruct",
+  "created_at": "2026-12-18T09:29:01.000Z",
+  "updated_at": "2026-12-18T09:51:50.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "open-neural-bus",
+  "languages": [],
+  "tags": [
+    "open-neural-bus",
+    "nmod",
+    "devops-tools",
+    "pint",
+    "sympy",
+    "graphviz",
+    "neuro-symbolic",
+    "instruct",
+    "chatml",
+    "base_model:Qwen/Qwen2.5-1.5B-Instruct",
+    "base_model:finetune:Qwen/Qwen2.5-1.5B-Instruct",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 21156090,
+  "storage_human": "21 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "What is Crypto Tax Software: Complete Guide for 2026",
+      "url": "https://cryptopotato.com/what-is-crypto-tax-software/",
+      "snippet": "Jan 5, 2026 · A comprehensive outlook of how crypto tax software works and some of the best tools to consider in 2026."
+    },
+    {
+      "title": "8 Best Free Crypto Tax Software 2026 - CoinCodeCap",
+      "url": "https://coincodecap.com/best-free-crypto-tax-software",
+      "snippet": "May 11, 2026 · Only 2 of these 8 free crypto tax software tools let you download a tax report for $0. Compare free limits, report prices …Read more"
+    },
+    {
+      "title": "Crypto Tax Software: Top Picks for 2025 - industrywired.com",
+      "url": "https://industrywired.com/cryptocurrencies/crypto-tax-software-top-picks-for-2025-8441702",
+      "snippet": "Dec 15, 2024 · Explore the best crypto tax software. Discover top tools for automating tax reporting, portfolio tracking, and ensuring …Read more"
+    }
+  ]
+}

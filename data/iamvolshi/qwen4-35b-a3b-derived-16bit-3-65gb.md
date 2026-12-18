@@ -2,89 +2,86 @@
 
 ## Resumen
 
-Qwen4-35B-A3B derived es un paquete derivado del modelo Qwen/Qwen4-35B-A3B publicado por el usuario iamVOLSHi. No se trata de una cuantizacion: el autor afirma que los pesos se almacenan como una "derivacion compacta" de 3,65 GB que, al renderizarse en la maquina del usuario, reproduce exactamente los valores de 16 bits del modelo original de 113,6 GB. La reduccion declarada es del 96,79 % en almacenamiento, a costa de un tiempo de renderizacion adicional en inferencia.
+`iamVOLSHi/qwen4-35b-a3b-derived-16bit-3.65gb` es un artefacto derivado del modelo Qwen/Qwen4-35B-A3B publicado por el usuario iamVOLSHi. No es un modelo entrenado desde cero ni un fine-tune convencional: es un contenedor sellado (`.tdv`) de 3.650.754.560 bytes que, tras un proceso de desempaquetado con herramientas propias (`convert_to_gguf.py`), reconstruye el inventario completo de tensores del modelo base en precisión FP16, con un total de 56.823.261.843 elementos y una base de 113.646.523.686 bytes.
 
-El propio autor etiqueta la release como "dirty": la derivacion se aplico a posteriori sobre un modelo preentrenado ya terminado, sin reentrenamiento en forma derivada, y reconoce que la calidad de salida esta degradada. Por tanto, el paquete demuestra la viabilidad de la reduccion de tamano, no la calidad del modelo resultante. Es relevante ahora como prueba de concepto tecnica, no como artefacto listo para produccion.
+El autor lo presenta como una prueba de concepto de reducción de huella de almacenamiento: el payload de 3.648.658.080 bytes supone un 96,79 % menos que la base FP16 original. Sin embargo, el propio autor advierte que la derivación se obtiene "exprimiendo" un modelo preentrenado ya terminado, sin reparación posterior, y que la calidad se degrada de forma severa: la pérdida en tokens held-out es de 12,2183 frente a 0,47589 del original.
 
-El modelo base declarado es Qwen4-35B-A3B, presumiblemente un transformer MoE con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos (la nomenclatura A3B), aunque no se dispone de especificaciones oficiales del modelo base en la informacion proporcionada.
+Su relevancia es, por tanto, metodológica y de investigación sobre compresión de checkpoints, no de uso productivo. Los pesos reconstruidos ocupan el tamaño completo (113,6 GB) y requieren hardware de gran escala para ejecutarse.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | derivada de Qwen/Qwen4-35B-A3B (presumiblemente transformer MoE; no confirmado en la informacion disponible) |
-| Parametros totales | 35B (segun nomenclatura del modelo base; no confirmado) |
-| Parametros activos | ~3B (segun nomenclatura A3B; no confirmado) |
+| Arquitectura | no disponible (derivado de Qwen/Qwen4-35B-A3B; el sufijo A3B sugiere arquitectura MoE, sin confirmar en la informacion disponible) |
+| Parametros totales | 56.823.261.843 elementos tensoriales en el inventario renderizado |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | el paquete no es cuantizacion; permite convertir a GGUF Q8_0, Q4_K_M y F32 mediante las herramientas incluidas |
+| Tipos de cuantizacion | no es cuantizacion por peso convencional; el bundle se expande a FP16 y el autor menciona conversiones posteriores a GGUF Q8_0 y Q4_K_M (no verificadas end to end) |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | bundle propietario `.tdv` (3.650.754.560 bytes) con sello SHA-256; conversion a GGUF mediante `dirty35b-tools.zip` |
+| Formato de pesos | `.tdv` (bundle sellado propietario) + herramientas Python para expandir a safetensors/GGUF |
 
 ## Arquitectura y entrenamiento
 
-El paquete no incluye un modelo entrenado desde cero, sino una representacion derivada del modelo Qwen/Qwen4-35B-A3B. El autor no documenta la naturaleza de la derivacion (compresion algebraica, factorizacion, codificacion de pesos u otra tecnica), solo indica que el renderizado reproduce exactamente los valores de 16 bits originales y que el bundle lleva un sello SHA-256 (9668aad192afec08e6a19888d610d3309c8415a57669a9a797ae265f6aacb2f1) para verificar integridad.
+No se dispone de informacion sobre la arquitectura interna del modelo base Qwen/Qwen4-35B-A3B en los datos proporcionados. El artefacto derivado no incorpora entrenamiento adicional: el autor describe el proceso como una "zero-repair derivation" obtenida a partir de un modelo preentrenado finalizado, sin fine-tuning, sin RLHF ni DPO posteriores.
 
-No hay informacion sobre datos de entrenamiento, tokens vistos, composicion del dataset ni procesos de RLHF o DPO. El autor senala explicitamente que la derivacion se aplico despues del entrenamiento y que el siguiente paso, aun no realizado, seria entrenar directamente en forma derivada sobre hardware real para lograr calidad igual o superior con este tamano. Se mencionan dos patentes provisionales presentadas en 2026.
+La innovacion tecnica declarada es el formato `.tdv`: un contenedor compacto que, mediante un script de conversion, renderiza el inventario completo de tensores del checkpoint original. El conversor verifica el digest del manifiesto, el tamano del payload, la cadena de hashes de componentes, el inventario de tensores renderizados y el total de bytes renderizados. El autor indica que el siguiente paso previsto es entrenar desde cero en forma derivada para recuperar calidad, con un coste estimado de unos 80.000 USD en horas de GPU.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento heredados del modelo base Qwen4-35B-A3B, con calidad degradada segun el propio autor.
-- Capacidades de codigo y matematicas presumiblemente presentes por herencia del base, aunque no verificadas ni documentadas.
-- Soporte de tool calling, agentes y modo thinking: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
-- Vision o audio: no disponible.
-- Conversion a GGUF para su carga en LM Studio y otros runners compatibles con GGUF.
+- No se han documentado capacidades funcionales del modelo derivado en la informacion disponible.
+- El autor advierte explicitamente que la calidad de salida esta degradada (perdida held-out 12,2183 frente a 0,47589 del original), por lo que no es apto para generacion de texto fiable, razonamiento, codigo ni matematicas en produccion.
+- No hay informacion sobre soporte de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues.
+- No se mencionan modos especiales (thinking mode, vision, audio) en la informacion disponible.
+- La unica funcionalidad verificable es el desempaquetado del bundle y la reconstruccion del inventario de tensores.
 
 ## Casos de uso
 
-- Investigacion sobre compresion de pesos: util para estudiar tecnicas de derivacion sin perdida de precision frente a cuantizacion, comparando tamano, tiempo de render y fidelidad numerica.
-- Verificacion de integridad de artefactos: el sello SHA-256 permite auditar que el bundle descargado coincide con el publicado, util en pipelines de cadena de suministro de modelos.
-- Pruebas de infraestructura de conversion: el flujo `.tdv` a GGUF (Q8_0, Q4_K_M, F32) sirve para validar herramientas de conversion y requisitos de disco (64 GB, 46 GB y 232 GB respectivamente).
-- Experimentos academicos de reproducibilidad: permite comprobar si el renderizado reproduce exactamente los pesos de 16 bits del original, un caso de estudio para metodos de almacenamiento alternativos.
-- Evaluacion de coste computacional frente a almacenamiento: util para decidir en entornos con disco limitado y CPU/GPU de sobra si el intercambio almacenamiento por computo es viable.
-- Docencia y divulgacion: ejemplo practico de la diferencia entre cuantizacion con perdida y derivacion sin perdida declarada.
-
-No se recomienda su uso en produccion, atencion al cliente, generacion de codigo en CI/CD ni tareas sensibles a calidad, dado que el autor reconoce degradacion de salida.
+- Investigacion sobre compresion de checkpoints: el bundle sirve como caso de estudio reproducible para medir la relacion entre reduccion de huella y degradacion de calidad en modelos de gran escala, con recibos de verificacion incluidos.
+- Auditoria de integridad de artefactos: el flujo de verificacion (SHA-256 del bundle, `SHA256SUMS` de las herramientas, cadena de hashes de componentes) es un ejemplo practico de cadena de custodia para artefactos de modelos.
+- Reproducibilidad de conversiones a GGUF: el autor documenta el camino hacia Q8_0 y Q4_K_M, aunque lo marca como no verificado end to end; util como punto de partida para experimentos de conversion.
+- Estudio de formatos de empaquetado: el diseno del contenedor `.tdv` y su conversor pueden analizarse como alternativa a formatos de cuantizacion convencionales.
+- Docencia y divulgacion: ilustra la diferencia entre compresion sin perdida del contenedor y compresion con perdida del modelo, y por que reducir bytes en disco no equivale a reducir requisitos de computo.
+- Evaluacion de costes de entrenamiento: las estimaciones del autor (80.000 USD, unas 8.000 horas de GPU a 8-10 USD/hora) sirven como referencia para planificar entrenamientos en forma derivada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor no aporta metricas de calidad, latencia ni throughput del modelo derivado, y advierte que la calidad esta degradada respecto al base.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento reportado es la perdida en tokens held-out:
+
+| Metrica | Valor |
+|---|---|
+| Perdida held-out (modelo derivado) | 12,2183 |
+| Perdida held-out (modelo original) | 0,47589 |
+| Reduccion de tamano del payload | 96,79 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del modelo base renderizado y del formato final (Q8_0, Q4_K_M o F32).
-- Espacio en disco para conversion: 64 GB libres para Q8_0, 46 GB para Q4_K_M, 232 GB para F32. El conversor comprueba el espacio antes de empezar.
-- GPU recomendadas: no disponible; por el tamano del modelo base (35B totales, ~3B activos) se requeriria al menos una GPU de 24 GB para cuantizaciones bajas, pero no esta confirmado.
-- Cabe en GPU de consumo: no confirmado; probablemente solo en cuantizaciones agresivas y con el modelo base renderizado.
-- Opciones de despliegue: conversion a GGUF y carga en LM Studio segun las instrucciones del autor; otros runners GGUF (llama.cpp, Ollama) no se mencionan.
-- Latencia y throughput: no disponible; el renderizado anade coste de computo no cuantificado.
+- VRAM para inferencia: no disponible; los pesos expandidos ocupan 113,6 GB en FP16, por lo que la inferencia requiere hardware de gran escala (multi-GPU).
+- GPU recomendadas: no especificadas en la informacion disponible; por el tamano del checkpoint expandido, se necesitarian configuraciones de clase A100/H100 en multi-GPU.
+- No cabe en GPU de consumo (RTX 4090, etc.) con los pesos expandidos.
+- Despliegue: el flujo documentado es Python 3.12 o superior (3.11.4+ y 3.10.12+ tambien funcionan) con NumPy, mas de 120 GB libres en el volumen de trabajo, e internet en la primera ejecucion para descargar config y tokenizer del publicador. El autor menciona conversion a GGUF y carga en LM Studio como no verificadas end to end.
+- Espacio en disco: solo desempaquetado, justo mas de 120 GB; conversion a GGUF, unos 185 GB libres para Q8_0 o unos 167 GB para Q4_K_M en un volumen compartido, o bien unos 64 GB (Q8_0) o 46 GB (Q4_K_M) en un volumen de salida separado.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Tamano de pesos | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B derived (este) | 35B totales, ~3B activos (segun nomenclatura) | no disponible | apache-2.0 | 3,65 GB (bundle derivado) | Calidad degradada reconocida por el autor |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales, ~3B activos (segun nomenclatura) | no disponible | apache-2.0 | 113,6 GB (16 bits) | Modelo original de referencia |
-| Cuantizacion 1-bit del mismo base | 35B | no disponible | apache-2.0 | ~4-5 GB estimado | Con perdida; el autor la descarta como comparacion valida |
-
-No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con alternativas.
+No disponible. No se han proporcionado datos de modelos comparables en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Calidad degradada: el autor califica la release como "dirty" y admite que la salida es peor que la del modelo base.
-- No es cuantizacion: no debe tratarse como un GGUF cuantizado estandar ni asumirse equivalencia con Q8_0 o Q4_K_M del modelo original.
-- Coste de computo oculto: el renderizado anade tiempo de inferencia no cuantificado en la model card.
-- Requisitos de disco elevados para conversion: hasta 232 GB para F32.
-- Sin benchmarks ni evaluaciones: no hay datos de MMLU, HumanEval, GSM8K ni similares.
-- Idiomas, contexto y capacidades del base no documentados en esta ficha.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta; sin validacion comunitaria.
-- Patentes provisionales del autor sobre la tecnica; posible incertidumbre sobre libertades de uso comercial de la derivacion, aunque la licencia del paquete es apache-2.0.
-- Riesgo de alucinacion y sesgos: no evaluados; se heredan del modelo base y se agravan por la degradacion declarada.
-- No apto para produccion segun la propia model card.
+- Calidad severamente degradada: perdida held-out de 12,2183 frente a 0,47589 del original; el autor lo declara explicitamente como limitacion conocida.
+- No es cuantizacion ni poda convencional; el autor afirma que el formato renderiza el inventario completo de tensores, pero no se aportan detalles tecnicos del metodo en la informacion disponible.
+- Requiere mas de 120 GB de disco solo para desempaquetar, y hasta 185 GB para convertir a GGUF Q8_0.
+- La conversion a GGUF y la carga en LM Studio estan marcadas como no verificadas end to end por el propio autor.
+- El autor menciona un riesgo asociado a `--ple` en qwen4exp y un fallback con `llama-cli` de llama.cpp, sin detallar.
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinacion: no cuantificado, pero previsiblemente alto dada la degradacion de calidad.
+- Restricciones de licencia: Apache 2.0, sin restricciones comerciales declaradas en la informacion disponible.
+- El repositorio tiene 0 descargas y 5 likes en el momento de la consulta; no hay evidencia de uso en produccion.
+- El autor solicita financiacion (estimada en 80.000 USD) para entrenar una version de calidad equivalente en forma derivada; el artefacto actual es una prueba de concepto.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/iamVOLSHi/qwen4-35b-a3b-derived-16bit-3.65gb
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Sitio del autor: https://volshi.com/reduction/
+- Modelo base: Qwen/Qwen4-35B-A3B (referenciado en la model card; sin URL directa en la informacion disponible)
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion proporcionada.

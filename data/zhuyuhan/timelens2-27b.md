@@ -2,102 +2,95 @@
 
 ## Resumen
 
-TimeLens2-27B es un modelo de lenguaje y vídeo especializado en *temporal grounding*: dado un vídeo y una consulta en lenguaje natural, devuelve los intervalos temporales (en segundos) en los que la consulta es relevante. Lo desarrolla ZhuYuhan (con coautores del grupo MCG-NJU, según la cita del paper) y se construye como un *fine-tune* del modelo base Qwen/Qwen3.8-27B, heredando su arquitectura multimodal de tipo transformer con torre visual.
+TimeLens2-27B es un modelo de anclaje temporal de vídeo (video temporal grounding) desarrollado por ZhuYuhan sobre el modelo base Qwen/Qwen3.8-27B mediante ajuste fino. Dado un vídeo y una consulta textual, el modelo predice los intervalos temporales relevantes expresados en segundos, resolviendo la tarea de localizar el momento exacto de un vídeo que responde a una descripción en lenguaje natural.
 
-El modelo resuelve un problema concreto y bien delimitado dentro del análisis de vídeo: la localización precisa de momentos, una tarea clave para sistemas de búsqueda semántica en vídeo, resumen automático, indexación de archivos audiovisuales y agentes que necesitan referenciar fragmentos concretos de un vídeo. Frente a modelos generalistas que responden con descripciones vagas, TimeLens2 está entrenado para emitir directamente un array JSON de pares `[start, end]`, lo que facilita su integración en pipelines.
+El modelo tiene 27.356.728.560 parámetros (aproximadamente 27,4 mil millones), se distribuye en formato safetensors bajo licencia Apache 2.0 y se publica con la librería transformers y el pipeline `video-text-to-text`. La arquitectura subyacente corresponde a la familia Qwen3.5/Qwen3.8, según las etiquetas del repositorio.
 
-Con 27.356 millones de parámetros y pesos en safetensors (repo de 54,7 GB), se distribuye bajo licencia Apache 2.0 y se apoya en la librería transformers (versión 5.14.1 en el ejemplo de inferencia). Es relevante ahora porque cubre una necesidad creciente de *grounding* temporal fiable en aplicaciones de vídeo a gran escala, con resultados publicados en siete benchmarks de referencia.
+Su relevancia radica en que acompaña al artículo TimeLens2, aceptado en ICLR 2027, y publica resultados en siete benchmarks de anclaje temporal de vídeo con una media de 51,56 % de mIoU. La longitud de contexto, los idiomas soportados y los detalles de cuantización no están disponibles en la información proporcionada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text / video-text-to-text), fine-tune de Qwen/Qwen3.8-27B |
-| Parametros totales | 27.356.728.560 (27,36 mil millones) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el ejemplo usa `dtype="auto"`) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer de la familia Qwen3.5/Qwen3.8 (etiqueta `qwen3_5`), ajuste fino de Qwen/Qwen3.8-27B |
+| Parámetros totales | 27.356.728.560 (≈27,4 B) |
+| Parámetros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-TimeLens2-27B es un *fine-tune* del modelo Qwen/Qwen3.8-27B, por lo que hereda la arquitectura multimodal de este (procesador de imagen/vídeo más un modelo de lenguaje transformer). El pipeline declarado es `video-text-to-text` y la etiqueta de arquitectura es `qwen3_5`. El procesamiento de vídeo se realiza mediante `qwen-vl-utils` con extracción de fotogramas a una tasa configurable (el ejemplo usa `fps: 2.0`) y control de resolución mediante `min_pixels` y `max_pixels` (32×32 a 480×480 en el ejemplo).
+TimeLens2-27B es un ajuste fino (finetune) del modelo Qwen/Qwen3.8-27B, que actúa como base multimodal de tipo image-text-to-text. El pipeline declarado es `video-text-to-text`, y el modelo añade la capacidad específica de anclaje temporal: a partir de un vídeo y una consulta textual, devuelve intervalos temporales en segundos. La arquitectura concreta del bloque de codificación visual, la resolución de muestreo de fotogramas y el mecanismo de predicción de intervalos no están detallados en la información disponible.
 
-No se detalla en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. El modelo se presenta específicamente como especializado en *temporal grounding* y el ejemplo de inferencia desactiva el modo *thinking* (`enable_thinking=False`), lo que sugiere que el modelo base dispone de un modo de razonamiento que aquí se desactiva para la tarea de localización. La innovación principal es la formulación de la salida como un array JSON de intervalos `[start, end]` en segundos, entrenada de forma supervisada sobre benchmarks de *grounding*.
+No se especifican en la información proporcionada el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO. El trabajo asociado (arXiv:2607.17423) fue aceptado en ICLR 2027 y el repositorio oficial de código y evaluación es MCG-NJU/TimeLens2, donde se describe el procedimiento de inferencia y evaluación.
 
 ## Capacidades
 
-- Localización temporal de momentos en vídeo (*temporal grounding*): devuelve todos los intervalos `[start, end]` en segundos relevantes para una consulta textual.
-- Comprensión de vídeo y texto conjunta (entrada vídeo + consulta en lenguaje natural).
-- Generación estructurada: salida en formato JSON de pares de intervalos, apta para consumo programático.
-- Soporte de múltiples intervalos por consulta ("return ALL time spans").
-- Procesamiento de vídeo con control de FPS y resolución de fotogramas.
-- Modo *thinking* disponible en el modelo base (desactivado en el ejemplo de inferencia).
-- Tool calling / function calling: no disponible en la información proporcionada.
+- Anclaje temporal de vídeo: localización de intervalos temporales en segundos a partir de una consulta textual.
+- Comprensión video-texto: pipeline `video-text-to-text` sobre entradas de vídeo y texto.
+- Razonamiento multimodal heredado del modelo base Qwen3.8-27B (capacidades específicas del base no detalladas en la información disponible).
+- Evaluación en múltiples dominios de anclaje temporal: Charades-STA, ActivityNet Captions, QVHighlights, VUE-TR, VUE-TR-v2, MomentSeeker y Ego4D-NLQ-v2.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
 - Capacidades multilingües: no disponible en la información proporcionada.
-- Visión estática (imágenes): el pipeline es video-text-to-text; no se detalla soporte específico de imagen suelta.
+- Modo thinking, visión o audio adicionales: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Búsqueda semántica en archivos audiovisuales: indexar una videoteca y, dada una consulta como "un hombre abre la nevera", recuperar los intervalos exactos en segundos donde ocurre, gracias a la salida JSON estructurada.
-- Resumen automático de vídeo: usar los intervalos localizados para extraer solo los fragmentos relevantes antes de pasarlos a un modelo de resumen, reduciendo coste computacional.
-- Generación de clips y *highlights*: alimentar un pipeline de edición que corte automáticamente los momentos identificados (por ejemplo, en deportes o retransmisiones).
-- Moderación y auditoría de contenido en vídeo: localizar apariciones de objetos, acciones o escenas concretas para revisión humana posterior.
-- Anotación asistida de datasets: acelerar el etiquetado temporal de vídeo para entrenar otros modelos, generando propuestas de intervalos que un humano valida.
-- Agentes que razonan sobre vídeo: integrar el modelo como herramienta que devuelve referencias temporales precisas, permitiendo a un agente de nivel superior responder preguntas del tipo "¿en qué minuto ocurre X?".
-- Análisis de vídeo egocéntrico (Ego4D): localización de momentos en grabaciones en primera persona para aplicaciones de asistencia o análisis de actividad.
+- Búsqueda y recuperación de momentos en vídeo: dado un archivo de vídeo y una consulta como "el momento en que se presenta el producto", el modelo devuelve el intervalo temporal en segundos, lo que permite construir índices de búsqueda semántica sobre vídeo.
+- Edición y montaje automático: localizar segmentos relevantes de material grabado para generar clips o resúmenes sin revisión manual, usando las predicciones de intervalos como entrada a un pipeline de corte.
+- Análisis de vídeo egocéntrico: con los resultados en Ego4D-NLQ-v2 (23,04 % mIoU) el modelo puede emplearse en escenarios de primera persona para localizar acciones descritas por el usuario.
+- Moderación y auditoría de contenido audiovisual: localizar en un vídeo los tramos que coinciden con una descripción textual para revisión humana posterior, reduciendo el tiempo de inspección.
+- Anotación asistida de datasets: generar propuestas de intervalos temporales que un anotador valida, acelerando la creación de conjuntos de datos de anclaje temporal.
+- Publicidad y análisis de audiencia: identificar en un vídeo el instante en que aparece una marca o producto descrito en texto, para medir exposición y generar métricas.
+- Integración en asistentes de vídeo: combinar el modelo con un LLM de diálogo para responder preguntas del tipo "¿en qué minuto ocurre X?" sobre un vídeo dado.
 
 ## Benchmarks y rendimiento
 
 Resultados publicados en la model card (mIoU, %):
 
-| Benchmark | Consultas evaluadas | mIoU (%) |
-|---|---:|---:|
-| Charades-STA | 3363 | 61,17 |
-| ActivityNet Captions | 4500 | 63,75 |
-| QVHighlights | 1541 | 71,10 |
-| VUE-TR | 532/562 | 56,34 |
-| VUE-TR-v2 | 725/727 | 53,74 |
-| MomentSeeker | 1000 | 31,77 |
-| Ego4D-NLQ-v2 | 4552 | 23,04 |
-| **Media** | — | **51,56** |
+| Benchmark | mIoU (%) |
+|---|---:|
+| Charades-STA | 61,17 |
+| ActivityNet Captions | 63,75 |
+| QVHighlights | 71,10 |
+| VUE-TR | 56,34 |
+| VUE-TR-v2 | 53,74 |
+| MomentSeeker | 31,77 |
+| Ego4D-NLQ-v2 | 23,04 |
+| Media (no ponderada) | 51,56 |
 
-Las fracciones indican la cobertura de vídeos disponibles en los dos benchmarks VUE. La media es la media no ponderada de los siete benchmarks. No se proporcionan comparaciones con otros modelos en la información disponible.
+Los dos benchmarks VUE utilizan los subconjuntos de vídeo disponible. La media es la media aritmética no ponderada de los siete benchmarks. No se han publicado en la información disponible resultados de benchmarks generales como MMLU, HumanEval o GSM8K ni comparativas numéricas con modelos similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Con 27,36 mil millones de parámetros, en FP16/BF16 los pesos ocupan aproximadamente 54,7 GB, por lo que se requiere al menos una GPU de 80 GB (A100/H100) para inferencia completa sin cuantizar.
-- GPU recomendadas: A100 80 GB, H100 80 GB; el ejemplo usa `device_map="auto"`, lo que permite repartir el modelo entre varias GPU.
-- ¿Cabe en GPU de consumo? No en FP16 en una sola GPU de 24 GB. Sería necesario cuantizar (no se documentan cuantizaciones oficiales) o usar múltiples GPU.
-- Opciones de despliegue: transformers (versión 5.14.1 en el ejemplo) con `flash-attn` (FlashAttention 2), `accelerate` y `qwen-vl-utils[decord]`. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa para un modelo de 27,4 B parámetros en precisión de 16 bits, el peso de los pesos ronda los 55 GB (el repositorio ocupa 54,7 GB), por lo que la inferencia en fp16 requiere del orden de 60 GB o más de VRAM; en cuantizaciones de 8 y 4 bits las necesidades se reducirían aproximadamente a la mitad y a la cuarta parte, respectivamente, aunque no se confirman formatos de cuantización soportados.
+- GPU recomendadas: no disponible en la información proporcionada. Por tamaño, encajan GPU de centro de datos con 80 GB (A100, H100) para fp16; en consumer GPU solo sería viable con cuantización agresiva y no confirmada.
+- ¿Cabe en consumer GPU?: no disponible. Con 27,4 B parámetros no es viable en fp16 en tarjetas de 24 GB; requeriría cuantización no documentada.
+- Opciones de despliegue: transformers (librería declarada) y el repositorio oficial TimeLens2 para inferencia y evaluación. No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos de rendimiento ni especificaciones de modelos comparables de la misma categoría (grounding temporal de vídeo). Por tanto:
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| TimeLens2-27B | 27,36 B | no disponible | Apache 2.0 | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No se dispone en la información proporcionada de datos de modelos comparables de anclaje temporal de vídeo (parámetros, contexto, rendimiento, licencia y disponibilidad). La comparativa con alternativas queda, por tanto, como no disponible.
 
 ## Limitaciones y advertencias
 
-- El rendimiento es muy desigual entre benchmarks: mIoU de 71,10 en QVHighlights frente a 23,04 en Ego4D-NLQ-v2 y 31,77 en MomentSeeker, lo que indica dificultades en vídeo egocéntrico y consultas complejas.
-- Riesgo de alucinación de intervalos: al generar tiempos en segundos, puede producir intervalos plausibles pero incorrectos; conviene validar contra la duración real del vídeo.
-- La calidad depende de la configuración de muestreo de fotogramas (`fps`) y resolución (`max_pixels`); valores bajos pueden omitir eventos breves.
-- No se documentan idiomas soportados; el comportamiento multilingüe es incierto.
-- No se especifica la longitud de contexto, lo que limita la planificación para vídeos largos.
-- No se documentan cuantizaciones oficiales; desplegar en hardware limitado requiere cuantizar por cuenta propia con posible degradación.
-- Licencia Apache 2.0: permite uso comercial, pero debe verificarse la licencia del modelo base Qwen/Qwen3.8-27B y de los datasets de entrenamiento.
-- Modelo con 0 descargas y 0 *likes* en el momento de la consulta: poca validación comunitaria; conviene evaluar en el dominio propio antes de producción.
+- Riesgo de alucinación: no evaluado en la información disponible; en tareas de anclaje temporal el modelo puede predecir intervalos inexistentes o mal delimitados.
+- Rendimiento desigual entre dominios: los resultados varían ampliamente, desde 71,10 % mIoU en QVHighlights hasta 23,04 % en Ego4D-NLQ-v2 y 31,77 % en MomentSeeker, lo que indica menor fiabilidad en vídeo egocéntrico y consultas complejas.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Limitaciones de contexto e idioma: no disponible; los idiomas soportados no están documentados.
+- Restricciones de licencia: Apache 2.0, permisiva para uso comercial, con obligación de conservar avisos de copyright y licencia; el modelo base Qwen3.8-27B debe verificarse por si impone condiciones adicionales.
+- Caveat de producción: el modelo está orientado a la tarea específica de anclaje temporal y su uso fuera de ese dominio no está validado; la evaluación requiere seguir el repositorio oficial MCG-NJU/TimeLens2.
+- Madurez: el repositorio tiene 132 descargas y 2 likes en el momento de la consulta, lo que indica una adopción limitada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ZhuYuhan/TimeLens2-27B
-- Paper: https://arxiv.org/abs/2607.17423
-- Código: https://github.com/MCG-NJU/TimeLens2
-- Colección: https://huggingface.co/collections/MCG-NJU/timelens2
+- Hugging Face: https://huggingface.co/ZhuYuhan/TimeLens2-27B
+- Artículo (arXiv): https://arxiv.org/abs/2607.17423
+- Código y uso: https://github.com/MCG-NJU/TimeLens2
+- Colección TimeLens2: https://huggingface.co/collections/MCG-NJU/timelens2
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B

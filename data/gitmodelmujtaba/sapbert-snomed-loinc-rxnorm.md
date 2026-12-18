@@ -2,96 +2,82 @@
 
 ## Resumen
 
-Clinical SapBERT Tri-Linker es un modelo de representación biomédica derivado de la familia SapBERT (BERT base, 109,48 millones de parámetros) especializado en la resolución de entidades clínicas contra tres ontologías estandarizadas: SNOMED CT, RxNorm y LOINC. Lo desarrolla Mujtaba Hussain (usuario `gitmodelmujtaba`) y se publica bajo licencia Apache 2.0. Su función no es generar texto, sino producir embeddings de 768 dimensiones (vector CLS normalizado) que permiten mapear menciones libres de historiales clínicos —abreviaturas, jerga, errores ortográficos— a conceptos canónicos de dichas ontologías.
+Clinical SapBERT Tri-Linker es un modelo de recuperación semántica (feature-extraction) basado en BERT que resuelve menciones en texto libre de historiales clínicos hacia conceptos estandarizados de tres terminologías biomédicas: SNOMED CT, RxNorm y LOINC. Lo desarrolla el autor gitmodelmujtaba y se publica en Hugging Face bajo licencia Apache 2.0. El modelo actúa como bi-encoder que proyecta menciones y sinónimos de ontologías a un espacio denso L2-normalizado de 768 dimensiones para recuperación por similitud coseno sobre un índice unificado de 1.242.379 conceptos.
 
-El modelo se presenta como parte de un ecosistema neuro-simbólico más amplio: un modelo NER asociado (GLiNER-BioMed), un grafo de conocimiento clínico con 2.248.500 relaciones dirigidas y una demo interactiva de Graph-RAG. La propuesta técnica combina un codificador tipo cross-encoder para el reranking, un adaptador de proyección métrica contrastiva entrenado con 31.505 tripletas de negativos duros, y un diccionario de 1.843 anulaciones de conceptos para abreviaturas de alta acuidad.
-
-Es relevante para equipos que construyen pipelines de normalización clínica, entity linking sobre OMOP o sistemas de recuperación aumentada con grafos en dominio sanitario, donde los embeddings genéricos fallan al distinguir vecinos semánticos próximos (por ejemplo, "infarto agudo de miocardio" frente a "angina inestable"). El vocabulario unificado declarado supera los 1.242.379 conceptos.
+El sistema emplea una arquitectura de dos etapas: un bi-encoder (el modelo principal, 109.482.240 parámetros) para recuperación top-K rápida y un cross-encoder de reordenamiento para desambiguar vecinos semánticamente próximos. Se complementa con una capa de anulación determinista para 1.843 abreviaturas clínicas y con la integración en un grafo clínico de 2.248.500 aristas dirigidas para Graph-RAG. Es relevante para pipelines de normalización de conceptos clínicos, entity linking biomédico y prototipado de sistemas de razonamiento sobre conocimiento médico estructurado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo BERT (encoder), derivado de SapBERT; incluye cross-encoder reranker y adaptador de proyección contrastiva |
+| Arquitectura | BERT (bi-encoder transformer) con etapa adicional cross-encoder de reordenamiento |
 | Parametros totales | 109.482.240 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; compatible con text-embeddings-inference) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
-| Dimension de embedding | 768 (vector CLS normalizado L2) |
-| Conceptos indexados | 1.242.379 (SNOMED CT 638.238; RxNorm 316.330; LOINC 287.811) |
-| Relaciones del grafo | 2.248.500 relaciones dirigidas |
-| Pipeline | feature-extraction |
 
 ## Arquitectura y entrenamiento
 
-El núcleo es un encoder BERT base de 12 capas y 768 dimensiones de estado oculto, heredado del linaje SapBERT, que aplica aprendizaje métrico supervisado para acercar menciones clínicas y conceptos ontológicos en el espacio de embeddings. Sobre esa base, el autor añade un adaptador de proyección métrica contrastiva entrenado con 31.505 tripletas de negativos duros minadas de anotaciones gold de historia clínica electrónica (EHR), lo que redujo la pérdida de margen de tripletas de 0,1352 a 0,1109. Este ajuste busca separar agresivamente vecinos semánticos confusos que un SapBERT estándar tiende a colapsar.
+El modelo principal es un transformer BERT que produce embeddings de 768 dimensiones mediante CLS pooling, normalizados en L2 para recuperación por coseno. La etapa de recuperación opera sobre un índice unificado de 1.242.379 conceptos (638.238 de SNOMED CT, 316.330 de RxNorm y 287.811 de LOINC). Una segunda etapa basada en cross-encoder codifica conjuntamente la mención con su contexto clínico local y el término preferido del candidato para resolver ambigüedades como "cesárea electiva" frente a "cesárea de urgencia" o "pancreatitis aguda" frente a "crónica".
 
-El entrenamiento incorpora además 1.843 anulaciones de conceptos curadas manualmente: un diccionario embebido que mapea abreviaturas médicas de alta acuidad, siglas y errores ortográficos directamente a identificadores SNOMED CT y RxNorm. La model card no detalla el volumen total de tokens de entrenamiento ni la composición completa del corpus, ni especifica si hubo RLHF o DPO (no aplicable en un modelo de embeddings). El componente de grafo (2,24 millones de aristas con relaciones `treats`, `caused_by`, `indicated_for`, `evaluates`, `anatomical_site`) actúa como capa simbólica externa para consultas multi-hop con lookups de un salto en latencia sub-milisegundo.
+El entrenamiento incluye una adaptación métrica contrastiva con negativos duros: se entrenó un adaptador de proyección ligero sobre 31.505 tripletes de negativos duros extraídos de anotaciones de referencia de clínicos, reduciendo la pérdida de margen de tripletes de 0,1352 a 0,1109. Además, se incorpora una capa de anulación de alta agudeza con 1.843 términos curados que resuelve abreviaturas y taquigrafía de informes de alta ("lap chole", "SBP", "Hgb", "CA-125", "VBAC") de forma determinista y con 0 ms de sobrecarga neuronal antes de recurrir a la recuperación semántica. No se especifican en la información disponible el número de tokens de entrenamiento ni la composición completa del dataset.
 
 ## Capacidades
 
-- Generación de embeddings de 768 dimensiones para texto clínico y conceptos ontológicos.
-- Entity linking y normalización contra SNOMED CT, RxNorm y LOINC en un espacio vectorial unificado.
-- Reranking supervisado mediante cross-encoder para desambiguar candidatos próximos.
-- Recuperación y descubrimiento de rutas multi-hop sobre un grafo clínico de 2,24 millones de relaciones.
-- Manejo de abreviaturas, jerga clínica y errores ortográficos mediante el diccionario de anulaciones.
-- Soporte de búsqueda por similitud coseno entre menciones y conceptos (recall, MRR, accuracy, macro-IoU como métricas declaradas).
-- Integración con text-embeddings-inference y endpoints compatibles.
-- No soporta tool calling, agentes autónomos, visión, audio ni modo de razonamiento explícito; es un modelo puramente de representación.
+- Generación de embeddings densos de 768 dimensiones para menciones clínicas y sinónimos de ontologías.
+- Entity linking y normalización de conceptos clínicos hacia SNOMED CT, RxNorm y LOINC.
+- Recuperación semántica por similitud coseno sobre un índice de 1.242.379 conceptos.
+- Desambiguación contextual mediante cross-encoder de reordenamiento.
+- Resolución determinista de abreviaturas y taquigrafía clínica mediante capa de anulación curada.
+- Integración con grafo clínico de 2.248.500 relaciones dirigidas (treats, caused_by, indicated_for, evaluates, anatomical_site) para Graph-RAG multi-salto.
+- Soporte monolingüe en inglés.
+- No dispone de generación de texto, tool calling ni capacidades multimodales: es un modelo de extracción de características.
 
 ## Casos de uso
 
-- Normalización de diagnósticos en pipelines OMOP: convertir menciones libres de notas clínicas en códigos SNOMED CT para poblar tablas `condition_occurrence`, aprovechando el espacio unificado de 638.238 conceptos.
-- Codificación de medicación: mapear prescripciones en texto libre (nombres comerciales, dosis, principios activos) a RxNorm para interoperabilidad entre sistemas de farmacia.
-- Estandarización de resultados de laboratorio: alinear nombres de pruebas locales con LOINC, facilitando el intercambio de observaciones entre laboratorios y sistemas de historia clínica.
-- Graph-RAG clínico: combinar los embeddings con el grafo de 2,24 millones de aristas para responder consultas de rutas terapéuticas o relaciones causa-efecto con recuperación de un salto en latencia sub-milisegundo.
-- Desambiguación de entidades en sistemas de codificación automática: usar el cross-encoder para reranking de candidatos cuando varios conceptos comparten superficie léxica similar.
-- Enriquecimiento de bases de datos de investigación: normalizar cohortes retrospectivas antes de análisis estadístico, reduciendo la variabilidad de codificación entre centros.
-- Preprocesamiento para NER clínico: alimentar el modelo GLiNER-BioMed asociado y resolver las entidades detectadas contra las tres ontologías en un pipeline neuro-simbólico.
+- Normalización de menciones en historiales clínicos electrónicos: el modelo convierte texto libre de notas clínicas en identificadores estandarizados de SNOMED CT, RxNorm o LOINC, facilitando la interoperabilidad entre sistemas y el análisis agregado de datos.
+- Codificación automática de diagnósticos y procedimientos: en pipelines de facturación o auditoría clínica, se usa para mapear descripciones de alta hospitalaria a códigos normalizados, con el cross-encoder resolviendo casos ambiguos.
+- Construcción de índices de conocimiento clínico para Graph-RAG: los identificadores normalizados enlazan directamente con las 2.248.500 aristas del grafo, permitiendo consultas multi-salto sobre relaciones como "trata", "causado por" o "indicado para".
+- Búsqueda semántica en repositorios de guías clínicas: dado que el modelo indexa conceptos de tres ontologías simultáneamente, permite recuperar entidades de guías y protocolos y conectarlas con el grafo de conocimiento.
+- Desambiguación de abreviaturas en informes de alta: la capa determinista de 1.843 términos resuelve siglas como "SBP" o "VBAC" sin coste de inferencia, útil en sistemas de extracción de información en tiempo real.
+- Prototipado de asistentes de razonamiento clínico: combinado con el modelo NER asociado (GLiNER-BioMed) y el grafo, sirve para construir pipelines de extracción y vinculación de entidades en investigación biomédica.
+- Armonización de datos para investigación: permite mapear vocabularios heterogéneos de distintos centros sanitarios a terminologías comunes para estudios multicéntricos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona métricas declaradas (recall, MRR, accuracy, macro-IoU) y una reducción de la pérdida de margen de tripletas de 0,1352 a 0,1109, pero no presenta tablas con valores numéricos por conjunto de evaluación ni comparaciones cuantitativas con otros modelos.
+La model card declara métricas de evaluación (recall, mrr, accuracy, macro-iou) en los metadatos, pero no publica resultados numéricos de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 440 MB solo para pesos (109,48 M de parámetros); en fp16 alrededor de 220 MB. El repositorio ocupa 2,2 GB, probablemente por artefactos adicionales (índices, diccionarios o checkpoints auxiliares).
-- Cabe holgadamente en cualquier GPU consumer: RTX 3060, RTX 4060, RTX 4090, así como en CPU para lotes pequeños.
-- GPU recomendadas para despliegue a escala: A100, H100 o L4 para servir embeddings con alto throughput; el cuello de botella real es el índice vectorial de 1,24 millones de conceptos, no el modelo.
-- Opciones de despliegue: transformers, text-embeddings-inference (etiqueta `text-embeddings-inference` presente), endpoints compatibles de Hugging Face; no se documenta soporte explícito de vLLM, llama.cpp u Ollama (formatos no listados).
-- Latencia y throughput: no disponibles en la información proporcionada; el autor declara lookups de un salto en el grafo con latencia sub-milisegundo.
+- VRAM estimada para inferencia: el modelo tiene 109.482.240 parámetros; en precisión completa (fp32) requiere aproximadamente 440 MB de pesos, y en fp16/bf16 unos 220 MB. No se especifican requisitos de memoria para el índice de 1.242.379 conceptos ni para el cross-encoder.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Cabe en GPU de consumo: sí, por tamaño de parámetros (unos 220 MB en fp16), aunque no se detallan GPUs concretas validadas.
+- Opciones de despliegue: transformers (biblioteca declarada), text-embeddings-inference y endpoints compatibles (según tags del Hub). No se mencionan vLLM, llama.cpp ni Ollama.
+- Latencia y throughput: no disponible. La capa de anulación de abreviaturas se declara con 0 ms de sobrecarga neuronal.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Ontologias | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Clinical SapBERT Tri-Linker | 109,48 M | No disponible | SNOMED CT, RxNorm, LOINC | Apache 2.0 | Hugging Face |
-| SapBERT original (cambridgeltl) | ~110 M (BERT base) | 512 tokens (BERT estándar) | UMLS | Apache 2.0 | Hugging Face |
-| BioBERT | ~110 M | 512 tokens | No orientado a linking | Apache 2.0 | Hugging Face |
-| PubMedBERT | ~110 M | 512 tokens | No orientado a linking | MIT | Hugging Face |
-
-La comparación cuantitativa de rendimiento entre estos modelos no está disponible en la información proporcionada. La diferencia principal del Tri-Linker frente a SapBERT original es la cobertura multi-ontología explícita (tres vocabularios frente a UMLS) y la capa de grafo asociada, no un cambio de arquitectura base.
+No se han proporcionado datos de modelos comparables en la información disponible. El modelo pertenece a la familia SapBERT (bi-encoder biomédico para entity linking), pero no se incluyen cifras de comparación con SapBERT original ni con otras alternativas.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no se declara cobertura multilingüe, lo que limita su uso en notas clínicas en castellano u otros idiomas.
-- Es un modelo de representación, no generativo: no produce texto ni responde preguntas directamente.
-- Riesgo de alucinación de enlaces: la similitud coseno puede asignar conceptos plausibles pero incorrectos en menciones ambiguas o poco frecuentes; el reranking mitiga pero no elimina este riesgo.
-- La model card advierte explícitamente que no es un dispositivo médico certificado y que las salidas clínicas deben ser revisadas por profesionales sanitarios cualificados.
-- Los datos de benchmarks publicados son escasos; la afirmación "Gold Challenge SOTA" del badge no viene respaldada por tablas numéricas en la información disponible.
-- El repositorio de 2,2 GB incluye artefactos auxiliares cuyo contenido exacto no se detalla; conviene auditar los ficheros antes de desplegar en producción.
-- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad regulatoria (EU MDR, FDA SaMD) recae en el integrador.
-- Las ontologías SNOMED CT y LOINC tienen sus propias restricciones de licencia de uso, independientes de la licencia del modelo; verificar los acuerdos de licencia de cada vocabulario antes de uso comercial.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: al ser un modelo de recuperación y no generativo, el riesgo principal es la vinculación errónea a conceptos cercanos; el cross-encoder mitiga la ambigüedad, pero no se reportan tasas de error.
+- Limitaciones de idioma: solo inglés ("en"); no se declara soporte multilingüe.
+- Limitaciones de contexto: la longitud máxima de contexto no está disponible en la información proporcionada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la model card advierte de que no es un dispositivo médico certificado y que las salidas deben ser validadas por clínicos cualificados antes de cualquier uso clínico.
+- Caveat de producción: el sistema depende de un índice de 1.242.379 conceptos y de un grafo de 2.248.500 aristas que no se detalla cómo se distribuyen en el repositorio (2,2 GB); la reproducibilidad del pipeline completo no está documentada en la información disponible.
+- El modelo está orientado a investigación biomédica, normalización de conceptos y prototipado de Graph-RAG, no a diagnóstico autónomo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/gitmodelmujtaba/sapbert-snomed-loinc-rxnorm
-- Demo interactiva (Clinical GLiNER & SapBERT RelEC + Graph-RAG): https://huggingface.co/spaces/gitmodelmujtaba/clinical-gliner-relec-rag
+- Demo interactiva (Space): https://huggingface.co/spaces/gitmodelmujtaba/clinical-gliner-relec-rag
 - Modelo NER asociado (GLiNER-BioMed): https://huggingface.co/gitmodelmujtaba/gliner-snomed-biomed
-- Leaderboard de evaluación neuro-simbólica: https://huggingface.co/spaces/gitmodelmujtaba/neuro-symbolic-eval-leaderboard
-- Auditor BioReguAI-SaMD + MCP: https://huggingface.co/spaces/gitmodelmujtaba/bioreguai-samd-mcp
-- Dataset de guías médicas KG: https://huggingface.co/datasets/gitmodelmujtaba/medical-guidelines-raw
-- Perfil del autor: https://huggingface.co/gitmodelmujtaba
+- Space de grafo de guías médicas: https://huggingface.co/spaces/gitmodelmujtaba/medical-guidelines-kg
+- Dataset de guías médicas: https://huggingface.co/datasets/gitmodelmujtaba/medical-guidelines-raw
+- Space de conformidad SaMD: https://huggingface.co/spaces/gitmodelmujtaba/bioreguai-samd-mcp
+- Licencia Apache 2.0: https://opensource.org/licenses/Apache-2.0

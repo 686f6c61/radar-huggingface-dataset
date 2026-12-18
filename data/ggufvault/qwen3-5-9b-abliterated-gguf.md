@@ -2,91 +2,86 @@
 
 ## Resumen
 
-Qwen3.5-9B-abliterated-GGUF es una cuantización en formato GGUF (Q8_0) del modelo lukey03/Qwen3.5-9B-abliterated, a su vez derivado del Qwen/Qwen3.5-9B de Alibaba. El repositorio lo publica el usuario ggufvault y su propósito es ofrecer una versión lista para ejecución local en llama.cpp, Ollama, LM Studio, Jan o KoboldCpp, con pesos cuantizados de alta fidelidad respecto al BF16 original.
+Qwen3.5-9B-abliterated-GGUF es un repositorio de pesos cuantizados en formato GGUF generado por ggufvault a partir del modelo lukey03/Qwen3.5-9B-abliterated, que a su vez deriva de Qwen/Qwen3.5-9B. Se trata de un modelo de 8.953.803.264 parámetros (aproximadamente 8,95B) con arquitectura Qwen3_5ForCausalLM (qwen3_5_text) y una ventana de contexto máxima de 262.144 tokens. La variante "abliterated" implica que se ha aplicado una técnica de ablación de direcciones de rechazo para reducir los comportamientos de negativa del modelo base, orientándolo a un uso sin filtros de contenido.
 
-El modelo base tiene 8.953.803.264 parámetros (~8,95B), arquitectura Qwen3_5ForCausalLM (etiqueta qwen3_5_text), una ventana de contexto máxima de 262.144 tokens y licencia Apache 2.0. La variante "abliterated" es una modificación que elimina los mecanismos de rechazo del modelo original, orientada a uso sin restricciones de contenido.
+La relevancia de este repositorio reside en que ofrece cuantizaciones estáticas K-Quant (Q8_0, Q6_K, Q5_K_M y Q4_K_M) listas para ejecutarse en llama.cpp, Ollama, LM Studio, Jan y Open WebUI, lo que permite desplegar un modelo de casi 9B con contexto de 256K en hardware de consumo. El modelo está etiquetado únicamente para inglés y se publica bajo licencia Apache 2.0.
 
-Su relevancia práctica radica en que combina un contexto muy largo (256K) con un tamaño que cabe en GPU de consumo y en configuraciones híbridas CPU+GPU, lo que lo hace útil para despliegues locales de generación de texto con conversaciones extensas y tool calling mediante formato ChatML.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForCausalLM (qwen3_5_text), transformer causal |
-| Parametros totales | 8.953.803.264 (~8,95B) |
-| Parametros activos | no disponible (no es MoE segun los datos proporcionados) |
-| Longitud de contexto | 262.144 tokens (256K) |
-| Tipos de cuantizacion | Q8_0 (incluido en el repo); la model card menciona Q6_K, Q5_K_M y Q4_K_M como opciones del pipeline |
-| Idiomas soportados | en (ingles) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizacion estatica K-Quant via llama.cpp) |
+| Arquitectura | Qwen3_5ForCausalLM (qwen3_5_text), transformer decoder-only |
+| Parámetros totales | 8.953.803.264 (~8,95B) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 262.144 tokens |
+| Tipos de cuantización | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quant estáticas); variantes iMatrix IQ4_NL, IQ4_XS, IQ3_M en repositorio separado |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (generado con llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer causal estándar de la familia Qwen3.5 (clase Qwen3_5ForCausalLM), con 8,95B de parámetros densos. El repositorio no documenta el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO en el modelo upstream; esos datos no están disponibles en la información proporcionada.
+El modelo emplea una arquitectura transformer decoder-only de tipo causal LM, identificada en los metadatos como Qwen3_5ForCausalLM con el subtipo qwen3_5_text. Con 8,95B de parámetros y una ventana de 262.144 tokens, se posiciona como un modelo denso de tamaño medio con contexto muy largo, adecuado para tareas conversacionales y de razonamiento multi-turno.
 
-La innovación técnica relevante de este repositorio no está en el entrenamiento sino en el proceso de cuantización: conversión estática K-Quant mediante llama.cpp, con Q8_0 como cuantización publicada (9,53 GB, prácticamente indistinguible del BF16 según la model card). El modelo base incorpora además la modificación "abliterated", que suprime los comportamientos de rechazo del modelo original mediante edición de pesos, no mediante fine-tuning supervisado documentado en esta ficha.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO en el modelo original. La información disponible se limita al proceso de cuantización: las K-Quant estáticas se generaron con llama.cpp usando un corpus de calibración denominado "bartowski_v6" (GGUFVault v6 Hybrid), compuesto por Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca, con 40 chunks de 512 tokens (~20.480 tokens de calibración). La variante "abliterated" indica que se aplicó ablación de direcciones de rechazo sobre el modelo base, aunque no se documentan los detalles técnicos del procedimiento.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés con formato ChatML.
-- Ventana de contexto de 262.144 tokens, apta para documentos largos y conversaciones multi-turno extensas.
-- Soporte de tool calling / function calling mediante etiquetas `<tool_call>` y bloque `<tools>` en el prompt del sistema.
-- Capacidad de razonamiento multi-paso y uso como agente, según el formato de tool calling documentado.
-- Ejecución local en llama.cpp, Ollama, LM Studio, Jan, KoboldCpp y Open WebUI.
-- Compatibilidad con endpoints OpenAI-compatible vía `llama-server`.
-- Modo "uncensored" (abliterated): el modelo no aplica los filtros de rechazo del original.
-- Capacidades de visión, audio o matemáticas avanzadas: no disponibles en la información proporcionada.
+- Generación de texto conversacional en inglés con plantilla ChatML (Qwen / Thinking-Ready).
+- Razonamiento y cadena de pensamiento (el template está marcado como "Thinking-Ready" y el corpus de calibración incluye datos de CoT).
+- Soporte de tool calling / function calling mediante etiquetas `<tool_call>` y bloque `<tools>` en el prompt.
+- Capacidad de agentes y razonamiento multi-paso gracias a la ventana de 262.144 tokens.
+- Generación de código (el corpus de calibración incluye instrucciones de código Python).
+- Matemáticas (el corpus de calibración incluye gsm8k).
+- Comportamiento "uncensored": la ablación reduce las negativas del modelo base.
+- El template Jinja2 embebido incluye lógica para contenido multimodal (imagen y vídeo con etiquetas `<|vision_start|>`, `<|image_pad|>`, `<|video_pad|>`), aunque el modelo está etiquetado como text-generation y solo inglés; no se confirma soporte de visión efectivo en esta variante.
 
 ## Casos de uso
 
-- Asistente conversacional local sin conexión: el modelo se ejecuta en Ollama o llama.cpp con Q8_0 y gestiona diálogos multi-turno en inglés con hasta 256K tokens de contexto, útil para usuarios que requieren privacidad y no quieren enviar datos a la nube.
-- Análisis de documentos extensos: con 262.144 tokens de ventana se pueden cargar contratos, informes o bases de código completas en una sola pasada sin troceado, usando `llama-server` con `-c 262144` y suficiente memoria.
-- Agentes con tool calling: el formato ChatML con bloque `<tools>` permite integrar el modelo en pipelines de agentes que invocan APIs o funciones, habilitando `--jinja` en llama-server para tool calling nativo.
-- Generación de código en entornos locales: el modelo puede integrarse en asistentes de IDE (Open WebUI, Continue) mediante endpoint OpenAI-compatible, aprovechando el contexto largo para mantener el archivo o repositorio en el prompt.
-- Prototipado de aplicaciones de IA generativa: al ser un GGUF Q8_0 de 9,53 GB, permite validar prompts, formatos y flujos de tool calling en una máquina de desarrollo antes de migrar a un despliegue en servidor.
-- Investigación sobre modelos abliterated: útil para estudiar el efecto de la eliminación de rechazos en la calidad y el comportamiento del modelo, comparando Q8_0 con el BF16 original.
-- Chat de larga duración con memoria persistente: el contexto de 256K permite mantener historiales muy extensos sin resumen ni truncado, adecuado para sesiones de soporte o tutoría prolongadas.
+- Asistente conversacional local sin filtros: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 262.144 tokens, útil para usuarios que necesitan respuestas sin negativas en entornos privados.
+- Generación de código en local: con soporte de tool calling y datos de calibración de código Python, puede integrarse en flujos de autocompletado o generación de scripts ejecutados en llama.cpp u Ollama.
+- Razonamiento matemático asistido: la inclusión de gsm8k en la calibración y el modo thinking permiten resolver problemas paso a paso en aplicaciones educativas o de análisis.
+- Agentes autónomos con herramientas: el formato `<tool_call>` permite conectar el modelo a APIs externas en pipelines de automatización, aprovechando el contexto largo para mantener el estado de la tarea.
+- Procesamiento de documentos largos: con 262.144 tokens de contexto, puede resumir o analizar contratos, informes o codebases completos en una sola pasada.
+- Despliegue en estaciones de trabajo sin GPU dedicada: las cuantizaciones Q4_K_M y Q5_K_M permiten ejecutar el modelo en CPU con llama.cpp o en GPU de consumo con LM Studio.
+- Investigación sobre alineación y seguridad: la variante abliterated sirve como objeto de estudio para comparar comportamientos de rechazo frente al modelo base Qwen3.5-9B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM mínima para Q8_0: ~11,6 GB según la model card (9,53 GB de pesos + ~1-2 GB de KV-cache).
-- GPU recomendadas: no especificadas en la información proporcionada; por tamaño, encaja en GPUs con 12 GB o más de VRAM (por ejemplo, RTX 3060 12GB, RTX 4070, RTX 4090) con offload completo.
-- Cabe en GPU de consumo: sí, en modelos con ≥12 GB de VRAM para Q8_0; con cuantizaciones menores (Q4_K_M, Q5_K_M) el requisito baja y permite GPUs de 8 GB.
-- Despliegue: llama.cpp (`llama-cli`, `llama-server`), Ollama, LM Studio, Jan, KoboldCpp, Open WebUI y llama-swap.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
-- Nota de la model card: elegir la cuantización más alta cuyo tamaño de archivo más 1-2 GB de KV-cache quepa en VRAM; con offload híbrido CPU+GPU se puede usar memoria del sistema.
+- VRAM estimada para inferencia (8,95B parámetros): Q8_0 ~9,5-10 GB; Q6_K ~7,5-8 GB; Q5_K_M ~6,5-7 GB; Q4_K_M ~5,5-6 GB (más overhead de contexto KV, que crece con los 262.144 tokens).
+- GPU recomendadas: A100 40GB, H100, RTX 4090 24GB para Q8_0 con contexto largo; RTX 3090/4080 16GB para Q6_K/Q5_K_M; RTX 4070/3060 12GB para Q4_K_M con contexto moderado.
+- Cabe en GPU de consumo: sí, en RTX 3060 12GB o superior con Q4_K_M; en GPUs de 8GB solo con contexto reducido.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; el repositorio indica compatibilidad con endpoints.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Qwen3.5-9B-abliterated-GGUF (este) | ~8,95B | 262.144 | Apache 2.0 | GGUF Q8_0 | Cuantizacion Q8_0 lista para llama.cpp/Ollama; variante abliterated |
-| lukey03/Qwen3.5-9B-abliterated | no disponible | no disponible | Apache 2.0 | safetensors (presumible) | Modelo base sin cuantizar del que deriva este repo |
-| Qwen/Qwen3.5-9B | no disponible | no disponible | Apache 2.0 | no disponible | Modelo upstream original, con filtros de rechazo activos |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen3.5-9B-abliterated-GGUF (este) | 8,95B | 262.144 | apache-2.0 | GGUF en HF |
+| Qwen/Qwen3.5-9B | ~9B | 262.144 | no disponible | HF |
+| lukey03/Qwen3.5-9B-abliterated | ~9B | 262.144 | apache-2.0 | HF (pesos completos) |
+| ggufvault/Qwen3.5-9B-abliterated-i1-GGUF | ~9B | 262.144 | apache-2.0 | GGUF iMatrix en HF |
 
-No se dispone de datos de benchmarks ni de otros modelos comparables en la información proporcionada.
+La comparativa se limita a variantes del mismo linaje; no se dispone de datos de rendimiento para comparar con modelos de otros fabricantes.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés según los metadatos (`language: en`); el rendimiento en castellano no está documentado.
-- Al ser una variante "abliterated", el modelo no aplica los filtros de rechazo del original; puede generar contenido que el modelo base bloquearía, con implicaciones legales y de seguridad en producción.
-- Riesgo de alucinación no cuantificado: no hay benchmarks publicados que permitan estimar la fiabilidad factual.
-- La cuantización Q8_0 reduce ligeramente la precisión frente al BF16; la model card la describe como prácticamente indistinguible, pero no aporta métricas.
-- El contexto de 256K requiere memoria adicional de KV-cache; sin configurar correctamente `-c` y el offload, puede provocar OOM.
-- Licencia Apache 2.0 permite uso comercial, pero el uso de una variante abliterated puede incumplir políticas de proveedores o requisitos regulatorios según el sector.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria ni evidencia de estabilidad en producción.
-- No hay información sobre sesgos conocidos ni sobre el proceso de abliteration aplicado.
+- Sesgos conocidos: no disponible; al ser una variante abliterated, es previsible que reduzca los rechazos ante contenido sensible, lo que puede aumentar la probabilidad de generar respuestas inapropiadas.
+- Riesgo de alucinación: no cuantificado en la información disponible; como todo LLM de 9B, puede inventar datos.
+- Limitaciones de contexto o idioma: el modelo está etiquetado solo para inglés; el rendimiento en castellano no está garantizado. El contexto de 262.144 tokens requiere memoria KV considerable y puede degradar la calidad en ventanas extremas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la naturaleza "uncensored" traslada al usuario la responsabilidad sobre el contenido generado.
+- Caveats para producción: la cuantización K-Quant introduce pérdida de precisión frente a los pesos originales; el repositorio no incluye benchmarks que validen la calidad tras cuantizar. La variante abliterated no está respaldada por evaluación de seguridad publicada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ggufvault/Qwen3.5-9B-abliterated-GGUF
-- Modelo base (abliterated): https://huggingface.co/lukey03/Qwen3.5-9B-abliterated
+- Repositorio GGUF: https://huggingface.co/ggufvault/Qwen3.5-9B-abliterated-GGUF
+- Modelo base abliterated: https://huggingface.co/lukey03/Qwen3.5-9B-abliterated
 - Modelo upstream: https://huggingface.co/Qwen/Qwen3.5-9B
+- Variante iMatrix: https://huggingface.co/ggufvault/Qwen3.5-9B-abliterated-i1-GGUF
 - Perfil del cuantizador: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Archivo Q8_0: https://huggingface.co/ggufvault/Qwen3.5-9B-abliterated-GGUF/resolve/main/Qwen3.5-9B-abliterated-Q8_0.gguf

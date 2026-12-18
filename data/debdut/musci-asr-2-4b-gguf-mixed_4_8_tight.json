@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "debdut/musci-asr-2.4b-gguf-mixed_4_8_tight",
+  "slug": "debdut-musci-asr-2-4b-gguf-mixed_4_8_tight",
+  "author": "debdut",
+  "url": "https://huggingface.co/debdut/musci-asr-2.4b-gguf-mixed_4_8_tight",
+  "created_at": "2026-12-18T09:58:15.000Z",
+  "updated_at": "2026-12-18T09:58:20.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "musci",
+    "automatic-speech-recognition",
+    "custom_code",
+    "en",
+    "base_model:Musci-research/Musci-ASR-2.4B",
+    "base_model:finetune:Musci-research/Musci-ASR-2.4B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "Musci-research/Musci-ASR-2.4B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

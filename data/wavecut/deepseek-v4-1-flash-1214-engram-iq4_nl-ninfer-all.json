@@ -5,7 +5,7 @@
   "author": "WaveCut",
   "url": "https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-1214-Engram-IQ4_NL-NInfer.all",
   "created_at": "2026-12-14T17:50:16.000Z",
-  "updated_at": "2026-12-15T08:42:31.000Z",
+  "updated_at": "2026-12-17T18:47:29.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 14443,
+  "downloads_30d": 22936,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

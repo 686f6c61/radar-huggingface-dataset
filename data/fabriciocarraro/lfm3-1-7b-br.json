@@ -5,7 +5,7 @@
   "author": "fabriciocarraro",
   "url": "https://huggingface.co/fabriciocarraro/LFM3-1.7B-BR",
   "created_at": "2026-11-26T15:23:45.000Z",
-  "updated_at": "2026-12-01T13:31:34.000Z",
+  "updated_at": "2026-12-17T17:22:03.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",

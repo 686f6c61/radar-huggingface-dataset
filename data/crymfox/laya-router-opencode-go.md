@@ -2,94 +2,88 @@
 
 ## Resumen
 
-laya-router-opencode-go es un modelo de clasificación y enrutamiento desarrollado por el usuario crymfox, un fine-tune del checkpoint multilingüe de Laya. Su función es concreta: dado un prompt de usuario, seleccionar cuál de los 27 modelos del catálogo OpenCode Go debe responderlo. No genera texto libre, sino que resuelve una elección K-way sobre un catálogo fijo de modelos, con descripciones orientadas a capacidades (qué sabe hacer cada modelo) y sin información de coste o cuota en las etiquetas.
+`laya-router-opencode-go` es un modelo de clasificacion y enrutamiento desarrollado por el usuario de Hugging Face `crymfox`, afinado sobre el checkpoint multilingue de Laya (`convaiinnovations/laya-multilingual`), cuyo encoder es `jhu-clsp/mmBERT-base` (ModernBERT, 322M parametros, licencia MIT). Su tarea es concreta: dado un prompt de usuario, seleccionar el unico modelo de un catalogo fijo de 27 opciones de OpenCode Go que deberia responderlo, mediante una eleccion K-way con descripciones de modelos orientadas a capacidades (sin politica de coste ni de cuota en las etiquetas).
 
-El modelo parte de convaiinnovations/laya-multilingual, cuyos pesos coinciden con la subcarpeta `multilingual` del repositorio Laya, y cuyo encoder es jhu-clsp/mmBERT-base, un modelo ModernBERT de 322 millones de parámetros bajo licencia MIT. El fine-tune se realizó a pesos completos sobre 2×T4 gratuitas de Kaggle con la herramienta laya-train, usando pérdida RLCD durante 24 épocas sobre un conjunto de 552 filas y 23 categorías generado por un profesor.
-
-Es relevante porque ejemplifica el enrutamiento de modelos ejecutado en local: forma parte del motor de decisión Laya y corre en el dispositivo, sin servicio alojado, lo que permite seleccionar el modelo adecuado sin enviar el prompt a un tercero. Con 321,9 millones de parámetros y un repositorio de 2 GB, es un componente ligero dentro de una arquitectura de orquestación de modelos.
+El modelo forma parte de Laya, un motor de decision local: el enrutamiento se ejecuta en el dispositivo, sin servicio alojado. Es relevante ahora porque propone un enfoque de seleccion de modelos basado en capacidades frente a politicas de coste, y porque su evaluacion reporta una precision de eleccion de 0,6886 en 167 filas reservadas, frente a 0,0659 del checkpoint base (aleatorio = 1/27 = 0,0370). El autor advierte de que algunas entradas del catalogo han dejado el endpoint en vivo (por ejemplo `hy3`, eliminado el 2026-12-07), por lo que la seleccion debe validarse contra el catalogo activo en tiempo de servicio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT, base mmBERT) con cabeza de clasificación K-way |
+| Arquitectura | Encoder ModernBERT (mmBERT-base) con cabeza de clasificacion K-way sobre 27 opciones |
 | Parametros totales | 321.908.998 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible de forma explícita; `head_max_len=512` en el entrenamiento |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (la pregunta de entrenamiento usa `head_max_len=512`) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | multilingüe (heredado del checkpoint base Laya multilingual); lista concreta no disponible |
-| Licencia | Apache 2.0 |
+| Idiomas soportados | no disponibles (modelo base multilingue) |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer de la familia ModernBERT, concretamente una inicialización desde jhu-clsp/mmBERT-base (322M parámetros, licencia MIT), sobre la que se aplicó un fine-tune completo. La tarea es una clasificación K-way sobre 27 opciones fijas del catálogo OpenCode Go, con descripciones de cada modelo centradas en capacidades y sin señales de coste o cuota en las etiquetas. La longitud máxima de entrada usada en la cabeza de clasificación es de 512 tokens.
+El modelo es un fine-tune completo del checkpoint `convaiinnovations/laya-multilingual` (revision `d271d5625fc09acfb6e28398584275fdbec9134f`, 2026-12-02), que a su vez se apoya en el encoder `jhu-clsp/mmBERT-base` (ModernBERT, 322M, MIT). La tarea se formula como una eleccion K-way sobre un catalogo fijo de 27 modelos de OpenCode Go, con descripciones de modelo orientadas a capacidades y la pregunta de enrutamiento correspondiente (`questions.json`, `head_max_len=512`).
 
-El entrenamiento se llevó a cabo el 4 de diciembre de 2026 sobre 2×T4 gratuitas de Kaggle con la herramienta laya-train, empleando pérdida RLCD y 24 épocas sobre un conjunto de 552 filas y 23 categorías generado por un profesor. El checkpoint base de partida es convaiinnovations/laya-multilingual en la revisión d271d5625fc09acfb6e28398584275fdbec9134f (2 de diciembre de 2026). No se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal más allá del uso del encoder ModernBERT.
+El entrenamiento se realizo el 2026-12-04 en Kaggle con 2xT4 gratuitas, usando la herramienta `laya-train`, perdida RLCD, 24 epocas y un conjunto de profesor de 552 filas repartidas en 23 categorias. No se reportan datos sobre numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Enrutamiento de prompts: selecciona uno de 27 modelos del catálogo OpenCode Go a partir de la descripción de capacidades de cada uno.
-- Clasificación K-way: salida de una única opción entre un conjunto fijo, no generación de texto libre.
-- Multilingüe: hereda el comportamiento multilingüe del checkpoint base Laya multilingual.
-- Ejecución local: forma parte del motor de decisión Laya y está pensado para correr en el dispositivo, sin servicio alojado.
-- Integración con servidor HTTP de Laya: se sirve mediante `POST /v1/systemone` con `"model": "router"` y el contenido de `questions.json` como campo `questions`.
-- Sin soporte documentado de tool calling, function calling, agentes multi-paso, visión ni audio.
+- Seleccion de modelo: dado un prompt, elige una de 27 opciones de un catalogo fijo de OpenCode Go.
+- Enrutamiento orientado a capacidades: las etiquetas describen para que es bueno cada modelo, sin incluir politica de coste ni de cuota.
+- Ejecucion local: el enrutamiento corre en el dispositivo a traves del servidor HTTP de Laya, sin servicio alojado.
+- Multilingue: hereda el caracter multilingue del checkpoint base `laya-multilingual` y del encoder mmBERT.
+- Integracion con Laya: se sirve con `POST /v1/systemone` usando `"model": "router"` y el contenido de `questions.json` como campo `questions`.
+- No se reportan capacidades de generacion de texto libre, codigo, matematicas, vision, tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Enrutamiento local de peticiones: dado un prompt del usuario, el modelo elige el modelo OpenCode Go más adecuado según sus capacidades, lo que permite construir un despachador que no envía el prompt a un servicio externo.
-- Orquestación de un catálogo de modelos: en un pipeline con 27 modelos disponibles, el router decide cuál invocar en cada petición, evitando reglas manuales y manteniendo la lógica de selección en el dispositivo.
-- Selección de modelo por capacidades: al entrenarse con descripciones orientadas a qué sabe hacer cada modelo, sirve para escenarios donde la decisión depende de la tarea (código, razonamiento, idioma) y no del coste.
-- Despliegue con el servidor HTTP de Laya: se integra en el endpoint `/v1/systemone` con `LAYA_EXTRA_MODELS={"router":"/models/router"}`, útil para entornos que ya usan el motor Laya.
-- Evaluación y ajuste de políticas de enrutamiento: el conjunto de validación y el script de evaluación del repositorio Laya permiten medir la precisión frente a una política profesor y comparar variantes del router.
-- Prototipado en hardware modesto: con 322M parámetros y 2 GB de repositorio, se puede servir en una GPU de consumo para experimentar con enrutamiento multilingüe en local.
+- Enrutamiento de peticiones en un stack local de Laya: el modelo recibe el prompt del usuario y devuelve el modelo del catalogo que debe atenderlo, permitiendo despachar la peticion al endpoint adecuado sin consultar un servicio externo.
+- Seleccion de modelo por capacidades en pipelines de agentes: cuando el criterio es "que modelo es mejor para esta tarea" y no el coste, el router elige entre las 27 opciones segun las descripciones de capacidades.
+- Control de catalogo en produccion: el autor recomienda validar la eleccion contra el catalogo activo en tiempo de servicio, de modo que el router puede usarse como capa de decision previa a un gate que descarte modelos retirados (como `hy3`).
+- Evaluacion y comparacion de politicas de enrutamiento: el modelo sirve como referencia capability-first frente a la variante `laya-router-opencode-go-frugal`, orientada a cuota, para medir diferencias de precision y consumo de allowance.
+- Despliegue en contenedor con el stack compose de Laya: se monta el directorio del checkpoint en `/models/router` y se registra con `LAYA_EXTRA_MODELS`, con `LAYA_PRELOAD=1` para construir el modelo al arranque y evitar la carga perezosa en la primera peticion.
+- Clasificacion de prompts en 23 categorias: el conjunto de entrenamiento cubre 23 categorias, por lo que el modelo puede emplearse para etiquetar o agrupar prompts antes de decidir el modelo destino.
 
 ## Benchmarks y rendimiento
 
-| Evaluación | Resultado |
-|---|---|
-| Precisión de elección en 167 filas reservadas | 0,6886 |
-| ECE en las mismas filas | 0,1605 |
-| Precisión del checkpoint base en las mismas filas | 0,0659 |
-| Azar (1/27) | 0,0370 |
-| Comprobación en vivo de 29 prompts frente a la política profesor | 86,2 % (25/29) |
-| Modelos distintos elegidos en la comprobación en vivo | 16 (sin colapso) |
-| Comportamiento del checkpoint base en la comprobación en vivo | 2/29 |
+| Evaluacion | Resultado | Referencia |
+|---|---|---|
+| Precision de eleccion en 167 filas reservadas | 0,6886 | Base: 0,0659; aleatorio: 0,0370 (1/27) |
+| ECE en filas reservadas | 0,1605 | no disponible |
+| Comprobacion en vivo con 29 prompts frente a la politica del profesor | 86,2% (25/29) | Base: 2/29 |
+| Modelos distintos elegidos en la comprobacion en vivo | 16 | Sin colapso reportado |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 321,9 millones de parámetros en safetensors, el repositorio ocupa 2,0 GB y la inferencia en precisión completa requiere del orden de 1,3 GB solo para pesos, más memoria de activaciones.
-- GPU recomendadas: no se especifican; el entrenamiento se realizó en 2×T4 gratuitas de Kaggle, lo que sugiere que la inferencia cabe en GPUs de gama media.
-- GPU de consumo: por tamaño, es plausible en tarjetas con 4-8 GB de VRAM, aunque el autor no lo documenta.
-- Opciones de despliegue: servidor HTTP de Laya con `LAYA_EXTRA_MODELS={"router":"/models/router"}`; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 321.908.998 parametros en safetensors y un repositorio de 2,0 GB, la inferencia en precision completa requiere del orden de 1,3 GB solo para pesos, mas overhead de activaciones.
+- GPU recomendadas: el autor entreno en Kaggle con 2xT4 gratuitas; no se especifican GPU recomendadas para inferencia.
+- GPU de consumo: por tamano (322M) es compatible con GPU de consumo, aunque no se detalla cuales.
+- Opciones de despliegue: servidor HTTP de Laya (`laya-serve`), con montaje del checkpoint en `/models/router` y registro via `LAYA_EXTRA_MODELS`; `LAYA_PRELOAD=1` para carga al arranque. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| laya-router-opencode-go | 321,9 M | 512 (entrenamiento) | Enrutamiento K-way sobre 27 modelos | Apache 2.0 | Hugging Face |
-| convaiinnovations/laya-multilingual | no disponible | no disponible | Multilingüe base Laya | no disponible | Hugging Face |
-| jhu-clsp/mmBERT-base | 322 M | no disponible | Encoder multilingüe ModernBERT | MIT | Hugging Face |
-
-No se dispone de datos de benchmarks comparativos con otros routers de la misma categoría en la información proporcionada.
+| laya-router-opencode-go | 321.908.998 | no disponible | Enrutamiento K-way sobre 27 modelos (capability-first) | apache-2.0 | Hugging Face, 55 descargas |
+| laya-router-opencode-go-frugal | no disponible | no disponible | Enrutamiento sobre 12 modelos (allowance-first, 4,16x menos consumo de allowance) | no disponible | Hugging Face (mismo autor) |
+| convaiinnovations/laya-multilingual | no disponible | no disponible | Checkpoint base multilingue de Laya | no disponible | Hugging Face |
+| jhu-clsp/mmBERT-base | 322M | no disponible | Encoder multilingue ModernBERT (MIT) | MIT | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El modelo solo resuelve una elección entre 27 opciones fijas; no genera respuestas ni texto libre.
-- La precisión en el conjunto reservado es 0,6886, con un ECE de 0,1605, lo que indica calibración imperfecta y margen de error considerable en la selección.
-- El conjunto de entrenamiento es pequeño (552 filas, 23 categorías), lo que puede limitar la generalización a prompts fuera de esa distribución.
-- El checkpoint base obtiene 0,0659 en el conjunto reservado, por lo que el fine-tune es determinante; usar el base como router no es viable.
-- No se documentan sesgos conocidos ni riesgos específicos de alucinación, aunque al ser un clasificador la salida siempre es una de las 27 opciones.
-- La lista concreta de idiomas soportados no está disponible; solo se indica que es multilingüe por herencia del base.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las licencias de los 27 modelos del catálogo OpenCode Go a los que enruta.
-- Requiere preguntar siempre con la pregunta de entrenamiento (`questions.json`, incluida en el repositorio); usarlo con otra formulación puede degradar la precisión.
+- El catalogo de 27 modelos puede quedar desactualizado: el autor indica que algunas entradas han salido del endpoint en vivo (por ejemplo `hy3`, eliminado el 2026-12-07) y recomienda validar la eleccion contra el catalogo activo en tiempo de servicio.
+- Precision limitada: 0,6886 en 167 filas reservadas y ECE de 0,1605, lo que indica calibracion imperfecta de las probabilidades.
+- El modelo esta disenado para una unica tarea (eleccion K-way sobre el catalogo de OpenCode Go); no es un modelo generativo general.
+- No se reportan sesgos conocidos, riesgos de alucinacion ni limitaciones de idioma especificas.
+- Licencia apache-2.0: permite uso comercial, pero el modelo base `convaiinnovations/laya-multilingual` no tiene licencia indicada en la informacion disponible, lo que conviene verificar antes de produccion.
+- Dependencia de la herramienta y el formato de Laya: requiere la pregunta de entrenamiento (`questions.json`) y el endpoint `/v1/systemone`; no se documenta uso fuera de ese stack.
+- El modelo se entreno con un conjunto de profesor de solo 552 filas y 23 categorias, lo que limita la cobertura de casos fuera de esa distribucion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/crymfox/laya-router-opencode-go
+- Variante frugal: https://huggingface.co/crymfox/laya-router-opencode-go-frugal
+- Repositorio Laya: https://github.com/NandhaKishorM/laya
 - Modelo base: https://huggingface.co/convaiinnovations/laya-multilingual
-- Repositorio Laya: https://huggingface.co/convaiinnovations/laya
-- Encoder base: https://huggingface.co/jhu-clsp/mmBERT-base
-- Repositorio GitHub de Laya: https://github.com/NandhaKishorM/laya
+- Checkpoint Laya: https://huggingface.co/convaiinnovations/laya
+- Encoder mmBERT: https://huggingface.co/jhu-clsp/mmBERT-base

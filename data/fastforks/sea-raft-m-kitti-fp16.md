@@ -2,95 +2,93 @@
 
 ## Resumen
 
-sea-raft-m-kitti-fp16 es una conversión a float16 de los pesos del modelo SEA-RAFT-M (Simple, Efficient, Accurate RAFT for Optical Flow), una red neuronal para estimación de flujo óptico desarrollada por el Princeton Vision & Learning Lab (Wang, Lipson y Deng, ECCV 2024). No se trata de un modelo de lenguaje, sino de un modelo de visión por computador especializado en calcular el movimiento denso entre pares de imágenes, una tarea fundamental en vídeo, robótica, conducción autónoma y reconstrucción 3D.
+sea-raft-m-kitti-fp16 es una conversión cuantizada en FP16 del checkpoint SEA-RAFT (Tartan-C-T-TSKH-kitti432x960-M), un modelo de estimación de flujo óptico desarrollado por Wang et al. en el Princeton Vision & Learning Lab. El modelo original se ha reempaquetado para el runtime FastForks, plegando 58 capas BatchNorm y manteniendo determinados vectores en FP32 para preservar la precisión numérica.
 
-La conversión la realiza el proyecto fastforks, que toma los pesos originales en float32 (78,8 MB) y los reduce a float16 (39,5 MB) sin reentrenamiento, preservando la precisión numérica en las capas críticas. El modelo parte del checkpoint base MemorySlices/Tartan-C-T-TSKH-kitti432x960-M, entrenado sobre TartanAir, FlyingChairs, FlyingThings3D, Sintel, KITTI y HD1K, y ajustado finamente para KITTI.
+La conversión reduce el tamaño del archivo de 78,78 MB a 40,43 MB sin reentrenamiento alguno, y está pensada para inferencia en GPU CUDA en FP16. No es un modelo de lenguaje: es un modelo de visión por computador especializado en flujo óptico sobre el conjunto de datos KITTI, con resolución de entrada 432x960.
 
-Su relevancia radica en que ofrece una versión de mitad de tamaño con verificación numérica explícita frente al original, lo que facilita el despliegue en GPUs con menos VRAM o en pipelines donde el ancho de banda de pesos importa. La licencia BSD-3-Clause permite uso comercial con atribución.
+Su relevancia es acotada: se trata de un artefacto de inferencia derivado, útil para quienes despliegan SEA-RAFT en pipelines de visión con el loader de FastForks y necesitan un checkpoint más ligero que reproduzca bit a bit los resultados del original en FP16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SEA-RAFT (RAFT mejorado) con backbone ResNet, para flujo óptico |
-| Parametros totales | no disponible (pesos float32 originales: 78,8 MB; float16: 39,5 MB) |
+| Arquitectura | Red convolucional para estimación de flujo óptico (SEA-RAFT, variante Tartan-C-T-TSKH) |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de texto) |
-| Tipos de cuantizacion | float16 (conversión desde float32); 78 de 394 tensores flotantes en float16, resto en float32 |
-| Idiomas soportados | no aplica (modelo de visión) |
+| Longitud de contexto | no aplica (modelo de visión; entrada 432x960 píxeles) |
+| Tipos de cuantizacion | FP16 (con vectores y capas seleccionadas retenidas en FP32) |
+| Idiomas soportados | no aplica (modelo de visión, sin capacidades lingüísticas) |
 | Licencia | BSD-3-Clause |
-| Formato de pesos | safetensors (`Tartan-C-T-TSKH-kitti432x960-M-fp16.safetensors`) |
+| Formato de pesos | safetensors (40,43 MB; original 78,78 MB) |
 
 ## Arquitectura y entrenamiento
 
-SEA-RAFT es una evolución del paradigma RAFT para flujo óptico: extrae características con un backbone ResNet (inicializado con pesos ImageNet de torchvision) y refina iterativamente el campo de flujo mediante correlaciones y un módulo recurrente. La variante "M" corresponde al tamaño medio de la familia SEA-RAFT. El checkpoint concreto se entrenó con la composición TartanAir, FlyingChairs, FlyingThings3D, más Sintel, KITTI y HD1K (TSKH), con ajustes finos sobre Spring y KITTI.
+El modelo subyacente es SEA-RAFT (Wang et al., Princeton Vision & Learning Lab), una arquitectura de estimación de flujo óptico basada en redes convolucionales con refinamiento iterativo. La variante convertida corresponde al checkpoint Tartan-C-T-TSKH-kitti432x960-M, entrenado sobre KITTI a resolución 432x960. No se dispone de detalles sobre el número de parámetros, la composición del dataset de entrenamiento ni el número de tokens o iteraciones.
 
-La conversión a float16 realizada por fastforks es determinista y selectiva: mantiene en float32 los tensores de normalización, embeddings de posición/token, biases, afines de normalización y escalas, así como cualquier matriz que float16 alteraría de forma notable (|x| > 65504 o error relativo > 1e-3). No hay reentrenamiento ni cambio en nombres de claves, formas o tensores enteros.
+La conversión realizada por FastForks no implica reentrenamiento: pliega 58 capas BatchNorm en las convoluciones adyacentes y mantiene en FP32 los vectores, la primera convolución de flujo, los filtros depthwise y las dos proyecciones combinadas por el runner de kernels. El resultado son 162 tensores en modo portable (1 llamada de referencia) y 156 tensores en modo kernels (2 llamadas de referencia). La validación en una RTX 5060 Ti confirma que cada modo CUDA coincide bit a bit con su ejecución original en FP16, incluidos tensores materializados y salidas de referencia.
 
 ## Capacidades
 
-- Estimación densa de flujo óptico entre pares de imágenes.
-- Cálculo de correspondencias píxel a píxel y movimiento aparente.
-- Funcionamiento en dos modos de ejecución: `portable` y `kernels` (este último con kernels optimizados).
-- Integración con la librería fastforks mediante `fastforks.flow.load`.
-- Compatibilidad con `load_state_dict` estándar de PyTorch (los tensores float16 se castean al dtype del modelo original).
-- No soporta tool calling, agentes, texto, visión semántica ni audio: es un modelo puramente geométrico de flujo.
+- Estimación de flujo óptico denso entre pares de imágenes a resolución 432x960.
+- Inferencia en GPU CUDA en precisión FP16 con plegado de BatchNorm.
+- Compatibilidad con el runtime FastForks (modos portable y kernels).
+- Reproducción determinista bit a bit respecto al checkpoint original en FP16.
+- No dispone de generación de texto, razonamiento, código, matemáticas, visión general, tool calling, agentes ni capacidades multilingües.
+- No dispone de modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Conducción autónoma y ADAS: estimar el movimiento de la escena entre fotogramas consecutivos para odometría visual y detección de obstáculos en movimiento, aprovechando el ajuste fino sobre KITTI.
-- Estabilización de vídeo: calcular el flujo entre fotogramas para compensar movimiento de cámara y aplicar warp temporal con precisión subpíxel.
-- Interpolación de fotogramas: generar fotogramas intermedios en postproducción o en pipelines de vídeo a alta tasa de refresco usando el flujo denso como guía.
-- Robótica móvil y SLAM visual: alimentar módulos de odometría y seguimiento de características con campos de flujo densos en tiempo real.
-- Reconstrucción 3D y fotogrametría: derivar correspondencias densas entre vistas para estimación de profundidad y estructura a partir del movimiento.
-- Análisis de movimiento en vídeo científico o deportivo: cuantificar desplazamientos de objetos o tejidos entre imágenes con flujo denso.
-- Despliegue en GPUs de gama media: la versión float16 reduce el peso a la mitad, lo que permite cargar el modelo en entornos con VRAM limitada manteniendo la precisión verificada.
+- Estimación de flujo óptico en secuencias de vídeo de conducción: el modelo procesa pares de fotogramas a 432x960 y devuelve el campo de flujo denso, adecuado para análisis de movimiento en escenas de tráfico tipo KITTI.
+- Integración en pipelines de odometría visual: el flujo óptico alimenta estimadores de movimiento ego y reconstrucción de trayectoria en vehículos autónomos.
+- Seguimiento de objetos en vídeo: el campo de flujo permite propagar puntos de interés o cajas entre fotogramas consecutivos.
+- Despliegue en sistemas embebidos con GPU: el checkpoint de 40,43 MB en FP16 reduce el espacio en disco y el ancho de banda de memoria frente al original de 78,78 MB.
+- Validación de reproducibilidad en investigación: sirve como referencia bit a bit para comparar implementaciones de SEA-RAFT en FP16.
+- Benchmarking de runtimes de inferencia: los modos portable y kernels de FastForks permiten medir el impacto del plegado de BatchNorm y del runner de kernels en latencia y memoria.
+- Prototipado de estimación de movimiento en robótica: entrada de bajo coste computacional para tareas de navegación y evitación de obstáculos.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona una verificación numérica del error de flujo (px) frente a la salida de referencia, ejecutada en una RTX 5060 Ti con torch 2.14.1+cu130:
+No se han publicado resultados de benchmarks en la información disponible.
 
-| Modo | Este fichero (media / máx) | Original (media / máx) | Cota | Este fichero vs original | Resultado |
-|---|---|---|---|---|---|
-| portable | 0,000599 / 0,00267 | 0,000599 / 0,00267 | 0,002 / 0,014 | idéntico | PASS |
-| kernels | 0,000842 / 0,00368 | 0,000861 / 0,00399 | 0,0041 / 0,024 | 0,000602 / 0,0137 | PASS |
-
-No se han publicado resultados de benchmarks estándar (como KITTI EPE o Sintel) en la información disponible.
+La única validación reportada es de equivalencia numérica: en una RTX 5060 Ti, cada modo CUDA coincide bit a bit con su ejecución original en FP16. No se proporcionan métricas de precisión de flujo óptico (EPE, F1-all) ni de latencia o throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada: muy baja; los pesos float16 ocupan unos 39,5 MB, por lo que la inferencia cabe holgadamente en cualquier GPU moderna.
-- GPU recomendadas: RTX 5060 Ti (usada en la verificación), RTX 4090, A100, H100; cualquier GPU con soporte CUDA y suficiente memoria para el par de imágenes de entrada.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer con CUDA.
-- Opciones de despliegue: librería fastforks (`fastforks.flow.load`), o PyTorch estándar con `load_state_dict`; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI (no aplican a un modelo de flujo).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: no disponible de forma explícita; el archivo de pesos ocupa 40,43 MB en FP16, por lo que la huella de memoria es reducida y depende de la resolución de entrada (432x960) y de los tensores intermedios.
+- GPU recomendadas: no se especifican; la validación se realizó en una RTX 5060 Ti.
+- Compatibilidad con GPU de consumo: sí, cabe holgadamente en cualquier GPU CUDA moderna de consumo, dado el tamaño del checkpoint.
+- Opciones de despliegue: runtime FastForks (modos portable y kernels) con PyTorch 2.14.1+cu130 y kernels CUDA. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
+- Requisito adicional: el archivo requiere un loader de FastForks que lea los metadatos de plegado; para precisión completa debe usarse el archivo original.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea | Pesos | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| sea-raft-m-kitti-fp16 (este) | Flujo óptico | 39,5 MB (float16) | BSD-3-Clause | Hugging Face |
-| MemorySlices/Tartan-C-T-TSKH-kitti432x960-M | Flujo óptico | 78,8 MB (float32) | BSD-3-Clause | Hugging Face |
-| RAFT original (princeton-vl) | Flujo óptico | no disponible | BSD-3-Clause | GitHub / Hugging Face |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| sea-raft-m-kitti-fp16 (este) | no disponible | 432x960 píxeles | Equivalencia bit a bit con el original en FP16; sin métricas de flujo publicadas | BSD-3-Clause | Hugging Face (16 descargas) |
+| MemorySlices/Tartan-C-T-TSKH-kitti432x960-M (original) | no disponible | 432x960 píxeles | Checkpoint de referencia en precisión completa | no disponible en la información | Hugging Face |
+| Otras variantes SEA-RAFT | no disponible | no disponible | no disponible | BSD-3-Clause (proyecto SEA-RAFT) | Repositorio princeton-vl/SEA-RAFT |
 
-No se dispone de datos de rendimiento comparativo (EPE en KITTI/Sintel) en la información proporcionada para establecer una comparación cuantitativa con RAFT u otras variantes.
+No se dispone de datos suficientes para comparar con alternativas de flujo óptico como RAFT, FlowFormer o GMFlow más allá de la referencia al proyecto original.
 
 ## Limitaciones y advertencias
 
-- Modelo de visión especializado: no genera texto, no razona y no soporta instrucciones en lenguaje natural.
-- Dependencia del dominio: el checkpoint está ajustado para KITTI (escenas de conducción); su rendimiento puede degradarse en otros dominios sin ajuste fino.
-- La conversión a float16 puede introducir diferencias numéricas mínimas; la verificación reportada es favorable, pero conviene validar en el caso de uso concreto.
-- fastforks no usa este repositorio por defecto: la model card de `sea-raft-m-kitti` sigue apuntando al fichero float32 original, por lo que hay que cargar los pesos explícitamente.
-- La licencia BSD-3-Clause permite uso comercial con atribución; el copyright permanece en Princeton Vision & Learning Lab.
-- Riesgo de alucinación no aplica; el riesgo es de error geométrico en regiones oclusivas, texturas repetitivas o movimientos grandes.
-- No se documentan sesgos demográficos ni limitaciones idiomáticas por no ser un modelo de lenguaje.
+- Es un artefacto de inferencia derivado, no un modelo entrenado: no incluye datos de entrenamiento ni permite reentrenamiento directo.
+- Requiere un loader de FastForks que interprete los metadatos de plegado; otros runtimes no podrán cargarlo correctamente.
+- Para precisión completa es necesario usar el checkpoint original; esta versión está orientada a FP16.
+- La equivalencia bit a bit solo se ha validado en una RTX 5060 Ti; el comportamiento en otras GPU o versiones de CUDA no está garantizado.
+- No dispone de capacidades de lenguaje, razonamiento ni tool calling; no debe emplearse fuera de tareas de visión.
+- No se han publicado métricas de precisión de flujo óptico ni de latencia, por lo que no puede evaluarse su rendimiento frente a otras implementaciones sin pruebas propias.
+- La licencia BSD-3-Clause permite uso comercial con atribución, pero el aviso del publicador original debe respetarse.
+- El modelo está especializado en el dominio KITTI (conducción); su generalización a otros dominios no está documentada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/fastforks/sea-raft-m-kitti-fp16
 - Modelo base: https://huggingface.co/MemorySlices/Tartan-C-T-TSKH-kitti432x960-M
-- Repositorio fastforks: https://github.com/kleinicke/fastforks
-- Script de conversión: https://github.com/kleinicke/fastforks/blob/f1afffdf1c2590a1c9bab0541e8f1ee54c69dda4/tools/convert_fp16.py
-- Script de verificación: https://github.com/kleinicke/fastforks/blob/f1afffdf1c2590a1c9bab0541e8f1ee54c69dda4/results/weights_16bit_survey/verify_batch1.py
-- Código SEA-RAFT: https://github.com/princeton-vl/SEA-RAFT
-- Licencia SEA-RAFT: https://github.com/princeton-vl/SEA-RAFT/blob/main/LICENSE
+- Checkpoint original (safetensors): https://huggingface.co/MemorySlices/Tartan-C-T-TSKH-kitti432x960-M/resolve/695dd3938858641b87d85b87d2e478004b4bdbbc/model.safetensors
+- README del modelo base: https://huggingface.co/MemorySlices/Tartan-C-T-TSKH-kitti432x960-M/blob/695dd3938858641b87d85b87d2e478004b4bdbbc/README.md
+- Aviso de licencia del publicador: https://raw.githubusercontent.com/princeton-vl/SEA-RAFT/9137517ba24e628442aec097d3afe71d03503b75/LICENSE
+- Herramientas FastForks (commit fijado): https://github.com/kleinicke/fastforks/tree/e7538f3379311b7e96cddcad3e310a16eee72d00/tools
+- Repositorio FastForks: https://github.com/kleinicke/fastforks
+- Repositorio SEA-RAFT: https://github.com/princeton-vl/SEA-RAFT

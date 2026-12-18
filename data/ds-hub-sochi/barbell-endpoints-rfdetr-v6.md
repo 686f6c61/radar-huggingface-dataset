@@ -2,54 +2,64 @@
 
 ## Resumen
 
-RF-DETR v6 para extremos de barra es un modelo de deteccion de puntos clave (keypoint detection) especializado en localizar los dos extremos exteriores de los manguitos de una barra de halterofilia en imagenes capturadas por una camara frontal. Devuelve las coordenadas en pixeles del extremo izquierdo y del derecho sobre la imagen original, y puede devolver un resultado vacio si ninguna de las dos predicciones supera el umbral de confianza configurado.
+Barbell Endpoints RF-DETR v6 es un modelo de deteccion de puntos clave (keypoint detection) desarrollado por el usuario ds-hub-sochi, especializado en localizar los dos extremos exteriores de las mangas de una barra olimpica en imagenes capturadas por una camara frontal. El modelo devuelve dos puntos ordenados (`left_end`, `right_end`) en pixeles de la imagen original, lo que permite alimentar sistemas de seguimiento de levantamiento de pesas, analisis de trayectoria de la barra y correccion tecnica en tiempo real.
 
-Lo desarrolla el usuario ds-hub-sochi y se distribuye bajo licencia Apache 2.0. Se trata de un ajuste fino de RF-DETR Keypoint Preview 576, un detector basado en la familia RF-DETR (Roboflow Detection Transformer) orientada a tareas de deteccion con transformadores. El repositorio ocupa aproximadamente 0,1 GB e incluye un export ONNX (`endpoints.onnx`) junto con un refinador en TypeScript (`hard-refiner-gpu.ts`) que corrige las coordenadas sobre dos recortes de imagen.
+Tecnicamente se trata de un RF-DETR Keypoint Preview con resolucion de entrada de 576x576, afinado sobre un dataset propio de 20.000 fotogramas extraidos de 2.308 videos, del que quedaron 6.193 imagenes de entrenamiento, 1.032 de validacion y 1.158 de test tras el filtrado. Se distribuye en formato ONNX (con soporte TensorRT 10 y cache de motor) y tambien como checkpoint PyTorch (`endpoints-v6.pth`) junto a su configuracion JSON.
 
-Su relevancia es acotada pero practica: resuelve una subtarea muy concreta dentro del analisis automatico de levantamiento de peso (seguimiento de la barra, calculo de angulos, estimacion de trayectoria) con latencias bajas en GPU de datacenter y con un rendimiento medido en su propio conjunto de test. No es un modelo de lenguaje ni un modelo generativo: es un detector visual de proposito especifico.
+Su relevancia practica radica en el pipeline completo que acompania al modelo: un refinador GPU (`hard-refiner-gpu.ts`) que reajusta las coordenadas sobre dos recortes, y una estrategia de consenso entre el fotograma directo y su reflejo horizontal. Segun la model card, esta combinacion reduce el P95 de error de extremo a 7,18 px frente a 31,36 px de una alternativa YOLO con corrector, manteniendo una latencia P95 de 9,74 ms en H100.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RF-DETR Keypoint Preview 576 (detector transformer con cabeza de puntos clave), ajuste fino |
+| Arquitectura | RF-DETR (Real-Time Detection Transformer) Keypoint Preview 576 |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision) |
-| Tipos de cuantizacion | no disponible (export ONNX; ejecucion con ONNX Runtime GPU y TensorRT 10) |
-| Idiomas soportados | no disponible (no procesa texto) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no es modelo linguistico) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`endpoints.onnx`) y refinador en TypeScript (`hard-refiner-gpu.ts`) |
+| Formato de pesos | ONNX (`endpoints.onnx`), PyTorch checkpoint (`endpoints-v6.pth`), TensorRT engine en cache, configuracion JSON |
+| Resolucion de entrada | 576x576 |
+| Pipeline | keypoint-detection |
+| Libreria | rfdetr (version 1.12.1) |
+| Tamano del repositorio | 0,3 GB |
+| Salida | dos puntos ordenados (`left_end`, `right_end`) en pixeles originales; puede ser vacia si ambos no superan el umbral de confianza |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de RF-DETR Keypoint Preview 576, un detector de la familia RF-DETR (DETR con backbone y mecanismo de atencion, adaptado a la prediccion de puntos clave) y se ha ajustado fino para la tarea de localizar los dos extremos de los manguitos de la barra. La salida son dos puntos ordenados (izquierdo y derecho) en las coordenadas de pixeles de la imagen original. El pipeline incluye un refinador (`hard-refiner-gpu.ts`) que reprocesa dos recortes alrededor de las predicciones iniciales para afinar las coordenadas, y una configuracion que combina predicciones consistentes sobre la imagen directa y su reflejo horizontal antes del refinado.
+El modelo parte de RF-DETR Keypoint Preview, un detector basado en transformer (familia DETR adaptada a deteccion en tiempo real) especializado en keypoints, con entrada fija de 576x576 y salida de dos puntos ordenados. Sobre esa base se realizo un ajuste fino supervisado con anotaciones generadas mediante un pipeline de etiquetado asistido (la model card menciona "GPT-6.2 Sol" con refinamiento sobre recortes ampliados para el conjunto de entrenamiento).
 
-El conjunto de datos v6 consta de 20 000 fotogramas procedentes de 2308 videos. Tras los filtros de calidad quedaron 6193 muestras de entrenamiento, 1032 de validacion y 1158 de test. La anotacion de entrenamiento se genero con GPT-6.2 Sol y se refino sobre recortes ampliados. El test v6 cubre 199 intentos de una unica sesion de grabacion; el autor reporta ademas una muestra adicional de 215 fotogramas de otras sesiones y un conjunto de Sajalin. El entorno de ejecucion requiere `rfdetr==1.12.1`, OpenCV, PyTorch con CUDA y ONNX Runtime GPU con TensorRT 10; en el primer arranque se genera una cache de TensorRT.
+El dataset v6 contiene 20.000 fotogramas procedentes de 2.308 videos. Tras los controles de calidad y la verificacion de splits, se conservaron 6.193 imagenes de entrenamiento, 1.032 de validacion y 1.158 de test. No se especifican en la informacion disponible el numero exacto de tokens de entrenamiento, la composicion detallada del dataset ni si hubo etapas de RLHF o DPO (no aplicables en un modelo de vision de este tipo).
+
+La innovacion tecnica principal no esta solo en el detector, sino en el pipeline de inferencia que lo acompana: se ejecuta el modelo sobre el fotograma original y sobre su version reflejada horizontalmente, se combinan las predicciones coherentes y despues se aplica un refinador sobre dos recortes (`hard-refiner-gpu.ts`) para ajustar las coordenadas finales. El ejemplo de la model card usa `flip_pair=True` y umbral 0,25.
 
 ## Capacidades
 
-- Deteccion de puntos clave: localiza los dos extremos exteriores de los manguitos de la barra y devuelve coordenadas en pixeles de la imagen original.
-- Salida ordenada: distingue extremo izquierdo y derecho, lo que permite calcular angulos y orientacion de la barra.
-- Gestion de incertidumbre: si ninguna de las dos predicciones supera el umbral de confianza (0,25 en el ejemplo de la model card), puede devolver un resultado vacio.
-- Refinado de coordenadas: el modulo `hard-refiner-gpu.ts` mejora la precision sobre dos recortes de imagen.
-- Robustez por simetria: combina predicciones sobre la imagen directa y su reflejo horizontal (`flip_pair=True`) para filtrar inconsistencias.
-- Aceleracion por hardware: export ONNX ejecutable con ONNX Runtime GPU y TensorRT 10, con cache de compilacion en el primer arranque.
-- No soporta tool calling, agentes, razonamiento multi-paso, texto, audio ni capacidades multilingues.
+- Deteccion de dos puntos clave ordenados (`left_end`, `right_end`) sobre los extremos exteriores de las mangas de una barra olimpica.
+- Salida en pixeles de la imagen original, lista para alimentar trackers o calculos geometricos.
+- Gestion de ausencia de deteccion: devuelve resultado vacio si ambos puntos no superan el umbral de confianza.
+- Pipeline de consenso con imagen reflejada horizontalmente para reducir falsos positivos.
+- Refinamiento de coordenadas sobre dos recortes mediante modulo GPU dedicado.
+- Inferencia acelerada con ONNX Runtime GPU + TensorRT 10 (con cache de motor en el primer arranque).
+- Compatibilidad con PyTorch + CUDA y OpenCV para la carga y preprocesado de imagenes.
+- Soporte de reentrenamiento: el repositorio incluye `TRAINING.md` con guia para preparar anotaciones, validar splits, realizar fine-tuning y comparar con YOLO sobre grabaciones reservadas.
+- No dispone de capacidades de generacion de texto, vision general, tool calling ni razonamiento multi-paso: es un modelo puramente perceptivo de vision por computador.
 
 ## Casos de uso
 
-- Analisis de trayectoria de la barra en halterofilia: el modelo proporciona los dos extremos de la barra en cada fotograma, lo que permite reconstruir la trayectoria vertical y horizontal durante el levantamiento y comparar tecnicas entre atletas.
-- Calculo de angulos y orientacion: con los dos puntos ordenados se puede derivar el angulo de la barra en el plano de la imagen, util para detectar desequilibrios o rotaciones durante el movimiento.
-- Retroalimentacion automatica en entrenamiento: integrado en una aplicacion de captura con camara frontal, el modelo puede marcar en tiempo real la posicion de la barra y generar avisos de desviacion respecto a un patron de referencia.
-- Arbitraje asistido y revision de intentos: en un entorno de competicion, el detector puede servir como primer filtro para localizar la barra en el fotograma y apoyar la revision de intentos validos o nulos.
-- Etiquetado y anotacion semiautomatica de video: el modelo puede preanotar los extremos de la barra en nuevos videos para acelerar la creacion de datasets de vision deportiva, con revision humana posterior.
-- Investigacion en biomecanica del deporte: la salida en pixeles y la latencia baja (9,74 ms P95 en H100 segun el autor) permiten procesar secuencias completas y estudiar la variabilidad de la tecnica entre sesiones.
-- Control de calidad de captura: al devolver resultado vacio cuando la confianza es baja, el modelo puede senalar fotogramas en los que la barra no es visible o no es distinguible, ayudando a descartar tomas invalidas.
+- Seguimiento de trayectoria de la barra en levantamiento de pesas: el modelo entrega las coordenadas de ambos extremos por fotograma, lo que permite reconstruir la trayectoria de la barra y calcular desplazamiento vertical, horizontal y velocidad en analisis de arrancada, dos tiempos y press de banca.
+- Correccion tecnica automatica en tiempo real: con 9,74 ms de latencia P95 en H100, el modelo puede alimentar un bucle de feedback visual que marque desviaciones de la barra respecto a la vertical durante la ejecucion del movimiento.
+- Analisis de video post-entrenamiento: procesar grabaciones completas de sesiones para generar metricas de consistencia tecnica (P95 de error de angulo de 0,35 grados en el test v6) y comparar intentos entre sesiones.
+- Arbitraje asistido en competiciones: dado que el modelo devuelve los extremos con precision sub-10 px en 1.079 de 1.158 intentos del test v6, puede usarse como senal auxiliar para revisar intentos dudosos o verificar la posicion final de la barra.
+- Integracion en aplicaciones de gimnasio con camara fija: el pipeline esta pensado para camaras frontales fijas, por lo que encaja en instalaciones de box de halterofilia donde la posicion de la camara es estable.
+- Reentrenamiento para dominios propios: el repositorio incluye guia de fine-tuning y comparacion con YOLO, lo que permite adaptar el modelo a otras camaras, fondos o tipos de barra (por ejemplo, barras no olimpicas o entornos con iluminacion distinta).
+- Control de calidad en pipelines de datos deportivos: usar el modelo como filtro para descartar fotogramas donde la barra no es visible o esta ocluida, antes de pasarlos a etapas de analisis mas costosas.
+- Desarrollo de sistemas de vision para aplicaciones de fuerza: el formato ONNX + TensorRT facilita desplegar el modelo en servidores con GPU o en dispositivos edge compatibles con TensorRT.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor en el test v6 (199 intentos de una sesion de grabacion), comparando con una linea base YOLO mas corrector:
+Resultados publicados en la model card sobre el conjunto de test v6 (1.158 imagenes, 199 intentos de una misma sesion de grabacion):
 
 | Metrica en test v6 | YOLO + corrector | RF-DETR v6 + corrector |
 |---|---:|---:|
@@ -58,47 +68,54 @@ Resultados reportados por el autor en el test v6 (199 intentos de una sesion de 
 | P95 de error de angulo (grados) | 0,63 | 0,35 |
 | P95 de latencia en H100 (ms) | 16,68 | 9,74 |
 
-Resultados adicionales reportados por el autor:
+Resultados adicionales reportados:
 
 | Conjunto | YOLO + corrector | RF-DETR v6 + corrector |
 |---|---:|---:|
-| Muestra de 215 fotogramas de otras sesiones | 164/215 | 199/215 |
-| Conjunto de Sajalin (76 casos) | 66/76 | 61/76 |
+| Muestra adicional de 215 fotogramas de otras grabaciones | 164/215 | 199/215 |
+| Conjunto de Sajalin (76 imagenes) | 66/76 | 61/76 (con empeoramiento del P95 de error de angulo) |
 
-En el conjunto de Sajalin el autor indica un empeoramiento del P95 de error de angulo respecto a la linea base. No se han publicado resultados de benchmarks estandar (COCO, etc.) en la informacion disponible.
+La model card advierte que el rendimiento depende del fondo, la camara y la distinguibilidad de los extremos de la barra, y que en el conjunto de Sajalin el modelo rinde peor que la alternativa YOLO en numero de aciertos y en P95 de error de angulo. No se publican resultados de benchmarks estandar de vision (COCO, etc.) ni comparativas con otros detectores de keypoints genericos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el modelo se ejecuta como ONNX con TensorRT 10 y requiere una GPU CUDA.
-- GPU recomendadas: el autor reporta latencias en NVIDIA H100 (P95 de 9,74 ms). No se documentan mediciones en otras GPU.
-- Cabe en GPU de consumo: no confirmado; al ser un detector de vision de ~0,1 GB de repositorio es plausible que quepa en GPU de consumo con CUDA, pero no hay datos publicados que lo verifiquen.
-- Opciones de despliegue: ONNX Runtime GPU con TensorRT 10 (configuracion probada por el autor), con `rfdetr==1.12.1`, OpenCV y PyTorch con CUDA. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: P95 de 9,74 ms por inferencia en H100 segun el autor; no se publica throughput agregado.
+- VRAM estimada para inferencia: no disponible de forma explicita en la informacion proporcionada. El repositorio ocupa 0,3 GB y el modelo se sirve como ONNX + checkpoint PyTorch; el RF-DETR Keypoint Preview 576 con entrada 576x576 es un modelo compacto que, por su tamano de repositorio, es compatible con GPUs de consumo, aunque no se confirma un minimo exacto.
+- GPU recomendadas: la model card reporta latencias medidas en H100 (P95 de 9,74 ms). No se especifican mediciones en otras GPU.
+- Compatibilidad con GPU de consumo: no confirmada de forma explicita; por el tamano del modelo (0,3 GB de repositorio) es razonable esperar que quepa en GPUs consumer con CUDA, pero no hay dato oficial.
+- Opciones de despliegue: ONNX Runtime GPU con TensorRT 10 (con cache de motor en el primer arranque), PyTorch con CUDA, y la libreria `rfdetr==1.12.1`. El refinador `hard-refiner-gpu.ts` se ejecuta en GPU.
+- Dependencias de inferencia: `rfdetr==1.12.1`, OpenCV, PyTorch con CUDA, ONNX Runtime GPU con TensorRT 10.
+- Latencia y throughput estimados: P95 de 9,74 ms por inferencia en H100 segun la model card; no se reporta throughput en imagenes por segundo ni latencias en otras GPU.
+- Para reentrenamiento: `pip install "rfdetr[train]==1.12.1"`; no se especifican requisitos de VRAM para fine-tuning.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento en test v6 | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto / entrada | Rendimiento reportado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| RF-DETR v6 para extremos de barra | Detector de keypoints | no disponible | no aplica | 1079/1158 dentro de 10 px; P95 7,18 px | Apache 2.0 | Hugging Face |
-| YOLO + corrector (linea base del autor) | Detector + corrector | no disponible | no aplica | 1007/1158 dentro de 10 px; P95 31,36 px | no disponible | no disponible |
-| RF-DETR Keypoint Preview 576 (modelo base) | Detector de keypoints | no disponible | no aplica | no disponible para esta tarea sin ajuste fino | no disponible | no disponible |
+| Barbell Endpoints RF-DETR v6 | Detector de keypoints RF-DETR | no disponible | 576x576 | 1079/1158 aciertos <10 px; P95 7,18 px en test v6 | Apache 2.0 | Hugging Face (repo publico, 0 descargas) |
+| YOLO + corrector (linea base de la model card) | Detector + refinador | no disponible | no disponible | 1007/1158 aciertos <10 px; P95 31,36 px en test v6 | no disponible en la informacion | no disponible como artefacto publico en este repo |
+| RF-DETR Keypoint Preview 576 (modelo base) | Detector de keypoints generico | no disponible | 576x576 | no disponible | no disponible en la informacion | disponible como base de `rfdetr` |
 
-No se dispone de datos publicados de otros detectores de puntos clave especificos para barras de halterofilia en la informacion proporcionada.
+No se dispone de datos publicados en la informacion proporcionada para comparar con otros detectores de keypoints especificos de halterofilia (por ejemplo, variantes de MediaPipe Pose, OpenPose o modelos de keypoints humanos aplicados a la barra). La unica comparativa solida es la que la propia model card ofrece frente a la linea base YOLO + corrector.
 
 ## Limitaciones y advertencias
 
-- Rendimiento dependiente del dominio: el autor advierte que la calidad depende del fondo, de la camara y de la distinguibilidad de los extremos de la barra.
-- Generalizacion limitada: el test principal cubre 199 intentos de una unica sesion de grabacion; en la muestra de otras sesiones el rendimiento baja a 199/215 y en el conjunto de Sajalin a 61/76 frente a 66/76 de la linea base, con peor P95 de angulo.
-- Riesgo de prediccion vacia: si ninguna prediccion supera el umbral de confianza, el resultado puede ser vacio, lo que exige gestionar ese caso en produccion.
-- Dependencia de la anotacion sintetica: el entrenamiento uso anotaciones generadas con GPT-6.2 Sol refinadas sobre recortes, lo que puede introducir sesgos o errores sistematicos heredados de ese etiquetado.
-- Requisitos de entorno estrictos: `rfdetr==1.12.1`, CUDA, ONNX Runtime GPU y TensorRT 10; la primera ejecucion genera una cache de TensorRT que anade latencia inicial.
-- Sin capacidades de texto ni multilingues: no procesa lenguaje natural, por lo que no puede usarse para tareas generativas o conversacionales.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las obligaciones de atribucion y las licencias de las dependencias (rfdetr, TensorRT, OpenCV, PyTorch).
-- Sin datos de sesgo demografico ni de robustez ante condiciones de iluminacion adversas; no se han publicado evaluaciones al respecto.
+- Sesgos conocidos: el modelo se entrena sobre grabaciones de una camara frontal en un contexto de halterofilia; la model card reconoce dependencia del fondo, la camara y la distinguibilidad de los extremos de la barra.
+- Riesgo de alucinacion: no aplica en el sentido linguistico, pero si existe riesgo de falsos positivos o de predicciones con confianza baja; el modelo devuelve resultado vacio si ambos puntos no superan el umbral (0,25 en el ejemplo).
+- Limitaciones de dominio: en el conjunto de Sajalin (76 imagenes) el modelo obtiene 61/76 frente a 66/76 de YOLO + corrector, con empeoramiento del P95 de error de angulo. Esto indica que la generalizacion a otras camaras o condiciones puede degradarse.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion y aviso de licencia; no se han identificado restricciones adicionales en la informacion disponible.
+- Caveat de produccion: el pipeline de consenso con imagen reflejada y el refinador GPU forman parte del rendimiento reportado; usar solo `endpoints.onnx` sin `hard-refiner-gpu.ts` ni `flip_pair=True` probablemente da resultados distintos a los publicados.
+- Dependencia de version: la model card fija `rfdetr==1.12.1` y TensorRT 10; versiones distintas pueden romper la compatibilidad del checkpoint o del motor.
+- El primer arranque con TensorRT genera una cache de motor, lo que anade latencia inicial.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay validacion externa de la comunidad.
+- No se publican checksums en la informacion disponible, aunque la model card menciona que las sumas de control estan en `manifest.json`.
+- No se especifican requisitos minimos de VRAM ni rendimiento en GPU de consumo, lo que complica dimensionar despliegues fuera de H100.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ds-hub-sochi/barbell-endpoints-rfdetr-v6
-- Repositorio de la libreria rfdetr: no disponible en la informacion proporcionada
-- Paper de RF-DETR: no disponible en la informacion proporcionada
-- Blog o demo del autor: no disponible en la informacion proporcionada
+- Hugging Face: https://huggingface.co/ds-hub-sochi/barbell-endpoints-rfdetr-v6
+- Guia de entrenamiento referenciada en la model card: `TRAINING.md` (ruta relativa dentro del repositorio)
+- Checkpoint PyTorch: `checkpoints/endpoints-v6.pth` (ruta relativa dentro del repositorio)
+- Configuracion JSON: `configs/endpoints-v6.json` (ruta relativa dentro del repositorio)
+- Manifiesto de checksums: `manifest.json` (ruta relativa dentro del repositorio)
+- Refinador GPU: `hard-refiner-gpu.ts` (ruta relativa dentro del repositorio)
+- No se han encontrado en la informacion proporcionada enlaces a papers, blogs, repositorios externos ni demos adicionales.

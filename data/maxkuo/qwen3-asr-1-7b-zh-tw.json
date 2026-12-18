@@ -41,7 +41,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 104,
+  "downloads_30d": 159,
   "trending_score": 0,
   "parameters": 2349217408,
   "parameters_human": "2.35B",
@@ -60,6 +60,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Common Voice 19 zh-TW",
+      "metric": "Error rate (Chinese by character, English by word; 5,013 utterances)",
+      "value": 3.17
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "NTUML2021",
+      "metric": "Error rate (Chinese by character, English by word; subset, 2,000 utterances)",
+      "value": 5.41
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "ASCEND",
+      "metric": "Error rate (Chinese by character, English by word; subset, 439 utterances)",
+      "value": 8.34
+    }
+  ],
   "sources": []
 }

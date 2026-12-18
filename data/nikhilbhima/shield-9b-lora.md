@@ -2,84 +2,89 @@
 
 ## Resumen
 
-Shield-9B-LoRA es un adaptador LoRA de PEFT que, aplicado sobre el modelo base Qwen/Qwen3.5-9B, implementa Shield 9B: un modelo especializado en detectar ataques de *address poisoning* en pagos pendientes de USDT o USDC sobre Ethereum y explicar su veredicto en una sola frase. Lo desarrolla el usuario nikhilbhima y se publica bajo licencia Apache 2.0, con el adaptador como único artefacto (unos 0,3 GB en el repositorio).
+Shield-9B-LoRA es un adaptador LoRA (PEFT) publicado por el usuario nikhilbhima que se aplica sobre el modelo base Qwen/Qwen3.5-9B para construir Shield 9B, un modelo especializado en detectar ataques de envenenamiento de direcciones (address poisoning) en pagos pendientes de USDT o USDC sobre Ethereum y explicar la respuesta en una sola frase. No es un modelo independiente: requiere fusionar el adaptador con el modelo base para obtener los pesos completos.
 
-El adaptador tiene rango 32 y alpha 64, sin dropout, y se aplica a 128 módulos del modelo base: las tres proyecciones MLP en las 32 capas y las proyecciones q, k, v y o en las 8 capas de atención completa. Los 24 bloques de atención lineal (linear attention) del modelo base no se adaptan. Se entrenó durante 2 pasadas sobre 68.274 tarjetas de ejemplo, con tasa de aprendizaje 1e-4, batch de 8 y hasta 4.096 tokens por tarjeta.
+El adaptador ocupa unos 233 MB y el repositorio 0,3 GB, con rango 32 y alpha 64, entrenado durante 2 épocas sobre 68.274 tarjetas de ejemplo (learning rate 1e-4, batch 8, hasta 4.096 tokens por tarjeta) en una GPU en la nube. Su relevancia radica en que aborda un vector de fraude concreto y creciente en el ecosistema DeFi, ofreciendo una verificación previa a la firma de transacciones con una salida binaria y una justificación breve, lo que facilita su integración en flujos de billetera o pasarelas de pago.
 
-Su relevancia radica en que aborda un vector de fraude concreto en stablecoins (la sustitución silenciosa de direcciones por variantes visualmente similares) mediante un modelo pequeño, desplegable en local y con salida determinista (decodificación greedy, modo de razonamiento desactivado), lo que encaja con flujos de verificación previos a la firma de una transacción.
+La licencia es Apache 2.0 y el modelo está orientado exclusivamente al inglés. El repositorio incluye la plantilla de chat con el system prompt de una línea usado en entrenamiento y mantiene el modo de razonamiento desactivado, tal como se entrenó.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre Qwen/Qwen3.5-9B (transformer híbrido con atención completa y atención lineal) |
-| Parametros totales | No disponible (el adaptador pesa unos 233 MB; el modelo base Qwen3.5-9B tiene 9B parámetros) |
-| Parametros activos | No disponible (no es un modelo MoE) |
-| Longitud de contexto | No disponible de forma explícita; el entrenamiento usó tarjetas de hasta 4.096 tokens |
-| Tipos de cuantizacion | No disponible en el adaptador; existe una build 4-bit en el repo principal Shield-9B y una versión GGUF |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer híbrido Qwen3.5-9B: 24 capas con linear attention y 8 capas con full attention |
+| Parametros totales | No disponible para el adaptador; el modelo base Qwen3.5-9B tiene 9B (según nomenclatura) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible explícitamente; el entrenamiento usó hasta 4.096 tokens por tarjeta |
+| Tipos de cuantizacion | El adaptador se distribuye en safetensors (bf16/fp); existe una build GGUF y una build 4-bit MLX publicadas por el autor en repos separados |
 | Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador LoRA PEFT) |
+| Formato de pesos | safetensors (PEFT/LoRA); builds adicionales en GGUF y MLX 4-bit en repos del autor |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se monta sobre Qwen3.5-9B, un transformer híbrido que combina 8 capas de atención completa con 24 bloques de atención lineal. La adaptación LoRA (rango 32, alpha 64, sin dropout) cubre 128 módulos: las tres proyecciones MLP en las 32 capas y las proyecciones q, k, v y o únicamente en las 8 capas de atención completa; los 24 bloques de atención lineal quedan sin adaptar. El adaptador ocupa unos 233 MB.
+El adaptador se aplica sobre Qwen3.5-9B, un transformer híbrido que combina 24 capas de linear attention con 8 capas de full attention. El LoRA tiene rango 32, alpha 64 y sin dropout, y se aplica a 128 módulos del modelo de lenguaje: las tres proyecciones MLP en las 32 capas y las proyecciones q, k, v y o en las 8 capas de full attention. Las capas de linear attention (24) no se adaptan, lo que concentra la capacidad aprendida en las proyecciones MLP y en la atención completa.
 
-El entrenamiento consistió en 2 pasadas sobre 68.274 tarjetas, con tasa de aprendizaje 1e-4, batch de 8 y hasta 4.096 tokens por tarjeta, ejecutado en una GPU en la nube. No se indica en la información disponible si hubo RLHF, DPO u otras etapas de alineamiento posteriores. La inferencia prevista usa decodificación greedy, el chat template incluido en el repositorio (que fija un system prompt de una línea y mantiene desactivado el modo de razonamiento) y una tarjeta como mensaje de usuario.
+El entrenamiento consistió en 2 épocas sobre 68.274 tarjetas (cards) con learning rate 1e-4, batch 8 y hasta 4.096 tokens por tarjeta, realizado en una GPU en la nube. No se documenta en la información disponible el uso de RLHF, DPO ni detalles sobre la composición exacta del dataset más allá del número de tarjetas. El adaptador pesa aproximadamente 233 MB.
 
 ## Capacidades
 
-- Clasificación de pagos pendientes de USDT o USDC en Ethereum para detectar *address poisoning*.
-- Explicación del veredicto en una sola frase, orientada a un usuario final.
-- Generación de texto conversacional en inglés (pipeline text-generation).
-- Entrada estructurada por "tarjetas" de pago, construibles con `scripts/check_payment.py --card-only` del repositorio principal.
-- Modo de razonamiento desactivado por diseño en el chat template, con salida determinista mediante decodificación greedy.
-- No se documentan capacidades de tool calling, uso de agentes, visión, audio ni multilingüismo más allá del inglés.
+- Clasificación de pagos pendientes de USDT o USDC en Ethereum para detectar address poisoning.
+- Explicación de la decisión en una sola frase, con salida pensada para ser legible por el usuario final.
+- Generación de texto conversacional (pipeline text-generation) con plantilla de chat específica que incluye un system prompt de una línea.
+- Modo de razonamiento desactivado por defecto, tal como se entrenó (etiquetas think ausentes en la salida esperada).
+- Procesamiento de tarjetas (cards) estructuradas como mensaje de usuario con hasta 4.096 tokens.
+- No se documentan capacidades de tool calling, agentes multi-paso, visión, audio ni multilingüismo más allá del inglés.
 
 ## Casos de uso
 
-- Verificación previa a la firma en wallets: antes de que el usuario firme una transferencia de USDT o USDC, la wallet construye una tarjeta con los datos del pago pendiente y la pasa a Shield 9B; el modelo responde si hay indicios de address poisoning y lo explica en una frase, lo que permite mostrar una advertencia clara sin exigir al usuario interpretar direcciones hexadecimales.
-- Integración en el backend de un exchange o custodio: el servicio construye tarjetas para los retiros pendientes y consulta al modelo como una capa adicional de control antes de liberar la transacción, aprovechando que el adaptador puede servirse con transformers o vLLM sobre el modelo base.
-- Auditoría y monitorización de flujos sospechosos: un equipo de seguridad puede procesar lotes de pagos históricos o pendientes y usar la explicación de una frase como señal para triaje manual, reduciendo el volumen de alertas que llegan a un analista.
-- Educación y concienciación de usuarios: la salida en una frase permite mostrarla en interfaces de aprendizaje o simuladores de fraude, explicando por qué una dirección concreta resulta sospechosa.
-- Evaluación reproducible en investigación: el repositorio principal incluye exámenes y las respuestas de cada modelo, de modo que un investigador puede reproducir el adaptador sobre su propia copia de Qwen3.5-9B y comparar resultados con las builds 4-bit y GGUF.
-- Despliegue local en escritorio: con la build GGUF (LM Studio, Ollama, llama.cpp) o la build para Mac del repositorio principal, un usuario puede ejecutar la comprobación de pagos en su propia máquina sin enviar datos a un servicio externo.
-- Prototipado rápido de asistentes de seguridad cripto: al ser un adaptador LoRA de 233 MB, se puede cargar y descargar sobre el modelo base en un entorno de desarrollo para iterar sobre prompts y tarjetas sin duplicar el peso completo del modelo.
+- Verificación previa a la firma en billeteras cripto: antes de que el usuario firme una transferencia de USDT o USDC, la billetera envía una tarjeta con los datos del pago y el modelo devuelve si hay indicios de address poisoning junto con una frase explicativa, reduciendo el riesgo de enviar fondos a una dirección señuelo.
+- Pasarelas de pago y exchanges: integración en el flujo de retirada para marcar automáticamente direcciones sospechosas antes de ejecutar la transacción, aprovechando la salida binaria y la justificación breve para mostrar advertencias al operador.
+- Sistemas de alerta antifraude: uso del modelo como clasificador en un pipeline que revisa lotes de pagos pendientes y escala solo los casos marcados como sospechosos a revisión humana.
+- Herramientas de desarrollador para Ethereum: el script `scripts/check_payment.py --card-only` del repositorio principal construye tarjetas a partir de pagos reales, lo que permite al modelo integrarse en utilidades CLI de auditoría de transacciones.
+- Educación y concienciación de usuarios: la explicación en una frase hace que el modelo sea adecuado para mostrar mensajes comprensibles en interfaces de billetera sobre por qué una dirección concreta resulta sospechosa.
+- Evaluación comparativa de modelos de seguridad on-chain: el repositorio principal incluye exámenes y las respuestas de cada modelo, lo que permite usar Shield 9B como referencia en pruebas de detección de address poisoning frente a otros modelos.
+- Despliegue local en Mac Apple Silicon: gracias a la build 4-bit MLX y al script `merge_adapter.py` (que fusiona el adaptador sin PyTorch en equipos con 24 GB o más), el modelo puede ejecutarse en local para prototipado o uso personal.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. El repositorio principal menciona exámenes (exams) y las respuestas de cada modelo, pero no se incluyen cifras concretas en la información proporcionada.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA por sí solo no es inferible: requiere cargar Qwen/Qwen3.5-9B (9B parámetros) y fusionarlo con `merge_and_unload()` o servirlo con PEFT.
-- VRAM estimada para el modelo fusionado en bfloat16: no disponible de forma explícita en la información proporcionada; por el tamaño de 9B parámetros en bf16, el orden de magnitud habitual ronda los 18-20 GB, pero no se confirma en la model card.
-- Build 4-bit disponible en el repositorio principal Shield-9B, generada con `mlx_lm.convert -q` a partir de la salida de `merge_adapter.py`; no se indican requisitos de VRAM concretos.
-- Build GGUF disponible en nikhilbhima/Shield-9B-GGUF para LM Studio, Ollama y llama.cpp; no se detallan cuantizaciones ni VRAM.
-- En Apple Silicon: `merge_adapter.py` fusiona el adaptador en Qwen3.5-9B shard a shard sin PyTorch, y la model card indica que funciona en Mac con 24 GB o más de memoria unificada.
-- Opciones de despliegue documentadas: transformers con PEFT, vLLM, y las builds GGUF (LM Studio, Ollama, llama.cpp) y MLX (Mac).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; al tratarse de un adaptador sobre un modelo de 9B, la inferencia en bf16 requiere aproximadamente 18-20 GB de VRAM (estimación habitual para un modelo de 9B en bf16), y en 4-bit alrededor de 5-7 GB.
+- GPU recomendadas: no se especifican en la información; por tamaño del modelo base, cabría esperar GPUs con 24 GB o más (RTX 4090, A10, L4) para bf16, y GPUs consumer de 8-12 GB para cuantización 4-bit.
+- Cabe en consumer GPU: sí, en configuraciones cuantizadas (4-bit) según la build MLX mencionada; en bf16 requiere GPUs de gama alta o profesionales.
+- Opciones de despliegue: transformers con PEFT (`PeftModel.from_pretrained` + `merge_and_unload`), llama.cpp, Ollama y LM Studio mediante la build GGUF, y mlx-lm en Apple Silicon mediante `merge_adapter.py` y `mlx_lm.convert -q`.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- Nota de despliegue: el autor recomienda decodificación greedy y usar la plantilla de chat del repositorio, que fija el system prompt de una línea y mantiene el razonamiento desactivado.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de modelos comparables documentados en la información proporcionada. Como referencia estructural, el adaptador se apoya en Qwen/Qwen3.5-9B (9B parámetros, Apache 2.0) y convive con las builds del mismo autor Shield-9B (modelo fusionado, con build 4-bit para Mac) y Shield-9B-GGUF (para LM Studio, Ollama y llama.cpp), que comparten la misma tarea de detección de address poisoning pero difieren en formato y facilidad de despliegue. No se han encontrado en la información disponible otros modelos especializados en address poisoning con los que comparar parámetros, contexto o licencia.
+No se dispone de información sobre modelos comparables especializados en detección de address poisoning en la información proporcionada. Como referencia estructural, el modelo base Qwen3.5-9B es el punto de comparación natural:
+
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Shield-9B-LoRA (sobre Qwen3.5-9B) | Adaptador LoRA sobre 9B | No disponible (entrenado hasta 4.096 tokens) | Detección de address poisoning en USDT/USDC | Apache 2.0 | Hugging Face (adaptador, GGUF, MLX) |
+| Qwen3.5-9B (base) | 9B | No disponible | Propósito general | Apache 2.0 | Hugging Face |
+| Otros modelos antifraude on-chain | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El adaptador no es un modelo autónomo: sin fusionarlo con Qwen/Qwen3.5-9B o cargarlo con PEFT no produce inferencia.
-- Solo cubre pagos pendientes de USDT o USDC en Ethereum; no se documenta soporte para otras cadenas, otros tokens ni otras tareas de seguridad.
-- Idioma limitado al inglés.
-- La salida está pensada para ser una única frase con decodificación greedy y modo de razonamiento desactivado; desviarse de ese formato (otro chat template, sampling, razonamiento activado) puede degradar la calidad de la respuesta.
-- No se han publicado benchmarks ni métricas de precisión, falsos positivos o falsos negativos, por lo que no hay evidencia cuantitativa de su fiabilidad en producción.
-- Riesgo de alucinación no evaluado en la información disponible; al tratarse de un modelo de lenguaje, sus explicaciones no deben tomarse como prueba forense definitiva.
-- Sesgos conocidos: no disponibles.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-9B también es Apache 2.0 según la model card (Copyright 2026 Alibaba Cloud); conviene verificar los términos del modelo base antes de desplegar.
-- El repositorio tiene muy poca tracción (31 descargas, 0 likes en el momento de la consulta) y fue creado y actualizado en diciembre de 2026, por lo que la validación comunitaria es mínima.
+- El adaptador no es un modelo autónomo: debe fusionarse con Qwen3.5-9B para funcionar; usarlo sin el modelo base no produce resultados válidos.
+- El modelo está entrenado y evaluado únicamente en inglés; no se documenta soporte para otros idiomas.
+- La especialización es muy estrecha: solo cubre pagos de USDT y USDC en Ethereum, y no se documenta su comportamiento en otras cadenas, tokens o tipos de transacción.
+- Riesgo de alucinación: como todo modelo generativo, puede producir explicaciones plausibles pero incorrectas; la salida debe tratarse como señal de alerta y no como verificación definitiva.
+- El modo de razonamiento está desactivado por diseño; forzar el modo thinking puede degradar la calidad respecto al entrenamiento.
+- La decodificación recomendada es greedy; el uso de muestreo no está validado en la información disponible.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-9B también es Apache 2.0 según la model card, por lo que las obligaciones de atribución se heredan.
+- El número de descargas (47) y likes (0) indica un modelo muy reciente y poco validado por la comunidad; no hay benchmarks públicos que respalden su eficacia.
+- No se documentan sesgos conocidos ni evaluaciones de robustez frente a ataques adversariales sobre el propio clasificador.
 
 ## Enlaces
 
-- Adaptador LoRA en Hugging Face: https://huggingface.co/nikhilbhima/Shield-9B-LoRA
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Repositorio principal Shield 9B (scripts, tarjetas de ejemplo, exámenes, build 4-bit para Mac): https://huggingface.co/nikhilbhima/Shield-9B
-- Tarjetas de ejemplo: https://huggingface.co/nikhilbhima/Shield-9B/tree/main/examples
+- Hugging Face (adaptador LoRA): https://huggingface.co/nikhilbhima/Shield-9B-LoRA
+- Modelo completo Shield 9B (repositorio principal, con scripts, ejemplos, exámenes y build para Mac): https://huggingface.co/nikhilbhima/Shield-9B
 - Build GGUF (LM Studio, Ollama, llama.cpp): https://huggingface.co/nikhilbhima/Shield-9B-GGUF
+- Tarjetas de ejemplo: https://huggingface.co/nikhilbhima/Shield-9B/tree/main/examples
+- Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B

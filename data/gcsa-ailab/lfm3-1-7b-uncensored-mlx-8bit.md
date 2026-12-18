@@ -2,85 +2,101 @@
 
 ## Resumen
 
-LFM3-1.7B-Uncensored-MLX-8bit es una cuantización de 8 bits en formato MLX del modelo LiquidAI/LFM3-1.7B, publicada por GCSA-AiLab. Se trata de una variante "uncensored" (etiquetada como abliterix) en la que se han modificado los comportamientos de rechazo del modelo base, orientada al despliegue en dispositivos Apple Silicon mediante el framework MLX. El modelo base pertenece a la familia LFM3 de LiquidAI, con 1.700 millones de parámetros y una ventana de contexto no especificada en la información disponible.
+LFM3-1.7B-Uncensored-MLX-8bit es una versión cuantizada a 8 bits en formato MLX del modelo LFM3-1.7B de LiquidAI, publicada por GCSA-AiLab. El modelo base es un transformer híbrido de 1,73 mil millones de parámetros diseñado para despliegue en el borde (edge deployment) y aplicaciones locales, con una ventana de contexto de 262.144 tokens compartida entre entrada y salida. Esta variante concreta aplica un proceso de "abliteration" (eliminación de comportamientos de rechazo) y cuantización a 8 bits para ejecución en Apple Silicon mediante MLX.
 
-La relevancia de esta ficha radica en que combina tres factores poco habituales: un modelo pequeño (1.7B) pensado para edge deployment, una cuantización de 8 bits específica para MLX (no GGUF ni safetensors estándar), y una modificación del comportamiento de seguridad que conviene evaluar con cautela en entornos de producción. El repositorio ocupa 1.9 GB y contiene un único archivo de pesos junto con los ficheros de configuración necesarios para cargar la carpeta en un runtime con soporte explícito para LFM3.
+El modelo está orientado a tareas acotadas: extracción de campos estructurados, generación de llamadas a herramientas y salidas en formato JSON, con soporte declarado para 16 idiomas en el modelo original (aunque la model card de esta versión lista chino e inglés como idiomas principales). Su relevancia actual radica en la combinación de contexto muy largo (256K) con un tamaño reducido que permite inferencia local en hardware de consumo, algo poco común en modelos de menos de 2B parámetros.
 
-## Especificaciones técnicas
+Es importante señalar que esta es una modificación de terceros sobre el modelo original de LiquidAI, con cambios en el comportamiento de rechazo que pueden debilitar las salvaguardas del modelo base. La licencia es la LFM Open License v1.0, que impone condiciones específicas de uso.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base LFM3 de LiquidAI; arquitectura concreta no detallada en la información proporcionada) |
-| Parámetros totales | 1.7B (según el nombre del modelo y el modelo base) |
-| Parámetros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | 8 bits (MLX) |
-| Idiomas soportados | chino (zh), inglés (en) |
-| Licencia | lfm-open-license-v1.0 (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | MLX (safetensors), un único archivo de pesos, ~1.728 GiB |
+| Arquitectura | Transformer híbrido: 24 capas con 13 convoluciones cortas con compuerta (gated short convolutions), 5 capas de atención de ventana deslizante y 6 capas de atención global |
+| Parametros totales | 1,73B (1.730 millones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 262.144 tokens (256K), compartida entre entrada y salida |
+| Tipos de cuantizacion | 8 bits (formato MLX); el modelo base admite BF16 |
+| Idiomas soportados | Chino (zh) e inglés (en) según tags de esta versión; el modelo original declara 16 idiomas |
+| Licencia | LFM Open License v1.0 (licencia "other" en Hugging Face) |
+| Formato de pesos | MLX (safetensors), 1 archivo de pesos, ~1,728 GiB en disco |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna del modelo base LiquidAI/LFM3-1.7B en la información proporcionada. El modelo se distribuye como una cuantización de 8 bits en formato MLX, lo que implica que los pesos originales en BF16 han sido convertidos para su ejecución en el framework MLX de Apple. La model card indica que la evaluación de origen cubre el modelo BF16 original, no esta exportación cuantizada, por lo que el rendimiento real de la versión 8 bits debe verificarse en las tareas concretas de cada usuario.
+El modelo base LFM3-1.7B emplea una arquitectura híbrida que combina capas de convolución corta con compuerta (13 capas) con capas de atención, de las cuales 5 usan ventana deslizante y 6 son de atención global. Esta mezcla busca reducir el coste computacional de la atención completa manteniendo capacidad de modelado de largo alcance, lo que explica que un modelo de solo 1,73B parámetros pueda sostener una ventana de 262.144 tokens. El entrenamiento del modelo original incluyó específicamente datos para uso de herramientas y salida estructurada, según indica la model card.
 
-La modificación "uncensored" (abliterix) consiste en alterar el comportamiento de rechazo del modelo base, lo que según la propia model card "puede debilitar las salvaguardas". No se proporcionan detalles sobre el método exacto de abliteración, el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas como decodificación especulativa o atención lineal.
+Sobre esta base, GCSA-AiLab aplicó dos transformaciones: abliteration (una técnica que modifica los pesos para reducir la tasa de rechazo ante peticiones) y cuantización a 8 bits en formato MLX para ejecución en Apple Silicon. La model card reporta que, sobre el modelo BF16 original, la tasa de rechazo en un conjunto fijo de 100 prompts de Abliterix fue de 15 rechazos. También reporta una divergencia media de KL de aproximadamente 0,022028 entre el modelo original y el exportado, medida sobre distribuciones de siguiente token en 100 prompts benignos (un punto por prompt). Este dato mide divergencia de distribución, no diferencias en respuestas completas ni porcentaje de capacidad retenida. No se dispone de información sobre el número de tokens de entrenamiento ni sobre el uso de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional en chino e inglés.
-- Comportamiento de rechazo modificado (uncensored): el modelo tiende a no negarse a peticiones que el modelo base rechazaría, lo que puede ser útil para investigación sobre alineación o para tareas creativas sin restricciones, pero también incrementa el riesgo de contenido inapropiado.
-- Despliegue en edge devices con Apple Silicon mediante MLX.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento (etiquetas think) en la información disponible.
-- El pipeline declarado es text-generation y el uso es conversacional.
+- Generación de texto conversacional en chino e inglés (16 idiomas declarados en el modelo original).
+- Extracción de campos estructurados a partir de conversaciones (por ejemplo, devolver JSON con propietario, tarea y fecha límite).
+- Generación de argumentos que coinciden con una definición de función (tool calling / function calling), según el entrenamiento del modelo base.
+- Salida en datos estructurados (JSON) además de texto plano.
+- Ventana de contexto de 262.144 tokens, útil para documentos largos o conversaciones extensas.
+- Ajuste fino sobre datos de dominio para terminología y formatos específicos.
+- Comportamiento de rechazo reducido respecto al modelo original (15 rechazos en 100 prompts del conjunto Abliterix).
+- No se declara soporte de visión, audio, modo de razonamiento explícito ni capacidades de agente autónomo multi-paso; la model card advierte que el modelo puede tener dificultades con razonamiento complejo multi-paso y programación autónoma.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el modelo permite estudiar cómo cambia el comportamiento de un modelo pequeño cuando se eliminan los mecanismos de rechazo, comparándolo con el modelo base LiquidAI/LFM3-1.7B en el mismo conjunto de prompts.
-- Generación creativa sin filtros: escritura de ficción, guiones o diálogos donde el autor necesita que el modelo no se niegue a tratar temas sensibles, ejecutado localmente en un Mac con Apple Silicon gracias al formato MLX.
-- Prototipado rápido en local: al ocupar ~1.9 GB en disco y ejecutarse con MLX, permite probar ideas de aplicaciones conversacionales en un portátil Apple sin depender de la nube.
-- Evaluación de cuantizaciones: sirve como caso de estudio para medir la degradación de calidad entre el BF16 original y la versión 8 bits en MLX en tareas de generación de texto en inglés y chino.
-- Chatbot interno de bajo coste: para equipos que trabajan en inglés o chino y necesitan un asistente conversacional local con requisitos de privacidad, siempre que se acepte el riesgo de contenido no filtrado.
-- Benchmarking de runtimes MLX: útil para comparar el rendimiento de distintos backends compatibles con MLX (por ejemplo, oMLX) en hardware Apple, ya que la model card advierte que no todos los runtimes soportan LFM3.
+- Extracción de información estructurada de conversaciones: el modelo puede recibir un diálogo o texto y devolver JSON con campos concretos (propietario, tarea, fecha límite), usando `null` para valores ausentes. Es adecuado porque el modelo base fue entrenado para salida estructurada y tareas acotadas.
+- Generación de llamadas a funciones en asistentes locales: dado un esquema de función, el modelo produce argumentos compatibles, lo que permite integrarlo en agentes de escritorio o automatizaciones en Apple Silicon sin depender de la nube.
+- Procesamiento de documentos largos en local: con 262.144 tokens de contexto, puede resumir o extraer datos de contratos, informes o registros extensos en un Mac con memoria unificada suficiente.
+- Clasificación y etiquetado de texto en pipelines de datos: su tamaño reducido y cuantización a 8 bits permiten ejecutarlo en lotes sobre CPU/GPU de Apple para tareas de etiquetado con formatos de salida fijos.
+- Prototipado de asistentes conversacionales en chino e inglés: útil para pruebas locales de chatbots con contexto largo antes de escalar a modelos mayores.
+- Automatización de formularios y correos: extraer campos de mensajes entrantes y generar respuestas estructuradas en flujos de trabajo personales o de pequeña empresa.
+- Evaluación de comportamiento sin rechazos: investigadores que necesitan estudiar respuestas del modelo ante prompts que el modelo original rechazaría, con la advertencia de que esto puede debilitar salvaguardas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La model card solo reporta métricas del proceso de modificación: 15 rechazos sobre 100 prompts del conjunto Abliterix y una divergencia KL media de ~0,022028 en 100 prompts benignos. No hay datos de MMLU, HumanEval, GSM8K ni similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1.7-2.5 GB para los pesos en 8 bits, más overhead de runtime (no cuantificado en la información disponible). En Apple Silicon la memoria unificada se comparte entre CPU y GPU.
-- GPU recomendadas: hardware Apple Silicon (series M1, M2, M3, M4) con soporte MLX. No se documenta compatibilidad con GPU NVIDIA.
-- Cabe en consumer GPU: sí, en equipos Apple con memoria unificada de 8 GB o superior; no aplica a GPU NVIDIA porque el formato es MLX.
-- Opciones de despliegue: MLX y runtimes con soporte explícito para LFM3 (la model card menciona oMLX como ejemplo y advierte que no todos los backends pueden ejecutarlo). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM/memoria estimada para inferencia: el repositorio ocupa ~1,728 GiB en disco (1 archivo de pesos a 8 bits). El consumo en memoria depende del runtime y de la longitud de contexto; con contexto completo de 262.144 tokens el uso de memoria crece de forma significativa por la caché KV.
+- GPU recomendadas: el formato MLX está diseñado para Apple Silicon (series M1, M2, M3, M4 y sus variantes Pro/Max/Ultra). No es un formato pensado para GPUs NVIDIA; para esas plataformas habría que usar el modelo base en otro formato.
+- Cabe en GPU de consumo: sí, en equipos Apple Silicon con memoria unificada; un Mac con 8-16 GB de memoria unificada debería poder cargar los pesos a 8 bits, aunque el contexto largo requerirá más memoria.
+- Opciones de despliegue: runtime MLX con soporte explícito de LFM3 (la model card indica que se use un runtime de texto con soporte LFM3). No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| LFM3-1.7B-Uncensored-MLX-8bit (este) | 1.7B | no disponible | MLX 8-bit | lfm-open-license-v1.0 | Hugging Face, 0 descargas |
-| LiquidAI/LFM3-1.7B (base) | 1.7B | no disponible | BF16 (safetensors) | lfm-open-license-v1.0 | Hugging Face |
-| GCSA-AiLab/LFM3-1.7B-Uncensored-MLX | 1.7B | no disponible | MLX (BF16) | lfm-open-license-v1.0 | Hugging Face |
+| LFM3-1.7B-Uncensored-MLX-8bit | 1,73B | 262.144 | LFM Open License v1.0 | MLX 8-bit | Variante abliterada y cuantizada para Apple Silicon |
+| LiquidAI/LFM3-1.7B | 1,73B | 262.144 | LFM Open License v1.0 | BF16 (original) | Modelo base oficial, sin modificación de rechazo |
+| Modelos de ~1-2B en MLX (por ejemplo, variantes cuantizadas de Llama o Qwen) | ~1-2B | Variable | Variable | MLX | No se dispone de datos concretos en la información proporcionada para una comparación numérica |
 
-La comparativa se limita a las variantes de la misma familia presentes en la información proporcionada. No se dispone de datos de benchmarks ni de modelos alternativos de otros autores para comparar rendimiento.
+No hay datos de benchmarks que permitan comparar rendimiento entre estas opciones.
 
 ## Limitaciones y advertencias
 
-- La modificación "uncensored" debilita las salvaguardas del modelo base; la propia model card advierte de que se revisen la calidad y la seguridad de las salidas para cada tarea.
-- Riesgo elevado de generar contenido inapropiado o dañino; no debe usarse para causar daño ni incumplir la ley.
-- La evaluación de origen corresponde al modelo BF16, no a esta cuantización de 8 bits; el rendimiento real de la versión MLX 8-bit no está verificado.
-- Solo se declaran los idiomas chino e inglés; no hay soporte documentado para español ni otros idiomas.
-- La licencia lfm-open-license-v1.0 es una licencia "other" con términos específicos; es necesario revisar el archivo LICENSE antes de cualquier uso comercial o redistribución, y conservar los avisos de licencia, copyright y atribución.
-- El formato MLX restringe el despliegue a hardware Apple Silicon y a runtimes con soporte explícito para LFM3; la model card advierte de que una descarga correcta no garantiza que un backend pueda ejecutar el modelo.
-- No se documentan capacidades de tool calling, agentes ni contexto largo, por lo que no es adecuado para pipelines que dependan de esas funciones.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que es una publicación reciente y sin validación comunitaria.
+- La abliteration modifica el comportamiento de rechazo y puede debilitar las salvaguardas del modelo original; la propia model card advierte de revisar la calidad y seguridad de las salidas para cada tarea.
+- Riesgo de alucinación: es un modelo pequeño (1,73B) y la model card recomienda incluir material de referencia en tareas intensivas en conocimiento.
+- Limitaciones de razonamiento: la model card indica que puede tener dificultades con razonamiento complejo multi-paso y programación autónoma; está pensado para tareas acotadas.
+- Idiomas: esta versión lista chino e inglés; el modelo original declara 16 idiomas, pero no se garantiza el rendimiento en otros idiomas tras la cuantización y la modificación.
+- Contexto: aunque la ventana es de 262.144 tokens, el contexto usable depende de los archivos, el runtime y la memoria disponible.
+- Licencia: LFM Open License v1.0 impone términos específicos; hay que conservar avisos de licencia, copyright y atribución al redistribuir, y cumplir las condiciones de uso comercial de la licencia.
+- Cuantización: los resultados de evaluación reportados corresponden al modelo BF16 original; las variantes cuantizadas pueden diferir.
+- Formato: MLX limita el despliegue a hardware Apple Silicon; no es directamente portable a GPUs NVIDIA sin reconversión.
+- La métrica de divergencia KL reportada no mide la calidad de las respuestas completas ni el porcentaje de capacidad retenida.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored-MLX-8bit
-- Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Guía original (variante MLX BF16): https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored-MLX/blob/f1801f213782caa8fd0e127f943ed496375fc3d3/README.md
-- Archivos fuente de la variante MLX: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored-MLX/tree/f1801f213782caa8fd0e127f943ed496375fc3d3
+- Modelo en Hugging Face: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored-MLX-8bit
+- Modelo base oficial: https://huggingface.co/LiquidAI/LFM3-1.7B
+- Configuración oficial del modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B/blob/main/config.json
 - Licencia: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored-MLX-8bit/blob/main/LICENSE
 - Documentación en inglés: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored-MLX-8bit/blob/main/docs/en.md
 - Documentación en chino simplificado: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored-MLX-8bit/blob/main/docs/zh-CN.md
+- Documentación en chino tradicional: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored-MLX-8bit/blob/main/docs/zh-TW.md
+- Documentación en japonés: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored-MLX-8bit/blob/main/docs/ja.md
+- Documentación en coreano: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored-MLX-8bit/blob/main/docs/ko.md
+- Documentación en francés: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored-MLX-8bit/blob/main/docs/fr.md
+- Documentación en portugués: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored-MLX-8bit/blob/main/docs/pt.md
+- Tablas de evaluación originales: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored-Archive/blob/main/docs/technical-en.md#modification-and-bf16-evaluation
+- Repositorio de archivo: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored-MLX-Archive
+- Guía original: https://huggingface.co/GCSA-AiLab/LFM3-1.7B-Uncensored-MLX-Archive/blob/f1801f213782caa8fd0e127f943ed496375fc3d3/README.md

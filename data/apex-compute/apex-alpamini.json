@@ -48,5 +48,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Apex Legends Home - Electronic Arts",
+      "url": "https://www.ea.com/games/apex-legends/apex-legends",
+      "snippet": "Conquer with character in Apex Legends, a free-to-play battle royale shooter where legendary characters with powerful abilities team …"
+    },
+    {
+      "title": "Accueil Apex Legends - Electronic Arts",
+      "url": "https://www.ea.com/fr/games/apex-legends/apex-legends",
+      "snippet": "Dominez vos adversaires dans Apex Legends, un jeu de tir Battle Royale gratuit où des personnages légendaires aux capacités …"
+    },
+    {
+      "title": "Apex Location – Location de véhicules et utilitaires",
+      "url": "https://www.apexlocation.fr/",
+      "snippet": "Apex Location, le meilleur de la location de véhicules et d'utilitaires qui s'adapte à tous vos besoins : fourgons, camions benne, …"
+    },
+    {
+      "title": "Définitions : apex - Dictionnaire de français Larousse",
+      "url": "https://www.larousse.fr/dictionnaires/francais/apex/4440",
+      "snippet": "apex - Définitions Français : Retrouvez la définition de apex... - synonymes, homonymes, difficultés, citations."
+    },
+    {
+      "title": "Apex Legends™ on Steam",
+      "url": "https://store.steampowered.com/app/1172470/Apex_Legends/",
+      "snippet": "Apex Legends is the award-winning, free-to-play Hero Shooter from Respawn Entertainment. Master an ever-growing roster of …"
+    }
+  ]
 }

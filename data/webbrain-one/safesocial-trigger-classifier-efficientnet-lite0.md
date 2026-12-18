@@ -2,128 +2,110 @@
 
 ## Resumen
 
-SafeSocial Trigger Classifier (EfficientNet-Lite0, ONNX) es un clasificador de imagen multi-etiqueta desarrollado por el usuario webbrain-one, pensado para detectar desencadenantes visuales de comparacion social en imagenes al estilo de Instagram. El modelo es deliberadamente compacto y se distribuye en formato ONNX (opset 17) para ejecucion on-device en navegador y movil, con el objetivo declarado de funcionar como una ayuda de filtrado voluntaria y preservadora de la privacidad, no como herramienta de diagnostico ni como autoridad de moderacion.
+SafeSocial Trigger Classifier (variante EfficientNet-Lite0) es un clasificador de imágenes multi-etiqueta compacto, distribuido en formato ONNX, desarrollado por webbrain-one como capa de moderación visual y bienestar para su agente de navegador WebBrain. Su tarea es detectar disparadores de comparación social propios de redes tipo Instagram (estatus de lujo, FOMO social, comparación corporal, viajes, etc.) directamente en el dispositivo, antes de que el contenido se renderice en el feed del usuario.
 
-Tecnicamente se apoya en el backbone `timm/tf_efficientnet_lite0` (dimension de features 1280), entrenado de extremo a extremo con 224 px de entrada y salida sigmoide multi-etiqueta sobre una taxonomia de 10 etiquetas: `romance_jealousy`, `social_fomo`, `luxury_status`, `travel_lifestyle`, `body_beauty_comparison`, `achievement_status`, `social_proof_popularity`, `exclusivity_access`, `none` y `uncertain`. El entrenamiento se hizo con etiquetado automatico de un profesor LLM (Qwen, `qwen3.6-35b-a3b`) servido localmente con vLLM, sobre 22.632 filas fusionadas de dos datasets de imagenes de Instagram mas un 20% de datos auxiliares de COCO (4.500 filas), durante 20 epocas.
+El modelo parte de un backbone `timm/tf_efficientnet_lite0` (1280 dimensiones de características) entrenado de extremo a extremo con etiquetas generadas por un profesor LLM (`qwen3.6-35b-a3b` servido con vLLM). Se distribuye como un único `model.onnx` (opset 17) acompañado de un manifiesto JSON con etiquetas, umbrales por etiqueta y preprocesado, pensado para ejecutarse con ONNX Runtime en CPU, en navegador (WebGPU/WASM) o en móvil.
 
-Su relevancia actual es doble. Por un lado, es un ejemplo de destilacion profesor-alumno hacia modelos de vision muy ligeros desplegables en el propio dispositivo. Por otro, evidencia las limitaciones de este enfoque: todas las metricas publicadas miden acuerdo con el profesor, no validez humana, y el propio autor senala que falta un conjunto de evaluacion verificado por personas antes de hacer afirmaciones solidas de rendimiento en el mundo real. El modelo tiene 0 descargas y 0 likes en el momento de la consulta.
+Su relevancia radica en el enfoque: moderación sensible ejecutada localmente, sin enviar imágenes a servidores, con una taxonomía reducida de 10 etiquetas. No obstante, todas las métricas publicadas son de acuerdo estudiante-profesor, no de verdad humana, y el propio autor señala que falta una evaluación verificada por personas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN EfficientNet-Lite0 (`timm/tf_efficientnet_lite0`, dimension de features 1280), entrenada de extremo a extremo; cabeza multi-etiqueta con activacion sigmoide |
-| Parametros totales | no disponible (el autor no declara el recuento; el repositorio reporta 0,0 GB) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (clasificador de imagen; entrada 224x224 px, resize 256 con recorte central) |
-| Tipos de cuantizacion | no disponible; el artefacto distribuido es ONNX en float32 (no se declaran variantes INT8/FP16) |
-| Idiomas soportados | no disponible; las etiquetas y la documentacion estan en ingles |
-| Licencia | other (no se incluye fichero LICENSE en el repositorio fuente en el momento de la publicacion) |
-| Formato de pesos | ONNX (`model.onnx`, opset 17) + manifiesto JSON (`safesocial-model.json`) |
-| Tarea | image-classification multi-label |
-| Numero de etiquetas | 10 |
-| Entrada ONNX | `pixel_values`, NCHW, float32, 224x224 |
-| Salida ONNX | `probabilities`, sigmoide multi-etiqueta |
-| Normalizacion | media ImageNet [0.485, 0.456, 0.406], desviacion [0.229, 0.224, 0.225] |
-| SHA-256 de `model.onnx` | `fd37c1cd4aafa2bc318b7d29725fa6be3931d09cc1723bb30be3ee819ee22933` |
-| Fecha de publicacion | 2026-09-19 |
+| Arquitectura | EfficientNet-Lite0 (backbone `timm/tf_efficientnet_lite0`, feature dim 1280) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, entrada de imagen 224x224) |
+| Tipos de cuantizacion | no disponible (se distribuye en float32; el manifiesto no documenta variantes cuantizadas) |
+| Idiomas soportados | no disponible (clasificación visual; las etiquetas están en inglés) |
+| Licencia | other (licencia personalizada; consultar términos en el repositorio) |
+| Formato de pesos | ONNX (opset 17), entrada `pixel_values` NCHW float32, salida `probabilities` con sigmoide multi-etiqueta |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una red convolucional EfficientNet-Lite0 (variante optimizada para inferencia en dispositivos, sin operaciones poco amigables para aceleradores moviles) empleada como extractor de caracteristicas y afinada de extremo a extremo. Sobre la salida del backbone se aplica una cabeza de 10 salidas con activacion sigmoide independiente por etiqueta, lo que permite asignar varias etiquetas a la misma imagen. El preprocesado es el estandar de ImageNet a 224 px con recorte central tras redimensionar a 256 px.
+El modelo es una red convolucional EfficientNet-Lite0 entrenada de extremo a extremo para clasificación multi-etiqueta con activación sigmoide. La entrada es una imagen RGB redimensionada a 256x256 y recortada al centro a 224x224, normalizada con media y desviación estándar de ImageNet en formato NCHW. La salida es un vector de 10 probabilidades independientes, una por etiqueta, con umbrales específicos por etiqueta ajustados en validación y empaquetados en `safesocial-model.json`.
 
-El entrenamiento sigue un esquema de destilacion con profesor LLM: el modelo `qwen3.6-35b-a3b`, servido localmente con vLLM, genero las etiquetas del profesor sobre la taxonomia reducida. Los datos son 19.991 filas validas de `kkcosmos/instagram-images-with-captions` mas 2.641 filas de `prithvijaunjale/instagram-images-with-captions`, un total de 22.632 filas fusionadas, mas aproximadamente un 20% de datos auxiliares de Karpathy COCO (4.500 filas de entrenamiento). El checkpoint publicado corresponde a la ejecucion EfficientNet-Lite0 "aux20" de 20 epocas descrita en `paper/core_20k_findings.md`. No se menciona uso de RLHF, DPO ni tecnicas de decodificacion especulativa, algo esperable en un clasificador de imagen. Dos etiquetas de la taxonomia amplia anterior fueron eliminadas antes de esta ejecucion y no se predicen: `envy` (considerada demasiado subjetiva y visualmente indeterminada) y `financial_fomo` (demasiado rara en la muestra de imagenes).
+El entrenamiento utilizó etiquetas generadas por un profesor (`qwen3.6-35b-a3b` ejecutado con vLLM local) sobre una taxonomía reducida. Los datos combinan `kkcosmos/instagram-images-with-captions` (19.991 filas válidas) y una parte de `prithvijaunjale/instagram-images-with-captions` (2.641 filas), para un total de 22.632 filas fusionadas, más un 20% aproximado de datos auxiliares de Karpathy COCO (4.500 filas de entrenamiento), durante 20 épocas. El checkpoint publicado corresponde a la ejecución aux20 de 20 épocas documentada en `paper/core_20k_findings.md`. Dos etiquetas de la taxonomía amplia anterior (`envy` y `financial_fomo`) se eliminaron antes de esta ejecución por ser demasiado subjetivas o demasiado raras en la muestra de imágenes.
 
 ## Capacidades
 
-- Clasificacion de imagen multi-etiqueta con 10 categorias de la taxonomia SafeSocial, con umbrales por etiqueta ajustados en validacion.
-- Deteccion de indicios visuales asociados a comparacion social: celos romanticos, FOMO social, estatus de lujo, estilo de vida de viajes, comparacion corporal y de belleza, estatus de logros, prueba social o popularidad y acceso exclusivo.
-- Etiquetas de control: `none` (sin desencadenante) y `uncertain` (incertidumbre), aunque esta ultima tuvo soporte practicamente nulo en los splits de test.
-- Inferencia on-device en CPU mediante ONNX Runtime, sin necesidad de GPU ni de conexion a red.
-- Despliegue en navegador mediante ONNX Runtime Web con backend WebGPU o WASM.
-- Despliegue en movil mediante ONNX Runtime React Native a traves de un development build de Expo (Expo Go no puede ejecutar la ruta nativa).
-- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision generativa, tool calling, function calling, capacidades de agente ni modo de razonamiento explicito.
-- No se declaran capacidades multilingues; la salida son etiquetas en ingles.
+- Clasificación multi-etiqueta de imágenes en 10 categorías: `romance_jealousy`, `social_fomo`, `luxury_status`, `travel_lifestyle`, `body_beauty_comparison`, `achievement_status`, `social_proof_popularity`, `exclusivity_access`, `none` y `uncertain`.
+- Detección simultánea de varias etiquetas por imagen mediante salida sigmoide independiente y umbrales por etiqueta.
+- Inferencia en el dispositivo con ONNX Runtime: CPU, WebGPU/WASM en navegador y móvil.
+- Integración en un pipeline de filtrado previo al renderizado de contenido en feeds sociales.
+- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingües; es exclusivamente un clasificador visual.
 
 ## Casos de uso
 
-- Extension de navegador para filtrado voluntario en Instagram web: el modelo puede clasificar en local las imagenes que aparecen en el feed y aplicar un suavizado o difuminado opcional cuando se superan los umbrales, sin enviar datos a ningun servidor. Su tamano reducido y el uso de ONNX Runtime Web (WebGPU/WASM) lo hacen viable dentro del contexto de una pestana.
-- Funcion de bienestar digital en aplicacion movil: integrado con ONNX Runtime React Native, el modelo puede contar exposiciones a contenido de comparacion social a lo largo del dia y ofrecer pausas conscientes. La inferencia local evita subir capturas o imagenes del usuario.
-- Investigacion academica sobre exposicion a comparacion social: permite etiquetar grandes volumenes de imagenes de forma automatica para estudios de campo, con registro local de puntuaciones y umbrales. La licencia `other` y las advertencias del autor exigen revisar derechos antes de cualquier publicacion de datos derivados.
-- Alfabetizacion mediatica y talleres educativos: puede usarse como demostracion practica de como un clasificador visual interpreta (y falla al interpretar) senales de estatus, cuerpo o viajes, ilustrando sesgos y ambiguedad de etiquetas subjetivas.
-- Pre-filtrado en pipelines de moderacion o curacion de contenido: como primera etapa de triaje que marque imagenes candidatas para revision humana, dado su bajo coste computacional; nunca como decision final dado que las metricas no estan verificadas por humanos.
-- Etiquetado debil y anotacion asistida de datasets: generar preetiquetas multi-etiqueta sobre corpus de imagenes para que anotadores humanos las corrijan, reduciendo el coste de construccion de datasets de comparacion social.
-- Prototipado rapido de producto en el navegador: al ser un unico fichero ONNX con manifiesto JSON de umbrales, permite validar hipotesis de UX (por ejemplo, umbrales mas o menos agresivos) sin infraestructura de servidor.
-- Inferencia en entornos con recursos muy limitados o sin conectividad: al no requerir GPU y caber en CPU, puede ejecutarse en portatiles antiguos, dispositivos embebidos o navegadores de gama baja.
+- Moderación de feed en navegador: el modelo se ejecuta con ONNX Runtime Web (WebGPU o WASM) y marca imágenes antes de renderizarlas, permitiendo atenuar o plegar contenido con etiquetas de comparación social sin enviar imágenes a un servidor.
+- Filtrado de bienestar en aplicaciones móviles: al ser un EfficientNet-Lite0 de 224x224, cabe en inferencia local en móvil y permite ofrecer al usuario un modo de feed reducido en disparadores de estatus o comparación corporal.
+- Extensión de navegador para usuarios: una extensión puede clasificar las imágenes de una página y aplicar reglas definidas por el usuario (por ejemplo, ocultar `luxury_status` o `body_beauty_comparison`) con umbrales ajustables desde el manifiesto JSON.
+- Investigación sobre exposición a comparación social: el modelo sirve como etiquetador automático de corpus de imágenes de Instagram para estudios de exposición, siempre que se reporten las métricas como acuerdo con el profesor y no como verdad humana.
+- Prototipado de sistemas de recomendación sensibles al bienestar: las 10 etiquetas y sus probabilidades pueden alimentar un reordenador de feed que penalice contenido con alta probabilidad de `social_fomo` o `achievement_status`.
+- Control de calidad en pipelines de moderación: como primera etapa rápida en CPU para triaje de imágenes antes de modelos más costosos, aprovechando su bajo coste de inferencia y su formato ONNX portable.
 
 ## Benchmarks y rendimiento
 
-Los resultados siguientes son los declarados por el autor en el model-index. Todas las metricas miden acuerdo estudiante-profesor frente al profesor Qwen (`qwen3.6-35b-a3b`), no exactitud contra verdad humana, y ninguna esta verificada de forma independiente (`verified: false`). El autor indica explicitamente que los dos dominios deben reportarse por separado.
+Los resultados declarados por el autor corresponden a acuerdo estudiante-profesor contra el profesor `qwen3.6-35b-a3b`, no a precisión contra verdad humana. El propio autor indica que deben reportarse los dos dominios por separado y no mezclar las cifras de COCO en el benchmark principal de dominio Instagram.
 
-| Dataset | Micro F1 | Macro F1 | Exact match | Label accuracy |
-|---|---:|---:|---:|---:|
-| Primary Instagram-domain merged test (teacher-labeled) | 0,6817 | 0,5126 | 0,2952 | 0,8684 |
-| Karpathy COCO 500-image OOD holdout (teacher-labeled) | 0,6526 | 0,3466 | 0,5480 | 0,9176 |
+Conjunto de test fusionado principal (dominio Instagram, etiquetado por el profesor):
 
-Umbrales por etiqueta ajustados en el split de validacion y enviados en `safesocial-model.json`:
+| Metrica | Valor |
+|---|---:|
+| Micro F1 | 0.6817 |
+| Macro F1 | 0.5126 |
+| Exact match | 0.2952 |
+| Label accuracy | 0.8684 |
+
+Holdout OOD de Karpathy COCO (500 imágenes, etiquetado por el profesor):
+
+| Metrica | Valor |
+|---|---:|
+| Micro F1 | 0.6526 |
+| Macro F1 | 0.3466 |
+| Exact match | 0.5480 |
+| Label accuracy | 0.9176 |
+
+Umbrales por etiqueta ajustados en validación y publicados en `safesocial-model.json`:
 
 | Etiqueta | Umbral |
 |---|---:|
-| romance_jealousy | 0,75 |
-| social_fomo | 0,80 |
-| luxury_status | 0,45 |
-| travel_lifestyle | 0,70 |
-| body_beauty_comparison | 0,35 |
-| achievement_status | 0,90 |
-| social_proof_popularity | 0,60 |
-| exclusivity_access | 0,60 |
-| none | 0,75 |
-| uncertain | 1,00 |
-
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, algo coherente con la naturaleza de clasificador de imagen del modelo.
+| romance_jealousy | 0.75 |
+| social_fomo | 0.80 |
+| luxury_status | 0.45 |
+| travel_lifestyle | 0.70 |
+| body_beauty_comparison | 0.35 |
+| achievement_status | 0.90 |
+| social_proof_popularity | 0.60 |
+| exclusivity_access | 0.60 |
+| none | 0.75 |
+| uncertain | 1.00 |
 
 ## Requisitos de hardware
 
-Las cifras de esta seccion son estimaciones orientativas basadas en el tipo de backbone y en el formato de despliegue declarado; el autor no publica requisitos de hardware.
-
-- VRAM estimada para inferencia: por debajo de 1 GB en float32; un backbone EfficientNet-Lite0 a 224 px con salida de 10 clases es viable incluso en GPUs de gama de entrada y en CPU.
-- GPU recomendadas: cualquier GPU con soporte CUDA o DirectML (RTX 3060/4090, T4, L4, A100, H100) es sobredimensionada para este modelo; el caso de uso natural es CPU.
-- Cabe en GPU de consumo: si, en practicamente cualquier modelo, incluidos portatiles con graficos integrados o sin GPU dedicada.
-- Opciones de despliegue: ONNX Runtime con `CPUExecutionProvider`, `CUDAExecutionProvider` u otros proveedores; ONNX Runtime Web con WebGPU o WASM en navegador; ONNX Runtime React Native en movil a traves de un development build de Expo. No se declara soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo ONNX de vision.
-- Cuantizacion: el artefacto distribuido es float32; no se declaran variantes INT8 ni FP16, aunque el ecosistema de ONNX Runtime permite cuantizacion post-entrenamiento (no verificada por el autor).
-- Latencia y throughput estimados: no disponibles; el autor no publica mediciones de latencia ni de imagenes por segundo en ninguna plataforma.
+- VRAM estimada: no disponible de forma explícita; al ser un EfficientNet-Lite0 en float32 con entrada 224x224, la huella es de decenas de MB y puede ejecutarse en CPU sin GPU dedicada.
+- GPU recomendadas: no requiere GPU; funciona en CPU con `CPUExecutionProvider` de ONNX Runtime y en navegador con WebGPU o WASM.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer e incluso en dispositivos móviles; el diseño está orientado a inferencia en el dispositivo.
+- Opciones de despliegue: ONNX Runtime (Python, C++, móvil), ONNX Runtime Web (WebGPU/WASM) en navegador; no se documentan exportaciones a vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas numericas en la informacion disponible, y el autor no ofrece referencias frente a otros clasificadores. Tampoco existe un benchmark humano verificado que permita situar el modelo frente a alternativas. A continuacion se describen categorias de alternativas de forma cualitativa, sin cifras que no puedan verificarse:
-
-| Alternativa conceptual | Tipo | Diferencias relevantes frente a este modelo |
-|---|---|---|
-| Backbones EfficientNet-Lite0 preentrenados en ImageNet | Clasificacion de imagen | Taxonomia distinta (1.000 clases genericas); no detecta desencadenantes de comparacion social sin reentrenamiento |
-| Modelos vision-lenguaje tipo CLIP o SigLIP en modo zero-shot | Clasificacion por prompt | No requieren entrenamiento especifico, pero mayor coste computacional y sin umbrales calibrados por etiqueta; datos comparativos no disponibles |
-| Clasificadores de moderacion de contenido visual (seguridad, NSFW) | Clasificacion de imagen | Objetivo distinto (politicas de plataforma), normalmente centralizados y no disenados para ejecucion on-device; datos comparativos no disponibles |
-| Clasificadores propios sobre otros backbones (MobileNet, ResNet, ViT-tiny) | Clasificacion de imagen | El autor no publica comparaciones con estos backbones en esta ficha; datos no disponibles |
+No se han identificado modelos comparables en la información proporcionada. El modelo es un clasificador visual multi-etiqueta específico de una taxonomía de comparación social, y no se aportan alternativas de la misma categoría con las que contrastar parámetros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- Todas las metricas miden acuerdo con el profesor LLM, no validez humana. El propio autor senala que un conjunto de evaluacion verificado por personas es la principal pieza que falta antes de hacer afirmaciones fuertes sobre el rendimiento real.
-- La etiqueta `uncertain` tuvo un soporte practicamente nulo en los splits de test, por lo que su comportamiento real es desconocido pese a tener umbral 1,00.
-- El macro F1 es bajo (0,5126 en el test principal y 0,3466 en COCO), lo que indica rendimiento desigual entre etiquetas y probablemente muy pobre en las clases raras.
-- El exact match en el test principal es de 0,2952: en menos de un tercio de las imagenes la combinacion completa de etiquetas coincide con el profesor.
-- Los umbrales por etiqueta estan ajustados en validacion con etiquetas del profesor y, segun el autor, necesitan revision humana antes de sostener afirmaciones de producto, especialmente en etiquetas raras.
-- Riesgo de alucinacion en el sentido de falsos positivos: etiquetas subjetivas como `romance_jealousy`, `body_beauty_comparison` o `luxury_status` dependen de convenciones culturales y de contexto ausente en la imagen. La propia taxonomia descarto `envy` por considerarla visualmente indeterminada.
-- Sesgo de dominio: el entrenamiento principal proviene de imagenes de Instagram con historiales de scraping poco claros, y los datos de COCO/Flickr son solo auxiliares de robustez fuera de dominio, no evidencia de benchmark principal. Los numeros de COCO no deben mezclarse con el benchmark principal.
-- Idiomas: no se declaran capacidades multilingues; las etiquetas y la documentacion estan en ingles y no hay evidencia de comportamiento con contenido de otras regiones.
-- Restricciones de licencia: la licencia es `other` y no se incluye fichero LICENSE en el repositorio fuente en el momento de la publicacion, por lo que los derechos deben confirmarse antes de cualquier uso comercial.
-- Uso de datos: los datasets publicos de imagenes al estilo Instagram suelen tener historiales de scraping y licencia poco claros; son aceptables para investigacion exploratoria, pero el entrenamiento de producto deberia usar imagenes con consentimiento, licencia o sinteticas. No se deben redistribuir los ficheros de imagen originales de Instagram, Kaggle o Hugging Face salvo que la licencia de origen lo permita expresamente.
-- Advertencia etica explicita del autor: el modelo no es una herramienta de diagnostico, ni una autoridad de moderacion, ni una medida de validez de la persona.
-- No se han publicado mediciones de latencia, throughput ni huella de memoria, y tampoco existe una evaluacion independiente del artefacto ONNX.
+- Todas las métricas son acuerdo estudiante-profesor frente a `qwen3.6-35b-a3b`, no precisión contra verdad humana; el autor señala que un conjunto de evaluación verificado por personas sigue siendo la principal pieza ausente.
+- El macro F1 es bajo (0.5126 en dominio Instagram y 0.3466 en COCO), lo que indica rendimiento desigual entre etiquetas, especialmente en las raras.
+- Los umbrales por etiqueta necesitan revisión humana antes de usarse en afirmaciones de producto, según el propio autor.
+- El modelo se declara como ayuda de filtrado controlada por el usuario, no como herramienta diagnóstica, autoridad de moderación ni medida de validez humana.
+- La licencia es "other" con términos personalizados; debe revisarse antes de cualquier uso comercial.
+- El modelo no predice las etiquetas `envy` ni `financial_fomo`, eliminadas de la taxonomía anterior.
+- El dominio de entrenamiento es principalmente Instagram; el rendimiento en COCO (OOD) cae de forma notable en macro F1 y exact match, por lo que no debe asumirse generalización fuera de ese dominio.
+- No se documentan sesgos conocidos ni evaluaciones por subgrupos en la información disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/webbrain-one/safesocial-trigger-classifier-efficientnet-lite0
-- Repositorio fuente SafeSocial (prototipos `browser_extension/` y `mobile_app/`, detalle de experimentos en `paper/core_20k_findings.md`, exportacion en `image_classifier/export_deployment`): mencionado en la model card sin URL publica en la informacion disponible
-- Backbone: `timm/tf_efficientnet_lite0` (referenciado en la model card; URL no proporcionada)
-- Profesor de etiquetado: `qwen3.6-35b-a3b` servido con vLLM (referenciado en la model card; URL no proporcionada)
-- Datasets de entrenamiento: `kkcosmos/instagram-images-with-captions` y `prithvijaunjale/instagram-images-with-captions` (referenciados en la model card; URLs no proporcionadas)
-- Resultados de busqueda web: no se ha encontrado ningun enlace relevante sobre este modelo; las busquedas devolvieron exclusivamente contenido no relacionado (foros de tematica general en arabe) que no aporta informacion tecnica sobre el modelo.
+- WebBrain (producto donde se integra): https://webbrain.one/
+- Repositorio de webbrain-one en GitHub: https://github.com/webbrain-one/webbrain

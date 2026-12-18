@@ -65,7 +65,7 @@
       "task": "Official Benchmarks (150Q)",
       "dataset": null,
       "metric": "GSM8K",
-      "value": 83.33
+      "value": 86.67
     },
     {
       "task": "Official Benchmarks (150Q)",
@@ -92,31 +92,5 @@
       "value": 34
     }
   ],
-  "sources": [
-    {
-      "title": "Qu'est-ce que vSAN (Réseau de Stockage Virtuel ... - OVHcloud",
-      "url": "https://www.ovhcloud.com/fr/learn/what-is-vsan/",
-      "snippet": "Entrez vSAN, ou Réseau de Stockage Virtuel, une technologie qui révolutionne la manière dont le stockage est provisionné et géré …Read more"
-    },
-    {
-      "title": "VSAN - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/VSAN",
-      "snippet": "A VSAN abstracts the storage-related operations from the physical storage layer, and provides shared storage access to the …Read more"
-    },
-    {
-      "title": "Comprendre comment fonctionne vSAN - LeMagIT",
-      "url": "https://www.lemagit.fr/conseil/Comprendre-comment-fonctionne-vSAN",
-      "snippet": "Apr 8, 2021 · VMware vSAN regroupe en pool logique, maintient en opération et administre les ressources de stockage directement …Read more"
-    },
-    {
-      "title": "VMware vSAN",
-      "url": "https://www.vmware.com/docs/vsan-solution-overview",
-      "snippet": "• VMware Cloud Foundation provides a flexible and simplified private cloud platform with public cloud extensibility that integrates …Read more"
-    },
-    {
-      "title": "vSAN | Virtualisation du Stockage | OVHcloud France",
-      "url": "https://www.ovhcloud.com/fr/hosted-private-cloud/vmware/vsan/",
-      "snippet": "VMware vSAN est le logiciel de virtualisation du stockage de niveau professionnel qui offre le chemin le plus simple vers …Read more"
-    }
-  ]
+  "sources": []
 }

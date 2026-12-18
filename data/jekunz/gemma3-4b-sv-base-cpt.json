@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "jekunz/Gemma3-4B-sv-Base-CPT",
+  "slug": "jekunz-gemma3-4b-sv-base-cpt",
+  "author": "jekunz",
+  "url": "https://huggingface.co/jekunz/Gemma3-4B-sv-Base-CPT",
+  "created_at": "2026-12-18T08:01:53.000Z",
+  "updated_at": "2026-12-18T08:04:56.000Z",
+  "license": "gemma",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "sv"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gemma3",
+    "image-text-to-text",
+    "text-generation",
+    "sv",
+    "dataset:HuggingFaceFW/fineweb-2",
+    "base_model:google/gemma-3-4b-pt",
+    "base_model:finetune:google/gemma-3-4b-pt",
+    "license:gemma",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4300079472,
+  "parameters_human": "4.30B",
+  "storage_bytes": 25838907282,
+  "storage_human": "25.8 GB",
+  "context_length": null,
+  "base_model": "google/gemma-3-4b-pt",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

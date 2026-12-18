@@ -5,7 +5,7 @@
   "author": "TRACCERR",
   "url": "https://huggingface.co/TRACCERR/Qwen3-VL-30B-A3B-Instruct-Cuneiform-v5",
   "created_at": "2026-12-17T14:59:04.000Z",
-  "updated_at": "2026-12-17T15:41:13.000Z",
+  "updated_at": "2026-12-17T15:46:14.000Z",
   "license": "traccerr-tful-1.1",
   "license_family": "unknown",
   "pipeline_tag": "image-text-to-text",
@@ -15,6 +15,7 @@
     "sux"
   ],
   "tags": [
+    "safetensors",
     "cuneiform",
     "sumerian",
     "assyriology",
@@ -38,11 +39,13 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 251840776,
-  "storage_human": "252 MB",
+  "storage_bytes": 594502968,
+  "storage_human": "595 MB",
   "context_length": null,
   "base_model": "Qwen/Qwen3-VL-30B-A3B-Instruct",
-  "formats": [],
+  "formats": [
+    "safetensors"
+  ],
   "is_conversational": false,
   "gated": true,
   "disabled": false,

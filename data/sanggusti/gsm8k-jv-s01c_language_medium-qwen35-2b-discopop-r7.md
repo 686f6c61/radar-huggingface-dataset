@@ -2,79 +2,93 @@
 
 ## Resumen
 
-`sanggusti/gsm8k-jv-s01c_language_medium-qwen35-2b-discopop-r7` es un checkpoint de ajuste fino publicado en Hugging Face por el usuario `sanggusti`. Los metadatos del repositorio indican que se trata de un modelo de generación de texto de la familia `qwen3_5_text`, afinado con TRL mediante DPO (Direct Preference Optimization), y que el identificador hace referencia a un entrenamiento orientado a GSM8K (razonamiento matemático de nivel escolar). El checkpoint se publicó el 15 de diciembre de 2026 y ocupa 3,9 GB en el Hub.
+`gsm8k-jv-s01c_language_medium-qwen35-2b-discopop-r7` es un checkpoint de ajuste fino por preferencias desarrollado por el usuario `sanggusti` sobre el modelo base `Qwen/Qwen3.5-2B`. Forma parte de un estudio de investigación sobre ajuste fino de preferencias nativo (serie `s01c_language_medium`) orientado a lenguas de bajos recursos, en concreto el javanés (`jv`), aplicado a la tarea de razonamiento matemático de primaria del conjunto GSM8K traducido a ese idioma.
 
-La model card del autor es la plantilla por defecto de Hugging Face sin rellenar: todos los campos de descripción, datos de entrenamiento, evaluación y uso previsto aparecen como "[More Information Needed]". Esto significa que no hay información oficial sobre el dataset de preferencias, hiperparámetros, composición de datos ni resultados de evaluación.
+El entrenamiento emplea el método DiscOpop, que combina pérdida DPO con pérdida SFT sobre la respuesta elegida, mediante adaptadores LoRA de rango 16 sobre todos los módulos lineales del modelo base. El conjunto de datos utilizado es `sanggusti/gsm8k-jv-rft-pairs`, con 325 filas y una cobertura parcial del 0,325.
 
-Su relevancia es limitada pero concreta: sirve como ejemplo reproducible de un pipeline de DPO sobre un modelo Qwen de la serie 3.5 con alrededor de 2 000 millones de parámetros (según el nombre del checkpoint, dato no verificado), y como punto de partida para quien quiera inspeccionar cómo se comporta un ajuste DPO aplicado a una tarea de aritmética. No debe considerarse un modelo listo para producción sin una evaluación propia.
+Su relevancia es acotada y de carácter investigador: no es un modelo de producción, sino un artefacto experimental que documenta el efecto de este esquema de preferencias sobre el rendimiento en javanés y el posible retroceso en inglés. Los resultados publicados muestran una mejora marginal en javanés (+0,30 puntos) y una ligera caída en inglés (-0,45 puntos).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | `qwen3_5_text` (transformer de la familia Qwen 3.5, según el tag de arquitectura) |
-| Parámetros totales | No disponible (el nombre del checkpoint sugiere ~2B, no verificado) |
-| Parámetros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (pesos publicados en safetensors; cuantizaciones GGUF/AWQ no publicadas) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (librería `transformers`) |
+| Arquitectura | no disponible (heredada de Qwen/Qwen3.5-2B; el tag indica `qwen3_5_text`) |
+| Parametros totales | no disponible (el recuento de parametros no esta verificado y no se infiere del tamano del repo) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (longitud maxima de entrenamiento: 3072 tokens) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | javanes (`jv`); evaluado tambien en ingles (`en`) |
+| Licencia | MIT |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El tag de arquitectura `qwen3_5_text` indica que el modelo base pertenece a la familia Qwen 3.5 en su variante exclusivamente textual. No se dispone de detalles sobre el número de capas, dimensiones ocultas, mecanismo de atención (estándar, GQA o lineal), ni sobre si emplea mezcla de expertos. El tamaño del repositorio (3,9 GB) es compatible con un modelo de unos 2 000 millones de parámetros en precisión bf16/fp16, pero este dato es una inferencia a partir del tamaño del repositorio y no una cifra oficial.
+El checkpoint se construye sobre `Qwen/Qwen3.5-2B`, un modelo de texto de la familia Qwen 3.5 con arquitectura transformer (el tag `qwen3_5_text` así lo indica; no se dispone de detalles adicionales de la arquitectura en la información proporcionada). El ajuste se realiza mediante LoRA con rango 16, `lora_alpha` 32 y `lora_dropout` 0,05, aplicado a todos los módulos lineales, incluidos `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj` y los módulos `in_proj_*`/`out_proj`.
 
-El entrenamiento posterior al preentrenamiento se realizó con TRL mediante DPO, según los tags `trl` y `dpo`. DPO optimiza el modelo directamente sobre pares de respuestas preferidas y rechazadas sin necesidad de un modelo de recompensa separado. El nombre del checkpoint (`gsm8k-jv-s01c_language_medium-qwen35-2b-discopop-r7`) sugiere un experimento de ajuste sobre el conjunto GSM8K con una configuración de "language medium" y una ronda 7, pero no hay documentación que confirme el dataset de preferencias, el número de pasos, la tasa de aprendizaje ni si hubo una fase previa de SFT. Tampoco se especifica si se aplicó RLHF adicional.
+El método de entrenamiento es DiscOpop, una variante de ajuste por preferencias que suma la pérdida DPO (con `beta` 0,1 y `discopop_tau` 0,05) y la pérdida SFT sobre la respuesta elegida, ambas con peso 1,0. Se entrenó durante 3 épocas con tasa de aprendizaje 5e-6, programador coseno con `warmup_ratio` 0,03, `batch_size` 4, acumulación de gradientes 4, `max_length` 3072, truncado `keep_end`, `weight_decay` 0,0 y semilla 77. El conjunto de datos es `sanggusti/gsm8k-jv-rft-pairs` (revisión `0aacaf1a`), con 325 filas y cobertura 0,325.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato de chat (tag `conversational`).
-- Razonamiento matemático de nivel escolar, presumiblemente orientado a problemas tipo GSM8K por el nombre del checkpoint; sin evaluación publicada que lo confirme.
-- Ajuste por preferencias (DPO), lo que en principio alinea el estilo de respuesta con los pares preferidos del dataset de entrenamiento.
-- Compatibilidad con la librería `transformers` y con endpoints compatibles (tag `endpoints_compatible`).
-- Soporte de tool calling, agentes, visión, audio o modo de razonamiento extendido: no disponible en la información proporcionada.
+- Generación de texto en javanés (`jv`) y en inglés (`en`), con foco en razonamiento matemático de tipo GSM8K.
+- Resolución de problemas aritméticos de varios pasos, evaluada con el scorer `numeric_match_locale` y decodificación greedy (temperatura 0,0, máximo 2048 tokens).
+- Ajuste por preferencias documentado (DPO + SFT sobre la respuesta elegida).
+- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Capacidad multilingüe limitada al par javanés-inglés evaluado; no hay datos de otros idiomas.
 
 ## Casos de uso
 
-- Evaluación de pipelines DPO: el checkpoint permite reproducir y comparar el efecto de DPO sobre un modelo Qwen 3.5 de ~2B frente a su versión base, midiendo la tasa de acierto en GSM8K antes y después del ajuste.
-- Investigación sobre alineación de modelos pequeños: útil para estudiar cómo DPO afecta a la verbosidad, la longitud de las respuestas y la tendencia a la alucinación en modelos de menos de 3 000 millones de parámetros.
-- Generación de soluciones paso a paso para problemas aritméticos: el modelo puede emplearse como generador de cadenas de razonamiento en un banco de pruebas interno, siempre que se valide la exactitud numérica con un verificador externo.
-- Destilación de datos sintéticos: usar el modelo para producir borradores de soluciones matemáticas que luego se filtran y se emplean como datos de entrenamiento de modelos mayores o de otros ajustes.
-- Prototipado en local con `transformers`: al ser un modelo de tamaño moderado, cabe en una GPU de consumo para pruebas de integración de la API de `transformers` y de plantillas de chat.
-- Estudio de sesgos y robustez en modelos ajustados con preferencias: comparar las respuestas del checkpoint con las del modelo base para detectar cambios de estilo, rechazos o derivas en dominios fuera de las matemáticas.
+- Investigación sobre ajuste por preferencias en lenguas de bajos recursos: el checkpoint sirve como punto de comparación reproducible (semilla 77, hiperparámetros documentados) frente a otros métodos de la serie `s01c_language_medium`.
+- Evaluación de regresión lingüística: permite medir cuánto retrocede el rendimiento en inglés (-0,45 puntos) al ajustar en javanés, útil para estudiar el equilibrio entre idiomas en modelos pequeños.
+- Experimentos de destilación de razonamiento matemático en javanés: con 325 pares de preferencia sobre GSM8K-jv, se puede reproducir el pipeline y analizar el efecto del truncado `keep_end` y de la combinación de pérdidas.
+- Replicación de estudios de alineación: los hiperparámetros completos (LoRA r=16, beta=0,1, tau=0,05) permiten reproducir el entrenamiento en otros idiomas de la misma familia.
+- Benchmarking de métodos DPO en modelos de 2B: el checkpoint es un artefacto de referencia para comparar DiscOpop con DPO puro o SFT puro en el mismo conjunto de datos.
+- Docencia y formación en ajuste fino: el tamaño del repo (3,9 GB) y la licencia MIT facilitan su uso en laboratorios de investigación y prácticas de posentrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de GSM8K, MMLU, HumanEval ni de ningún otro conjunto de evaluación, y no hay resultados de la búsqueda web asociados a este checkpoint.
+Resultados publicados en la model card (scorer `numeric_match_locale`, temperatura 0,0, máximo 2048 tokens, intervalos de Wilson al 95 %):
+
+| Evaluación | Condición | Precisión | n | Base | Delta | Datos de evaluación |
+|---|---|---|---|---|---|---|
+| en | Regresión en inglés, checkpoint DiscOpop | 0,7862 [0,763; 0,807] | 1319 | 0,7908 | -0,45 | `sanggusti/gsm8k-en@7b1298ef` |
+| jv | Checkpoint DiscOpop nativo | 0,2381 [0,216; 0,262] | 1319 | 0,2350 | +0,30 | `sanggusti/gsm8k-jv@2b92d78b` |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia no verificada, un modelo de ~2B en bf16 requiere aproximadamente 4-5 GB de VRAM para los pesos, más memoria para el contexto y el KV cache; en cuantización de 8 bits bajaría a unos 2,5-3 GB y en 4 bits a unos 1,5-2 GB.
-- GPU recomendadas: no disponibles en la documentación. Por tamaño, un modelo de ~2B cabría en GPUs de consumo como RTX 3060 12 GB, RTX 4070 o RTX 4090, así como en A10G, L4, A100 o H100 para despliegues con mayor concurrencia.
-- Cabe en GPU de consumo: probablemente sí, en tarjetas con 8 GB o más en bf16 y con 6 GB o más en cuantización de 8 bits, siempre que se confirme el tamaño real de los pesos.
-- Opciones de despliegue: `transformers` (confirmado por la librería declarada); vLLM, llama.cpp, Ollama o TGI no están confirmados en la información disponible, aunque serían compatibles si se generan las conversiones oportunas.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible. El modelo base es de 2B parámetros según su nombre, pero el recuento no está verificado y no se infiere del tamaño del repo (3,9 GB, que incluye adaptadores y otros artefactos).
+- GPU recomendadas: no disponible en la información proporcionada.
+- Encaje en GPU de consumo: no disponible; no hay datos verificados de cuantización ni de pesos finales.
+- Opciones de despliegue: la librería indicada es `transformers`; el tag `endpoints_compatible` sugiere compatibilidad con endpoints de Hugging Face. No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No hay datos de rendimiento ni especificaciones verificadas de este checkpoint que permitan una comparación rigurosa con alternativas como Qwen2.5-1.5B-Instruct, Qwen2.5-3B-Instruct, Gemma 2 2B o Llama 3.2 1B/3B. La única comparación posible a nivel de metadatos es que este checkpoint declara ajuste DPO sobre una base Qwen 3.5, mientras que las alternativas citadas son modelos instructivos publicados por sus respectivos desarrolladores con model cards completas.
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este checkpoint (DiscOpop r7 sobre Qwen3.5-2B) | no disponible (base 2B por nombre) | no disponible | GSM8K-jv 0,2381; GSM8K-en 0,7862 | MIT | Hugging Face |
+| `Qwen/Qwen3.5-2B` (base) | no disponible (2B por nombre) | no disponible | GSM8K-jv 0,2350; GSM8K-en 0,7908 | no disponible en la información | Hugging Face |
+| Otros checkpoints de la serie `s01c_language_medium` | no disponible | no disponible | no disponible | MIT (según este artefacto) | no disponible |
+
+No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Model card vacía: no hay información sobre datos de entrenamiento, evaluación, sesgos ni uso previsto, lo que impide auditar el checkpoint.
-- Licencia no disponible: no se puede asumir uso comercial permitido; habría que contactar con el autor o consultar la licencia del modelo base Qwen 3.5.
-- Riesgo de alucinación: un modelo de ~2B ajustado con DPO sobre un dataset matemático puede producir cadenas de razonamiento plausibles pero incorrectas; se recomienda validación externa de los resultados numéricos.
-- Especialización estrecha: el nombre del checkpoint sugiere un entrenamiento centrado en GSM8K, por lo que el rendimiento en otros dominios (código, conocimiento general, multilingüe) puede degradarse respecto al modelo base.
-- Idiomas no declarados: no se especifica si conserva las capacidades multilingües del modelo base.
-- Sin verificación de parámetros: el recuento de parámetros del Hub no está verificado y el tamaño de 2B procede únicamente del nombre del repositorio.
-- Sin resultados de benchmarks: no hay evidencia publicada de mejora frente al modelo base.
-- Fecha de creación futura en los metadatos (2026-12-15): conviene verificar la integridad y procedencia del repositorio antes de usarlo.
+- Artefacto de investigación: la propia model card lo declara como tal y remite a los informes del estudio para el alcance.
+- Rendimiento en javanés muy bajo en términos absolutos (0,2381 de precisión), aunque ligeramente superior al base (+0,30 puntos).
+- Ligera regresión en inglés (-0,45 puntos) tras el ajuste, relevante si se espera mantener el rendimiento multilingüe del base.
+- Cobertura de datos parcial: solo 325 filas y cobertura 0,325 del conjunto, lo que limita la generalización.
+- Riesgo de alucinación no cuantificado; no hay evaluación de sesgos ni de robustez en la información disponible.
+- Licencia MIT: permite uso comercial, pero el modelo base `Qwen/Qwen3.5-2B` puede tener condiciones propias no detalladas aquí.
+- No se documentan restricciones de contexto más allá de `max_length` 3072 durante el entrenamiento.
+- No apto para producción sin evaluación adicional: no hay datos de latencia, throughput, cuantización ni despliegue.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/sanggusti/gsm8k-jv-s01c_language_medium-qwen35-2b-discopop-r7
-- Paper de DPO (Rafailov et al., 2023): https://arxiv.org/abs/2305.18290
-- Paper de TRL: https://arxiv.org/abs/2404.14723
-- Paper de GSM8K (Cobbe et al., 2021): https://arxiv.org/abs/2110.14168
-- Calculadora de impacto ML (Lacoste et al., 2019), citada en la model card: https://mlco2.github.io/impact y https://arxiv.org/abs/1910.09700
+- Hugging Face: https://huggingface.co/sanggusti/gsm8k-jv-s01c_language_medium-qwen35-2b-discopop-r7
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
+- Conjunto de datos: https://huggingface.co/datasets/sanggusti/gsm8k-jv-rft-pairs
+- Conjunto de evaluación en inglés: https://huggingface.co/datasets/sanggusti/gsm8k-en
+- Conjunto de evaluación en javanés: https://huggingface.co/datasets/sanggusti/gsm8k-jv
+- Resultado de búsqueda web no relacionado (Call of Duty: Modern Warfare, Nexus Mods): https://www.nexusmods.com/games/callofdutymodernwarfare

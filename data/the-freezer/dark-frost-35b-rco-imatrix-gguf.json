@@ -38,7 +38,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 3968,
+  "downloads_30d": 3985,
   "trending_score": 0,
   "parameters": 20480458752,
   "parameters_human": "20.48B",
@@ -55,8 +55,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Zapdev-Labs/Dark-Frost-35B-RCO-Imatrix-GGUF",
+  "renamed_at": "2026-12-18T07:37:06.902Z",
   "benchmarks": [],
   "sources": []
 }

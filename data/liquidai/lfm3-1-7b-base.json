@@ -5,7 +5,7 @@
   "author": "LiquidAI",
   "url": "https://huggingface.co/LiquidAI/LFM3-1.7B-Base",
   "created_at": "2026-10-26T16:28:49.000Z",
-  "updated_at": "2026-12-02T22:32:58.000Z",
+  "updated_at": "2026-12-18T01:25:48.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",

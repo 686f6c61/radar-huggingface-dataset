@@ -2,79 +2,87 @@
 
 ## Resumen
 
-LIVoice-Simul-4B es un modelo de traducción simultánea de voz a voz (*speech-to-speech*) desarrollado por Tencent, publicado en Hugging Face bajo el identificador `tencent/LIVoice-Simul-4B`. El modelo está orientado a la traducción en *streaming*, es decir, a convertir audio hablado en un idioma a audio hablado en otro idioma de forma continua y con baja latencia, sin esperar a que termine la frase completa del hablante. Este tipo de sistema es relevante para aplicaciones de interpretación en tiempo real, reuniones multilingües y atención al cliente internacional.
+LIVoice-Simul-4B es un modelo de traduccion de voz a voz simultanea (streaming speech-to-speech translation) desarrollado por Tencent. Su proposito es traducir audio en tiempo real entre distintos idiomas mientras el hablante sigue hablando, sin esperar a que termine la frase, lo que lo hace adecuado para escenarios de interpretacion en directo como reuniones, videollamadas o retransmisiones.
 
-El modelo se apoya en varios modelos base (`Qwen/Qwen3.5-4B`, `Qwen/Qwen3-0.6B` y `mistralai/Voxtral-Mini-4B-Realtime-2602`), lo que sugiere una arquitectura compuesta que combina un codificador de audio en tiempo real, un componente de razonamiento lingüístico y un módulo de síntesis o generación de voz. Los metadatos del Hub indican 6.318.465.280 parámetros de pesos completos y un tamaño de repositorio de 15,1 GB, con pesos en safetensors y ONNX. Soporta cuatro idiomas (chino, inglés, japonés y coreano) y se distribuye bajo licencia Apache 2.0, aunque con acceso restringido (*gated*) que requiere aceptar las condiciones en Hugging Face.
+El modelo se distribuye en Hugging Face con pipeline `audio-to-audio` y combina pesos en formato safetensors y ONNX. Segun los metadatos del Hub, el repositorio ocupa 15,1 GB y el total de parametros de los pesos es de 6.318.465.280 (aproximadamente 6,3 mil millones), aunque el nombre del modelo indica "4B" y los modelos base declarados son Qwen/Qwen3.5-4B, Qwen/Qwen3-0.6B y mistralai/Voxtral-Mini-4B-Realtime-2602, lo que sugiere una arquitectura compuesta por varios modulos.
+
+Su relevancia actual radica en que aborda la traduccion simultanea de voz con latencia baja en cuatro idiomas (chino, ingles, japones y coreano), un caso de uso historicamente dificil por la necesidad de alinear reconocimiento, traduccion y sintesis en flujo continuo. La licencia Apache 2.0 facilita su adopcion comercial, si bien el acceso al repositorio esta restringido (gated) y requiere aceptar condiciones en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Compuesta sobre modelos base Qwen3.5-4B, Qwen3-0.6B y Voxtral-Mini-4B-Realtime-2602 (detalle exacto no disponible) |
-| Parametros totales | 6.318.465.280 (pesos completos segun metadatos del Hub) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se menciona el modelo base Qwen3-0.6B como cuantizado) |
-| Idiomas soportados | chino (zh), ingles (en), japones (ja), coreano (ko) |
+| Arquitectura | No disponible en detalle; modelo compuesto con base en Qwen/Qwen3.5-4B, Qwen/Qwen3-0.6B y mistralai/Voxtral-Mini-4B-Realtime-2602; pipeline audio-to-audio |
+| Parametros totales | 6.318.465.280 (segun metadatos del Hub); el nombre comercial indica 4B |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (se distribuyen pesos safetensors y ONNX) |
+| Idiomas soportados | Chino (zh), ingles (en), japones (ja), coreano (ko) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, ONNX |
+| Formato de pesos | safetensors y ONNX |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna ni el proceso de entrenamiento. Los metadatos del Hub indican que el modelo se construye sobre tres modelos base: `Qwen/Qwen3.5-4B`, `Qwen/Qwen3-0.6B` (marcado como cuantizado) y `mistralai/Voxtral-Mini-4B-Realtime-2602`. Voxtral-Mini-4B-Realtime es un modelo de audio en tiempo real, lo que encaja con la naturaleza de traducción simultánea del sistema; los modelos Qwen aportarían la capacidad lingüística y de generación de texto. El pipeline declarado es `audio-to-audio` y las etiquetas incluyen `streaming_si`, `simultaneous-translation`, `speech-to-speech-translation` y `streaming`.
+No se dispone de informacion detallada sobre la arquitectura interna ni sobre el proceso de entrenamiento en la informacion proporcionada. Los metadatos indican que el modelo se apoya en varios modelos base: Qwen/Qwen3.5-4B, Qwen/Qwen3-0.6B (tambien referenciado en su version cuantizada) y mistralai/Voxtral-Mini-4B-Realtime-2602. Esto es coherente con un sistema de traduccion de voz a voz que integra un modulo de comprension de audio (posiblemente derivado de Voxtral), un modulo de traduccion/razonamiento basado en Qwen y un modulo de sintesis de voz, aunque la asignacion exacta de cada componente no esta documentada en la informacion disponible.
 
-No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni innovaciones técnicas específicas más allá de lo que sugieren las etiquetas (traducción simultánea y streaming). Cualquier afirmación adicional sobre el entrenamiento sería especulativa.
+Los tags del repositorio mencionan `streaming_si`, `simultaneous-translation`, `speech-to-speech-translation`, `streaming` y `audio-to-audio`, lo que confirma que el diseno esta orientado a traduccion simultanea en flujo continuo. No se han publicado en la informacion disponible datos sobre numero de tokens de entrenamiento, composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se detallan innovaciones tecnicas concretas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Traducción simultánea de voz a voz (*speech-to-speech*) en modo streaming.
-- Traducción de audio a audio entre los cuatro idiomas soportados: chino, inglés, japonés y coreano.
-- Procesamiento de audio en tiempo real con baja latencia (según la etiqueta `streaming`).
-- Soporte multilingüe limitado a los idiomas declarados (zh, en, ja, ko).
-- Exportación en ONNX, lo que facilita el despliegue en entornos de inferencia optimizados.
-- No se dispone de información sobre soporte de *tool calling*, agentes, razonamiento multi-paso, visión, modo de pensamiento ni otras capacidades especiales.
+- Traduccion de voz a voz simultanea (streaming) entre chino, ingles, japones y coreano.
+- Procesamiento de audio en tiempo real con salida de audio traducido mientras el hablante continua.
+- Soporte multilingue limitado a los cuatro idiomas indicados (zh, en, ja, ko).
+- Inferencia en modo streaming, adecuada para aplicaciones de baja latencia.
+- Distribucion en ONNX, lo que facilita el despliegue en entornos de produccion con runtime ONNX.
+- No se documenta soporte de tool calling, function calling, agentes, vision, modo de razonamiento explicito ni otras capacidades adicionales en la informacion disponible.
 
 ## Casos de uso
 
-- Interpretación en reuniones multilingües: el modelo puede traducir en tiempo real las intervenciones de hablantes en chino, inglés, japonés o coreano, permitiendo que participantes de distintos idiomas sigan la conversación sin esperar a la traducción completa de cada frase.
-- Atención al cliente internacional: integrado en un sistema de telefonía o VoIP, permite atender llamadas en un idioma y responder en otro con audio sintetizado, reduciendo la necesidad de agentes políglotas.
-- Subtitulado y doblaje en directo: en retransmisiones o eventos, el modelo puede generar audio traducido en streaming para audiencias de distintos idiomas.
-- Asistentes de viaje o atención presencial: dispositivos o aplicaciones que traducción conversaciones cara a cara entre un usuario y un interlocutor local en tiempo real.
-- Mediación en soporte técnico remoto: técnicos que atienden a clientes en otro idioma pueden usar el modelo para comunicarse por voz sin intermediarios.
-- Accesibilidad y contenidos educativos: traducción simultánea de clases, conferencias o vídeos en directo a los idiomas soportados.
-- Integración en pipelines de comunicación empresarial: dado el formato ONNX y el soporte de streaming, puede desplegarse en servicios de mensajería de voz o plataformas de colaboración.
+- Interpretacion en videollamadas internacionales: el modelo traduce en tiempo real la voz de los participantes entre chino, ingles, japones y coreano, permitiendo conversaciones multi-participante sin intérprete humano gracias a su modo streaming.
+- Subtitulado y doblaje en directo de retransmisiones: puede integrarse en pipelines de emision para generar una pista de audio traducida mientras se produce el evento original, reduciendo la latencia frente a enfoques por turnos completos.
+- Atencion al cliente multilingue por voz: un sistema de soporte telefonico puede usar el modelo para traducir la voz del cliente al idioma del agente y viceversa en flujo continuo, con salida de audio natural.
+- Reuniones corporativas transnacionales: integrado en herramientas de conferencia, permite que cada asistente escuche la intervencion en su idioma sin necesidad de esperar a la traduccion por frases completas.
+- Accesibilidad en contenidos en directo: traduccion simultanea de conferencias, clases o eventos para audiencias que hablan otro idioma, con salida de audio en el idioma destino.
+- Investigacion en traduccion simultanea de voz: el modelo sirve como linea base reproducible (licencia Apache 2.0) para experimentos de streaming speech-to-speech translation y evaluacion de latencia y calidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Con 6.318 millones de parámetros en precisión completa (FP16), el modelo requeriría aproximadamente 12-13 GB de VRAM solo para los pesos, más memoria adicional para el estado de streaming y el procesamiento de audio. En cuantización de 8 bits podría situarse en torno a 6-7 GB, y en 4 bits alrededor de 3-4 GB, aunque estos cálculos son estimaciones y no datos oficiales.
-- GPU recomendadas: no disponible en la información proporcionada. Por tamaño, cabría esperar que funcione en GPUs de gama alta para consumo (RTX 4090, 24 GB) en FP16, y en GPUs de datacenter (A100, H100) para despliegues de producción.
-- Compatibilidad con GPU de consumo: no confirmada oficialmente; por el tamaño de pesos, es plausible en RTX 4090 y GPUs con 16 GB o más en cuantización, pero no hay datos verificados.
-- Opciones de despliegue: se distribuyen pesos en ONNX y safetensors, lo que permite usar ONNX Runtime, así como frameworks estándar de inferencia (vLLM, TGI, llama.cpp) si el modelo base lo permite. No se especifican opciones oficiales.
-- Latencia y throughput estimados: no disponible.
+- El repositorio ocupa 15,1 GB, por lo que el almacenamiento necesario para descargar los pesos completos es de al menos 15 GB.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, un modelo de aproximadamente 6,3 mil millones de parametros en precision fp16 requiere del orden de 12-13 GB de VRAM solo para pesos, mas memoria para el estado de streaming y los buffers de audio; en cuantizacion de 8 bits rondaria los 7-8 GB y en 4 bits unos 4-5 GB, aunque estos valores son estimaciones y no estan confirmados por la documentacion.
+- GPU recomendadas: no disponibles de forma oficial. Por tamano, cabria esperar ejecucion comoda en GPUs de datacenter como A100 o H100 y, con cuantizacion, en GPUs consumer de gama alta como RTX 4090 o RTX 3090.
+- No se confirma si cabe en GPUs consumer de gama media; depende de la cuantizacion y del runtime ONNX empleado.
+- Opciones de despliegue: el repositorio incluye pesos ONNX, lo que sugiere despliegue mediante ONNX Runtime; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa rigurosa con modelos alternativos de traducción simultánea de voz a voz. Los modelos base mencionados (Qwen3.5-4B, Qwen3-0.6B y Voxtral-Mini-4B-Realtime-2602) son componentes del propio sistema, no alternativas comparables. No se han encontrado en la información proporcionada modelos de la misma categoría con datos verificables para comparar parámetros, contexto, rendimiento o licencia.
+No se dispone de datos de benchmarks ni de comparativas oficiales en la informacion proporcionada. Como referencia estructural, el modelo se apoya en Voxtral-Mini-4B-Realtime-2602 (Mistral AI) para la parte de audio en tiempo real y en Qwen3.5-4B / Qwen3-0.6B para la parte de lenguaje, pero no se han publicado metricas comparativas frente a alternativas de traduccion simultanea de voz.
+
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
+|---|---|---|---|---|---|
+| LIVoice-Simul-4B (Tencent) | ~6,3B (metadatos) / 4B nominal | No disponible | zh, en, ja, ko | Apache 2.0 | Traduccion voz a voz streaming; acceso gated |
+| Voxtral-Mini-4B-Realtime-2602 (Mistral AI) | 4B | No disponible | No disponible | No disponible | Modelo base de audio en tiempo real |
+| Qwen3.5-4B | 4B | No disponible | No disponible | No disponible | Modelo base de lenguaje |
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (*gated*): es necesario aceptar las condiciones en Hugging Face antes de descargar el modelo.
-- Cobertura lingüística limitada a cuatro idiomas (zh, en, ja, ko); no se declara soporte para español ni otros idiomas.
-- No se dispone de información sobre sesgos, tasas de alucinación o calidad de traducción en dominios específicos.
-- Al ser un modelo de audio a audio en streaming, la latencia y la calidad pueden verse afectadas por la duración de las frases y la calidad del audio de entrada.
-- Aunque la licencia es Apache 2.0, el acceso restringido puede imponer condiciones adicionales de uso que deben revisarse antes de un despliegue comercial.
-- No hay datos públicos de benchmarks que permitan validar el rendimiento frente a alternativas.
-- El tamaño del repositorio (15,1 GB) y el número de parámetros (6.318 millones) implican requisitos de hardware considerables para inferencia en tiempo real.
+- Cobertura linguistica limitada a cuatro idiomas (chino, ingles, japones y coreano); no se documenta soporte para otros idiomas.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el modelo, lo que puede afectar a la automatizacion de pipelines.
+- No se han publicado benchmarks ni evaluaciones de calidad de traduccion, por lo que el rendimiento real en produccion no esta cuantificado.
+- Riesgo de alucinacion y errores de traduccion inherente a los sistemas de traduccion automatica, especialmente en audio con ruido, acentos marcados o solapamiento de hablantes; no se documentan medidas especificas de mitigacion.
+- La diferencia entre el nombre comercial (4B) y el total de parametros de los pesos (aproximadamente 6,3 mil millones) sugiere una arquitectura compuesta; conviene verificar el desglose de componentes antes de planificar el despliegue.
+- No se documentan requisitos de hardware oficiales ni latencias medidas, lo que dificulta el dimensionamiento en produccion.
+- Aunque la licencia es Apache 2.0, el acceso gated puede imponer condiciones adicionales que deben revisarse antes de un uso comercial.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/tencent/LIVoice-Simul-4B
-- Modelo base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
-- Modelo base Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
-- Modelo base Voxtral-Mini-4B-Realtime-2602: https://huggingface.co/mistralai/Voxtral-Mini-4B-Realtime-2602
+- Paper (referencia arXiv en tags): arXiv:2612.26159
+- Modelo base Qwen/Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
+- Modelo base Qwen/Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
+- Modelo base mistralai/Voxtral-Mini-4B-Realtime-2602: https://huggingface.co/mistralai/Voxtral-Mini-4B-Realtime-2602
 - Web de Tencent: https://www.tencent.com/
-- Wikipedia (Tencent): https://en.wikipedia.org/wiki/Tencent

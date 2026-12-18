@@ -2,99 +2,99 @@
 
 ## Resumen
 
-`market-range-forecaster` es un modelo de regresión tabular publicado por el desarrollador psyb0t en Hugging Face, orientado a la previsión de volatilidad en mercados financieros. No es un modelo de lenguaje ni una red neuronal profunda: se trata de un ensamblado LightGBM exportado a formato ONNX que predice, cada 15 minutos, el rango de movimiento esperado del precio (distancia entre máximo y mínimo) para los horizontes de una hora, cuatro horas y un día. El modelo no predice dirección, solo amplitud del movimiento, expresada en unidades de ATR (average true range).
+`market-range-forecaster` es un modelo de regresión tabular desarrollado por el usuario psyb0t que predice el rango de movimiento del precio de un mercado financiero (divisas, índices, oro) en tres horizontes temporales: la próxima hora, las próximas 4 horas y el próximo día. A diferencia de los modelos de forecasting direccional, no predice hacia dónde irá el precio, sino cuánto se moverá, lo que lo hace útil para dimensionar stops, objetivos y tamaños de posición según la volatilidad esperada.
 
-La relevancia práctica del modelo reside en su enfoque: sustituye reglas fijas de dimensionamiento de stops y objetivos por una estimación condicional de volatilidad futura, con intervalos de confianza calibrados (un límite superior que debe cumplirse aproximadamente 9 de cada 10 veces). Está entrenado y evaluado sobre oro, dos índices bursátiles estadounidenses y tres pares de divisas.
+Técnicamente no es una red neuronal: el modelo es un único fichero ONNX que contiene árboles LightGBM entrenados mediante regresión cuantílica sobre barras de 15 minutos. Para cada ventana devuelve dos valores: un rango probable (mediana o media geométrica del rango absoluto) y un límite del percentil 90 (el rango que no se supera aproximadamente 9 de cada 10 veces). Requiere 28 características calculadas a partir de barras de 15 minutos, horarias y diarias, y devuelve las salidas normalizadas en unidades de ATR(14) de 15 minutos.
 
-El repositorio es de tamaño prácticamente nulo (0.0 GB según Hugging Face), lo que es coherente con un único archivo ONNX de un modelo de árboles potenciados. La licencia es WTFPL. No se dispone de información sobre idiomas porque el modelo no procesa texto.
+Su relevancia radica en que ocupa un nicho poco cubierto: modelos de volatilidad ligeros, desplegables con solo ONNX Runtime, sin GPU, orientados a la gestión de riesgo y no a la generación de señales de entrada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Ensamblado de árboles potenciados (LightGBM) exportado a ONNX; regresión tabular con salida cuantílica |
-| Parametros totales | no disponible (modelo de árboles; el concepto de parámetros no aplica directamente) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; consume ventanas de barras históricas: más de 3000 barras de 15 minutos, 1000 barras horarias y 1000 barras diarias |
-| Tipos de cuantizacion | no disponible (formato ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no disponible (no procesa lenguaje natural) |
+| Arquitectura | Conjunto de árboles LightGBM exportado a ONNX (regresión cuantílica tabular) |
+| Parámetros totales | No disponible (modelo basado en árboles, sin parámetros neuronales) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica; usa 28 características calculadas sobre barras históricas (15 min, 1 h, 1 día) |
+| Tipos de cuantización | No disponible; el artefacto es un fichero ONNX de árboles LightGBM |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
 | Licencia | WTFPL |
-| Formato de pesos | ONNX (archivo único) |
+| Formato de pesos | ONNX (`market-range-forecaster.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ensamblado LightGBM orientado a regresión tabular con salidas cuantílicas, exportado a ONNX para inferencia portable sobre CPU. Consume barras OHLCV (open, high, low, close, tick_volume) de tres temporalidades alineadas —15 minutos, 1 hora y 1 día— y produce, para cada uno de los tres horizontes (1 hora, 4 horas, 1 día), una estimación de rango probable y un límite superior que debe respetarse aproximadamente el 90 % de las veces. La salida se expresa en ATR, normalizando así el rango respecto a la volatilidad típica del momento.
+El modelo es un ensemble de árboles de decisión LightGBM entrenado para regresión cuantílica sobre características tabulares derivadas de series temporales de precios. La entrada son 28 características calculadas por el código del repositorio (`features.py`) a partir de barras de 15 minutos, horarias y diarias, que incluyen el ATR(14) de Wilder y otras medidas de volatilidad. La salida son 6 valores en float32: para cada uno de los tres horizontes (hora, 4 horas, día) se emiten una estimación de rango probable y un cuantil 0,9.
 
-El autor documenta un proceso de validación walk-forward por años: para cada año entre 2020 y 2025, el modelo se entrena solo con años anteriores y se compara contra HAR-D, una extensión propia del modelo HAR (Heterogeneous AutoRegressive), referencia estándar en previsión de volatilidad. El diseño se selecciona anualmente puntuando varias configuraciones sobre los años previos desde 2017; según el autor, todos los años seleccionaron los mismos diseños publicados. Se advierte explícitamente de una limitación metodológica: la lista de diseños candidatos proviene de experimentos anteriores del propio autor y una versión previa con errores fue evaluada sobre los últimos 12 meses del conjunto de datos.
+El entrenamiento se realizó sobre barras de 15 minutos de seis mercados procedentes de tres brókeres, con los últimos 12 meses reservados como conjunto de test. Los objetivos de rango probable se ajustaron de forma distinta según el horizonte: mediana para hora y 4 horas (minimizando error absoluto del logaritmo del rango) y media geométrica para el día (minimizando error cuadrático). El límite del cuantil 0,9 se calibró sobre filas apartadas. No se dispone de información sobre el número exacto de filas de entrenamiento, la composición detallada del dataset ni el proceso de validación cruzada.
 
 ## Capacidades
 
-- Previsión de rango de precio (amplitud máxima-mínima) a tres horizontes: 1 hora, 4 horas y 1 día.
-- Estimación de intervalo con límite calibrado al 90 % (el rango real queda por debajo del límite en aproximadamente 9 de cada 10 casos).
-- Salida expresada en ATR, lo que permite comparar entre instrumentos con escalas de precio distintas.
-- Adaptación intradía: los rangos previstos se estrechan en horas de baja actividad y se amplían antes de franjas habitualmente volátiles, a diferencia de un múltiplo fijo de ATR.
-- Inferencia sobre CPU sin GPU, mediante ONNX Runtime desde Python o cualquier lenguaje con runtime ONNX.
-- Consumo de datos OHLCV de tres temporalidades; no requiere features derivadas manualmente.
-- No predice dirección del precio, no genera texto, no soporta tool calling ni razonamiento multi-paso.
+- Predicción del rango de precio (distancia entre máximo y mínimo) para los próximos 4, 16 y 96 barras de 15 minutos (1 hora, 4 horas y 1 día).
+- Estimación de un límite superior de rango al percentil 90, calibrado para que el rango real quede por debajo aproximadamente el 90 % de las veces.
+- Normalización de salidas en unidades de ATR(14) de 15 minutos, lo que facilita convertir a distancia de precio multiplicando por el ATR actual.
+- Manejo de tres marcos temporales de entrada (barras de 15 minutos, horarias y diarias) con gestión de zonas horarias mediante el parámetro `clock`.
+- No predice dirección del precio ni genera señales de entrada.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (no es un modelo de lenguaje).
+- Distribución como fichero ONNX ejecutable con ONNX Runtime, sin necesidad de GPU.
 
 ## Casos de uso
 
-- Dimensionamiento dinámico de stops y objetivos: el operador o sistema usa el rango previsto y el límite al 90 % para fijar distancias de stop-loss y take-profit proporcionales a la volatilidad esperada, en lugar de aplicar múltiplos fijos de ATR que reaccionan tarde.
-- Gestión de riesgo en carteras intradía: el módulo de riesgo consume el límite superior del rango para calcular el peor movimiento razonable en las próximas 4 horas y ajustar el tamaño de posición en consecuencia.
-- Filtro de entrada en estrategias algorítmicas: el sistema descarta señales cuando el rango previsto es demasiado estrecho para cubrir costes de transacción y spread, o demasiado amplio para el perfil de riesgo configurado.
-- Planificación de ventanas operativas: dado que el modelo distingue franjas horarias activas de horas muertas, un bot puede concentrar la actividad en las ventanas con volatilidad prevista suficiente.
-- Backtesting con costes realistas: el rango previsto puede alimentar simulaciones que modelan slippage y spread de forma condicional a la volatilidad, mejorando la fidelidad del backtest frente a supuestos estáticos.
-- Alertas de régimen de volatilidad: integrado en un panel de monitorización, el modelo señala cuándo la volatilidad esperada se desvía de la reciente, útil para operadores discrecionales que ajustan exposición.
-- Previsión multi-horizonte para planificación de coberturas: el horizonte diario permite estimar el rango probable de la jornada y decidir coberturas o reducciones de exposición antes de la apertura.
+- Dimensionamiento de stops y objetivos: el rango probable y el límite del percentil 90 permiten situar un stop a una distancia coherente con la volatilidad esperada en la próxima hora o día, reduciendo el riesgo de saltos por ruido.
+- Cálculo del tamaño de posición: ajustar el tamaño de la posición en función del rango esperado para mantener un riesgo constante por operación, usando el límite del percentil 90 como escenario adverso.
+- Filtro de régimen de volatilidad: decidir si las próximas horas parecen tranquilas o agitadas antes de operar, evitando entrar en momentos de baja liquidez o alta volatilidad inesperada.
+- Gestión de riesgo en carteras multi-mercado: aplicar el mismo modelo a divisas, índices y oro (los mercados con los que se entrenó) para estimar exposición agregada en distintos horizontes.
+- Backtesting de estrategias de volatilidad: integrar las predicciones en un pipeline histórico para evaluar si los stops y tamaños de posición basados en el modelo mejoran el rendimiento frente a reglas fijas.
+- Alertas operativas: monitorizar en tiempo real si el rango realizado supera el límite del percentil 90, lo que puede indicar un régimen de volatilidad anómalo.
+- Investigación en forecasting de volatilidad: servir como línea base ligera frente a modelos HAR-D u otros modelos econométricos, dado que el propio autor compara contra HAR-D.
 
 ## Benchmarks y rendimiento
 
-El autor reporta comparaciones contra HAR-D en validación walk-forward anual (2020-2025), con entrenamiento solo sobre años anteriores:
+Resultados declarados por el autor (no verificados) sobre los últimos 12 meses reservados como test, con barras de 15 minutos de seis mercados de tres brókeres (dataset no publicado):
 
-| Horizonte | Mejora del error típico frente a HAR-D (rango entre años) |
-|---|---|
-| Próxima hora | 1,7 % a 2,4 % menor |
-| Próximas 4 horas | 1,0 % a 1,8 % menor |
-| Próximo día | 0,1 % a 4,8 % menor |
+| Métrica | Horizonte | Valor |
+|---|---|---|
+| Reducción de error frente a HAR-D | Próxima hora | 2,88 % |
+| Cobertura del límite (ventanas por debajo del límite) | Próxima hora | 89,74 % |
+| Reducción de error frente a HAR-D | Próximas 4 horas | 2,69 % |
+| Cobertura del límite | Próximas 4 horas | 89,91 % |
+| Reducción de error frente a HAR-D | Próximo día | 1,65 % |
+| Cobertura del límite | Próximo día | 90,55 % |
 
-Cobertura del límite al 90 %: entre el 86 % y el 93 % según año y ventana. En los últimos 12 meses, sobre todos los mercados, el límite se cumplió el 94 % de las veces en una prueba más laxa (movimiento en una sola dirección frente al rango completo). No se publican resultados de benchmarks estándar de machine learning (MMLU, HumanEval, GSM8K) porque no aplican a este tipo de modelo.
+El autor indica además que el rango real superó el rango probable el 50 %, 50 % y 46 % de las veces para hora, 4 horas y día respectivamente, con variación entre mercados del 39 % al 55 % en el horizonte diario. No se han publicado otros benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el modelo es un archivo ONNX de árboles que se ejecuta íntegramente en CPU.
-- GPU recomendadas: no aplica; cualquier CPU moderna es suficiente. El cuello de botella es la preparación de features (agregación de barras), no la inferencia.
-- Cabe en cualquier equipo consumer, incluidos portátiles de gama baja y dispositivos edge.
-- Despliegue: ONNX Runtime (Python, C++, C#, Java, JavaScript), con integración directa en pipelines de datos; no requiere vLLM, llama.cpp, Ollama ni TGI, que son herramientas para modelos de lenguaje.
-- Latencia y throughput: no disponibles en la información proporcionada; por la naturaleza del modelo (ensamblado de árboles sobre features tabulares), se espera latencia de milisegundos en CPU, aunque el autor no publica cifras.
+- VRAM: no requiere GPU; el modelo es un fichero ONNX de árboles LightGBM ejecutable en CPU con ONNX Runtime.
+- GPU recomendadas: no aplica; cualquier CPU moderna es suficiente.
+- Cabe en cualquier equipo, incluidos portátiles y contenedores Docker de recursos limitados.
+- Opciones de despliegue: ONNX Runtime (Python), imagen Docker oficial del repositorio (`psyb0t/market-range-forecaster`) y la librería Python `market-range-forecaster` instalable desde GitHub.
+- Latencia y throughput: no disponibles en la información proporcionada; al tratarse de un ensemble de árboles sobre 28 características, la inferencia es del orden de milisegundos por barra en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Horizontes | Entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| market-range-forecaster (psyb0t) | LightGBM sobre ONNX, regresión cuantílica | 1 h, 4 h, 1 día | Barras OHLCV 15 m, 1 h, 1 día | WTFPL | Hugging Face |
-| HAR-D (referencia del autor) | Modelo econométrico de volatilidad | Configurable | Retornos agregados | No disponible | No disponible como artefacto |
-| GARCH(1,1) | Modelo econométrico clásico | Configurable | Serie de retornos | Implementaciones abiertas (p. ej. arch en Python) | Amplia |
-| Modelos de volatilidad con LSTM/Transformer | Redes neuronales | Configurable | Series temporales | Variable | Repositorios de investigación |
+No se dispone de información sobre modelos comparables publicados en la misma ficha. El único punto de referencia mencionado por el autor es el modelo econométrico HAR-D, frente al cual el modelo reduce el error entre un 1,65 % y un 2,88 % según el horizonte, pero no se proporcionan especificaciones detalladas de HAR-D ni de otras alternativas.
 
-La comparación cuantitativa publicada se limita a HAR-D; no se ofrecen datos frente a GARCH ni frente a aproximaciones con redes neuronales. No se dispone de información sobre otros modelos tabulares de previsión de rango directamente comparables.
+| Modelo | Tipo | Horizontes | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| market-range-forecaster | LightGBM en ONNX | 1 h, 4 h, 1 día | WTFPL | Hugging Face y GitHub |
+| HAR-D | Modelo econométrico de volatilidad | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- No predice dirección: solo amplitud del movimiento; cualquier uso que asuma dirección es un error de interpretación.
-- Margen de mejora pequeño frente a HAR-D (0,1 % a 4,8 %), lo que limita el beneficio en producción y exige validación propia antes de confiar en él.
-- Sesgo metodológico declarado por el autor: la lista de diseños candidatos proviene de experimentos previos y una versión con errores fue evaluada sobre los últimos 12 meses, lo que puede inflar ligeramente las métricas reportadas.
-- Dependencia del reloj del servidor: el modelo espera un desfase concreto (hora de Nueva York + 7), habitual en brókers MetaTrader; un desfase distinto degrada las predicciones sin aviso.
-- Requiere datos alineados de tres temporalidades y solo barras cerradas; incluir la barra en formación introduce errores.
-- Entrenado sobre oro, dos índices estadounidenses y tres pares de divisas; el comportamiento en otros instrumentos (cripto, materias primas distintas, acciones individuales) no está validado.
-- El propio autor lo describe como "no es una estrategia y no es asesoramiento financiero"; no debe desplegarse como sistema de trading autónomo sin capa de validación y control de riesgo.
-- Licencia WTFPL: permisiva al extremo, sin garantías; no hay soporte ni mantenimiento declarado, y el repositorio registra cero descargas y cero likes en el momento de la consulta.
-- Riesgo de sobreajuste a regímenes de volatilidad concretos del período 2017-2025; cambios estructurales de mercado pueden invalidar la calibración del límite al 90 %.
+- No predice la dirección del precio; usarlo como señal de entrada sería un error de uso.
+- El dataset de entrenamiento no está publicado (seis mercados de tres brókeres), lo que impide reproducir el entrenamiento y evaluar sesgos por mercado o bróker.
+- Los benchmarks son declarados por el autor y no están verificados (`verified: false`).
+- El modelo está entrenado para divisas, índices y oro; su comportamiento en otros activos (acciones individuales, criptomonedas, materias primas distintas del oro) no está documentado.
+- Requiere reproducir exactamente las 28 características de `features.py`; cualquier discrepancia en el cálculo invalida las predicciones.
+- La gestión de zonas horarias (`clock`) es crítica: un reloj mal configurado puede provocar que el modelo construya barras diarias incorrectas o use datos desalineados.
+- La cobertura del límite del percentil 90 varía entre mercados (39 % a 55 % de superación del rango probable en el horizonte diario), lo que indica calibración heterogénea según el activo.
+- No es asesoramiento financiero; el autor lo indica explícitamente.
+- La licencia WTFPL permite uso comercial sin restricciones, pero no ofrece garantías ni soporte.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/psyb0t/market-range-forecaster
-- Perfil del autor: https://huggingface.co/psyb0t
-- Documentación de ONNX Runtime: https://onnxruntime.ai/
-- LightGBM: https://lightgbm.readthedocs.io/
-- Paquete MetaTrader 5 para Python: https://pypi.org/project/MetaTrader5/
-- Referencia del modelo HAR (literatura de volatilidad): no disponible como enlace concreto en la información proporcionada.
+- Repositorio GitHub: https://github.com/psyb0t/market-range-forecaster
+- Documentación: https://psyb0t.github.io/market-range-forecaster/
+- Documentación de ficheros de entrada y reloj: https://psyb0t.github.io/market-range-forecaster/input-files/#the-clock
+- Código de características: https://github.com/psyb0t/market-range-forecaster/blob/main/src/market_range_forecaster/features.py

@@ -2,49 +2,49 @@
 
 ## Resumen
 
-PET-ρ es una familia de modelos de aprendizaje automatico para la prediccion de densidades electronicas (y, en algunas variantes, densidades de espin) de sistemas atomisticos. Desarrollado por el laboratorio lab-cosmo, el modelo no genera texto ni codigo: su salida son coeficientes de densidad electronica expresados sobre una base auxiliar, lo que lo situa en el ambito de la quimica computacional y la fisica atomistica mas que en el del procesamiento de lenguaje natural.
+PET-ρ es una familia de modelos de potencial atomístico (PET, Point Edge Transformer) desarrollada por lab-cosmo que predice densidades electrónicas —y, en algunas variantes, densidades de espín— de sistemas atomísticos expresadas como coeficientes sobre una base auxiliar. No es un modelo de lenguaje: es un modelo de machine learning para química cuántica computacional que aproxima la densidad electrónica obtenida normalmente mediante cálculos DFT, reduciendo el coste de forma drástica.
 
-Los checkpoints publicados se entrenan sobre el conjunto de datos OMol25, calculado con el funcional wB97M-V y la base def2-TZVPD, y se distribuyen en variantes que predicen densidad total, densidad total mas densidad de espin, o ambas acompanadas de estimaciones de error (LLPR). El repositorio ocupa 5,1 GB y la licencia es BSD-3-Clause, permisiva para uso comercial.
+La familia se divide en dos ramas según el conjunto de entrenamiento: PET-ρ-OMol25, entrenada sobre OMol25 (nivel ωB97M-V/def2-TZVPD) para moléculas, con variantes con y sin espín y una variante con estimación de error (LLPR); y PET-ρ-SCFBench, entrenada sobre SCFBench (PBE/def2-SVP) para moléculas orgánicas con H, C, N, O, F, P y S, con dos bases auxiliares distintas (`def2-universal-jfit` y una base even-tempered). Los checkpoints se cargan con la librería `metatrain` (desde el commit 561e3dd) y se usan a través de `qpet`.
 
-La relevancia actual del modelo reside en su capacidad de aproximar densidades electronicas con coste muy inferior al de un calculo de estructura electronica ab initio, lo que habilita flujos de trabajo de alto rendimiento en cribado molecular y simulacion. La informacion disponible no detalla arquitectura, numero de parametros ni longitud de contexto, por lo que varios apartados de esta ficha quedan marcados como no disponibles.
+Su relevancia radica en que permite obtener densidades electrónicas de calidad DFT a coste de inferencia de red neuronal, lo que habilita flujos de trabajo de química cuántica a escala y el entrenamiento de modelos de potencial más precisos. El repositorio ocupa 5,7 GB y los pesos están bajo licencia BSD-3-Clause.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | PET (Point Edge Transformer), red de grafos atomísticos con atención por aristas |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica: entrada es un sistema atomístico) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo no linguistico; opera sobre sistemas atomisticos) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | BSD-3-Clause |
-| Formato de pesos | checkpoints `.ckpt` (`models/<model>-<size>-v<version>.ckpt`) |
+| Formato de pesos | checkpoints `.ckpt` (formato de metatrain) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo (tipo de red, capas, mecanismos de atencion ni tamano). Lo que si se especifica es el objetivo de entrenamiento: predecir densidades electronicas como coeficientes sobre una base auxiliar, y en algunas variantes tambien densidades de espin. La variante `pet-rho-omol-gap-llpr-l-v1.0.0` incorpora estimaciones de error mediante LLPR (Laplace-Last-Layer Prediction), una tecnica de cuantificacion de incertidumbre en la ultima capa.
+PET-ρ se basa en la arquitectura PET (Point Edge Transformer), un transformer de grafos para sistemas atomísticos que opera sobre átomos como nodos y distancias/interacciones como aristas, con atención equivariante a rotaciones y traslaciones. La salida del modelo son los coeficientes de la densidad electrónica (y opcionalmente de la densidad de espín) expandidos en una base auxiliar gaussiana, lo que permite reconstruir la densidad en el espacio real y calcular observables derivados.
 
-El entrenamiento se realiza sobre el dataset OMol25 de moleculas, con referencias calculadas a nivel wB97M-V/def2-TZVPD. No se indica en la informacion disponible el numero de tokens o muestras, la composicion detallada del dataset, ni si se emplearon tecnicas de ajuste fino por refuerzo o preferencias (no aplicables en este dominio). Tampoco se detallan innovaciones de decodificacion o atencion.
+El entrenamiento se realizó sobre dos conjuntos de datos: OMol25, con referencias ωB97M-V/def2-TZVPD para moléculas (variantes `omol-l`, `omol-nospin-l` y `omol-gap-llpr-l`, esta última con estimación de incertidumbre mediante LLPR), y SCFBench, con referencias PBE/def2-SVP para moléculas orgánicas con H, C, N, O, F, P y S (variantes `scfbench-l` con base `def2-universal-jfit` y `scfbench-etb-l` con base even-tempered `etb:def2-svp:2.0`, β = 2.0). Los modelos de SCFBench se obtuvieron por fine-tuning de un PET-L entrenado en coeficientes, con una función de pérdida de densidad en la métrica de Coulomb ("J,J" en el paper). Los checkpoints contienen solo los pesos del mejor epoch, sin estado del optimizador, y sus predicciones coinciden con las evaluadas en el paper a una diferencia relativa de 1e-7.
 
 ## Capacidades
 
-- Prediccion de densidad electronica total de sistemas moleculares como coeficientes sobre una base auxiliar.
-- Prediccion de densidad de espin en las variantes `pet-rho-omol-l-v1.0.0` y `pet-rho-omol-gap-llpr-l-v1.0.0`.
-- Estimacion de error asociada a la prediccion en la variante LLPR.
-- Variante sin espin (`pet-rho-omol-nospin-l-v1.0.0`) para casos en que solo se requiere densidad total.
-- Integracion mediante la libreria `qpet` (`DensityModel.from_release`).
-- No se documentan capacidades de generacion de texto, codigo, vision, audio, tool calling ni razonamiento multi-paso, por no ser un modelo de lenguaje.
+- Predicción de densidad electrónica total de sistemas atomísticos como coeficientes sobre una base auxiliar.
+- Predicción de densidad de espín en las variantes `pet-rho-omol-l` y `pet-rho-omol-gap-llpr-l`.
+- Estimación de error/incertidumbre en la predicción mediante LLPR en la variante `gap-llpr`.
+- Predicción de la densidad en dos bases auxiliares distintas para SCFBench (`def2-universal-jfit` y even-tempered β = 2.0).
+- Integración con el ecosistema `metatrain`/`qpet` para cargar checkpoints y ejecutar inferencia.
+- No soporta generación de texto, tool calling, agentes ni capacidades multilingües: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Cribado de alto rendimiento de moleculas: predecir densidades electronicas de miles de candidatos sin ejecutar calculos DFT completos, usando la variante OMol25 como aproximacion rapida.
-- Inicializacion de calculos de estructura electronica: emplear la densidad predicha como punto de partida para acelerar la convergencia de calculos wB97M-V/def2-TZVPD.
-- Analisis de propiedades derivadas de la densidad: obtener magnitudes como momentos multipolares o densidades en puntos concretos a partir de los coeficientes predichos.
-- Estudios de espin: usar las variantes con densidad de espin para sistemas con electrones desapareados, donde la distribucion de espin es relevante.
-- Filtrado con control de incertidumbre: la variante LLPR permite descartar predicciones con error estimado alto antes de un calculo costoso.
-- Generacion de datos sinteticos de densidad para entrenar modelos posteriores o aumentar conjuntos de referencia.
-- Integracion en pipelines de quimica computacional mediante la libreria `qpet` y su API Python.
+- Cálculo de densidades electrónicas a coste de inferencia: sustituir una parte del cálculo DFT autoconsistente por la predicción de PET-ρ para obtener densidades de moléculas orgánicas en milisegundos frente a minutos u horas de SCF.
+- Generación de datos de entrenamiento para potenciales de machine learning: usar las densidades predichas para construir datasets de densidades a gran escala que alimenten modelos de potencial o de energía.
+- Cribado de moléculas en química computacional: evaluar propiedades derivadas de la densidad (momentos dipolares, distribuciones de carga, energías electrostáticas) en grandes librerías de moléculas orgánicas (H, C, N, O, F, P, S) con los modelos SCFBench.
+- Cálculo de propiedades de espín: usar las variantes con espín de OMol25 para sistemas con electrones desapareados, como radicales o complejos de metales de transición.
+- Estimación de incertidumbre en producción: emplear `pet-rho-omol-gap-llpr-l` para detectar predicciones fuera de dominio mediante las estimaciones LLPR antes de aceptar un resultado.
+- Integración en flujos de química cuántica: combinar PET-ρ con cálculos DFT para inicializar la densidad y acelerar la convergencia SCF, o para precribar configuraciones antes de un cálculo de referencia.
+- Reproducción de resultados de investigación: cargar los checkpoints con `qpet` y reproducir las predicciones de los papers asociados con una diferencia relativa de 1e-7.
 
 ## Benchmarks y rendimiento
 
@@ -52,28 +52,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: uso mediante la libreria `qpet` (Python); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, por no ser un modelo de lenguaje.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el repositorio completo ocupa 5,7 GB, lo que da una cota superior del tamaño de los pesos (varios checkpoints).
+- GPU recomendadas: no disponible; al ser un transformer de grafos de tamaño "l" (large), se espera que quepa en GPUs de consumo modernas, pero no hay datos confirmados.
+- Cabe en consumer GPU: no disponible.
+- Opciones de despliegue: inferencia vía `qpet` sobre `metatrain` (commit 561e3dd o posterior); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de prediccion de densidad electronica ni datos de rendimiento que permitan una comparacion cuantitativa.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia cualitativa, PET-ρ pertenece a la categoría de modelos de densidad electrónica basados en machine learning (junto con enfoques como DeepH, SchNet-based density models o modelos de densidad sobre bases auxiliares), pero no se aportan datos de comparación en la información disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo esta entrenado sobre OMol25 con el funcional wB97M-V y la base def2-TZVPD; su aplicabilidad fuera de ese dominio quimico o de ese nivel de teoria no esta documentada.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion ni comportamiento fuera de distribucion; en modelos de densidad, el analogo es la extrapolacion a sistemas o elementos no representados en el entrenamiento.
-- La ausencia de datos de arquitectura, parametros y benchmarks impide evaluar su calidad frente a alternativas.
-- La licencia BSD-3-Clause permite uso comercial, pero conviene revisar las condiciones de los datos de entrenamiento (OMol25) si se redistribuyen derivados.
-- No es un modelo de lenguaje: no admite prompts en lenguaje natural ni tareas de texto.
-- Los checkpoints se distribuyen en formato `.ckpt`, lo que puede requerir herramientas especificas para su carga.
+- Los modelos SCFBench están ligados al funcional (PBE), a la base orbital (def2-SVP) y a la base auxiliar de sus datos de entrenamiento; no son transferibles a otros funcionales o bases sin reentrenamiento.
+- Los modelos SCFBench solo predicen densidad total (no densidad de espín) y solo cubren moléculas orgánicas con H, C, N, O, F, P y S.
+- Los modelos OMol25 están entrenados a nivel ωB97M-V/def2-TZVPD; su validez fuera de ese dominio químico no está garantizada.
+- Riesgo de extrapolación fuera de dominio: al ser modelos de regresión sobre sistemas atomísticos, pueden producir predicciones poco fiables en geometrías o composiciones alejadas de los datos de entrenamiento; la variante LLPR mitiga parcialmente este riesgo con estimaciones de error.
+- Los checkpoints contienen solo los pesos del mejor epoch, sin estado del optimizador, por lo que no son directamente reanudables para fine-tuning sin preparación adicional.
+- Requieren `metatrain` desde el commit 561e3dd (versión que fija `qpet`); versiones anteriores pueden no cargar los checkpoints.
+- Licencia BSD-3-Clause: permisiva para uso comercial, con obligación de conservar el aviso de copyright y la cláusula de no aval.
+- No se han publicado datos de benchmarks ni de requisitos de hardware en la información disponible, lo que dificulta la evaluación previa a producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/lab-cosmo/pet-rho
-- Paper de OMol25: https://arxiv.org/abs/2611.34732
-- Libreria qpet: https://github.com/ppegolo/qpet
-- Demo en Atomistic Cookbook: https://atomistic-cookbook.org/examples/pet-rho-omol25/pet-rho-omol25.html
+- Hugging Face: https://huggingface.co/lab-cosmo/pet-rho
+- Paper OMol25: https://arxiv.org/abs/2611.34732
+- Paper SCFBench: https://arxiv.org/abs/2610.31183
+- Dataset SCFBench: https://openreview.net/forum?id=JNuk3yGDKE
+- Librería qpet: https://github.com/ppegolo/qpet
+- Demo: https://atomistic-cookbook.org/examples/pet-rho-omol25/pet-rho-omol25.html

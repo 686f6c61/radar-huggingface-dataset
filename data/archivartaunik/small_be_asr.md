@@ -2,103 +2,107 @@
 
 ## Resumen
 
-`small_be_asr` es un modelo de reconocimiento automático del habla (ASR) desarrollado por el usuario archivartaunik y publicado en Hugging Face. Se trata de un modelo compacto (aproximadamente 38,3 MB sin comprimir, 33,2 MB en gzip) basado en la arquitectura Zipformer2 con decodificación RNN-T, orientado a la transcripción de bielorruso (`be`), con soporte adicional para ruso (`ru`) e inglés (`en`) heredado del modelo base `en-ru-uk` del proyecto `tinyasr`.
+`small_be_asr` (etiqueta del repositorio `archivartaunik/small_be_asr`) es un modelo de reconocimiento automático del habla (ASR) en streaming, orientado a dispositivos, desarrollado por el usuario `archivartaunik` sobre la librería `tinyasr`. Emplea una arquitectura Zipformer2 con decodificador RNN-T, con 63 millones de parámetros y un formato de pesos propio cuantizado en int4/int8 (`TZF3`) que ocupa aproximadamente 38,3 MB. Está pensado para ejecutarse en navegador (extensión de Chrome), Android y otros entornos con recursos limitados.
 
-El modelo está pensado para inferencia en dispositivo (on-device) sobre CPU y WASM, con cuantización int4/int8, y soporta tanto decodificación en streaming (causal) como en contexto completo. Se distribuye en el formato propietario `.tzf` del ecosistema `tinyasr` y requiere el modelo Silero VAD en ONNX para su funcionamiento completo dentro del pipeline de transcripción.
+El modelo deriva de un checkpoint base `en-ru-uk.tzf` y se ha ajustado finamente para cubrir bielorruso (`be`), ruso (`ru`) e inglés (`en`), con especial énfasis en bielorruso. El repositorio publica dos checkpoints: la rama `main`, trilingüe, y la rama `be-plus-v1`, especializada solo en bielorruso. La relevancia actual radica en que ofrece ASR causal en streaming con un tamaño muy reducido y métricas de WER razonables en bielorruso, un idioma con escasa cobertura en modelos ASR comerciales.
 
-Su relevancia radica en cubrir una lengua con pocos recursos como el bielorruso con un modelo de tamaño muy reducido y calidad competitiva (4,33 % WER normalizado en Common Voice 22.0 `test` con beam 4), lo que lo hace viable para aplicaciones web, móviles y embebidas sin GPU.
+La licencia es CC BY-NC-ND 4.0, lo que restringe el uso comercial y la creación de obras derivadas.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Zipformer2 con RNN-T (causal, streaming y contexto completo) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de audio; chunk de streaming de 320 ms) |
-| Tipos de cuantizacion | int4 / int8 |
-| Idiomas soportados | bielorruso (be), ruso (ru), ingles (en) |
-| Licencia | GPL-3.0-or-later |
-| Formato de pesos | `.tzf` (formato nativo de tinyasr), `.tzf.gz` (comprimido), Silero VAD en `.onnx` |
-| Tamano del repositorio | 0,1 GB |
-| Tamano del modelo | 38,3 MB sin comprimir / 33,2 MB gzip |
-| Libreria | tinyasr |
-| Pipeline | automatic-speech-recognition |
+| Arquitectura | Zipformer2 con decodificador RNN-T (causal en streaming) |
+| Parámetros totales | 63 M |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | `chunk=16`, `left_context=128` (frames de streaming) |
+| Tipos de cuantización | int4 / int8 (formato `TZF3`, QAT) |
+| Idiomas soportados | bielorruso (`be`), ruso (`ru`), inglés (`en`) |
+| Licencia | CC BY-NC-ND 4.0 |
+| Formato de pesos | `.tzf` (TZF3) y `.tzf.gz`; VAD en `.onnx` |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura Zipformer2, un encoder de tipo transformer convolucional con atención lineal y mecanismos de downsampling por etapas, combinado con un decodificador RNN-T (transducer). Soporta dos modos de operación: causal en streaming (con chunks de 320 ms) y contexto completo (full-context) para decodificación offline. La cuantización a int4/int8 permite la ejecución en CPU y WASM con una paridad de cuantización medida de 0,03 % de diferencia en CER respecto al modelo PyTorch en fp32 sobre `dev_200`.
+El modelo es un Zipformer2 con decodificador RNN-T y modo causal de streaming (`chunk=16`, `left_context=128`), con 63 M de parámetros. Se inicializa desde el checkpoint `en-ru-uk.tzf` y se le añade un vocabulario SentencePiece BPE de 1024 tokens para bielorruso en la ranura 2 (`lang.2 = "be"`, con caracteres propios `ўЎіІ`).
 
-El modelo se obtiene por fine-tuning del modelo base `en-ru-uk.tzf` del proyecto `tinyasr` sobre el corpus Mozilla Common Voice 22.0 en bielorruso. No se han publicado en la información disponible detalles sobre el número de tokens de entrenamiento, la composición exacta del dataset más allá de Common Voice, ni sobre el uso de RLHF o DPO. La model card indica que se trata de la época 6 (`model_ep6.tzf`) del entrenamiento.
+El entrenamiento se divide en tres etapas. La etapa 1 (`runs/main/`) entrenó 6 épocas (32 184 pasos) sobre Common Voice 22.0 en bielorruso (468,87 h) en Modal H100, con `lr=1e-4`, destilación de conocimiento (`kd=0.3`) y cuantización consciente del entrenamiento (`qat=1`). La etapa 2 (`runs/fleurs_v1/`, publicada en `main`) aplicó un parche quirúrgico al joiner para inglés y un ajuste multilingüe de 5 148 pasos (épocas 1 a 11) sobre `train_mix.jsonl` (40,32 h: FLEURS `be_by`/`en_us`/`ru_ru` más 18 h de replay de CV22 `be`), con destilación de conocimiento en el encoder por idioma. La etapa 3 (`runs/be_plus_v1/`, rama `be-plus-v1`) realizó un ajuste exclusivo en bielorruso (`--lang be`) de 6 épocas y 4 854 pasos desde `ckpt_ep8.pt`.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en bielorruso, con soporte adicional para ruso e inglés.
-- Transcripción en streaming causal con chunks de 320 ms, adecuada para aplicaciones en tiempo real.
-- Transcripción en contexto completo (offline) con decodificación greedy o beam search (beam 4).
-- Integración con detección de actividad de voz (VAD) mediante Silero VAD para pipelines de transcripción end-to-end.
-- Ejecución en CPU y WASM gracias a la cuantización int4/int8 y al tamaño reducido del modelo.
-- Soporte nativo en la librería `tinyasr` (Rust) a través de `DirectAsr::load` o `Models::load`.
-- No se ha documentado soporte de tool calling, agentes, visión, audio además del ASR ni modo de razonamiento explícito.
+- Reconocimiento automático del habla en streaming causal y en modo de contexto completo.
+- Soporte multilingüe para bielorruso, ruso e inglés, con conmutación de idioma en la rama `main`.
+- Salida con marcas de fin de enunciado (`eou_head`) preservadas byte a byte.
+- Detección de actividad de voz (VAD) mediante Silero VAD incluido en el repositorio (`silero_vad.onnx`).
+- Ejecución en dispositivo con cuantización int4/int8 (QAT) y paridad cercana a fp32 (diferencias de 0,00 % en `be`, 0,28 % en `en` y 0,19 % en `ru` sobre 50 clips de FLEURS por idioma).
+- Integración prevista en extensión de Chrome (BeVoice) y teclado Android (IME).
+- No se mencionan capacidades de visión, audio generativo, tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Subtitulado en tiempo real de contenido en bielorruso: el modo streaming con chunks de 320 ms y WER del 6,94 % en Common Voice `dev` permite generar subtítulos en directo con latencia baja en CPU.
-- Transcripción de reuniones y entrevistas: el modo full-context con beam 4 (4,33 % WER en CV `test`) ofrece la máxima calidad para transcripciones diferidas.
-- Aplicaciones web de dictado: el formato `.tzf.gz` (33,2 MB) y la compatibilidad WASM permiten desplegar el modelo en el navegador sin backend.
-- Asistentes de voz embebidos en dispositivos de bajos recursos: el tamaño de 38,3 MB y la cuantización int4/int8 lo hacen viable en móviles y sistemas embebidos.
-- Archivado y accesibilidad de contenido audiovisual en bielorruso: transcripción masiva de archivos de audio con el pipeline `Transcription` + Silero VAD (11,69 % WER en FLEURS `test`).
-- Investigación en ASR de lenguas de bajos recursos: modelo de referencia ligero para experimentos de fine-tuning y comparación con otras arquitecturas sobre Common Voice y FLEURS.
-- Procesamiento de audio multilingüe be/ru/en: el modelo conserva las ranuras de ruso e inglés del modelo base, útil en contextos bilingües bielorruso-ruso.
+- Dictado por voz en navegador: la extensión de Chrome BeVoice puede transcribir en tiempo real gracias al streaming causal (`chunk=16`, `left_context=128`) y al tamaño reducido de 38,3 MB, que permite descargar el modelo en OPFS.
+- Teclado de voz en Android: el modelo se integra como IME con el archivo `model.tzf` en `android/app/src/main/assets/`, adecuado por su baja huella de memoria y su cuantización int4/int8.
+- Transcripción de audio en bielorruso de dominio general: la rama `be-plus-v1` obtiene WER normalizado de 6,47 % en `be_corpus` y 8,37 % en FLEURS `be_by`, útil para audiolibros, Wikipedia y habla general.
+- Subtitulado o transcripción de reuniones multilingües be/ru/en: la rama `main` permite cambiar de idioma en un mismo modelo compacto, con WER de 10,26 % en FLEURS `ru_ru` y 8,64 % en FLEURS `be_by`.
+- Procesamiento en el borde sin conexión: al no requerir GPU ni servicios en la nube, encaja en dispositivos con poca memoria para aplicaciones de accesibilidad o grabación de notas.
+- Filtrado previo con VAD: el Silero VAD incluido permite segmentar audio antes de la inferencia, reduciendo el consumo en entornos móviles.
+- Evaluación e investigación en ASR de bajos recursos: el repositorio incluye scripts de entrenamiento, evaluación y benchmarks (`tinyasr_bench/`, `RESULTS_FLEURS.md`) para reproducir y comparar resultados en bielorruso.
 
 ## Benchmarks y rendimiento
 
-Resultados de WER sobre bielorruso (`be`) con `tinyasr_runner` (WER normalizado; WER bruto entre paréntesis):
+WER normalizado (WER bruto entre paréntesis) medido con `tinyasr_runner` para la rama `main` (`runs/fleurs_v1/model_ep8.tzf`):
 
-| Benchmark | Full context (beam 4) | Full context (greedy) | Streaming (greedy, 320 ms) | End-to-end + Silero VAD (beam 4) |
-|---|---:|---:|---:|---:|
-| Common Voice 22.0 `dev` (15.879 clips, 25,24 h) | 3,90 % (5,51 %) | 4,86 % (7,51 %) | 6,94 % (12,75 %) | — |
-| Common Voice 22.0 `test` (15.880 clips, 25,61 h) | 4,33 % (6,06 %) | 5,20 % (8,03 %) | 7,30 % (13,46 %) | — |
-| FLEURS `test` (967 clips, 4,03 h) | 11,31 % (20,70 %) | 11,64 % (21,95 %) | 14,30 % (24,58 %) | 11,69 % (22,66 %) |
+| Split | `full_b4` | `full_b1` | `stream_b1` |
+|---|---:|---:|---:|
+| CV22 `be` `test` (15 880 clips) | 4,53 % (6,39 %) | 4,75 % (7,65 %) | 7,11 % (15,85 %) |
+| FLEURS `be_by` `test` (967 clips) | 8,64 % (15,61 %) | 9,18 % (17,37 %) | 11,74 % (21,48 %) |
+| FLEURS `en_us` `test` (647 clips) | 32,50 % (37,79 %) | 22,72 % (29,67 %) | 22,71 % (31,40 %) |
+| FLEURS `ru_ru` `test` (775 clips) | 10,26 % (16,52 %) | 11,01 % (18,21 %) | 14,68 % (23,98 %) |
+| CV22 `en` `test` (300 clips) | 43,17 % (45,97 %) | 38,01 % (41,91 %) | 37,59 % (44,94 %) |
+| CV22 `ru` `test` (300 clips) | 13,84 % (21,25 %) | 14,63 % (22,64 %) | 20,04 % (32,04 %) |
+| `be_corpus` `test` (3 179 clips) | 8,03 % (22,67 %) | 8,78 % (24,57 %) | 12,11 % (31,77 %) |
 
-- CER en Common Voice `test`: 1,02 % (full, beam 4) y 2,05 % (streaming, greedy).
-- Paridad de cuantización (`dev_200`, PyTorch fp32 frente a Rust int4/int8): 0,03 % de diferencia en CER y 0,17 % en WER normalizado.
+Rama `be-plus-v1` (solo bielorruso):
 
-No se han publicado resultados de benchmarks para ruso o inglés en la información disponible.
+| Split | `full_b4` | `full_b1` | `stream_b1` |
+|---|---:|---:|---:|
+| FLEURS `be_by` | 8,37 % | 9,01 % | 11,46 % |
+| `be_corpus` | 6,47 % | 8,31 % | 10,14 % |
+| CV22 `be` | 4,53 % | 5,39 % | 7,19 % |
+
+No se han publicado resultados de benchmarks estándar como MMLU, HumanEval o GSM8K, ya que el modelo es exclusivamente ASR.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; el modelo está diseñado para ejecución en CPU y WASM. El tamaño de pesos es de 38,3 MB, por lo que la huella de memoria es mínima.
-- GPU recomendadas: no necesarias; el modelo no requiere GPU. Cualquier GPU podría usarse si la librería `tinyasr` lo soporta, pero no se documenta.
-- Cabe en cualquier GPU de consumo e incluso en dispositivos sin GPU dedicada (móviles, Raspberry Pi, navegadores).
-- Opciones de despliegue: librería `tinyasr` (Rust) con `DirectAsr::load` o `Models::load`; soporte WASM mediante el formato `.tzf.gz`; requiere Silero VAD (`silero_vad.onnx`, 2,2 MB) para el pipeline `Transcription`/`Session`.
-- Latencia y throughput: no se han publicado cifras concretas de latencia o throughput en la información disponible; el chunk de streaming es de 320 ms.
+- VRAM estimada: no disponible de forma explícita; el checkpoint ocupa 38,3 MB (int4/int8) más el VAD de 2,2 MB, por lo que cabe en cualquier dispositivo con decenas de MB de memoria.
+- GPU recomendadas: el modelo está diseñado para ejecución en CPU y dispositivos móviles; no se especifican GPU concretas. El entrenamiento se realizó en Modal H100.
+- Cabe en GPU de consumo: sí, con enorme margen; también en CPU, navegador y Android.
+- Opciones de despliegue: librería `tinyasr` (repositorio `dkaraush/tinyasr`), extensión de Chrome, IME de Android; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros / tamano | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| `small_be_asr` (este modelo) | 38,3 MB | streaming 320 ms / full-context | be, ru, en | GPL-3.0-or-later | `.tzf`, `.tzf.gz` |
-| Modelo base `tinyasr` `en-ru-uk` | no disponible | streaming / full-context | en, ru, uk | GPL-3.0-or-later | `.tzf` |
-| Whisper (OpenAI) | 39 M – 1,55 B (segun variante) | 30 s de audio | multilingue (99 idiomas, sin bielorruso garantizado) | MIT | safetensors, GGUF, etc. |
+No se han proporcionado comparativas con modelos externos en la información disponible. El propio repositorio compara internamente la rama `main` con `be-plus-v1` y con la etapa previa (`runs/main/model_ep6.tzf`, línea base solo CV22 `be`), con WER en FLEURS `be_by` de 11,31 % frente a 8,64 % de `main`.
 
-No se dispone de datos de benchmarks comparativos directos con otros modelos en la información proporcionada; la comparación con Whisper es cualitativa y no se han verificado resultados de Whisper sobre bielorruso en esta ficha.
+| Modelo | Parámetros | Contexto | Idiomas | Licencia |
+|---|---|---|---|---|
+| `small_be_asr` (`main`) | 63 M | `chunk=16`, `left_context=128` | be, ru, en | CC BY-NC-ND 4.0 |
+| `small_be_asr` (`be-plus-v1`) | 63 M | `chunk=16`, `left_context=128` | be | CC BY-NC-ND 4.0 |
+| `en-ru-uk.tzf` (base upstream) | no disponible | `chunk=16`, `left_context=128` | en, ru, uk | no disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia GPL-3.0-or-later: cualquier uso comercial o distribución derivada debe cumplir las obligaciones copyleft de la GPL, lo que puede ser restrictivo para productos propietarios.
-- El modelo está especializado en bielorruso; el rendimiento en ruso e inglés hereda del modelo base y no se ha evaluado en la información disponible.
-- Riesgo de alucinación y errores en audio con ruido, acentos no vistos o dominio distinto a Common Voice; el WER en FLEURS `test` (11,31 %) es notablemente superior al de Common Voice, lo que indica sensibilidad al cambio de dominio.
-- El modo streaming degrada la calidad frente al full-context (7,30 % frente a 4,33 % de WER normalizado en CV `test`).
-- Dependencia del formato propietario `.tzf` y de la librería `tinyasr`, lo que limita la interoperabilidad con ecosistemas estándar (Hugging Face Transformers, ONNX Runtime, etc.).
-- Requiere Silero VAD para el pipeline de transcripción completo; sin él, el funcionamiento puede no ser el esperado.
-- No se han publicado detalles sobre sesgos demográficos, dialectales o de género en el corpus de entrenamiento.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: no hay validación comunitaria ni reportes de uso en producción.
+- Licencia CC BY-NC-ND 4.0: prohíbe el uso comercial y la distribución de obras derivadas; cualquier aplicación comercial requiere autorización expresa del autor.
+- Rendimiento desigual por idioma: el WER en inglés es alto (32,50 % en FLEURS `en_us` y 43,17 % en CV22 `en` en modo `full_b4`), por lo que no es adecuado como ASR principal en inglés.
+- El modo streaming degrada la precisión frente al modo de contexto completo (por ejemplo, CV22 `be` pasa de 4,53 % a 7,11 %).
+- La rama `be-plus-v1` no fue evaluada en inglés ni en ruso; no debe asumirse su funcionamiento en esos idiomas.
+- Riesgo de alucinación y errores en audio ruidoso o con acentos no representados en los datos de entrenamiento (Common Voice y FLEURS).
+- Formato de pesos propietario (`TZF3`) y dependencia de la librería `tinyasr`; no hay conversión publicada a GGUF ni a safetensors.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica un proyecto incipiente sin validación comunitaria amplia.
+- No se documentan sesgos específicos ni datos demográficos del conjunto de entrenamiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/archivartaunik/small_be_asr
-- Repositorio `tinyasr`: https://github.com/dkaraush/tinyasr
-- Silero VAD: https://github.com/snakers4/silero-vad
-- Mozilla Common Voice: https://commonvoice.mozilla.org/
-- FLEURS: https://huggingface.co/datasets/google/fleurs
+- Rama `be-plus-v1`: https://huggingface.co/archivartaunik/small_be_asr/tree/be-plus-v1
+- Resultados `be-plus-v1`: https://huggingface.co/archivartaunik/small_be_asr/blob/be-plus-v1/RESULTS_BE_PLUS.md
+- Librería `tinyasr`: https://github.com/dkaraush/tinyasr

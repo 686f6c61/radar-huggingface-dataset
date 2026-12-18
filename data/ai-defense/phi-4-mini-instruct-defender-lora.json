@@ -5,7 +5,7 @@
   "author": "ai-defense",
   "url": "https://huggingface.co/ai-defense/phi-4-mini-instruct-defender-lora",
   "created_at": "2026-12-15T19:38:43.000Z",
-  "updated_at": "2026-12-16T20:03:07.000Z",
+  "updated_at": "2026-12-17T18:21:33.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

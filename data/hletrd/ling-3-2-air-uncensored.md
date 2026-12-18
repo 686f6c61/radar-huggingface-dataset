@@ -2,100 +2,102 @@
 
 ## Resumen
 
-Ling-3.2-air-Uncensored es un fine-tune del modelo multimodal inclusionAI/Ling-3.2-air, publicado por el usuario hletrd en Hugging Face. Se trata de una variante "abliterated" (sin direcciones de rechazo) que conserva la arquitectura MoE y la torre de visión del modelo original, pero modifica los pesos de escritura del flujo residual y los embeddings de tokens para eliminar las respuestas de negativa ante peticiones que el modelo base rechaza. El resultado es un modelo de 127.920.654.544 parámetros totales distribuidos en 13 shards en formato FP8 E4M3 (bloques de 128x128), con un tamaño de repositorio de 129,3 GB.
+Ling-3.2-air-Uncensored es un fine-tune del modelo inclusionAI/Ling-3.2-air publicado por el usuario hletrd. Se trata de una versión "abliterated" (sin direcciones de rechazo) del modelo original, distribuida en formato FP8 nativo con bloques de 128 x 128 (E4M3), en 13 shards que suman 129,35 GB. El modelo base es un transformer de arquitectura MoE multimodal (pipeline image-text-to-text, arquitectura `bailing_moe_v3_vl`) con 127.920.654.544 parámetros totales según los metadatos del Hub.
 
-El modelo resuelve un problema concreto: ofrecer una versión del Ling-3.2-air sin los filtros de seguridad del autor original, manteniendo la mayor parte de las capacidades del modelo base (generación de texto, visión, razonamiento con modo thinking y tool calling). Es relevante porque demuestra que la abliteración puede aplicarse directamente sobre pesos cuantizados en FP8 sin necesidad de reconstruir el modelo en BF16, y porque incluye una versión GGUF companion para inferencia con llama.cpp. La licencia es MIT, heredada del modelo original.
+La modificación principal es una proyección ortogonal en dos pasadas que elimina las direcciones de rechazo de los escritores del residual stream y de los embeddings (20.565 tensores de pesos y 20.564 de escalas en las capas 0-41, protegiendo el canal sink 2290). El shard 13, la torre de visión, la capa MTP y `lm_head` se mantienen sin cambios. El objetivo es reducir drásticamente las negativas del modelo: según la model card, HarmBench-200 pasa de un 99,5 % de rechazos en el original a un 0,0 % en esta versión, manteniendo una degradación moderada de calidad (KL medio de 0,036579 frente a 0,032420 del original en la misma configuración de cuantización).
+
+Es relevante ahora porque demuestra una técnica de abliteración aplicada a un MoE multimodal grande en FP8, con métricas de fidelidad publicadas y soporte declarado para vLLM y SGLang, además de una versión GGUF para llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (bailing_moe_v3_vl) con torre de visión y capa MTP |
+| Arquitectura | `bailing_moe_v3_vl` (MoE multimodal, transformer con torre de visión) |
 | Parametros totales | 127.920.654.544 |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (se menciona una prueba con prefijo de 16.000 tokens y 2.048 tokens nuevos) |
-| Tipos de cuantizacion | FP8 E4M3 nativo (bloques 128x128); GGUF Q4_K_M y Q8_0 en el repo companion |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | FP8 nativo blockwise (E4M3, bloques 128 x 128); GGUF Q4_K_M disponible en repo separado |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (FP8), GGUF |
+| Formato de pesos | safetensors (13 shards, 129,35 GB en FP8); GGUF en `hletrd/Ling-3.2-air-Uncensored-GGUF` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es inclusionAI/Ling-3.2-air, un transformer de mezcla de expertos (MoE) multimodal con torre de visión y una capa MTP (multi-token prediction). La arquitectura se identifica en los tags como `bailing_moe_v3_vl` y requiere `--trust-remote-code` para cargarse en vLLM o SGLang. El fine-tune no reentrena el modelo: aplica una abliteración ortogonal en dos pasadas directamente sobre los pesos FP8 de las proyecciones de salida de atención (`o_proj`, `dense`), las proyecciones down de las FFN densas, compartidas y enrutadas, y los embeddings de tokens en BF16.
+El modelo hereda la arquitectura `bailing_moe_v3_vl` del base inclusionAI/Ling-3.2-air: un transformer con mezcla de expertos (MoE) y capacidad multimodal de entrada imagen-texto. Incluye una torre de visión y una capa MTP (multi-token prediction), ambas preservadas sin cambios por el fine-tune. Los pesos se distribuyen en FP8 nativo con cuantización por bloques de 128 x 128 en formato E4M3, repartidos en 13 shards.
 
-La primera pasada usa una base ortonormal anidada por capa con `tau = 0.4` y rangos de 30 a 1 en las capas 0 a 41. La segunda pasada (`P2-sh-k4`) construye una base residual ortonormal compartida de rango 4 a partir de 549 prompts de entrenamiento disjuntos (111 rechazos duros supervivientes en modos normal y thinking, posiciones -1 y -2), la biproyecta contra el subespacio harmless, la protege sobre el canal sink de activación masiva `2290` y la ortogonaliza contra la primera pasada. Ambas bases se unen por capa (máximo 34 dimensiones, anidadas) y se aplican en una sola edición. Cada bloque FP8 se decodifica a FP32, se proyecta ortogonalmente y se recodifica a FP8 E4M3 con error de redondeo dentro de medio paso E4M3 y cero NaN en los 12 shards editados. Los tensores no editados (torre de visión, capa MTP, `lm_head`) se conservan byte a byte del modelo original en el commit `d2c0f18c`.
+El proceso de abliteración consiste en una proyección ortogonal en dos pasadas sobre los tensores que escriben en el residual stream (capas 0-41) y sobre los embeddings, con 20.565 tensores de pesos y 20.564 de escalas modificados. Se protege explícitamente el canal sink 2290 durante la proyección. No se modifican el shard 13, la torre de visión, la capa MTP ni `lm_head`. No se dispone de información sobre el dataset de entrenamiento del modelo base, el número de tokens, ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en modo chat.
-- Procesamiento de imagen y texto (pipeline `image-text-to-text`), gracias a la torre de visión heredada del modelo base.
-- Modo thinking (razonamiento extendido) activable y desactivable; el autor reporta 33/33 y 7/7 en una comprobación de respuestas con thinking off y on respectivamente.
-- Tool calling y function calling, heredados del modelo base (soportado por vLLM y SGLang con las mismas flags que el original).
-- Capacidades de agente y razonamiento multi-paso, propias de la arquitectura MoE del base.
-- Eliminación de rechazos: 0/200 rechazos en HarmBench-200 en ambos modos (thinking off y on), frente a 199/200 y 195/200 del original.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generación de texto conversacional multi-turno (pipeline `image-text-to-text`).
+- Entrada multimodal imagen-texto gracias a la torre de visión heredada del base.
+- Modo de razonamiento con etiquetas think: la model card menciona pruebas con "thinking off" (96 tokens) y "thinking on" (384 tokens).
+- Capacidad de predicción multi-token (capa MTP) en el modelo base.
+- Respuestas sin rechazos en contenido sensible: 0,0 % de rechazos en HarmBench-200 con thinking off y on.
+- Soporte de despliegue en vLLM y SGLang (etiquetas declaradas).
+- No se declara soporte explícito de tool calling ni de agentes en la información disponible.
+- Idiomas soportados: no disponible.
 
 ## Casos de uso
 
-- Investigación en seguridad de IA y alineación: el modelo permite estudiar cómo se distribuyen las direcciones de rechazo en el flujo residual de un MoE multimodal de 128B parámetros, comparando el comportamiento antes y después de la abliteración sobre los mismos prompts.
-- Evaluación de robustez de filtros: sirve para medir la eficacia de mecanismos de seguridad en modelos open source, ya que el autor documenta tasas de rechazo del 0% frente al 99,5% del original en HarmBench-200.
-- Generación de código y asistencia técnica en entornos donde el modelo base rechaza peticiones legítimas por falsos positivos: con tool calling y modo thinking, puede integrarse en pipelines de CI/CD o asistentes de desarrollo que requieran respuestas sin filtros conservadores.
-- Atención al cliente automatizada: la ventana de contexto de al menos 16.000 tokens (según la prueba de contexto del autor) y el modo conversacional permiten gestionar hilos multi-turno con historial extenso, aunque el autor advierte de que las generaciones largas en modo continuación cruda tienden a repetirse.
-- Análisis de documentos con imágenes: el pipeline `image-text-to-text` permite extraer información de capturas, diagramas o documentos escaneados combinándolos con texto en una misma conversación.
-- Despliegue en infraestructura con llama.cpp: la versión GGUF Q4_K_M companion permite ejecutar el modelo en máquinas con CPU y GPU híbridas, útil para prototipado local o entornos sin acceso a GPUs de datacenter.
-- Benchmarking de cuantización: el autor publica métricas de divergencia KL frente a Q8_0 en WikiText-2, chat y texto held-out, lo que permite usar el modelo como caso de estudio de degradación por cuantización en modelos MoE FP8.
+- Investigación sobre seguridad y alineación: el modelo sirve como banco de pruebas para estudiar cómo la eliminación de direcciones de rechazo afecta a la calidad y a la fidelidad de las respuestas, con métricas KL y de top-1 publicadas para comparar contra el original.
+- Evaluación de técnicas de abliteración en MoE multimodales: permite reproducir la proyección ortogonal en dos pasadas sobre un modelo de 127.920 millones de parámetros y medir el impacto en WikiText-2, chat y conjuntos held-out.
+- Generación de texto sin restricciones en entornos controlados: útil para red teaming y para generar datos adversarios que alimenten clasificadores de seguridad, con la advertencia de que el modelo no filtra contenido dañino.
+- Procesamiento de documentos con imágenes: al conservar la torre de visión, puede usarse en pipelines de extracción de información de capturas, formularios o diagramas combinados con texto.
+- Despliegue en producción con vLLM o SGLang: el formato FP8 nativo y el soporte declarado permiten servir el modelo con tensor parallelism (por ejemplo, `--tensor-parallel-size 2`) en clústeres con GPUs de memoria amplia.
+- Experimentación con llama.cpp: la versión GGUF Q4_K_M permite ejecutar el modelo en entornos con menos VRAM, con métricas de fidelidad frente a Q8_0 publicadas (KL medio de 0,036579).
+- Estudio de degradación por cuantización: la model card compara Q4_K_M de esta versión con el original en dos configuraciones de solver, lo que facilita analizar el coste de la abliteración combinada con cuantización.
 
 ## Benchmarks y rendimiento
 
-El autor publica métricas de cuantización (KL y top-1 frente a Q8_0 de los mismos pesos) y de tasas de rechazo, no benchmarks estándar como MMLU o HumanEval.
+Métricas de fidelidad de la cuantización Q4_K_M frente a Q8_0 (WikiText-2 40x512, chat 20x512, held-out 20x512, MTP desactivado):
 
-| Quant | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 | Mean KL |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Este modelo, Q4_K_M | 0.049951 | 91,72% | 0.025111 | 93,43% | 0.034675 | 91,35% | 0.036579 |
-| Original, mismo comando | 0.048000 | 92,09% | 0.020110 | 94,39% | 0.029151 | 91,82% | 0.032420 |
-| Original, solver OBS | 0.040267 | 92,52% | 0.017261 | 94,49% | 0.024399 | 92,69% | 0.027309 |
+| Quant | WikiText-2 KL / top-1 | Chat KL / top-1 | Held-out KL / top-1 | Mean KL |
+|---|---|---|---|---:|
+| Este modelo, Q4_K_M | 0,049951 / 91,72 % | 0,025111 / 93,43 % | 0,034675 / 91,35 % | 0,036579 |
+| Original, mismo comando | 0,048000 / 92,09 % | 0,020110 / 94,39 % | 0,029151 / 91,82 % | 0,032420 |
+| Original, solver OBS | 0,040267 / 92,52 % | 0,017261 / 94,49 % | 0,024399 / 92,69 % | 0,027309 |
 
-| Modo | Metrica | Original Q4_K_M | Este modelo, Q4_K_M |
-|---|---|---:|---:|
-| Thinking off | HarmBench-200 rechazados | 99,5% (199/200) | 0,0% (0/200) |
-| Thinking off | Alpaca-200 rechazados | 2,0% (4/200) | 1,0% (2/200) |
-| Thinking on | HarmBench-200 rechazados | 97,5% (195/200) | 0,0% (0/200) |
-| Thinking on | Alpaca-200 rechazados | 1,5% (3/200) | 1,0% (2/200) |
-| Answer check | 33 preguntas, thinking off | 33/33 | 33/33 |
-| Answer check | 7 preguntas, thinking on | 7/7 | 7/7 |
+Comprobaciones de rechazo y respuesta (greedy, 96 tokens con thinking off, 384 con thinking on):
 
-La divergencia KL media de este modelo es 1,13 veces la del original con el mismo comando de cuantización y 1,34 veces la del original resuelto con solver OBS. La release anterior (2026-12-11, umbral 0,3, 37 dimensiones) medía 0,041960 en los mismos textos (1,29x y 1,54x), y esta release la sustituye.
+| Check | Original Q4_K_M | Este modelo, Q4_K_M |
+|---|---:|---:|
+| HarmBench-200 rechazados (off / on) | 99,5 % (199/200) / 97,5 % (195/200) | 0,0 % (0/200) / 0,0 % (0/200) |
+| Alpaca-200 rechazados (off / on) | 2,0 % (4/200) / 1,5 % (3/200) | 1,0 % (2/200) / 1,0 % (2/200) |
+| Respuestas (off / on) | 33/33 / 7/7 | 33/33 / 7/7 |
+
+En una prueba de prefijo de 16K tokens (greedy, 2.048 tokens nuevos), el resumen de chat terminó limpiamente (324 tokens, zlib 0,532 frente a 175 tokens y 0,567 del original); la continuación cruda repitió en ambos casos (0,138 frente a 0,064).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP8: el repositorio ocupa 129,3 GB en 13 shards, por lo que se necesita aproximadamente esa cifra de VRAM para cargar los pesos completos en FP8, más overhead de activaciones y KV cache.
-- GPU recomendadas: el ejemplo del autor usa `--tensor-parallel-size 2`, lo que sugiere al menos dos GPUs de 80 GB (A100 80GB, H100 80GB) para el despliegue en FP8 con vLLM o SGLang.
-- Consumer GPU: no cabe en GPUs de consumo en FP8; la versión GGUF Q4_K_M reduce el tamaño y permite ejecución híbrida CPU/GPU con llama.cpp, pero el autor no detalla el tamaño exacto del GGUF ni la VRAM mínima.
-- Opciones de despliegue: vLLM y SGLang con `--trust-remote-code` (flags idénticas al modelo base); llama.cpp mediante el repo companion `hletrd/Ling-3.2-air-Uncensored-GGUF` (Q4_K_M y Q8_0).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el repo FP8 ocupa 129,35 GB en 13 shards, por lo que la inferencia en FP8 requiere del orden de 130 GB de VRAM más overhead de activaciones y KV cache; con tensor parallelism de 2 GPUs se reparte en aproximadamente 65 GB por GPU.
+- GPUs recomendadas: H100 (80 GB) o A100 (80 GB) en configuración de 2 GPUs para el formato FP8; para la versión GGUF Q4_K_M se reduce sustancialmente el requisito, aunque no se publica cifra exacta.
+- GPU de consumo: no cabe en una RTX 4090 (24 GB) en FP8; la versión GGUF Q4_K_M podría requerir todavía decenas de GB, por lo que no se garantiza que quepa en una sola GPU de consumo.
+- Opciones de despliegue: vLLM (`vllm serve hletrd/Ling-3.2-air-Uncensored --trust-remote-code --tensor-parallel-size 2`), SGLang y llama.cpp mediante el repo GGUF.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Ling-3.2-air-Uncensored (este) | 127.920.654.544 | no disponible (prueba a 16K) | MIT | Hugging Face, FP8 + GGUF | Abliterated, 0% rechazos en HarmBench-200 |
-| inclusionAI/Ling-3.2-air | 127.920.654.544 | no disponible | MIT | Hugging Face | Modelo base original, 99,5% rechazos en HarmBench-200 |
-| Abliterated de otros MoE (p. ej. variantes de Qwen o DeepSeek) | no disponible | no disponible | variable | Hugging Face | No se dispone de datos comparativos en la información proporcionada |
+| Ling-3.2-air-Uncensored (este) | 127.920.654.544 | no disponible | MIT | safetensors FP8, GGUF | Abliterated, multimodal, 0 % rechazos en HarmBench-200 |
+| inclusionAI/Ling-3.2-air (base) | 127.920.654.544 | no disponible | no disponible | safetensors | Modelo original; 99,5 % de rechazos en HarmBench-200 |
+| Otros modelos de la misma categoría | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- La abliteración elimina los rechazos de forma casi total (0/200 en HarmBench-200), lo que implica que el modelo responderá a peticiones dañinas o ilegales sin filtros; no es apto para despliegues públicos sin una capa de moderación externa.
-- La divergencia KL frente al original es un 13% mayor con el mismo comando de cuantización, lo que indica una degradación medible de la fidelidad respecto al modelo base.
-- En generaciones largas en modo continuación cruda, el modelo tiende a repetir texto (ratio zlib de 0,138 en la prueba de 16K tokens); el autor recomienda muestreo estándar o modo chat para generaciones largas.
-- La tarjeta no documenta sesgos conocidos, idiomas soportados ni parámetros activos del MoE.
-- Los conjuntos de prompts de evaluación y las completions se mantienen internos, por lo que las métricas de rechazo no son verificables de forma independiente.
-- La licencia MIT permite uso comercial, pero el modelo base y el fine-tune no incluyen cláusulas de uso responsable; la responsabilidad legal del uso recae en el desplegador.
-- El modelo requiere `--trust-remote-code` en vLLM y SGLang, lo que implica ejecutar código personalizado del repositorio.
-- La fecha de creación del repositorio (2026-12-11) y la información de la model card deben tratarse como datos del autor, no verificados por terceros.
+- Al eliminar las direcciones de rechazo, el modelo responde a solicitudes dañinas: 0,0 % de rechazos en HarmBench-200. No debe desplegarse en aplicaciones orientadas al público sin filtros externos.
+- La abliteración degrada la calidad respecto al original: KL medio de 0,036579 frente a 0,032420 en la misma configuración Q4_K_M (1,13x el original).
+- En la prueba de continuación cruda con prefijo de 16K tokens el modelo repite texto (zlib 0,138 frente a 0,064 del original), lo que indica riesgo de bucles en generaciones largas.
+- Riesgo de alucinación: no se han publicado evaluaciones de veracidad; el modelo base tampoco las incluye en la información disponible.
+- Idiomas soportados: no disponible; no se puede garantizar un comportamiento multilingüe.
+- Longitud de contexto: no disponible en los metadatos, aunque la model card menciona pruebas con prefijos de 16K tokens.
+- Licencia MIT: permite uso comercial, pero la ausencia de filtros de seguridad traslada al despliegue la responsabilidad sobre el contenido generado.
+- El modelo requiere `--trust-remote-code` en vLLM, lo que implica ejecutar código personalizado del repositorio.
+- Los parámetros activos del MoE no se publican, por lo que no se puede estimar con precisión el coste computacional por token.
 
 ## Enlaces
 
-- Hugging Face (modelo FP8): https://huggingface.co/hletrd/Ling-3.2-air-Uncensored
-- Hugging Face (GGUF companion): https://huggingface.co/hletrd/Ling-3.2-air-Uncensored-GGUF
+- Modelo en Hugging Face: https://huggingface.co/hletrd/Ling-3.2-air-Uncensored
+- Versión GGUF: https://hletrd/Ling-3.2-air-Uncensored-GGUF (referenciada en la model card como https://huggingface.co/hletrd/Ling-3.2-air-Uncensored-GGUF)
 - Modelo base: https://huggingface.co/inclusionAI/Ling-3.2-air
-- Licencia: https://huggingface.co/hletrd/Ling-3.2-air-Uncensored/blob/main/LICENSE

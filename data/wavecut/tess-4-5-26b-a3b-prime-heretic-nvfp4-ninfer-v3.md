@@ -2,97 +2,102 @@
 
 ## Resumen
 
-Tess-4.5-26B-A3B-Prime-heretic NVFP4 (NInfer v3) es un artefacto cuantizado en formato `.ninfer` publicado por WaveCut, derivado de Tess-4.5-26B-A3B-Prime-heretic, una versión "decensored" de Duckets/Tess-4.5-26B-A3B-Prime (Inkling 2 Mini con el LoRA Prime de nokeep fusionado). El modelo base es un transformer con arquitectura de mezcla de expertos (MoE) y bucle iterativo (looped transformer) de 26,4B parámetros totales y 3,4B activos por token, con torre de visión y soporte de tool calling y razonamiento.
+Tess-4.5-26B-A3B-Prime-heretic-NVFP4-NInfer-v3 es un artefacto cuantizado en formato `.ninfer` (v3) del modelo Tess-4.5-26B-A3B-Prime-heretic, una variante "decensored" de Duckets/Tess-4.5-26B-A3B-Prime (Inkling 2 Mini) con el LoRA Prime de nokeep fusionado. El modelo original tiene 26,4B parametros totales con 3,4B activos por token, lo que lo situa en la categoria MoE de razonamiento eficiente. Lo publica el usuario WaveCut y esta pensado para ejecutarse exclusivamente en NInfer-all, un fork de NInfer mantenido por el propio autor.
 
-Este artefacto concreto empaqueta en un único fichero de 18.995.885.056 bytes (17,7 GiB) el modelo cuantizado en NVFP4, la torre de visión, dos drafters de decodificación especulativa (DSpark y DFlash2) y el tokenizador. Está diseñado exclusivamente para ejecutarse en NInfer-all, un fork de NInfer mantenido por el propio autor; las builds estándar de NInfer rechazan el fichero. Su relevancia radica en ofrecer una vía de despliegue compacta y con decodificación especulativa integrada para un modelo multimodal de 26B con contexto extenso y licencia Apache 2.0.
+El artefacto empaqueta en un unico fichero de 17,7 GiB el modelo cuantizado, la torre de vision, dos drafters de decodificacion especulativa (DSpark y DFlash2) y el tokenizador. La cuantizacion es mixta: NVFP4 en los expertos enrutados de las capas 0-19, Q8_0 en atencion, head, tabla de tokens y expertos de las capas 20-23, y FP32 en router, convoluciones, controladores de bucle y normas. Es relevante ahora porque combina tres tendencias activas: modelos MoE con bucle (looped transformer), cuantizacion NVFP4 para GPUs Blackwell y decodificacion especulativa integrada.
+
+La licencia es Apache 2.0, pero el uso practico esta condicionado a NInfer-all: las builds estandar de NInfer rechazan el fichero.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Looped transformer MoE (24 capas almacenadas ejecutadas como 48 visitas; capas núcleo 6-17 repetidas tres veces) |
-| Parametros totales | 26,4B (modelo base Inkling 2 Mini) |
+| Arquitectura | Looped transformer MoE (24 capas almacenadas ejecutadas como 48 visitas; capas nucleares 6-17 repetidas tres veces) |
+| Parametros totales | 26,4B |
 | Parametros activos | 3,4B por token |
-| Longitud de contexto | Hasta 65.536 tokens (configurado con `--max-context 65536` en el ejemplo de ejecución) |
-| Tipos de cuantizacion | NVFP4 (expertos enrutados capas 0-19), Q8_0 (atención, head, tabla de tokens, expertos capas 20-23), Q8_G32 (proyecciones DFlash2), IQ4_NL (drafter DSpark), FP32 (router, convoluciones, controladores de bucle, normas), BF16 (tablas Markov, proyección de parches de visión) |
-| Idiomas soportados | Inglés (en) |
+| Longitud de contexto | Hasta 65.536 tokens (flag `--max-context 65536` en `ninfer-serve`) |
+| Tipos de cuantizacion | Mixta: NVFP4 (expertos enrutados capas 0-19), Q8_0 (atencion, head, tabla de tokens, expertos capas 20-23), Q8_G32 (proyecciones DFlash2), IQ4_NL (drafter DSpark), FP32 (router, convoluciones, controladores de bucle, normas), BF16 (proyeccion de patches, tablas Markov, codebooks) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.ninfer` (fichero único, librería `ninfer`; tags incluyen gguf y nvfp4) |
-| Tamano del repositorio | 19,0 GB (fichero único de 17,7 GiB) |
-| Torre de vision | Incluida (Q8_0, 346 MB, derivada de `mmproj-Inkling-2-Mini-Q8_0.gguf`) |
-| Drafters de decodificacion especulativa | DSpark (373 MB, IQ4_NL) y DFlash2 (Q8_G32) |
-| Revision de tokenizador | `4560e975` de `WaveCut/Tess-4.5-26B-A3B-Prime-heretic` |
+| Formato de pesos | `.ninfer` v3 (fichero unico de 18.995.885.056 bytes / 17,7 GiB; SHA-256 `2e819068b80b78f242bd00c6f58aab2adc717dfd1100cead3e13ad9548209f86`) |
+| Tamano del repo | 19,0 GB |
+| Pipeline | image-text-to-text |
+| Libreria | ninfer (requiere NInfer-all, fork de iamwavecut) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura de transformer con bucle (looped transformer): 24 capas almacenadas que se ejecutan como 48 visitas, repitiendo tres veces las capas núcleo 6-17. Sobre esta columna vertebral se aplica una mezcla de expertos con 26,4B parámetros totales y 3,4B activos por token, lo que reduce el coste computacional por token manteniendo capacidad de representación. El checkpoint incluye además una torre de visión para entrada image-text-to-text y dos drafters de decodificación especulativa (DSpark y DFlash2) que aceleran la generación.
+El modelo base es un transformer MoE con mecanismo de bucle: almacena 24 capas pero las ejecuta como 48 visitas, repitiendo tres veces las capas nucleares 6-17. Incluye controladores de bucle explicitos (en FP32) que gestionan la iteracion. La torre de vision proviene de `mmproj-Inkling-2-Mini-Q8_0.gguf` de ggml-org (346 MB) y la proyeccion de patches esta en BF16. El artefacto integra dos drafters de decodificacion especulativa: el DSpark propio del modelo (373 MB, cuantizado en IQ4_NL con cuantizacion ponderada por entrada y tablas Markov en BF16) y el DFlash2 de incoai (`Inkling-2-Mini-DFlash2`, con proyecciones Q8_G32 y convoluciones y codebooks en BF16).
 
-En cuanto al entrenamiento, la información disponible no detalla el número de tokens, la composición del dataset ni si hubo RLHF o DPO. Se sabe que el modelo deriva de Duckets/Tess-4.5-26B-A3B-Prime (Inkling 2 Mini) con el LoRA Prime de nokeep fusionado, y que la variante "heretic" es una versión decensored/uncensored. El artefacto NInfer v3 preserva los valores NVFP4 originales del checkpoint en los expertos enrutados de las capas 0-19 y sigue la receta de cuantización de `Tess-4.5-26B-A3B-NVFP4-NInfer-all` para el resto; la torre de visión, ambos drafters, el router, los controladores de bucle, las normas, la tabla de tokens y el head son idénticos byte a byte a ese artefacto.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. La variante "heretic" es una version decensored (sin censura) del modelo original, obtenida mediante tecnicas de "abliteration" o similar, aunque el autor no detalla el metodo en la informacion disponible. El LoRA Prime de nokeep se fusiona sobre Tess-4.5-26B-A3B para producir la variante Prime.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso (tag `reasoning`).
-- Procesamiento de imagen y texto (pipeline `image-text-to-text`, torre de visión incluida).
-- Tool calling y function calling (tag `tool-calling`).
-- Decodificación especulativa integrada mediante dos drafters (DSpark y DFlash2).
-- Soporte de agentes y razonamiento encadenado.
-- Capacidades multilingües limitadas al inglés.
-- Modo "decensored"/"uncensored" (sin filtros de contenido, según los tags `heretic`, `uncensored`, `decensored`).
-- Contexto de hasta 65.536 tokens.
+- Generacion de texto y razonamiento (tag `reasoning`; el modelo emplea etiquetas think segun la model card).
+- Codigo y matematicas: no hay confirmacion explicita en la informacion disponible, pero el modelo base esta orientado a razonamiento.
+- Vision: pipeline image-text-to-text con torre de vision integrada (Q8_0, 346 MB).
+- Tool calling / function calling: soportado segun el tag `tool-calling`.
+- Agentes y razonamiento multi-paso: implicito en el tag `reasoning` y en la arquitectura de bucle.
+- Decodificacion especulativa: dos drafters integrados (DSpark y DFlash2) para acelerar la generacion.
+- Multilingue: solo ingles (`en`).
+- Modo "uncensored": variante decensored sin filtros de contenido del modelo base.
+- Entrada multimodal: imagenes y texto.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con hasta 65.536 tokens de contexto, suficiente para mantener el historial completo de una sesión de soporte sin truncar, y con tool calling para consultar sistemas de tickets o bases de conocimiento.
-- Generación de código asistida en producción: el soporte de tool calling y razonamiento permite integrarlo en pipelines de CI/CD para revisión de código, generación de tests o resolución de incidencias, con la decodificación especulativa reduciendo la latencia en bucles de generación largos.
-- Análisis de documentos con imágenes: la torre de visión y el contexto de 65K tokens permiten procesar capturas de pantalla, diagramas o documentos escaneados junto con texto largo, útil en extracción de información de informes o facturas.
-- Agentes autónomos multi-paso: la combinación de reasoning, tool calling y contexto extenso lo hace adecuado para tareas que requieren planificación iterativa y llamadas a herramientas externas, como automatización de flujos de trabajo.
-- Asistente de investigación técnica: el modelo puede resumir y razonar sobre documentación extensa (hasta 65K tokens) en inglés, con capacidad de citar y estructurar respuestas.
-- Procesamiento batch de contenido multimodal: al empaquetar visión, modelo y drafters en un único fichero de 17,7 GiB, es viable desplegarlo en una sola GPU para tareas de clasificación o descripción de imágenes a escala.
-- Entornos con requisitos de contenido sin filtros: la variante heretic/decensored está pensada para casos donde se necesita generar contenido sin restricciones editoriales, aunque esto conlleva riesgos que se detallan en la sección de limitaciones.
+- Asistente multimodal en ingles para analisis de imagenes y documentos: la torre de vision integrada permite procesar imagenes junto con texto en una ventana de hasta 65.536 tokens, adecuada para tareas de descripcion, extraccion de informacion o respuesta a preguntas sobre capturas y diagramas.
+- Agentes con tool calling en pipelines automatizados: el soporte de function calling y el razonamiento multi-paso permiten construir agentes que consulten APIs o ejecuten herramientas en cadenas de varios pasos.
+- Generacion de codigo asistida con contexto largo: los 65.536 tokens de contexto permiten incluir ficheros completos o varios modulos en la peticion, y la decodificacion especulativa reduce la latencia en generaciones largas.
+- Razonamiento y resolucion de problemas en entornos de investigacion: el modelo base esta orientado a razonamiento y la variante "heretic" elimina restricciones de contenido, util para analisis de temas sensibles sin filtros.
+- Prototipado rapido en GPUs Blackwell: la cuantizacion NVFP4 en los expertos enrutados reduce el consumo de memoria y aprovecha los tensor cores de las nuevas generaciones, util para experimentar con modelos MoE de 26B en una sola GPU.
+- Servicio de inferencia local en ingles con NInfer-all: el despliegue via `ninfer-serve` con Docker (`ghcr.io/iamwavecut/ninfer-all`) permite levantar un endpoint HTTP en Linux o Windows con GPU NVIDIA.
+- Evaluacion de tecnicas de decodificacion especulativa: al incluir dos drafters integrados, sirve como banco de pruebas para medir el impacto en throughput de DSpark y DFlash2 sobre un MoE con bucle.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una imagen (`assets/speed-memory.png`) sobre velocidad de decodificación y memoria GPU para los pesos, pero no se proporcionan cifras numéricas de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.).
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La model card incluye una imagen (`assets/speed-memory.png`) con datos de velocidad de decodificacion y memoria de GPU para los pesos, pero no se proporcionan cifras numericas en el texto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero de pesos ocupa 17,7 GiB, por lo que se necesita una GPU con al menos ~18-20 GiB de VRAM para cargar los pesos; la memoria adicional para el contexto (hasta 65.536 tokens) y la torre de visión incrementará el requisito total.
-- GPU recomendadas: NVIDIA con soporte CUDA. La imagen Docker ofrece variantes `cuda13.4` y `cuda12.9` (esta última para Tesla V100). No se especifican modelos concretos recomendados.
-- Cabe en GPU de consumo: no se confirma explícitamente, pero 17,7 GiB de pesos excede la VRAM de la mayoría de GPU de consumo (RTX 4090 con 24 GB podría alojar los pesos, aunque el margen para contexto y activaciones es limitado).
-- Opciones de despliegue: exclusivamente NInfer-all (fork de NInfer), en Linux y Windows con GPU NVIDIA. Se puede ejecutar vía binario `ninfer-serve` o mediante la imagen Docker `ghcr.io/iamwavecut/ninfer-all`. Las builds estándar de NInfer rechazan el fichero; no hay soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no se proporcionan cifras numéricas. La inclusión de dos drafters de decodificación especulativa sugiere optimización de velocidad de decodificación, pero no hay datos cuantitativos en la información disponible.
+- VRAM estimada para inferencia: los pesos ocupan 17,7 GiB; con contexto de 65.536 tokens y la torre de vision, se necesita margen adicional para la cache KV. No se proporcionan cifras exactas de VRAM total.
+- GPU recomendadas: NVIDIA con soporte para NVFP4 (Blackwell, como B200 o RTX 50 series) para aprovechar la cuantizacion de los expertos; el autor menciona compatibilidad con Tesla V100 usando la imagen Docker `cuda12.9`.
+- Cabe en GPU consumer: no confirmado en la informacion disponible; el tamano de 17,7 GiB de pesos sugiere que requiere GPUs con al menos 24 GB de VRAM, como RTX 4090 o RTX 5090, aunque no se especifica.
+- Opciones de despliegue: exclusivamente NInfer-all (fork de iamwavecut/ninfer-all), release `2026-12-05.6` o posterior. Las builds estandar de NInfer rechazan el fichero. Docker disponible en `ghcr.io/iamwavecut/ninfer-all` con tags `cuda13.4` y `cuda12.9`. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no se proporcionan cifras numericas; la model card remite a la imagen `speed-memory.png`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Tess-4.5-26B-A3B-Prime-heretic NVFP4 NInfer v3 (este) | 26,4B / 3,4B | 65.536 | Apache 2.0 | Solo NInfer-all |
-| Tess-4.5-26B-A3B-NVFP4-NInfer-all | 26,4B / 3,4B (mismo base) | no disponible | Apache 2.0 | Solo NInfer-all |
-| Duckets/Tess-4.5-26B-A3B-Prime (base sin decensored) | 26,4B / 3,4B | no disponible | no disponible | Hugging Face |
-| WaveCut/Tess-4.5-26B-A3B-Prime-heretic (base sin cuantizar) | 26,4B / 3,4B | no disponible | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Tess-4.5-26B-A3B-Prime-heretic-NVFP4-NInfer-v3 (este) | 26,4B totales / 3,4B activos | 65.536 | Apache 2.0 | Solo NInfer-all | Cuantizacion NVFP4 mixta, vision y dos drafters integrados |
+| Duckets/Tess-4.5-26B-A3B-Prime | 26,4B / 3,4B | no disponible | no disponible | Hugging Face | Modelo base sin decensurar ni cuantizar |
+| WaveCut/Tess-4.5-26B-A3B-Prime-heretic | 26,4B / 3,4B | no disponible | Apache 2.0 | Hugging Face | Version decensored sin cuantizacion NVFP4 |
+| WaveCut/Tess-4.5-26B-A3B-NVFP4-NInfer-all | 26,4B / 3,4B | no disponible | Apache 2.0 | NInfer-all | Variante NVFP4 previa; difiere en matrices de atencion y bancos de expertos |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada. La principal diferencia de este artefacto frente a sus alternativas es el empaquetado en un único fichero `.ninfer` con visión y drafters integrados, y su dependencia exclusiva de NInfer-all.
+No se dispone de datos de benchmarks para establecer comparativas de rendimiento con otros modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Dependencia exclusiva de NInfer-all: el fichero solo funciona con el fork `iamwavecut/ninfer-all` (release `2026-12-05.6` o posterior). Las builds estándar de NInfer lo rechazan, lo que limita la portabilidad y el soporte comunitario.
-- Modelo "decensored"/"uncensored": la variante heretic elimina filtros de contenido, lo que incrementa el riesgo de generar contenido inapropiado, sesgado o dañino en producción.
-- Idioma: solo soporta inglés; no hay capacidades multilingües confirmadas.
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible, pero al derivar de un modelo decensored y de un LoRA fusionado, los sesgos del modelo base pueden amplificarse.
-- Riesgo de alucinación: no se proporcionan evaluaciones de fiabilidad; como cualquier LLM, existe riesgo de alucinación, especialmente en razonamiento multi-paso.
-- Contexto: aunque se configura hasta 65.536 tokens, no se documenta el rendimiento real a esa longitud ni si hay degradación.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base y el LoRA fusionado pueden tener condiciones adicionales no detalladas en la información disponible.
-- Cuantización NVFP4: la cuantización de los expertos enrutados a 4 bits puede introducir pérdida de precisión frente al modelo en BF16/FP16; no se cuantifica el impacto.
-- Mantenimiento: el autor solicita patrocinio para costear las GPU de NInfer-all, lo que plantea dudas sobre la sostenibilidad a largo plazo del runtime.
-- Fecha de creación: el artefacto está fechado en diciembre de 2026, lo que puede indicar un modelo muy reciente con poca validación comunitaria (41 descargas, 3 likes).
+- Solo soporta ingles; no hay capacidades multilingues confirmadas.
+- Variante "heretic" / "uncensored": el modelo ha sido decensurado y puede generar contenido que otros modelos rechazan; no es apto para despliegues de cara al publico sin moderacion adicional.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad; como todo modelo generativo, puede producir informacion incorrecta.
+- Restriccion de despliegue: el fichero solo funciona en NInfer-all; las builds estandar de NInfer lo rechazan. Esto limita la portabilidad y la integracion con ecosistemas como vLLM o llama.cpp.
+- Licencia Apache 2.0, pero el uso comercial practico esta condicionado a la disponibilidad de NInfer-all, un fork mantenido por un solo autor que solicita patrocinio para costear las GPU.
+- El autor advierte que el proyecto depende de financiacion personal para alquiler de GPU; el mantenimiento a largo plazo no esta garantizado.
+- La cuantizacion NVFP4 en los expertos enrutados puede degradar la calidad respecto al modelo en precision completa; no se proporcionan evaluaciones comparativas.
+- Contexto maximo de 65.536 tokens configurable, pero no se detalla el rendimiento en el limite de la ventana.
+- No se dispone de informacion sobre sesgos conocidos del modelo base ni sobre el metodo exacto de decensurado aplicado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/WaveCut/Tess-4.5-26B-A3B-Prime-heretic-NVFP4-NInfer-v3
-- Modelo base (heretic): https://huggingface.co/WaveCut/Tess-4.5-26B-A3B-Prime-heretic
-- Modelo base original (Prime): https://huggingface.co/Duckets/Tess-4.5-26B-A3B-Prime
-- Artefacto de referencia NVFP4 NInfer-all: https://huggingface.co/WaveCut/Tess-4.5-26B-A3B-NVFP4-NInfer-all
+- Modelo base heretic: https://huggingface.co/WaveCut/Tess-4.5-26B-A3B-Prime-heretic
+- Modelo base original: https://huggingface.co/Duckets/Tess-4.5-26B-A3B-Prime
+- Variante NVFP4 previa: https://huggingface.co/WaveCut/Tess-4.5-26B-A3B-NVFP4-NInfer-all
 - Drafter DFlash2: https://huggingface.co/incoai/Inkling-2-Mini-DFlash2
 - Repositorio NInfer-all: https://github.com/iamwavecut/ninfer-all
-- Releases de NInfer-all: https://github.com/iamwavecut/ninfer-all/releases/latest
-- Contacto del autor (patrocinio): https://selit.ski/#contact
+- Release compatible: https://github.com/iamwavecut/ninfer-all/releases/tag/2026-12-17.4
+- Release minima: https://github.com/iamwavecut/ninfer-all/tree/2026-12-05.6
+- Imagen Docker: ghcr.io/iamwavecut/ninfer-all
+- Contacto del autor: https://selit.ski/#contact

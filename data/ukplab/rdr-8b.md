@@ -2,56 +2,52 @@
 
 ## Resumen
 
-RDR-8B (Recursive Dense Retrieval) es un modelo de embeddings de 8B parámetros desarrollado por UKP Lab (TU Darmstadt) junto con hessian.AI, IIIT Delhi, Cohere y CAIDAS (JMU Würzburg), construido como un fine-tuning de Qwen/Qwen3-Embedding-8B. Su propósito es unificar la recuperación single-hop y multi-hop en un único codificador denso: en lugar de encadenar un LLM en el bucle para reformular consultas, el propio encoder lee los documentos ya recuperados y genera el embedding de la siguiente consulta, condicionado por una instrucción de recuperación.
+RDR-8B (Recursive Dense Retrieval) es un modelo de embeddings de 7.567.295.488 parámetros desarrollado por UKP Lab (TU Darmstadt) junto con hessian.AI, IIIT Delhi, Cohere y CAIDAS (JMU Würzburg), afinado a partir de Qwen/Qwen3-Embedding-8B. Resuelve un problema concreto de recuperación de información: la recuperación multi-salto (multi-hop), donde la evidencia necesaria para responder una pregunta está repartida en varios documentos que deben encadenarse. En lugar de invocar un LLM en el bucle para reformular la consulta en cada salto, RDR-8B es un único encoder denso que lee los documentos ya observados y genera el embedding de la siguiente consulta.
 
-La innovación clave es el bucle recursivo: con la instrucción de *recovery* refina consultas single-hop, y con la de *continuation* sigue cadenas de evidencia multi-hop. El índice permanece fijo (los documentos se codifican una sola vez, sin instrucción) y solo se mueve el lado de la consulta. La búsqueda por defecto, RDR(4, 3), construye un árbol de cuatro niveles y tres ramas por estado, con un readout global que puntúa cada candidato con todos los estados del árbol, no solo con la ruta seleccionada.
+La innovación clave es un operador recursivo condicionado por instrucción que se comporta de dos maneras: con la instrucción de *recovery* refina consultas de un solo salto, y con la de *continuation* sigue cadenas de evidencia multi-salto. El índice documental es fijo (los documentos se codifican una sola vez, sin instrucción) y solo se mueve el lado de la consulta, lo que permite construir un árbol de recuperación con un *readout* global que puntúa todos los candidatos por sus puntuaciones en todos los estados del árbol. El modelo se distribuye bajo licencia Apache 2.0 en formato safetensors y es compatible con sentence-transformers y text-embeddings-inference.
 
-Es relevante ahora porque elimina la necesidad de un LLM en el bucle de recuperación, reduciendo coste y latencia en pipelines RAG multi-hop, y porque sin la búsqueda recursiva el modelo se comporta como un sentence-transformer convencional (estado raíz), lo que facilita su integración directa.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (encoder de Qwen3-Embedding-8B) con bucle recursivo de búsqueda |
-| Parámetros totales | 7.567.295.488 (~7,57B) |
-| Parámetros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer denso (encoder de embeddings), afinado desde Qwen/Qwen3-Embedding-8B |
+| Parametros totales | 7.567.295.488 |
+| Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (pesos en safetensors; el ejemplo de la model card usa bfloat16) |
-| Idiomas soportados | Inglés (en) |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; el quickstart usa bfloat16) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería sentence-transformers) |
+| Formato de pesos | safetensors (tamano del repo: 15,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-RDR-8B parte de Qwen/Qwen3-Embedding-8B y lo ajusta como un operador recursivo: dado un objetivo de recuperación (instrucción + consulta) y los documentos observados hasta el momento, produce el embedding denso de la siguiente consulta. El índice documental es fijo y los documentos se codifican como texto bruto sin instrucción; solo el lado de la consulta se actualiza en cada paso. La búsqueda por defecto RDR(4, 3) explora un árbol de cuatro niveles con tres ramas por estado y aplica un readout global que puntúa cada candidato retenido con las puntuaciones de todos los estados del árbol.
+RDR-8B es un encoder denso derivado por fine-tuning de Qwen3-Embedding-8B. Su particularidad no es la arquitectura de la red en si, sino el protocolo de uso: el modelo mapea un objetivo de recuperación (instrucción + consulta) junto con los documentos observados hasta el momento al embedding denso de la consulta del siguiente paso. La codificación repetida y las búsquedas en un índice fijo construyen un árbol de recuperación; el *readout* global ordena cada candidato según sus puntuaciones a lo largo de todos los estados del árbol, no solo por la ruta seleccionada. La búsqueda por defecto, RDR(4, 3), tiene cuatro niveles y tres ramas por estado.
 
-El modelo soporta dos comportamientos con un mismo operador: la instrucción de *recovery* refina consultas single-hop y la instrucción de *continuation* sigue cadenas de evidencia multi-hop. El estado raíz RDR(1, 0) equivale a un uso estándar de sentence-transformers sin búsqueda recursiva. No se han proporcionado en la información disponible detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO.
+El modelo se entrena con instrucciones diferenciadas que inducen dos comportamientos con un mismo operador: *recovery* para refinar consultas de un solo salto y *continuation* para seguir cadenas de evidencia multi-salto. Sin la búsqueda recursiva, RDR-8B funciona como un sentence-transformers convencional (el estado raíz). No se dispone en la información proporcionada de datos sobre número de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de embeddings densos para recuperación de documentos (dense retrieval).
-- Recuperación single-hop con instrucciones específicas de tarea (instrucción de *recovery*).
-- Recuperación multi-hop mediante búsqueda recursiva en árbol (instrucción de *continuation*).
-- Seguimiento de cadenas de evidencia multi-hop sin LLM en el bucle.
-- Condicionamiento por instrucción (*instruction-following*) en el lado de la consulta.
-- Búsqueda con readout global sobre todos los estados del árbol.
-- Uso directo como sentence-transformer convencional (estado raíz) sin búsqueda recursiva.
-- Compatibilidad con sentence-transformers y text-embeddings-inference (endpoints_compatible).
-- Solo inglés.
+- Generación de embeddings densos para similitud semántica y recuperación de documentos (pipeline `sentence-similarity` / `feature-extraction`).
+- Recuperación multi-salto recursiva: encadena consultas usando la evidencia ya recuperada sin LLM en el bucle.
+- Recuperación de un solo salto con instrucciones específicas de tarea (instrucciones de benchmark disponibles en `rdr.instructions`).
+- Seguimiento de instrucciones (*instruction-following*) para condicionar el comportamiento del encoder.
+- Búsqueda en árbol con *readout* global: puntúa todos los candidatos retenidos por todos los estados del árbol.
+- Integración directa como embedder estándar de sentence-transformers (estado raíz).
+- Idiomas: únicamente inglés.
 
 ## Casos de uso
 
-- Recuperación multi-hop en RAG: el modelo encadena consultas sucesivas leyendo los documentos ya recuperados, de modo que responde a preguntas que requieren combinar evidencia de varios documentos sin invocar un LLM en cada paso, lo que reduce latencia y coste.
-- Búsqueda de evidencia para QA complejo: con la instrucción de *continuation* y RDR(4, 3), el árbol de búsqueda explora varias ramas por estado y el readout global puntúa todos los candidatos, útil para preguntas tipo MuSiQue o FRAMES.
-- Recuperación single-hop con instrucciones por tarea: usando `prompts="single-hop"` y la instrucción del benchmark, el modelo actúa como un embedder de recuperación ajustado por instrucción para tareas como BRIGHT, NanoBEIR, ToolRet o CoIR.
-- Búsqueda de herramientas (tool retrieval): con instrucciones específicas, el modelo obtiene nDCG@10 de 48,04 en ToolRet, por encima de Qwen3-Embedding-8B (44,72) y BGE-Reasoner-8B (42,26), adecuado para seleccionar herramientas en agentes.
-- Indexación de corpus fija con consultas dinámicas: como los documentos se codifican una sola vez sin instrucción, el índice se construye una vez y solo se recalcula el lado de la consulta en cada paso recursivo, lo que simplifica el mantenimiento en producción.
-- Integración como embedder estándar: sin la búsqueda recursiva, el estado raíz funciona como un sentence-transformer normal, por lo que puede sustituir a Qwen3-Embedding-8B en pipelines existentes de similitud semántica.
-- Recuperación conversacional: en TopiOCQA obtiene nDCG@10 de 70,79 frente a 59,40 de Qwen3-Embedding-8B, lo que lo hace adecuado para búsqueda en conversaciones con contexto acumulado.
+- Recuperación multi-salto en asistentes de preguntas y respuestas: el modelo encadena la evidencia de varios documentos (por ejemplo, MuSiQue o FRAMES) con RDR(4, 3) y un *readout* global, superando a la recuperación de un solo salto sin necesidad de un LLM intermedio.
+- Búsqueda agéntica de evidencia en corpus documentales: con la instrucción de *continuation*, el encoder sigue cadenas de evidencia en un índice fijo codificado una sola vez, lo que reduce el coste frente a pipelines que reformulan con un LLM en cada salto.
+- Recuperación de un solo salto con instrucciones por tarea: usando `prompts="single-hop"` y la instrucción del benchmark (BRIGHT, NanoBEIR, ToolRet, CoIR, TopiOCQA), el modelo se comporta como un retriever denso de propósito general.
+- Búsqueda en bases de conocimiento técnico o científico: el buen rendimiento en BRIGHT (razonamiento intensivo en recuperación) lo hace adecuado para consultas que requieren razonamiento sobre el documento recuperado.
+- Integración en pipelines de RAG existentes: al ser un modelo sentence-transformers con pesos safetensors, puede sustituir al embedder base (Qwen3-Embedding-8B) sin cambiar la infraestructura de indexación.
+- Despliegue como endpoint de embeddings: es compatible con text-embeddings-inference y con endpoints del Hub, lo que permite servirlo como servicio de similitud semántica.
+- Recuperación sobre índices ya construidos: el índice documental es fijo (documentos codificados sin instrucción), por lo que se puede reutilizar el mismo índice para consultas de un salto y multi-salto.
 
 ## Benchmarks y rendimiento
 
-Recuperación multi-hop, Recall@5 (paper, Tabla 1):
+Recuperación multi-salto, Recall@5 (tabla 1 del paper):
 
 | Modelo | MuSiQue | BrowseComp-Plus | FanOutQA | FRAMES |
 |---|---:|---:|---:|---:|
@@ -60,7 +56,7 @@ Recuperación multi-hop, Recall@5 (paper, Tabla 1):
 | RDR-8B, solo consulta raíz | 58,51 | 16,87 | 28,63 | 66,77 |
 | RDR-8B, árbol RDR(4, 3) | 80,14 | 25,28 | 37,78 | 77,41 |
 
-Recuperación single-hop, nDCG@10 (BRIGHT-Pro: α-nDCG@10; paper, Tabla 2):
+Recuperación de un solo salto, nDCG@10 (BRIGHT-Pro: α-nDCG@10; tabla 2 del paper):
 
 | Modelo | BRIGHT | NanoBEIR | ToolRet | CoIR | TopiOCQA | Avg. | BRIGHT-Pro |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -69,41 +65,41 @@ Recuperación single-hop, nDCG@10 (BRIGHT-Pro: α-nDCG@10; paper, Tabla 2):
 | RDR-8B, solo consulta raíz | 29,02 | 66,55 | 46,45 | 78,77 | 63,37 | 56,83 | 55,92 |
 | RDR-8B, árbol de recovery RDR(4, 3) | 30,84 | 68,13 | 48,04 | 78,88 | 70,79 | 59,34 | 61,13 |
 
+Notas de evaluación: MuSiQue acredita párrafos de apoyo; FanOutQA y FRAMES, cualquier pasaje de un grupo de fuentes relevante; BrowseComp-Plus, sus documentos de evidencia (`qrel_evidence`, según su evaluador oficial), no el conjunto gold más pequeño. El ajuste de evidencia es el más exigente (apéndices A.1 y A.3 del paper).
+
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Con ~7,57B parámetros, en bfloat16 los pesos ocupan aproximadamente 15 GB, por lo que se requiere al menos ~16 GB de VRAM para una inferencia cómoda sin cuantizar.
-- GPU recomendadas: no especificadas en la información disponible; por tamaño, GPUs de 24 GB o más (por ejemplo RTX 4090, A100, H100) son las candidatas razonables para bfloat16.
-- Cabe en GPU de consumo: previsiblemente en RTX 4090 (24 GB) en bfloat16; en GPUs de 16 GB requeriría cuantización, cuyos formatos no están documentados.
-- Opciones de despliegue: sentence-transformers, el paquete `rdr` (`RecursiveRetriever`), text-embeddings-inference (compatible con endpoints).
-- Latencia y throughput: no disponibles. El coste de la búsqueda recursiva RDR(4, 3) escala con el número de estados del árbol (cuatro niveles, tres ramas por estado), pero no se proporcionan medidas.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia de orden de magnitud, un modelo de 7,57 mil millones de parámetros ocupa aproximadamente 15 GB en bfloat16 (tamaño del repo: 15,1 GB); la cuantización reduciría ese requisito, pero no se documentan formatos cuantizados.
+- GPU recomendadas: no disponible. Por tamaño de modelo, encaja en GPUs de 24 GB o más (por ejemplo, RTX 4090 o A100 40/80 GB) en bfloat16, aunque el autor no publica requisitos específicos.
+- Cabe en GPU de consumo: no confirmado por el autor; el tamaño de pesos en bfloat16 (~15 GB) es compatible con GPUs de consumo de 24 GB.
+- Opciones de despliegue: sentence-transformers (con `torch_dtype="bfloat16"`), librería `rdr` (`RecursiveRetriever` para búsqueda recursiva) y text-embeddings-inference; el Hub lo marca como compatible con endpoints.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Enfoque | MuSiQue (R@5) | Avg. single-hop (nDCG@10) | Licencia |
-|---|---|---|---|---|---|
-| Qwen3-Embedding-8B | ~8B | Embedder denso base | 63,16 | 55,79 | No disponible en la información |
-| GRITHopper-7B | ~7B | Búsqueda recursiva propia | 78,55 | No disponible | No disponible en la información |
-| BGE-Reasoner-8B | ~8B | Embedder con razonamiento | No disponible | 49,46 | No disponible en la información |
-| RDR-8B | 7,57B | Búsqueda recursiva en árbol | 80,14 | 59,34 | Apache 2.0 |
-
-RDR-8B supera a su inicialización Qwen3-Embedding-8B en multi-hop (80,14 frente a 63,16 en MuSiQue) y en la media single-hop (59,34 frente a 55,79), manteniéndose por encima de GRITHopper-7B en las cuatro tareas multi-hop evaluadas y de BGE-Reasoner-8B en la media single-hop, aunque BGE-Reasoner-8B obtiene mejor nDCG@10 en BRIGHT (36,97 frente a 30,84) y en BRIGHT-Pro (61,82 frente a 61,13).
+| Modelo | Parámetros | Contexto | MuSiQue R@5 | BRIGHT nDCG@10 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| RDR-8B (árbol RDR(4, 3)) | 7,57 B | No disponible | 80,14 | 30,84 | Apache 2.0 | Hugging Face (UKPLab/RDR-8B) |
+| Qwen3-Embedding-8B | No disponible | No disponible | 63,16 | 23,17 | No disponible en la información | Hugging Face (base de RDR-8B) |
+| GRITHopper-7B | 7 B (según nombre) | No disponible | 78,55 | No disponible | No disponible en la información | No disponible en la información |
+| BGE-Reasoner-8B | 8 B (según nombre) | No disponible | No disponible | 36,97 | No disponible en la información | No disponible en la información |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la información disponible; al estar entrenado solo en inglés, hereda los sesgos de su corpus de entrenamiento, que no se detalla.
-- Riesgo de alucinación: no aplica de forma directa porque el modelo no genera texto, pero el readout global y la búsqueda en árbol pueden recuperar documentos incorrectos si las instrucciones no están bien alineadas con la tarea.
-- Limitaciones de contexto o idioma: solo inglés; la longitud de contexto no está especificada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3-Embedding-8B, cuya licencia no se detalla en la información proporcionada.
-- Caveats para producción: el rendimiento depende de usar la instrucción adecuada (recovery frente a continuation) y de la configuración del árbol RDR(4, 3); el coste computacional de la búsqueda recursiva crece con el número de estados y no se han publicado medidas de latencia o throughput.
-- El modelo tiene pocas descargas y likes en el Hub (53 descargas, 3 likes), lo que indica un uso todavía limitado y poca validación comunitaria.
+- Sesgos conocidos: no se documentan sesgos específicos en la información proporcionada; al estar entrenado solo en inglés, su comportamiento en otros idiomas no está validado.
+- Riesgo de alucinación: es un modelo de embeddings, no genera texto; el riesgo se traslada a los sistemas que consumen sus recuperaciones (evidencia irrelevante o incompleta).
+- Limitaciones de contexto e idioma: solo inglés; la longitud de contexto no está documentada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y aviso de licencia; no se indican restricciones adicionales.
+- Caveats para producción: el rendimiento multi-salto depende de usar la búsqueda recursiva con el *readout* global (RDR(4, 3)); con solo la consulta raíz, RDR-8B rinde por debajo de su inicialización Qwen3-Embedding-8B en MuSiQue (58,51 frente a 63,16). El índice documental debe codificarse sin instrucción y mantenerse fijo. Las métricas de multi-salto dependen del criterio de acreditación de evidencia descrito en el paper.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/UKPLab/RDR-8B
 - Paper (arXiv): https://arxiv.org/abs/2612.18472
 - Web del proyecto: https://ukplab.github.io/RecursiveDenseRetrieval/
-- Combinaciones de búsqueda y readout: https://ukplab.github.io/RecursiveDenseRetrieval/combinations/
+- Comparativa de combinaciones búsqueda × readout: https://ukplab.github.io/RecursiveDenseRetrieval/combinations/
 - Código (GitHub): https://github.com/UKPLab/RecursiveDenseRetrieval
-- Documentación: https://ukplab.github.io/RecursiveDenseRetrieval/docs/
+- Documentación (API y guías): https://ukplab.github.io/RecursiveDenseRetrieval/docs/
 - Vídeo (YouTube): https://youtu.be/URnn6EVX2gU
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Modelo base: https://huggingface.co/Qwen/Qwen3-Embedding-8B

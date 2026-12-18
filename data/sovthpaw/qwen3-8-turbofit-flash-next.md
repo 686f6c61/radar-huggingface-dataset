@@ -2,92 +2,97 @@
 
 ## Resumen
 
-Qwen3.8-TurboFit-Flash-Next es un paquete de distribución publicado por el usuario sovthpaw en Hugging Face, no un modelo entrenado desde cero. Se construye sobre los pesos base de Qwen/Qwen3.8-Flash-Next (modelo de la familia Qwen) y añade una capa de herramientas denominada TurboFit, orientada a la inferencia local en hardware modesto. El repositorio no contiene los pesos base: estos se descargan aparte (360 GB a precisión completa según la model card) y el instalador aplica los adaptadores y cuantizaciones verificadas.
+TurboFit — Qwen3.8-Flash-Next es un paquete de despliegue publicado por el usuario sovthpaw sobre el modelo base Qwen/Qwen3.8-Flash-Next. No contiene pesos: el repositorio (0,0 GB) incluye el instalador, el manifiesto y el cableado del motor TurboFit, un runtime adaptativo que escanea el hardware disponible, elige el motor y la cuantizacion adecuados y sirve el modelo sin configuracion manual. El instalador descarga las cuantizaciones verificadas del modelo base, que en precision completa ocupa 360 GB.
 
-El objetivo declarado es servir un contexto mínimo de 65.536 tokens en cualquier nivel de hardware, desde una tarjeta de 4 GB hasta un Mac con memoria unificada o una máquina solo con RAM, recurriendo a offloading de expertos y cuantización de la caché KV en lugar de recortar la ventana de contexto. El paquete incluye el motor colibri (binario Rust para x86_64 Linux), un instalador de un solo comando y un adaptador de arnés Hermes opcional; no incluye adaptador de arnés porque, según el autor, no existe uno upstream para Flash-Next.
+El modelo base es un transformer hibrido de Qwen con atencion lineal Gated DeltaNet en 30 de sus 40 capas y atencion completa con cache KV en las 10 restantes. Esa estructura reduce el coste de la cache KV a 25,28 KiB por token en q8, lo que permite ventanas de 262.144 tokens en 24 GB de VRAM y de hasta 1M de tokens con 25,9 GiB de cache. TurboFit fija un suelo de 65.536 tokens de contexto en cualquier hardware, incluidos equipos de 4 GB o solo RAM, y sube desde ahi segun la memoria disponible.
 
-La relevancia es doble: por un lado, propone un enfoque de despliegue reproducible con hashes y manifiesto de build; por otro, la información publicada es muy escasa y el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin benchmarks medidos en el hardware objetivo. La model card indica explícitamente que el rendimiento "no se ha medido en este hardware todavía" y se etiqueta como desconocido.
+La relevancia del paquete es de infraestructura mas que de modelado: propone un flujo de un solo comando (escaneo, descarga de solo lo que falta, configuracion y prueba real de completado) para servir un modelo de gran tamano en hardware heterogeneo. El autor lo posiciona como sustituto de Qwen4-35B-A3B en los niveles altos de hardware, nunca en niveles que no puedan servirlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (hereda la del modelo base Qwen3.8-Flash-Next; la busqueda web menciona "menor numero de parametros activados", lo que sugiere arquitectura MoE, sin confirmar) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible (la busqueda sugiere MoE con menos parametros activos que la variante no-Flash) |
-| Longitud de contexto | 65.536 tokens minimo garantizado por TurboFit en todos los niveles de hardware |
-| Tipos de cuantizacion | Cuantizaciones "strata" de terceros (p. ej. NVFP4-Strata); cuantizacion de cache KV; el instalador descarga una cuantizacion verificada |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 (modelo); TurboFit es MIT |
-| Formato de pesos | Pesos base no incluidos en el repo (360 GB upstream a precision completa); el repo distribuye la capa TurboFit, el binario del motor y el instalador |
+| Arquitectura | Transformer hibrido: 30 capas de atencion lineal Gated DeltaNet con estado recurrente de tamano fijo y 10 capas de atencion completa con cache KV |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | Suelo de 65.536 tokens en todos los niveles; 262.144 tokens medidos en RTX 3090 de 24 GB con cuantizacion EXL3; hasta 1M de tokens con 25,9 GiB de cache KV |
+| Tipos de cuantizacion | EXL3 (medida en 24 GB); cuantizaciones strata de terceros (p. ej. NVFP4-Strata); cuantizacion de cache KV a q8; el instalador selecciona la cuantizacion segun el hardware |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | No incluidos en el repo; el instalador descarga cuantizaciones verificadas del modelo base (pesos completos: 360 GB) |
 
 ## Arquitectura y entrenamiento
 
-No hay información publicada sobre la arquitectura interna del modelo base en los materiales disponibles. La búsqueda web menciona un artículo titulado "On the Design of Qwen3.8-Next Architecture: Evaluation, Efficiency..." que alude a mejoras arquitectónicas de Qwen3.8-Flash-Next y a un número sustancialmente menor de parámetros activados, lo que apunta a un diseño de mezcla de expertos (MoE) con activación dispersa, pero no se confirman cifras concretas. Tampoco se detallan datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF o DPO.
+El modelo base Qwen3.8-Flash-Next emplea una arquitectura hibrida en la que la mayoria de las capas (30 de 40) usan Gated DeltaNet, una atencion lineal con estado recurrente de tamano fijo, y solo 10 capas mantienen atencion completa con cache KV convencional. El efecto practico es una cache KV de 25,28 KiB por token en q8, frente al crecimiento lineal mucho mayor de un transformer denso estandar, lo que hace viables ventanas de cientos de miles de tokens en GPUs de consumo.
 
-La innovación técnica destacable de este paquete no está en el entrenamiento sino en el despliegue: TurboFit combina offloading de expertos a RAM/SSD, cuantización de la caché KV y un motor propio (colibri, escrito en Rust) para mantener la ventana de 64K en hardware restringido. El autor reporta un coste medido del nivel mínimo en una tarjeta de 4 GB: 18,36 tok/s con 3.659 MiB de VRAM. El modelo auxiliar (Maple 20B-A1B) se mantiene a 0 MiB de VRAM y se transmite desde SSD a RAM del sistema, verificado por inspección del mapeo de GPU según la model card.
+El paquete TurboFit anade sobre el modelo base un runtime adaptativo que detecta el hardware, planifica el nivel de servicio, aplica optimizaciones (offloading de expertos y cuantizacion de la cache KV cuando la memoria es escasa) y verifica el servicio con una peticion de completado real, no solo con un health check. Incluye el binario del motor colibri en Rust para x86_64 Linux (carril strata), un manifiesto con la receta exacta de compilacion y hashes SHA-256 de todos los ficheros. El paquete no incluye adaptador de harness ni adaptador de bucle porque no existe ninguno upstream para esta familia; el autor documenta como alternativa el entrenamiento de un LoRA de harness mediante scripts/harness-adapter/train-harness-lora.py. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: heredadas del modelo base Qwen3.8-Flash-Next, sin detalle publicado en este repositorio.
-- Código y matemáticas: no confirmado explícitamente en la información disponible.
-- Tool calling / function calling: no confirmado en la información disponible.
-- Soporte de agentes y razonamiento multi-paso: el paquete incluye un adaptador de arnés Hermes opcional, orientado a este tipo de flujos, aunque el autor indica que no existe adaptador upstream para Flash-Next.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales: ventana de contexto de 65.536 tokens en todos los niveles de hardware; offloading de expertos; cuantización de caché KV; despliegue con un solo comando.
-- Modo thinking: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento con ventanas de contexto de 65.536 a 262.144 tokens (hasta 1M con cache de 25,9 GiB).
+- Decodificacion con MTP (multi-token prediction): 65,6 tok/s frente a 45,5 tok/s sin MTP en RTX 3090 con EXL3.
+- Servicio local en hardware heterogeneo: GPUs de 4, 8, 16 y 24 GB, memoria unificada de Mac y equipos solo RAM, siempre con el suelo de 65.536 tokens.
+- Offloading de expertos y cuantizacion de cache KV automatizados por el runtime cuando la memoria es escasa.
+- Modelo auxiliar (Maple 20B-A1B) mantenido a 0 MiB de VRAM y transmitido desde SSD a RAM del sistema.
+- Instalacion de un solo comando con modo `--dry-run` para previsualizar decisiones sin cambios.
+- Soporte de tool calling, function calling, modo thinking, vision o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en hardware de gama baja: el paquete está diseñado para servir el modelo en una tarjeta de 4 GB manteniendo 64K de contexto, lo que permite ejecutar un modelo de la familia Qwen en equipos de consumo sin recortar la ventana.
-- Procesamiento de documentos largos en local: con 65.536 tokens garantizados, se pueden analizar contratos, informes o expedientes completos sin fragmentación, útil para equipos que no pueden enviar datos a la nube.
-- Despliegue en Mac con memoria unificada: TurboFit contempla explícitamente este escenario, lo que facilita prototipado y demos en portátiles Apple sin GPU dedicada.
-- Servidores solo con RAM: el offloading de expertos y la transmisión desde SSD permiten ejecutar el modelo en máquinas sin GPU, adecuado para entornos de laboratorio o CI con hardware heterogéneo.
-- Reproducibilidad y auditoría de despliegues: el repositorio incluye `HASHES.sha256` y `manifest.json` con la máquina de build y la receta exacta, lo que facilita verificar la integridad de los artefactos en pipelines regulados.
-- Evaluación comparativa de cuantizaciones: al soportar cuantizaciones strata de terceros (por ejemplo NVFP4-Strata), sirve para medir el impacto de distintas precisiones sobre la calidad y el throughput en el mismo hardware.
-- Experimentación con adaptadores de arnés: el script `train-harness-lora.py` permite entrenar un adaptador propio cuando no existe uno upstream, útil para investigación sobre agentes y tool use.
+- Servicio local en estaciones de trabajo con RTX 3090: el modelo sirve 262.144 tokens de contexto a 45,5 tok/s (65,6 tok/s con MTP) con cuantizacion EXL3, adecuado para analisis de documentos largos y repositorios completos sin salir de la maquina.
+- Despliegue en portatiles o equipos de 4 a 8 GB: el suelo de 65.536 tokens permite ejecutar tareas de resumen y chat sobre documentos extensos en hardware que no podria cargar el modelo a precision completa.
+- Procesamiento de corpus extensos: con 1M de tokens de contexto y 25,9 GiB de cache KV, el modelo puede analizar libros tecnicos completos o historiales de incidencias en una sola pasada, evitando estrategias de troceado y recuperacion.
+- Entornos solo RAM o memoria unificada: el runtime adaptativo y el offloading de expertos permiten servir el modelo sin GPU dedicada, util para laboratorios con servidores de CPU y Mac de memoria unificada.
+- Sustitucion de Qwen4-35B-A3B en niveles altos: el autor indica que este paquete desplaza al modelo de 35B-A3B cuando el hardware puede servirlo, lo que permite consolidar un unico despliegue con mayor contexto en maquinas de 24 GB o mas.
+- Integracion en pipelines de CI/CD y pruebas automatizadas: el instalador termina con una prueba de completado real y el modo `--dry-run` permite validar la planificacion de recursos antes de aprovisionar una maquina.
+- Evaluacion comparativa de hardware: la herramienta `scripts/turbofit-audition` mide la mediana de tres muestras en caliente por nivel, util para decidir que GPU comprar o alquilar para un servicio concreto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que el rendimiento "no se ha medido en este hardware todavía" y se etiqueta como desconocido. El único dato medido reportado es el coste del nivel mínimo en una tarjeta de 4 GB: 18,36 tok/s con 3.659 MiB de VRAM.
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los unicos datos de rendimiento son mediciones de inferencia del propio paquete:
+
+| Hardware | Cuantizacion | Contexto servido | Decodificacion | Notas |
+|---|---|---|---|---|
+| RTX 3090 24 GB | EXL3 | 262.144 tokens | 45,5 tok/s (65,6 tok/s con MTP) | Mediana de tres muestras en caliente; fuente: docs/model-engine-research.md |
+| Otros niveles (4/8/16/48 GB, memoria unificada, solo RAM) | segun hardware | 65.536 tokens (suelo) | no medida para Flash-Next | El autor retira unas cifras previas que provenian por error de Qwen4-35B-A3B |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el nivel mínimo medido ocupa 3.659 MiB en una tarjeta de 4 GB; el resto de niveles no está cuantificado en la información disponible.
-- GPU recomendadas: no disponibles. El paquete menciona explícitamente tarjetas de 4 GB, Mac con memoria unificada y máquinas solo con RAM; no se listan modelos concretos (A100, H100, RTX 4090, etc.).
-- Cabe en GPU de consumo: sí, al menos en el nivel mínimo de 4 GB según la medición reportada.
-- Opciones de despliegue: motor colibri (binario Rust para x86_64 Linux) e instalador `install.sh`; también `scripts/turbofit-stack up` para planificación manual. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 18,36 tok/s en el nivel mínimo de 4 GB; sin datos para el resto de configuraciones.
-- Almacenamiento: los pesos base ocupan 360 GB a precisión completa upstream; el instalador descarga una cuantización verificada, cuyo tamaño no se especifica.
+- VRAM: el paquete declara funcionamiento desde 4 GB de VRAM (con el suelo de 65.536 tokens) y 262.144 tokens en 24 GB con EXL3. El modelo base a precision completa ocupa 360 GB, por lo que en la practica siempre se sirve una cuantizacion.
+- GPUs recomendadas: RTX 3090 de 24 GB es la unica configuracion con mediciones publicadas para este modelo. Niveles declarados sin medir: 4, 8, 16 y 48 GB, memoria unificada de Mac y equipos solo RAM.
+- Cabe en GPU de consumo: si, desde 4 GB de VRAM segun el diseno del runtime, con contexto limitado al suelo de 65.536 tokens en los niveles bajos.
+- Opciones de despliegue: instalador propio `./install.sh` (y `turbofit-up` desde GitHub), motor colibri en Rust para x86_64 Linux (carril strata), scripts `turbofit-stack` y `turbofit-audition`. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: 45,5 tok/s de decodificacion en RTX 3090 con EXL3 y 65,6 tok/s con MTP, mediana de tres muestras en caliente. La primera peticion tras el arranque es considerablemente mas lenta porque los pesos aun se estan cargando desde almacenamiento.
+- Memoria de cache KV: 25,28 KiB por token en q8; una ventana de 1M de tokens requiere 25,9 GiB de cache.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-TurboFit-Flash-Next | No disponible | 65.536 tokens | Apache 2.0 (modelo) / MIT (TurboFit) | Hugging Face, 0 descargas | Paquete de despliegue sobre Qwen3.8-Flash-Next |
-| Qwen3.8-Flash-Next (base) | No disponible | No disponible | No disponible en la informacion | Hugging Face (Qwen) | Modelo base sin la capa TurboFit |
-| Qwen4-35B-A3B | 35B totales, 3B activos (segun nomenclatura) | No disponible | No disponible en la informacion | Hugging Face | El autor lo cita como referencia a la que TurboFit aspira a desplazar en niveles superiores |
-| Maximilian228/Qwen3.8-Flash-Next-NVFP4-Strata | No disponible | No disponible | No disponible en la informacion | Hugging Face | Cuantizacion de terceros mencionada en la model card |
-
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
+| TurboFit — Qwen3.8-Flash-Next (este paquete) | no disponible | Suelo 65.536; 262.144 medidos en 24 GB; hasta 1M | 45,5 tok/s (65,6 con MTP) en RTX 3090 EXL3 | Apache 2.0 | Hugging Face, repo de 0,0 GB con instalador |
+| Qwen4-TurboFit-35B-A3B | 35B totales, A3B activos | no disponible | no disponible para este paquete | Apache 2.0 (segun la ficha del pack) | Hugging Face; funciona desde 2 GB de VRAM o solo RAM |
+| DeepSeek-V4.1-TurboFit-Flash-1017 | no disponible | no disponible | no disponible | no disponible | Hugging Face; nivel superior del proyecto TurboFit |
+| Qwen/Qwen3.8-Flash-Next (base) | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face; pesos completos de 360 GB |
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene los pesos base: requiere descargar 360 GB a precisión completa o una cuantización verificada, lo que añade dependencia de red y almacenamiento.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso en producción ni validación por parte de la comunidad.
-- El autor reconoce que el rendimiento no se ha medido en el hardware objetivo; los únicos datos medidos son el nivel mínimo de 4 GB.
-- No existe adaptador de arnés upstream para Flash-Next; el paquete no incluye uno y el entrenamiento de un adaptador propio queda como vía alternativa.
-- El binario del motor es solo para x86_64 Linux; no se mencionan builds para macOS ARM ni Windows.
-- La información sobre idiomas, sesgos, alucinación y capacidades concretas del modelo base no está disponible en este repositorio.
-- Licencia Apache 2.0 para el modelo y MIT para TurboFit, lo que en principio permite uso comercial, pero conviene verificar la licencia del modelo base Qwen3.8-Flash-Next por separado.
-- La fecha de creación del repositorio (2026-12-07) y el nombre del modelo base no aparecen en fuentes independientes en la búsqueda realizada; tratar la información con cautela.
-- No se han publicado resultados de benchmarks, por lo que no es posible comparar calidad frente a alternativas.
+- El repositorio no contiene pesos: sin conexion al instalador o sin acceso a las cuantizaciones verificadas del modelo base, el paquete no es utilizable.
+- No existe adaptador de harness ni adaptador de bucle upstream para esta familia; el paquete no los incluye y el autor propone entrenar un LoRA como alternativa.
+- El motor C para esta familia no esta incluido en el paquete; solo se incluye el binario colibri en Rust para x86_64 Linux.
+- Solo hay mediciones publicadas para RTX 3090 de 24 GB con EXL3; el resto de niveles declara el suelo de contexto sin datos de rendimiento, y el propio autor etiqueta como desconocido lo no medido.
+- El autor corrigio una tabla previa que contenia cifras de Qwen4-35B-A3B atribuidas por error a este modelo; conviene desconfiar de cifras de rendimiento no acompanadas de la fuente y del hardware exacto.
+- La primera peticion tras el arranque es mucho mas lenta que las cifras en regimen por la carga de pesos desde almacenamiento.
+- El modelo auxiliar Maple 20B-A1B se transmite desde SSD a RAM, lo que introduce dependencia del rendimiento del almacenamiento.
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni evaluaciones de seguridad del modelo base.
+- La licencia Apache 2.0 permite uso comercial, pero el paquete depende de cuantizaciones de terceros (p. ej. NVFP4-Strata) cuyas condiciones deben verificarse por separado.
+- El repositorio tiene 0 descargas y 0 likes, y la fecha de creacion es de diciembre de 2026; se trata de un paquete muy reciente y sin validacion comunitaria.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/sovthpaw/Qwen3.8-TurboFit-Flash-Next
+- Hugging Face: https://huggingface.co/sovthpaw/Qwen3.8-TurboFit-Flash-Next
 - Proyecto TurboFit en GitHub: https://github.com/SouthpawIN/turbofit
+- Script de instalacion remoto: https://raw.githubusercontent.com/SouthpawIN/turbofit/main/scripts/turbofit-up
+- Pack Qwen4-TurboFit-35B-A3B: https://huggingface.co/sovthpaw/Qwen4-TurboFit-35B-A3B
+- Pack DeepSeek-V4.1-TurboFit-Flash-1017: https://huggingface.co/sovthpaw/DeepSeek-V4.1-TurboFit-Flash-1017
+- Cuantizacion de terceros NVFP4-Strata: https://huggingface.co/Maximilian228/Qwen3.8-Flash-Next-NVFP4-Strata
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Cuantización de terceros mencionada: https://huggingface.co/Maximilian228/Qwen3.8-Flash-Next-NVFP4-Strata
-- Artículo sobre la arquitectura Qwen3.8-Next (enlace devuelto por la búsqueda, no verificado): http://go/v1/AWYOVq8TyO9ZaxcFPAHBxw7WaG76quirFsnZT_n4gxxLokjnU43MHWOwD7iG2cIgfTuZzxH6NCAAH_JSAcOTYVMZxJHcSnEt1F_p-m98_xFeHKnkCWBWSqAF8YBIZX_11dldaZ9sz0Fj--pZOEFufDT1iUrGPFHdfjnrK5q8AS_1VIswoTNyGbksmVG3ZiklesLJLboL
-- Apoyo al autor: https://ko-fi.com/sovthpaw · https://www.patreon.com/sovthpaw · https://www.buymeacoffee.com/sovthpaw

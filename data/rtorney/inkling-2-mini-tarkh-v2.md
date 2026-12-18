@@ -1,93 +1,105 @@
 # RTorney/Inkling-2-Mini-Tarkh-v2
 
 ## Resumen
-Inkling-2-Mini-Tarkh-v2 es una cuantización extrema del modelo base thinkingmachines/Inkling-2-Mini, un transformer con razonamiento en bucle (looped transformer) de 26.100 millones de parámetros y arquitectura MoE. El autor, RTorney, distribuye los pesos en un formato propietario `.tarkh` (TARKH001) que combina cuantización vectorial por trellis (TVQ) con ajuste PV, logrando un archivo de 6,63 GiB a 2,18 bits por peso. El objetivo declarado es ejecutar un modelo de razonamiento de escala frontier en dispositivos sin GPU dedicada: móviles de 12 GB de RAM, Raspberry Pi 5 de 16 GB o equipos de 8 GB mediante un pool de expertos en RAM.
 
-La relevancia de esta ficha reside en que demuestra una vía de compresión muy agresiva con pérdida acotada y verificada frente a BF16 (KL forward de 0,1353, 88,08 % de coincidencia Top-1, 98,95 % Top-5), e incluye un borrador especulativo de decodificación (DF2P v2) de 210 MiB con verificación sin pérdida. No es un modelo nuevo, sino una redistribución cuantizada del modelo base, con licencia Apache 2.0 y publicada en diciembre de 2026.
+Inkling-2-Mini-Tarkh-v2 es una cuantización en formato nativo TARKH001 del modelo base thinkingmachines/Inkling-2-Mini, publicada por el usuario RTorney y orientada a inferencia local en dispositivos sin GPU dedicada: smartphones ARM64 (Android e iOS), Raspberry Pi 5, portátiles y equipos x86-64. El modelo base es un MoE de razonamiento con arquitectura de transformer en bucle (looped transformer): 24 capas físicas que se ejecutan como 48 capas lógicas mediante un bucle triple del bloque central, con 128 expertos enrutados intactos y enrutamiento exacto K=8.
 
-La ficha cubre las especificaciones técnicas, la arquitectura subyacente, las capacidades heredadas del modelo base, los benchmarks publicados por el autor y los requisitos de hardware para su despliegue en ARM64.
+El paquete incluye tres niveles de precisión dentro del mismo repositorio (S, M y L, de 5,79 GiB a 9,36 GiB) más un borrador especulativo sin pérdidas DFLASH-2 de 210 MiB, y requiere el motor de inferencia C++20 Tarkh (RubenTorney/tarkh) en lugar de runtimes convencionales como vLLM o llama.cpp. Su relevancia radica en que demuestra cuantización de un MoE de 26,07B parámetros hasta 1,91-3,08 bits por peso manteniendo el 100 % de los expertos, con calidad declarada del 92,8 % (tier M) y del 98,75 % (tier L) respecto al BF16, ejecutándose íntegramente en RAM de un Raspberry Pi 5.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con razonamiento en bucle (looped transformer), 3 bucles sobre 48 capas lógicas, MoE con enrutamiento K=8 exacto |
-| Parámetros totales | 26,1 B (26.100 millones) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible (el pack especulativo incluye una shortlist multilingüe de 16K) |
-| Tipos de cuantización | TVQ2 (expertos MoE y proyecciones de atención), TVQ4 (lm_head), INT8 por fila (embeddings), BF16/FP32 exacto (gates de bucle, routers, RMSNorm) |
-| Idiomas soportados | no disponible (el autor reporta evaluación multilingüe de tool calling en 16 tareas, sin listar idiomas) |
+| Arquitectura | Transformer en bucle (looped transformer) con MoE: 24 capas fisicas, 48 capas logicas (bucle 3x del bloque central), 128 expertos enrutados, enrutamiento K=8 |
+| Parametros totales | 26,07B (24,46B en expertos MoE, 93,8 %; 644M en atencion y proyecciones compartidas, 2,5 %; 463M en lm_head, 1,8 %) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | TVQ4, TVQ2.5, TVQ2 y TVQ1.5 (formato vector-trellis TARKH001); tier S: 1,91 bpw; tier M: 2,18 bpw; tier L: 3,08 bpw |
+| Idiomas soportados | no disponible (el borrador especulativo menciona una lista corta multilingue de 16K, sin detallar idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.tarkh` (TARKH001), más un pack especulativo `.pack` (DF2P v2); no se distribuye en safetensors ni GGUF |
+| Formato de pesos | .tarkh (TARKH001), preempaquetado para ARM64 (NEON/SDOT/i8mm) y x86-64 (AVX2); borrador especulativo en .pack (DFLASH-2) |
 
 ## Arquitectura y entrenamiento
-El modelo base es un transformer con razonamiento en bucle: 48 capas lógicas que se ejecutan en 3 pasadas recurrentes, con una capa MoE que concentra el 93,7 % de los parámetros (24,46 B) y mantiene el enrutamiento K=8 exacto sin poda. La cuantización de RTorney preserva en BF16/FP32 los componentes sensibles (gates de bucle, routers y RMSNorm, 40,7 M de parámetros) y aplica TVQ2 al resto de pesos, con TVQ4 en la cabeza de salida para mantener logits exactos de 0 ULP sobre el vocabulario completo.
 
-No se dispone de información sobre el dataset de entrenamiento del modelo base (número de tokens, composición, uso de RLHF o DPO). La innovación técnica de esta distribución es doble: la cuantización vectorial por trellis con calibración extremo a extremo sobre las tres pasadas del bucle, y un borrador especulativo de 5 capas entrenado con QAT (DF2P v2) que acelera la decodificación con verificación sin pérdida. El autor publica la metodología completa en su repositorio de GitHub.
+El modelo base emplea una arquitectura de transformer en bucle: 24 capas físicas que se recorren como 48 capas lógicas mediante un bucle triple aplicado al bloque central. Es un modelo MoE con 128 expertos enrutados y enrutamiento exacto K=8; la cuantización Tarkh v2 preserva el 100 % de los expertos (0 % podados) y mantiene en BF16/FP32 los controladores de bucle, compuertas de mensaje, routers y RMSNorm. La asignación de precisión es por rol: atención y lm_head en TVQ4 en los tiers S y L, expertos en TVQ2/TVQ1.5 (S), TVQ2 (M) o TVQ4/TVQ2.5 (L).
+
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base. Como innovaciones técnicas destacables de esta versión cuantizada figuran el formato vector-trellis TARKH001, el borrador especulativo DFLASH-2 (bloque paralelo de difusión de 5 capas alineado con el objetivo) con verificación matemáticamente sin pérdidas, y el Quanta Hot-Expert RAM Pool, que fija en memoria los expertos calientes y evita el intercambio en dispositivos con poca RAM.
 
 ## Capacidades
-- Generación de texto y razonamiento multi-paso, heredados del modelo base con bucle de razonamiento.
-- Tool calling y function calling: el autor reporta 14/16 tareas multilingües superadas con plantilla nativa de Hugging Face y vocabulario completo.
-- Salida estructurada en JSON: tasa de flips de alta confianza del 0,000 % en JSON estructurado según la evaluación del autor.
-- Generación de código: paridad exacta en HumanEval con la cuantización UD-IQ2_XXS (57,93 %).
-- Matemáticas: 76,50 % en GSM8K con el motor C++20 quanta_core.
-- Decodificación especulativa integrada mediante el pack DF2P v2.
-- Capacidades multilingües: evaluadas en tool calling, sin detalle de idiomas en la información disponible.
-- Ejecución en ARM64: Android, iOS y Raspberry Pi.
-- No se mencionan capacidades de visión ni audio en la información proporcionada.
+
+- Generación de texto y razonamiento en bucle (looped reasoning), con 48 capas lógicas efectivas.
+- Generación de código: HumanEval 57,93 % en el tier M.
+- Razonamiento matemático: GSM8K 76,50 % en el tier M.
+- Decodificación especulativa sin pérdidas mediante el borrador DFLASH-2 compartido entre tiers.
+- Ejecución en CPU sin GPU: ARM64 (Android, iOS, macOS, Raspberry Pi 5) y x86-64 (AVX2).
+- Capacidades multilingües: no disponibles en detalle; el borrador incluye una lista corta multilingüe de 16K.
+- Soporte de tool calling, agentes y visión: no disponible.
 
 ## Casos de uso
-- Asistentes locales en móvil: el archivo de 6,63 GiB cabe en dispositivos de 12 GB de RAM y permite razonamiento y tool calling sin conexión a la nube, con el pack especulativo para reducir latencia.
-- Automatización de agentes en Raspberry Pi 5: con 16 GB de RAM se puede desplegar un agente multi-paso que invoque herramientas y genere JSON estructurado, aprovechando el 0 % de flips en JSON del autor.
-- Enrutamiento de herramientas en asistentes de voz o chat: la tasa de 87,5 % en tool calling multilingüe lo hace apto para seleccionar funciones y extraer argumentos en pipelines de atención al cliente.
-- Generación de código en entornos con recursos limitados: con HumanEval de 57,93 % puede asistir en autocompletado y refactorización local en estaciones de trabajo sin GPU.
-- Procesamiento de documentos con salida estructurada: la preservación de logits exactos en lm_head y la estabilidad en JSON permiten extraer campos de contratos o facturas en servidores ARM de bajo consumo.
-- Investigación en cuantización extrema: sirve como referencia reproducible para estudiar el compromiso entre bits por peso y fidelidad (KL, perplejidad) en arquitecturas MoE con bucles.
-- Despliegue en dispositivos de 8 GB: el pool Quanta Hot-Expert RAM permite ejecución sin OOM, útil para demos y pruebas de campo en hardware de gama baja.
+
+- Asistente local en smartphone: el tier S (5,79 GiB) cabe en dispositivos de 8-12 GB de RAM y permite generación de texto sin conexión ni GPU dedicada, con el motor Tarkh para Android e iOS.
+- Inferencia en Raspberry Pi 5: los tiers S y M cargan íntegramente en RAM en modelos de 16 GB (0 swap), con 6,02-6,58 tok/s (tier S) y 5,84 tok/s (tier L), adecuado para automatizaciones domésticas y prototipos de borde.
+- Razonamiento matemático y resolución de problemas en local: con GSM8K del 76,50 % en el tier M, sirve para tutores o asistentes de estudio sin enviar datos a la nube.
+- Generación y revisión de código en portátiles: HumanEval del 57,93 % en el tier M permite autocompletado y explicación de fragmentos en equipos x86-64 con AVX2 sin GPU.
+- Despliegue en entornos aislados o sin conectividad: al no requerir nube ni GPU, encaja en escenarios con requisitos de privacidad donde los datos no pueden salir del dispositivo.
+- Evaluación de cuantización extrema en MoE: los tres tiers con 0 % de poda y métricas por tier permiten estudiar el compromiso calidad/memoria en modelos de 26B para investigación en edge AI.
 
 ## Benchmarks y rendimiento
 
-| Variante | Tamaño | MMLU | ARC-C | HellaSwag | WinoGrande | Media 4 bench | GSM8K | HumanEval | PPL WT2 |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| BF16 / UD-Q8_K_XL (techo) | 21,30 GiB | 80,26 % | 69,45 % | 78,00 % | 72,14 % | 74,96 % | 90,50 % | 63,41 % | 7,212 |
-| Unsloth UD-Q4_K_M | 15,47 GiB | 80,53 % | 69,03 % | 77,60 % | 73,01 % | 75,04 % | 90,00 % | 67,07 % | 7,224 |
-| Unsloth UD-IQ2_XXS | 7,90 GiB | 78,77 % | 67,15 % | 76,50 % | 69,69 % | 73,03 % | 90,00 % | 57,93 % | 7,742 |
-| Inkling-2-Mini Tarkh v2.0 | 6,63 GiB | 73,60 % | 61,26 % | 74,70 % | 68,59 % | 69,54 % | 76,50 % | 57,93 % | 9,033 |
+Resultados declarados por el autor sobre una suite de 4.579 ítems (no se detalla la composición de la suite ni los benchmarks individuales más allá de los indicados):
 
-Fidelidad frente a BF16: KL forward 0,1353, Top-1 88,08 %, Top-5 98,95 % (código 99,73 %), flips de alta confianza 0,599 % (JSON estructurado 0,000 %), perplejidad en 6 dominios de 3,093 a 3,350 (+8,32 %). Tool calling multilingüe: 14/16 (87,5 %) frente a 12/16 de UD-IQ2_XXS y 15/16 de UD-Q4_K_M. Los datos proceden de la model card del autor.
+| Metrica | Tier S (5,79 GiB) | Tier M (6,63 GiB) | Tier L (9,36 GiB) | Referencia BF16 (21,30 GiB) |
+|---|---|---|---|---|
+| Media 4-Bench | 69,72 % | 69,54 % (92,8 % de BF16) | 74,02 % (98,75 % de BF16) | 100 % (base) |
+| MMLU | no disponible | no disponible | 79,74 % | no disponible |
+| GSM8K | no disponible | 76,50 % | no disponible | no disponible |
+| HumanEval | no disponible | 57,93 % | no disponible | no disponible |
+| TC16 | no disponible | 14/16 (87,5 %) | no disponible | no disponible |
+| WT2 | 8,105 | no disponible | 7,405 | no disponible |
+| Velocidad en Pi 5 | 6,02-6,58 tok/s | no disponible | 5,84 tok/s | no disponible |
+
+Comparaciones declaradas: el tier L supera a UD-IQ2_XXS (73,03 %) en +0,99 pp y al tier v2.0 (69,54 %) en +4,48 pp; el tier S supera al archivo v2.0 de 6,63 GiB (69,54 %) siendo 0,84 GiB más pequeño.
 
 ## Requisitos de hardware
-- VRAM/RAM estimada: 6,63 GiB para los pesos más overhead del motor; ejecución sin OOM en 8 GB mediante el pool Quanta Hot-Expert RAM.
-- Dispositivos objetivo: móviles de 12 GB (Android, iOS), Raspberry Pi 5 de 16 GB, equipos ARM64 en general.
-- GPU dedicada: no requerida según el autor; no se publican requisitos para A100, H100 o RTX 4090.
-- Cabe en GPU de consumo: no confirmado en la información disponible.
-- Despliegue: motor Tarkh v2.0 (`RubenTorney/tarkh`) con `quanta_core` C++20; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el pack especulativo DF2P v2 está orientado a reducir la latencia de decodificación.
+
+- VRAM: no aplica; el modelo está diseñado para ejecución en CPU con RAM del sistema. Tamaños en disco/RAM: tier S 5,79 GiB, tier M 6,63 GiB, tier L 9,36 GiB, más 210 MiB para el borrador DFLASH-2.
+- RAM recomendada: 8-12 GB para tier S; 12 GB para tier M; 16 GB para tier L. En Raspberry Pi 5 de 16 GB los tres tiers cargan 100 % en RAM sin swap.
+- En dispositivos de 8-12 GB, el Quanta Hot-Expert RAM Pool gestiona los expertos calientes con lectura directa (pread) de los fríos, sin pérdida de calidad declarada.
+- GPU: no requerida; no se documenta soporte de GPU.
+- Plataformas: ARM64 (NEON, SDOT, i8mm) para Android, iOS, macOS y Raspberry Pi 5; x86-64 con AVX2 para Linux y Windows.
+- Despliegue: exclusivamente mediante el motor Tarkh (C++20), versión v2.0/v2.0.1+ para tier M y v2.1+ para los tiers S y L; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Rendimiento: 6,02-6,58 tok/s (tier S) y 5,84 tok/s (tier L) en Raspberry Pi 5; los benchmarks en Galaxy S24 Ultra y el prefill multihilo para S/L se anuncian para Tarkh v2.1.2.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Tamaño | Contexto | Media 4 bench | Licencia | Formato |
-|---|---:|---:|---|---:|---|---|
-| Inkling-2-Mini Tarkh v2.0 | 26,1 B | 6,63 GiB | no disponible | 69,54 % | Apache 2.0 | `.tarkh` |
-| Unsloth UD-Q4_K_M | 26,1 B | 15,47 GiB | no disponible | 75,04 % | Apache 2.0 | GGUF |
-| Unsloth UD-IQ2_XXS | 26,1 B | 7,90 GiB | no disponible | 73,03 % | Apache 2.0 | GGUF |
-| BF16 / UD-Q8_K_XL | 26,1 B | 21,30 GiB | no disponible | 74,96 % | Apache 2.0 | safetensors / GGUF |
-
-La comparativa se limita a las variantes del mismo modelo base publicadas por el autor; no se dispone de datos de modelos alternativos de otros fabricantes.
+| Modelo | Parametros | Contexto | Calidad declarada | Licencia | Formato / runtime |
+|---|---|---|---|---|---|
+| Inkling-2-Mini Tarkh v2-L | 26,07B (MoE, 128E) | no disponible | 74,02 % 4-Bench (98,75 % de BF16) | Apache 2.0 | .tarkh / Tarkh |
+| Inkling-2-Mini Tarkh v2-M | 26,07B (MoE, 128E) | no disponible | 69,54 % 4-Bench (92,8 % de BF16) | Apache 2.0 | .tarkh / Tarkh |
+| Inkling-2-Mini BF16 (base) | 26,07B (MoE, 128E) | no disponible | referencia (100 %) | no disponible | safetensors / runtime estándar |
+| UD-IQ2_XXS (referencia citada) | 26,07B (MoE, 128E) | no disponible | 73,03 % 4-Bench | no disponible | GGUF / llama.cpp |
+| Qwen4-35B-A3B Tarkh Mobile v2 | 35B (MoE, A3B) | no disponible | no disponible | no disponible | .tarkh / Tarkh |
+| MiniCPM5-15B-A2.5B Tarkh Mobile v2 | 15B (MoE, A2.5B) | no disponible | no disponible | no disponible | .tarkh / Tarkh |
 
 ## Limitaciones y advertencias
-- La cuantización a 2,18 bpw degrada la calidad: media de 69,54 % en 4 benchmarks frente a 74,96 % de BF16 (92,8 % del techo) y GSM8K de 76,50 % frente a 90,50 %.
-- Perplejidad en WikiText-2 de 9,033 frente a 7,212 de BF16, con mayor divergencia en texto libre que en JSON o código.
-- Formato propietario `.tarkh`: requiere el motor Tarkh v2.0 y no es compatible con el ecosistema GGUF, llama.cpp, vLLM ni Ollama.
-- Licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base thinkingmachines/Inkling-2-Mini.
-- No se documentan sesgos, idiomas soportados ni riesgos de alucinación específicos en la información disponible.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema y soporte comunitario inexistentes.
-- Los benchmarks son autoinformados por el autor y no han sido replicados de forma independiente.
-- La ejecución en 8 GB depende del pool de expertos en RAM; el rendimiento en ese escenario no está cuantificado.
+
+- Dependencia total del motor Tarkh: el formato .tarkh no es compatible con vLLM, llama.cpp, Ollama ni transformers; sin el runtime C++20 de RubenTorney el modelo es inutilizable.
+- Compatibilidad por versiones del motor: el tier M requiere Tarkh v2.0/v2.0.1+, mientras que los tiers S y L requieren v2.1+; los benchmarks en Galaxy S24 Ultra y el prefill multihilo de S/L están pendientes de Tarkh v2.1.2.
+- Sesgos conocidos: no disponibles; no se documenta análisis de sesgo.
+- Riesgo de alucinación: no disponible; los modelos de 26B cuantizados a 1,91-3,08 bpw pueden degradar la coherencia en tareas abiertas, aunque el autor declara 0 % de pérdida de calidad con el Hot-Expert RAM Pool.
+- Idiomas: no se detalla la cobertura lingüística del modelo base; el soporte multilingüe real no está verificado.
+- Longitud de contexto: no disponible; limita el diseño de aplicaciones con contexto largo.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base (thinkingmachines/Inkling-2-Mini) no tiene licencia indicada en la información disponible; conviene verificar la del original antes de producción.
+- Popularidad mínima: 2 descargas y 0 likes en el momento de la consulta; el proyecto es muy reciente (creado en diciembre de 2026) y carece de validación independiente.
+- Las métricas de calidad proceden del autor y de una suite propia de 4.579 ítems no detallada; no hay resultados de benchmarks estándar publicados de forma independiente.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/RTorney/Inkling-2-Mini-Tarkh-v2
+
+- Hugging Face: https://huggingface.co/RTorney/Inkling-2-Mini-Tarkh-v2
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Repositorio del motor Tarkh v2.0: https://github.com/RubenTorney/tarkh
-- Metodología de calidad: https://github.com/RubenTorney/tarkh/blob/main/docs/QUALITY-PAPER-v2.md
-- Protocolo de benchmarks: https://github.com/RubenTorney/tarkh/blob/main/benchmarks/QUALITY-PROTOCOL.md
+- Motor Tarkh (GitHub): https://github.com/RubenTorney/tarkh
+- Documentación y FAQ: https://github.com/RubenTorney/tarkh/blob/main/docs/FAQ.md
+- Especificación del formato TARKH: https://github.com/RubenTorney/tarkh/blob/main/docs/TARKH-FORMAT.md
+- Paper de calidad v2: https://github.com/RubenTorney/tarkh/blob/main/docs/QUALITY-PAPER-v2.md
+- Modelo relacionado (Qwen4-35B-A3B Tarkh Mobile v2): https://huggingface.co/RTorney/Qwen4-35B-A3B-Tarkh-Mobile-v2
+- Modelo relacionado (MiniCPM5-15B-A2.5B Tarkh Mobile v2): https://huggingface.co/RTorney/MiniCPM5-15B-A2.5B-Tarkh-Mobile-v2

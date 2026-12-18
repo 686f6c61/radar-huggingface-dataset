@@ -5,7 +5,7 @@
   "author": "NEAR-AI",
   "url": "https://huggingface.co/NEAR-AI/Kimi-K3.1-Pro-Mixed3b2b-NVFP4",
   "created_at": "2026-12-17T06:13:16.000Z",
-  "updated_at": "2026-12-17T21:48:43.000Z",
+  "updated_at": "2026-12-18T03:59:04.000Z",
   "license": "kimi-k3.1-pro",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

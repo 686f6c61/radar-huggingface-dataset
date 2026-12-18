@@ -2,80 +2,82 @@
 
 ## Resumen
 
-ireumgo-whisper-small-litert es una conversion del modelo de reconocimiento automatico del habla openai/whisper-small de OpenAI al formato LiteRT (`.tflite`) de Google, realizada con la herramienta litert-torch 0.11.1 y cuantizada a pesos INT8 de rango dinamico. El autor, ireumgo, lo publica como el modelo de transcripcion que usa su aplicacion Android de subtitulos (여행일음), disenado para procesar audio exclusivamente en el dispositivo, sin enviar datos a servidores.
+`ireumgo/ireumgo-whisper-small-litert` es una conversión a LiteRT (`.tflite`) del modelo de reconocimiento automático de voz `openai/whisper-small`, publicada por el usuario ireumgo para su uso dentro de la aplicación Android 여행일음 (subtitulado en dispositivo). No se ha reentrenado ni ajustado: el autor partió de los pesos originales de Whisper Small y los exportó con `litert-torch` 0.11.1 aplicando cuantización dinámica INT8 por defecto, extrayendo después el grafo `.tflite` del paquete `.litertlm` generado.
 
-La relevancia de esta ficha es acotada: no es un modelo nuevo ni un fine-tuning, sino un artefacto de despliegue derivado de Whisper Small. Su interes practico reside en que ejemplifica el flujo de exportacion de un transformer de audio a un grafo LiteRT con firmas de codificador y decodificador con estado (KV-cache), util para quien quiera integrar ASR en Android con ejecucion local. El repositorio ocupa 0,3 GB y contiene un unico archivo `.tflite`.
+El interés de esta ficha es práctico: ofrece un Whisper Small (arquitectura encoder-decoder transformer de OpenAI, 244 millones de parámetros en el original) en un formato pensado para inferencia on-device en Android, con dos variantes: una genérica de 250 MB y otra compilada ahead-of-time para la NPU Qualcomm Snapdragon 8 Elite Gen 5 (SM8850). El modelo procesa audio localmente en el teléfono, sin envío a servidores.
+
+La relevancia actual radica en la creciente demanda de transcripción y subtitulado offline en dispositivos móviles, donde LiteRT y los runtimes de NPU permiten ejecutar modelos de voz sin depender de la nube. La licencia Apache 2.0 del modelo base facilita su integración comercial, aunque la variante SM8850 incorpora un grafo compilado sujeto a la Qualcomm AI Stack License.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper Small) exportado a LiteRT |
-| Parametros totales | 244 M (heredados de Whisper Small; no se indica recuento tras cuantizacion) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Ventana de audio de 30 s (80 x 3000 log-mel); decodificador con posicion int32 y KV-cache |
-| Tipos de cuantizacion | INT8 de rango dinamico (pesos); activaciones en float32 |
-| Idiomas soportados | no disponible (el repositorio no declara lista de idiomas) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.tflite` (LiteRT); archivo `whisper_small_30s_i8.tflite`, 250.322.720 bytes |
+| Arquitectura | Transformer encoder-decoder (Whisper Small de OpenAI), exportado a grafo LiteRT/TFLite |
+| Parametros totales | No disponible en la informacion proporcionada (el modelo base Whisper Small tiene 244 M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Ventana de audio de 30 segundos (entrada log-mel `float32[1,80,3000]`) |
+| Tipos de cuantizacion | INT8 (dynamic-range quantization, pesos INT8) |
+| Idiomas soportados | No disponible en la informacion proporcionada |
+| Licencia | Apache 2.0 (la variante SM8850 incluye grafo compilado bajo Qualcomm AI Stack License) |
+| Formato de pesos | `.tflite` (LiteRT), dos ficheros: `whisper_small_30s_i8.tflite` y `whisper_small_30s_i8_SM8850.tflite` |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Whisper Small, un transformer encoder-decoder de OpenAI descrito en "Robust Speech Recognition via Large-Scale Weak Supervision" (Radford et al.), entrenado sobre supervision debil a gran escala. La conversion no implica reentrenamiento ni fine-tuning: los pesos de PyTorch se pasaron a un grafo `.tflite` mediante `litert-torch` 0.11.1 con la orden `python -m litert_torch.generative.export_hf openai/whisper-small --stateful_after=0`, aplicando la cuantizacion INT8 de rango dinamico por defecto, y el grafo se extrajo del paquete `.litertlm` resultante.
+La arquitectura subyacente es Whisper Small de OpenAI (Radford et al., "Robust Speech Recognition via Large-Scale Weak Supervision"), un transformer encoder-decoder entrenado con supervisión débil a gran escala para transcripción de audio. La entrada es un espectrograma log-mel de 80 canales y 3000 frames (30 segundos); el encoder produce estados de `float32[1,1500,768]` y el decoder es stateful, generando un token por llamada con 24 tensores de caché KV de forma `float32[1,12,256,64]`, posición y logits de salida `float32[1,1,51865]`.
 
-Las firmas expuestas son dos. La firma `encode` recibe `float32[1,80,3000]` de log-mel y devuelve `float32[1,1500,768]`. La firma `decode` es con estado y procesa un token por llamada: toma los estados del codificador, un token `int32[1,1]`, una posicion `int32[1]` y 24 tensores de KV-cache `float32[1,12,256,64]`, y devuelve logits `float32[1,1,51865]`, la posicion y los 24 tensores de KV-cache actualizados. La cuantizacion introduce pequenas diferencias numericas respecto al modelo original.
+No hubo reentrenamiento ni fine-tuning en esta conversión. El proceso consistió en exportar los pesos PyTorch con `litert-torch` 0.11.1 mediante `python -m litert_torch.generative.export_hf openai/whisper-small --stateful_after=0`, aplicar cuantización dinámica INT8 y extraer el grafo `.tflite` del paquete `.litertlm`. La variante `whisper_small_30s_i8_SM8850.tflite` es el mismo modelo compilado ahead-of-time para la NPU del Snapdragon 8 Elite Gen 5 con `ai_edge_litert.aot` y QAIRT 2.52. La cuantización introduce pequeñas variaciones numéricas respecto al modelo original.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (transcripcion de audio a texto) sobre ventanas de hasta 30 segundos.
-- Ejecucion completamente en dispositivo (`on-device`), con el audio procesado solo en el telefono.
-- Integracion en Android mediante LiteRT, con decodificacion autoregresiva token a token sobre KV-cache.
-- Generacion de subtitulos, segun el caso de uso declarado por el autor.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles (el repositorio no declara idiomas).
-- Capacidades especiales (vision, audio adicional, modo de razonamiento): no disponibles.
+- Reconocimiento automático de voz (ASR) sobre ventanas de audio de hasta 30 segundos.
+- Generacion de subtitulos a partir de audio, tal como se usa en la app 여행일음.
+- Inferencia completamente on-device en Android mediante LiteRT, sin envio de audio a la nube.
+- Ejecucion acelerada en NPU Qualcomm en la variante SM8850 (requiere LiteRT Qualcomm dispatch library y QNN HTP runtime).
+- Decodificacion stateful token a token con cache KV gestionada por el grafo.
+- No se documentan capacidades de traduccion, identificacion de idioma, tool calling, agentes ni vision en la informacion disponible.
+- Los idiomas soportados no estan especificados en la model card (heredados del modelo base Whisper Small, pero sin confirmacion en la ficha).
 
 ## Casos de uso
 
-- Subtitulacion en tiempo real en aplicaciones Android: el modelo se invoca con el log-mel de los ultimos 30 s de audio y el decodificador con estado genera los tokens de subtitulo localmente, sin conexion ni coste de servidor.
-- Transcripcion de notas de voz en el dispositivo: permite convertir grabaciones cortas en texto manteniendo el audio en el telefono, lo que simplifica el cumplimiento de requisitos de privacidad.
-- Dictado offline en entornos sin conectividad: al no depender de una API remota, es adecuado para uso en avion, zonas rurales o dispositivos sin red.
-- Prototipado de pipelines ASR en Android: sirve como referencia para integrar las firmas `encode` y `decode` con LiteRT y gestionar manualmente el KV-cache en una app nativa.
-- Evaluacion de cuantizacion INT8 en ASR: permite medir la perdida de precision de la transcripcion frente a Whisper Small en float32 en un dispositivo concreto.
-- Procesamiento por lotes de audios de menos de 30 s en movil: la ventana fija de 30 s encaja con clips cortos y evita gestionar segmentacion en el cliente.
+- Subtitulado en tiempo real en aplicaciones Android: el modelo recibe espectrogramas log-mel de 30 segundos y devuelve tokens de transcripcion, procesando el audio localmente en el telefono sin conexion a red, lo que encaja con el caso de uso declarado por el autor (app 여행일음).
+- Transcripcion offline en entornos sin conectividad: util para aplicaciones de notas de voz, grabacion de reuniones o diarios personales en dispositivos moviles donde no se quiere o no se puede enviar audio a la nube.
+- Privacidad por diseno en aplicaciones sensibles: al ejecutarse integramente en el dispositivo, evita el envio de audio a servidores, adecuado para aplicaciones medicas, legales o de grabacion confidencial.
+- Integracion en pipelines de subtitulado de video en movil: el grafo stateful permite decodificar token a token y encadenar ventanas de 30 segundos para generar subtitulos de grabaciones mas largas.
+- Aceleracion en dispositivos de gama alta con Snapdragon 8 Elite Gen 5: la variante SM8850 aprovecha la NPU mediante QAIRT, reduciendo latencia y consumo en comparacion con la ejecucion en CPU.
+- Prototipado de ASR on-device con LiteRT: sirve como referencia para desarrolladores que quieran convertir otros modelos Whisper a TFLite y medir el impacto de la cuantizacion INT8 en la calidad de transcripcion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo advierte de que la cuantizacion INT8 "cambia ligeramente los resultados numericos" respecto al modelo original, sin cuantificar la diferencia en WER.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el archivo de pesos ocupa 250.322.720 bytes (unos 239 MiB); con activaciones y KV-cache en float32, la huella total sera mayor, aunque no se publican cifras.
-- GPU recomendadas: no disponible; el artefacto esta orientado a ejecucion en dispositivo movil con LiteRT.
-- Cabe en GPU de consumo: no disponible; el destino declarado es Android, no escritorio.
-- Opciones de despliegue: LiteRT (`.tflite`) en Android; no se documentan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este formato.
-- Latencia y throughput: no disponibles.
+- VRAM/almacenamiento: los ficheros pesan 250.322.720 bytes (`whisper_small_30s_i8.tflite`) y 312.185.248 bytes (`whisper_small_30s_i8_SM8850.tflite`), aproximadamente 250 MB y 312 MB respectivamente; el repo completo ocupa 0,6 GB.
+- GPU/NPU recomendadas: la variante SM8850 esta compilada especificamente para la NPU Qualcomm Snapdragon 8 Elite Gen 5 (SM8850) y solo funciona en ese chip, con LiteRT Qualcomm dispatch library y QNN HTP runtime instalados. La variante generica no especifica acelerador concreto en la informacion disponible.
+- Cabe en dispositivos moviles Android: el objetivo declarado es inferencia on-device en telefono; no se documentan requisitos de GPU de escritorio ni de consumer GPU.
+- Opciones de despliegue: LiteRT (libreria `litert`), con el grafo `.tflite`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ireumgo-whisper-small-litert | 244 M (Whisper Small) | 30 s de audio | `.tflite` (LiteRT) | Apache 2.0 | Conversion INT8 sin fine-tuning; 0 descargas, 0 likes |
-| openai/whisper-small | 244 M | 30 s de audio | PyTorch / safetensors | Apache 2.0 | Modelo base original en float32 |
-| whisper.cpp (ggml) | 244 M (variante small) | 30 s de audio | GGUF/ggml | MIT (herramienta) | Alternativa madura para inferencia local en CPU y movil |
+| `ireumgo/ireumgo-whisper-small-litert` | No disponible (base Whisper Small, 244 M) | Audio de 30 s | `.tflite` (LiteRT), INT8 | Apache 2.0 (SM8850 con Qualcomm AI Stack License) | Hugging Face, 85 descargas |
+| `openai/whisper-small` | 244 M | Audio de 30 s | PyTorch/safetensors | Apache 2.0 | Hugging Face, modelo base |
+| Whisper Small en otros formatos (p. ej. GGUF/ONNX) | 244 M | Audio de 30 s | GGUF/ONNX | Apache 2.0 | Depende del conversor; no disponible en la informacion proporcionada |
 
-No se dispone de datos de rendimiento comparado entre estas opciones en la informacion proporcionada.
+La diferencia principal frente al modelo base es el formato de despliegue (LiteRT/TFLite con cuantizacion INT8 y decoder stateful) y la variante compilada para NPU Qualcomm. No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un artefacto de conversion, no un modelo entrenado o ajustado: cualquier limitacion de Whisper Small (sesgos, alucinaciones en audio ambiguo o con ruido, ventana fija de 30 s) se hereda.
-- La cuantizacion INT8 de rango dinamico altera los resultados numericos; no hay medicion publicada de su impacto en WER.
-- El repositorio no declara idiomas soportados, aunque el caso de uso del autor es en coreano (여행일음).
-- El modelo tiene 0 descargas y 0 likes y fue creado en diciembre de 2026; no hay evidencia de uso en produccion por terceros.
-- La licencia Apache 2.0 permite uso comercial, pero conviene conservar los avisos de licencia de OpenAI (Whisper) y de Google (LiteRT y litert-torch).
-- Solo se publica el grafo `.tflite`; no se incluyen tokenizador, procesador de audio ni scripts de decodificacion, por lo que la integracion completa depende de reconstruir ese pipeline.
-- El decodificador es con estado y procesa un token por llamada: el bucle de generacion y la gestion del KV-cache corren a cargo del integrador.
+- La cuantizacion INT8 introduce pequenas variaciones numericas respecto a los pesos originales de Whisper Small; no se documenta el impacto exacto en la tasa de error de transcripcion.
+- Los idiomas soportados no estan especificados en la ficha; deben verificarse contra el comportamiento del modelo base.
+- La variante `whisper_small_30s_i8_SM8850.tflite` solo funciona en el Snapdragon 8 Elite Gen 5 y requiere librerias de runtime Qualcomm adicionales; no es portable a otros chips.
+- El grafo compilado para NPU incluido en la variante SM8850 esta sujeto a la Qualcomm AI Stack License, adicional a la Apache 2.0 del modelo.
+- La ventana de audio esta limitada a 30 segundos por llamada; audio mas largo requiere segmentacion y encadenamiento externo.
+- No se han publicado benchmarks ni evaluaciones de calidad en la informacion disponible.
+- Riesgo de alucinacion propio de los modelos Whisper en segmentos de audio con ruido, silencio o habla no cubierta por los datos de entrenamiento del modelo base.
+- Repositorio con muy poca traccion (85 descargas, 0 likes) y sin historial de mantenimiento documentado; conviene validar el fichero y su SHA-256 antes de integrarlo en produccion.
 
 ## Enlaces
 

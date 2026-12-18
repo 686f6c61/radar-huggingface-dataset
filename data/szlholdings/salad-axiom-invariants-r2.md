@@ -2,77 +2,89 @@
 
 ## Resumen
 
-salad-axiom-invariants-r2 es un artefacto de entrenamiento candidato publicado por SZLHOLDINGS bajo su programa de formación de IA gobernada. Según la model card, no se trata de un modelo de producción publicado, sino de un checkpoint intermedio con fines de trazabilidad y auditoría. El repositorio contiene una escalera de checkpoints (50, 100, 150 y 200 pasos) junto con un directorio final, sumando 51 archivos y un tamaño total de 0,7 GB.
+`salad-axiom-invariants-r2` es un adaptador PEFT (LoRA) publicado por SZLHOLDINGS sobre el modelo base `Qwen/Qwen2.5-Coder-3B-Instruct`. No es un modelo independiente: requiere cargar primero el modelo base de Qwen y aplicar el adaptador mediante `peft.PeftModel`. El repositorio ocupa 0,7 GB e incluye 21 ficheros de pesos y el tokenizador dentro de la subcarpeta `final/`.
 
-El modelo se distribuye con licencia Apache 2.0, etiqueta de pipeline text-generation y solo declara inglés como idioma soportado. La model card no proporciona detalles sobre arquitectura, número de parámetros, longitud de contexto ni composición del dataset de entrenamiento; se limita a describir la procedencia y la doctrina de "recibos medidos" (fail-closed measured-receipts) bajo la que se generó el artefacto.
+Se trata de un artefacto interno del "estate" de SZL Holdings, con cero descargas y cero likes en el momento de la consulta, y la propia model card lo marca como "historical/superseded frontier artifact", es decir, un adaptador histórico reemplazado por una línea posterior. La única verificación operativa documentada es una ejecución en CPU con generación de muestra `verified` (recibo del 2026-12-08).
 
-Su relevancia es limitada para uso práctico: al ser un artefacto candidato sin benchmarks publicados ni especificaciones técnicas declaradas, su interés principal es documental y de auditoría dentro del ecosistema del autor, no como modelo desplegable en producción.
+Dada la ausencia de datos de entrenamiento, benchmarks y evaluación pública, su relevancia práctica es muy limitada fuera del ecosistema interno de SZL Holdings. Se documenta aquí como ficha técnica de referencia.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Adaptador PEFT (LoRA) sobre transformer decoder-only Qwen2.5-Coder-3B-Instruct |
+| Parametros totales | No disponible (el adaptador es un subconjunto de bajo rango; el base tiene 3B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del base Qwen2.5-Coder-3B-Instruct) |
+| Tipos de cuantizacion | No disponible (pesos del adaptador en safetensors; el base admite cuantizacion estandar de transformers/PEFT) |
+| Idiomas soportados | Ingles (`en` segun metadatos) |
+| Licencia | `qwen-research` (etiqueta `other` en el repo; enlace a la licencia del modelo base) |
+| Formato de pesos | safetensors (PEFT adapter, subcarpeta `final/`) |
 
 ## Arquitectura y entrenamiento
 
-La información proporcionada no detalla la arquitectura del modelo. La model card únicamente indica que se trata de un artefacto de entrenamiento candidato producido bajo la doctrina "fail-closed measured-receipts", que enfatiza la honestidad en los recibos (sin recuentos ni marcas de tiempo fabricados). El repositorio incluye una escalera de checkpoints en los pasos 50, 100, 150 y 200, más un directorio final, lo que sugiere un proceso de entrenamiento por etapas con puntos de control intermedios conservados para auditoría.
+El artefacto es un adaptador PEFT de bajo rango (LoRA) acoplado a `Qwen/Qwen2.5-Coder-3B-Instruct`, un transformer decoder-only de 3.000 millones de parametros especializado en codigo. La carga se realiza con `PeftModel.from_pretrained` sobre el modelo base en `bfloat16`, y el tokenizador se obtiene tambien del repositorio del adaptador en la subcarpeta `final/`.
 
-No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF, DPO u otras técnicas de alineación. Tampoco se describen innovaciones técnicas destacables. La procedencia completa se remite a los recibos de la organización SZLHOLDINGS en Hugging Face y al libro de registro (estate ledger) del autor.
+No se proporciona informacion sobre el dataset de entrenamiento, el numero de tokens, el metodo de ajuste (SFT, RLHF, DPO), el rango del adaptador ni hiperparametros. La model card solo documenta procedencia: carpeta `final/`, modelo base, un escaneo de secretos sin hallazgos (lap108) y una auditoria interna (lap105). No hay innovaciones tecnicas declaradas mas alla del propio ajuste PEFT.
 
 ## Capacidades
 
-- Generación de texto: el pipeline declarado es text-generation, por lo que el artefacto está orientado a la generación de texto en inglés.
-- Capacidades multilingües: limitadas al inglés según la etiqueta de idioma declarada.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades especiales (thinking mode, visión, audio): no disponible.
-- Al ser un artefacto candidato de entrenamiento, no se garantiza que las capacidades estén consolidadas ni evaluadas.
+- Generacion de texto en ingles, heredada del modelo base Qwen2.5-Coder-3B-Instruct.
+- Generacion y asistencia de codigo (capacidad principal del base).
+- Razonamiento y matematicas basicas segun las capacidades del base.
+- Soporte de tool calling / function calling: no disponible de forma explicita en la informacion proporcionada (depende del base).
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita.
+- Capacidades multilingues: limitadas al ingles segun los metadatos (`en`).
+- Modo thinking, vision o audio: no disponible.
+- Capacidad especial verificada: generacion de la cadena `verified` en la prueba de CPU documentada.
 
 ## Casos de uso
 
-- Auditoría de procedencia y trazabilidad: el repositorio permite inspeccionar la escalera de checkpoints (50/100/150/200) y verificar la cadena de custodia documentada en el estate ledger del autor, útil para equipos de compliance que necesiten validar el proceso de entrenamiento.
-- Investigación sobre doctrinas de entrenamiento gobernado: sirve como material de estudio para quienes analicen prácticas de "measured receipts" y registro honesto de artefactos en pipelines de IA.
-- Reproducción de experimentos internos: los checkpoints intermedios permiten comparar la evolución del modelo a lo largo de los pasos de entrenamiento en entornos controlados del propio autor.
-- Evaluación de licencias y distribución: al estar publicado con Apache 2.0, puede usarse como referencia para estudiar cómo se documentan y distribuyen artefactos candidatos en Hugging Face.
-- Pruebas de integración con transformers: al declarar library_name transformers y formato safetensors, puede cargarse en pipelines de prueba para validar compatibilidad de infraestructura, sin expectativas de calidad de producción.
-- Docencia sobre ciclo de vida de modelos: útil como ejemplo de artefacto intermedio frente a modelo final, para ilustrar la diferencia entre checkpoint candidato y release de producción.
+- Evaluacion interna de adaptadores PEFT: el repositorio sirve como referencia de linaje y trazabilidad dentro del estate de SZL Holdings, con recibos de auditoria y verificacion en CPU.
+- Pruebas de carga y despliegue de adaptadores LoRA sobre Qwen2.5-Coder-3B-Instruct: util para validar pipelines de `transformers` + `peft` antes de pasar a adaptadores en produccion.
+- Reproduccion de la verificacion documentada: ejecutar el quickstart en CPU para comprobar que el adaptador y el tokenizador se cargan desde la subcarpeta `final/`.
+- Canario o control de regresion en pipelines de modelos: al estar marcado como historico/superado, puede emplearse como linea base frente a adaptadores mas recientes.
+- Experimentacion academica con adaptadores de bajo rango sobre modelos de codigo de 3B, siempre que se respete la licencia `qwen-research`.
+- Archivado y auditoria de artefactos de modelos: el repositorio incluye escaneo de secretos y recibos de auditoria que pueden servir de plantilla para gobernanza de modelos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamaño del repositorio es de 0,7 GB, lo que sugiere que el modelo podría caber en GPUs de consumo, pero no se confirma el número de parámetros ni la precisión de los pesos.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: probablemente sí dado el tamaño del repositorio, pero no confirmado por el autor.
-- Opciones de despliegue: al usar transformers y safetensors, es compatible con el ecosistema Hugging Face (transformers, TGI, vLLM), aunque no se documentan configuraciones validadas.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: el modelo base Qwen2.5-Coder-3B-Instruct en `bfloat16` requiere aproximadamente 6-7 GB de VRAM; el adaptador LoRA anade una cantidad marginal (el repo completo ocupa 0,7 GB, pero los pesos activos del adaptador son menores). En cuantizacion de 4 bits el base puede bajar a unos 2-3 GB.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para el base en `bfloat16` (RTX 3060 12 GB, RTX 4070, RTX 4090, A10, L4). En cuantizacion 4 bits cabe en GPUs de 4-6 GB.
+- Cabe en GPU de consumo: si, en RTX 3060 12 GB o superiores en `bfloat16`; en GPUs de 6-8 GB con cuantizacion.
+- Opciones de despliegue: `transformers` + `peft` (verificado en CPU segun la model card); vLLM y TGI admiten adaptadores LoRA sobre el base; llama.cpp/Ollama requeririan fusionar el adaptador con el base y convertir a GGUF, lo cual no esta documentado en el repositorio.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no identifica modelos comparables de la misma categoría ni ofrece datos de rendimiento que permitan una comparación rigurosa.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| salad-axiom-invariants-r2 (este) | Adaptador sobre 3B | No disponible | qwen-research | Publico en HF, 0 descargas | Historico/superado, artefacto interno |
+| Qwen/Qwen2.5-Coder-3B-Instruct | 3B | No disponible en esta ficha | qwen-research | Publico en HF | Modelo base; ampliamente usado |
+| Adaptadores LoRA comunitarios sobre Qwen2.5-Coder-3B | Variable | Heredado del base | Variable | Publicos en HF | Sin auditoria de linaje comparable |
+
+No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Artefacto candidato, no modelo de producción: la propia model card lo califica como "candidate training artifact", por lo que no debe usarse en entornos productivos sin validación adicional.
-- Ausencia de especificaciones técnicas: no se declaran arquitectura, parámetros, contexto ni datos de entrenamiento, lo que impide evaluar su idoneidad técnica.
-- Sin benchmarks publicados: no hay evidencia de rendimiento en tareas estándar (MMLU, HumanEval, GSM8K, etc.).
-- Idioma limitado al inglés: no se declara soporte multilingüe.
-- Riesgo de alucinación y sesgos: no evaluado ni documentado por el autor.
-- Licencia Apache 2.0: permite uso comercial, pero al no haber validación técnica ni benchmarks, el riesgo de uso en producción recae íntegramente en el adoptante.
-- Procedencia remitida a sistemas externos: la cadena de custodia completa vive en el estate ledger del autor, no en el repositorio, lo que limita la verificación independiente.
+- Modelo marcado como historico y superado ("historical/superseded frontier artifact"): no se recomienda su uso en produccion.
+- Cero descargas y cero likes: no hay evidencia de uso comunitario ni validacion externa.
+- Sin datos de entrenamiento, evaluacion ni benchmarks: riesgo de comportamiento impredecible fuera de la prueba de CPU documentada.
+- Riesgo de alucinacion: no evaluado; heredado del modelo base y del ajuste no documentado.
+- Idioma: solo ingles segun metadatos; no se garantiza soporte multilingue.
+- Licencia `qwen-research`: restringe el uso comercial; es necesario revisar los terminos del modelo base Qwen2.5-Coder-3B-Instruct antes de cualquier despliegue.
+- Requiere cargar el modelo base por separado; no es un modelo autonomo.
+- La model card contiene referencias a auditorias internas (`SZLHOLDINGS/wave-logs`) no verificables publicamente.
+- El adaptador debe cargarse desde la subcarpeta `final/`; ignorar este detalle provoca errores de carga.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SZLHOLDINGS/salad-axiom-invariants-r2
-- DOI Zenodo (registro de tesis del estate): https://doi.org/10.5281/zenodo.19944926
-- Organización SZLHOLDINGS en Hugging Face: https://huggingface.co/SZLHOLDINGS
+- Repositorio Hugging Face: https://huggingface.co/SZLHOLDINGS/salad-axiom-invariants-r2
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct/blob/main/LICENSE
+- Indice del estate: https://huggingface.co/datasets/SZLHOLDINGS/commander-bridge
+- Organizacion en GitHub: https://github.com/szl-holdings

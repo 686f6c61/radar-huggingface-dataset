@@ -2,97 +2,123 @@
 
 ## Resumen
 
-Hybrid Omni-Modal Turn-Taking T2 es una familia de cinco checkpoints de decisión de turno (turn-taking) construidos sobre el Thinker de Qwen3-Omni-30B-A3B-Instruct. No es un modelo conversacional completo, sino un cabezal de clasificación que lee una decisión a partir de una capa temprana k de las 48 del backbone: recibe el historial de la conversación en formato chat de Qwen3-Omni (turnos previos como texto, el turno actual del usuario como audio) y responde si el turno ha terminado (eot), el estado de Easy Turn (complete, incomplete, backchannel o wait), la intención de interrupción y si el sonido es habla o no (invalid).
+Hybrid Omni-Modal Turn-Taking (T2) es una familia de cabezales de decisión de turno (turn-decision heads) entrenados sobre el modelo base Qwen3-Omni-30B-A3B-Instruct, en concreto sobre su componente Thinker de 48 capas. El objetivo no es generar texto, sino decidir en tiempo real si el interlocutor ha terminado de hablar (end-of-turn), si su turno está incompleto, si se trata de un backchannel o si debe esperar, además de detectar intención de interrupción y si el audio contiene voz. Lo desarrolla el usuario Miiche y se publica bajo el paraguas del proyecto Hybrid-Omni-Modal-Turn-Taking-and-Reasoning-Model, tarea T2.
 
-El modelo lo publica el usuario Miiche como parte del proyecto Hybrid-Omni-Modal-Turn-Taking-and-Reasoning-Model, tarea T2. Resuelve un problema muy concreto en sistemas de voz full-duplex: decidir cuándo el usuario ha acabado de hablar para que el asistente pueda responder con baja latencia, sin cortar al hablante y sin esperar de más. La innovación es el early-exit: en lugar de ejecutar las 48 capas del backbone, se ejecutan solo las primeras k (8, 16, 24 o 48) y se lee la decisión en esa capa, lo que reduce el coste computacional de forma drástica.
+La innovación principal es el early-exit: la decisión se lee en una capa intermedia k del Thinker (de 1 a 48), de modo que una decisión completa cuesta una fracción del tiempo del modelo completo. Con k=24 se mantiene un AUC de 0,980 en eot-bench al 58 % del tiempo de cómputo, y con k=16 se obtiene 0,972-0,973 al 44-45 %. Esto lo hace relevante para sistemas de voz full-duplex, donde la latencia de detección de fin de turno es crítica para una conversación natural.
 
-Los checkpoints se entrenaron con la receta de formulario conversacional de Junyan Li (300.000 puntos de decisión, batch 128, 2.344 pasos) sobre el dataset Miiche/voxturn-mixture-full. Las entradas son solo audio y texto (el entrenamiento no incluyó vídeo). La licencia es de uso exclusivamente investigador por la mezcla de datos de entrenamiento, que incluye fuentes no comerciales.
+El repositorio ocupa 75,7 GB e incluye 36 ejecuciones de entrenamiento con distintos puntos de salida temprana, cabezales (LoRA + MLP o backbone congelado + block head) y variantes con o sin vídeo (VoxTurn frente a VoxTurn-V).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Early-exit sobre el Thinker de Qwen3-Omni-30B-A3B-Instruct (transformer MoE con encoder de audio); cabezal de decisión MLP residual SiLU (ancho 8192) o bloque atención+SwiGLU |
-| Parametros totales | No disponible (el repo pesa 1,1 GB; los pesos entrenables son solo el cabezal, la norm final, las filas del LM-head y, en runs LoRA, los adaptadores y el proyector de audio) |
-| Parametros activos | No disponible (el backbone base es MoE de 30B totales / 3B activos, según el nombre del modelo base) |
-| Longitud de contexto | No disponible (heredada del backbone Qwen3-Omni, no especificada en la model card) |
-| Tipos de cuantizacion | No disponible; los pesos se cargan en bf16 (aproximadamente 1,25 GB por capa) |
-| Idiomas soportados | No disponible; los benchmarks se evalúan en inglés (eot-bench, validación en inglés) |
-| Licencia | Other / mixed-training-data; uso solo para investigación (el modelo base es Apache-2.0, pero los datos de entrenamiento incluyen CC BY-NC 4.0 y CC BY-NC-ND 4.0) |
-| Formato de pesos | trainable.pt (checkpoint PyTorch); el backbone se carga desde Qwen/Qwen3-Omni-30B-A3B-Instruct en la revisión 26291f793822fb6be9555850f06dfe95f2d7e695 |
+| Arquitectura | Transformer multimodal (Qwen3-Omni-30B-A3B-Instruct, componente Thinker de 48 capas) con cabezal de decisión de turno acoplado a una capa temprana k |
+| Parametros totales | 30B (modelo base, MoE) |
+| Parametros activos | 3B (modelo base, MoE) |
+| Longitud de contexto | No disponible de forma explícita; los experimentos de streaming usan una KV cache de 8.192 tokens y 1.024 tokens de historial |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles (los datos de evaluación son en inglés: eot-bench English validation) |
+| Licencia | other (mixed-training-data), enlazada en https://huggingface.co/datasets/Miiche/VoxTurn-V/blob/main/LICENSES.md |
+| Formato de pesos | PyTorch (.pt): `trainable.pt`, checkpoints `snapshot-*.pt` |
 
 ## Arquitectura y entrenamiento
 
-El modelo reutiliza el Thinker de Qwen3-Omni-30B-A3B-Instruct, un transformer MoE multimodal con encoder de audio, y le añade un cabezal de decisión de turno leído en una capa temprana k. Hay cinco checkpoints: exit48 (48 capas, LoRA), exit24 (24 capas, LoRA), exit16 (16 capas, frozen), exit8 (8 capas, frozen) y exit8 (8 capas, LoRA). En los runs LoRA se aplica LoRA r16/alpha32 sobre la atención de las capas 1..k y sobre el proyector de audio entrenado, más el cabezal de salida. En los runs frozen, las capas 1..k y el proyector de audio son los del modelo base y solo se entrena el cabezal, de modo que un backbone compartido mantiene intactas las respuestas del modelo completo.
+El modelo reutiliza el Thinker de Qwen3-Omni-30B-A3B-Instruct (revisión `26291f793822fb6be9555850f06dfe95f2d7e695`), un transformer MoE multimodal con 48 capas. Sobre él se acopla un cabezal de decisión que lee el estado oculto en una capa k arbitraria y emite las respuestas a varias preguntas sobre el turno: fin de turno (eot), estado de Easy Turn (complete / incomplete / backchannel / wait), intención de interrupción y si el sonido es voz. Se exploran dos configuraciones de cabezal: LoRA + MLP y backbone congelado + block head. La variante con backbone congelado permite colocar el cabezal sobre el modelo sin modificar sus pesos hasta k=16 con calidad prácticamente equivalente a LoRA.
 
-El cabezal puede ser un MLP residual SiLU de ancho 8192 o un bloque de atención + SwiGLU. En ambos casos se entrenan también la norm final y las filas del LM-head correspondientes a los tokens de respuesta (una copia en fp32). El entrenamiento usó 300.000 puntos de decisión con batch 128 durante 2.344 pasos, sobre el dataset voxturn-mixture-full, con la receta de formulario conversacional de Junyan Li. El consumo de memoria de entrenamiento fue de 45 GB (k=8) a 100 GB (k=48) en una H200. En inferencia solo se cargan las capas 1..k en bf16 (aproximadamente 1,25 GB por capa: unos 10 GB con k=8 y 60 GB con k=48, más el encoder de audio).
+El entrenamiento sigue la receta de conversación de Junyan Li: 300.000 puntos de decisión, batch de 128 y 2.344 pasos. La conversación se formatea en el chat de Qwen3-Omni (turnos anteriores como texto, el turno actual del usuario como audio y, en las ejecuciones VoxTurn-V, también vídeo). Los datos provienen de Miiche/VoxTurn (mezcla de 7 fuentes, audio y texto) y Miiche/VoxTurn-V (lo mismo más vídeo de la cámara de cada participante en Seamless Interaction). Los experimentos de streaming con KV cache de 8.192 tokens muestran que las capas solas cuestan 13,4 ms hasta k=8, 26,3 ms hasta k=16 y 77,1 ms hasta k=48, de modo que el ahorro en streaming es mayor (17 % y 34 % de la profundidad completa). Parte de la latencia (unos 7 ms por decisión, 5,9 ms de ellos el encoder de audio) queda fuera de las capas, con un coste de 0,89 ms por capa.
 
 ## Capacidades
 
-- Decisión de fin de turno (eot): clasifica si el usuario ha terminado de hablar, con AUC de 0,982 a 0,2 s en el mejor checkpoint.
-- Estado de Easy Turn: distingue entre complete, incomplete, backchannel y wait.
-- Detección de intención de interrupción: identifica si el usuario pretende interrumpir al asistente.
-- Detección de habla válida: determina si el sonido de entrada es habla o no (invalid).
-- Entrada multimodal de audio y texto: procesa el turno actual como audio y los turnos previos como texto en el formato chat de Qwen3-Omni.
-- Early-exit configurable: permite elegir el número de capas a ejecutar (8, 16, 24 o 48) según el compromiso latencia/precisión.
-- No soporta vídeo: el entrenamiento no incluyó vídeo y la model card indica que las versiones entrenadas con vídeo llegarán más adelante.
-- No es un modelo generativo de respuestas: es un clasificador de decisión de turno; las respuestas las genera el backbone completo.
+- Decisión de fin de turno (end-of-turn) en audio y texto, con salida continua (AUC) y umbral operable.
+- Clasificación del estado del turno según Easy Turn: complete, incomplete, backchannel o wait.
+- Detección de intención de interrupción del usuario.
+- Detección de voz frente a no voz en la señal de audio.
+- Procesamiento multimodal: audio y texto en todas las ejecuciones; vídeo en las variantes `-video` entrenadas con VoxTurn-V.
+- Decisión con early-exit configurable (k de 1 a 48), permitiendo intercambiar latencia por precisión.
+- Modo streaming con KV cache para decisiones incrementales de 134 tokens.
+- No es un modelo generativo de texto: no produce respuestas conversacionales, solo etiquetas de decisión de turno.
 
 ## Casos de uso
 
-- Asistentes de voz full-duplex: el checkpoint exit8 o exit16 decide en milisegundos si el usuario ha acabado el turno, permitiendo que el asistente responda con latencia baja sin cortar al hablante; el early-exit reduce el coste frente a ejecutar las 48 capas.
-- Sistemas de atención al cliente por voz: el modelo clasifica el estado del turno (complete, incomplete, backchannel) para gestionar conversaciones multi-turno y evitar respuestas prematuras cuando el usuario solo emite un "mm-hmm" de confirmación.
-- Detección de interrupciones (barge-in): integrado en un pipeline de diálogo por voz, identifica la intención de interrupción del usuario para que el asistente detenga su respuesta y escuche.
-- Filtrado de ruido y habla no válida: la salida invalid permite descartar segmentos de audio que no son habla antes de pasarlos al reconocedor o al generador de respuestas.
-- Evaluación y ajuste de sistemas de turn-taking: los checkpoints sirven como referencia reproducible en eot-bench y Full-Duplex-Bench v1.5 para comparar políticas de decisión de turno.
-- Investigación en modelos híbridos omni-modales: la familia de cinco checkpoints permite estudiar el compromiso entre profundidad de capas, tipo de cabezal (MLP frente a bloque) y régimen de entrenamiento (LoRA frente a frozen) en tareas de decisión de turno.
-- Despliegue con backbone compartido: el checkpoint exit16-frozen-block mantiene las respuestas del modelo completo sin cambios, útil cuando se quiere añadir decisión de turno a un asistente ya desplegado sin reentrenar el backbone.
+- Agentes de voz full-duplex: el cabezal decide en 12-30 ms si el usuario ha terminado de hablar, permitiendo que el asistente responda sin pausas artificiales ni cortes prematuros. Con k=24 se logra AUC 0,980 con un 58 % del coste del modelo completo.
+- Atención al cliente telefónica automatizada: la detección de backchannels ("ajá", "vale") evita que el bot interrumpa al cliente mientras asiente, y la clasificación incomplete/wait gestiona pausas de duda.
+- Sistemas de interrupción (barge-in) en asistentes de voz: la detección de intención de interrupción permite que el usuario corte al asistente a mitad de respuesta sin falsos positivos por ruido de fondo.
+- Transcripción y diarización en tiempo real: la detección de voz frente a no voz filtra silencios y ruido antes de invocar el ASR, reduciendo coste computacional.
+- Reuniones y videoconferencia con análisis de turnos: las variantes `-video` pueden incorporar señales visuales (aunque en Seamless dev el vídeo no aportó mejora significativa, los modelos frozen + block sí aprendieron a leerlo).
+- Evaluación de calidad de agentes conversacionales: el cabezal sirve como métrica objetiva de naturalidad de turnos en pipelines de evaluación continua, con eot-bench y Full-Duplex-Bench v1.5 como referencias.
+- Investigación en modelos híbridos de razonamiento y turnos: los 36 checkpoints publicados con curvas de precisión frente a latencia permiten reproducir y extender el estudio de early-exit en modelos MoE multimodales.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (eot-bench: livekit/eot-bench-data @ ca9d98a, validación en inglés, 1.250 silencios en 400 turnos de usuario, con historial; "cut-off a 300 ms" es la proporción de turnos cortados con latencia media de respuesta de 300 ms, menor es mejor; FDB v1.5 replay: tasa media deseada en el mejor umbral de cada run):
+Evaluación en eot-bench (`livekit/eot-bench-data` @ `ca9d98a`, validación en inglés, 1.250 silencios en 400 turnos de usuario, con historial; AUC a 0,2 s de cada silencio; "cut-off" = turnos cortados con latencia media de 300 ms, menor es mejor). Tiempo medido en una B200 con 8 s de audio y 1.024 tokens de historial, sin frames ni KV cache, mediana de 7 ejecuciones. Referencia: modelo completo de Junyan, AUC 0,981, cut-off 6,8 %.
 
-| Checkpoint | Capas ejecutadas | Backbone | eot-bench AUC a 0,2 s | AUC cada 0,1 s | Cut-off a 300 ms | FDB v1.5 replay mejor macro |
-|---|---|---|---|---|---|---|
-| conv-exit48-lora-mlp | 48 (completo) | LoRA | 0,982 | 0,993 | 5,5% | 0,786 |
-| conv-exit24-lora-mlp | 24 | LoRA | 0,980 | 0,989 | 7,8% | 0,951 |
-| conv-exit16-frozen-block | 16 | frozen | 0,972 | 0,987 | 8,9% | 0,718 |
-| conv-exit8-frozen-block | 8 | frozen | 0,967 | 0,983 | 11,6% | 0,569 |
-| conv-exit8-lora-mlp | 8 | LoRA | 0,965 | 0,987 | 11,9% | 0,949 |
-| Referencia: modelo completo de Junyan (48 capas, LoRA) | 48 | LoRA | 0,981 | 0,991 | 6,8% | no disponible |
+| Punto de operación | Decisión (ms) | % del completo | AUC a 0,2 s | Cut-off a 300 ms |
+|---|---|---|---|---|
+| Profundidad completa, LoRA + mlp (k = 48) | 51,1 | 100 % | 0,982 | 5,5 % |
+| k = 32, LoRA + mlp | 36,8 | 72 % | 0,980 | 6,5 % |
+| k = 24, LoRA + mlp | 29,6 | 58 % | 0,980 | 7,8 % |
+| k = 16, LoRA + mlp | 22,4 | 44 % | 0,973 | 8,4 % |
+| k = 16, frozen + block | 22,8 | 45 % | 0,972 | 8,9 % |
+| k = 12, frozen + block | 19,2 | 38 % | 0,969 | 9,2 % |
+| k = 12, LoRA + mlp | 18,8 | 37 % | 0,961 | 12,1 % |
+| k = 8, frozen + block | 15,7 | 31 % | 0,967 | 11,6 % |
+| k = 4, frozen + block | 12,1 | 24 % | 0,952 | 15,3 % |
+| k = 1, LoRA + mlp | 9,1 | 18 % | 0,951 | 16,2 % |
+
+Comparativa VoxTurn frente a VoxTurn-V en eot-bench y Seamless dev:
+
+| Cabezal | k | AUC eot-bench: VoxTurn / VoxTurn-V | Cut-off 300 ms: VoxTurn / VoxTurn-V | Seamless dev AUC: VoxTurn sin vídeo / VoxTurn-V con vídeo |
+|---|---|---|---|---|
+| frozen + block | 4 | 0,952 / 0,959 | 15,3 % / 13,2 % | 0,772 / 0,783 |
+| frozen + block | 8 | 0,967 / 0,965 | 11,6 % / 11,6 % | 0,789 / 0,786 |
+| frozen + block | 16 | 0,972 / 0,972 | 8,9 % / 8,2 % | 0,798 / 0,799 |
+| frozen + block | 24 | 0,970 / 0,971 | 8,2 % / 8,2 % | 0,799 / 0,803 |
+| LoRA + mlp | 8 | 0,965 / 0,965 | 11,9 % / 12,5 % | 0,794 / 0,798 |
+| LoRA + mlp | 16 | 0,973 / 0,968 | 8,4 % / 10,6 % | 0,816 / 0,802 |
+| LoRA + mlp | 24 | 0,980 / 0,978 | 7,8 % / 7,5 % | 0,802 / 0,802 |
+| LoRA + mlp | 48 | 0,982 / 0,981 | 5,5 % / 5,8 % | 0,800 / 0,799 |
+
+Observaciones de los resultados: k=24 conserva AUC 0,980 al 58 % del tiempo; k=16 conserva 0,972-0,973 al 44-45 %. Por debajo de k=8 el tiempo deja de bajar mucho mientras el cut-off sigue subiendo. El backbone congelado + block head sigue a LoRA hasta k=16. El cabezal MLP sobre backbone congelado no es viable (AUC 0,68-0,94). En streaming (KV cache de 8.192 tokens, decisión de 134 tokens, job T1 2057950), las capas cuestan 13,4 ms hasta k=8, 26,3 ms hasta k=16 y 77,1 ms hasta k=48, con un ahorro del 17 % y 34 % de la profundidad completa. El vídeo no aporta mejora significativa en Seamless dev (diferencias de -0,014 a +0,011, dentro del error estándar); un modelo VoxTurn al que se le pasa vídeo que nunca vio empeora (0,674-0,747 para frozen + block).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: unos 10 GB con k=8 y unos 60 GB con k=48 en bf16 (aproximadamente 1,25 GB por capa), más el encoder de audio.
-- GPU recomendadas: H200 para entrenamiento (45 GB con k=8, 100 GB con k=48); para inferencia, GPU con al menos 10 GB para los checkpoints de 8 capas y 60 GB o más para el de 48 capas.
-- Cabe en GPU de consumo: los checkpoints de 8 capas (unos 10 GB más encoder de audio) pueden caber en tarjetas de 16 GB o más; los de 24 y 48 capas requieren GPUs de datacenter.
-- Opciones de despliegue: el código propio del proyecto (training/turn_decision/, rama exec/t2-20261204, commit 23c7b79 o posterior) con StreamingDecisionModel.load_trained; entorno torch 2.11.0+cu128, transformers 5.22.1, peft 0.21.2, una GPU.
-- Latencia y throughput: no se publican cifras de latencia ni throughput; el cut-off a 300 ms de la tabla es una métrica de calidad de la decisión, no una medida de latencia del modelo.
+- VRAM estimada: no disponible de forma explícita. El modelo base Qwen3-Omni-30B-A3B-Instruct tiene 30B parámetros totales y 3B activos; en precisión bf16 requeriría aproximadamente 60 GB de VRAM para los pesos, más overhead de activaciones y KV cache. El repositorio completo ocupa 75,7 GB, pero cada ejecución individual es mucho menor (solo cabezal, LoRA y proyector de audio).
+- GPU recomendadas: los benchmarks se midieron en una NVIDIA B200. Para el modelo base en bf16 se necesitan GPU de datacenter (H100, B200, A100 de 80 GB). Con cuantización agresiva podría caber en GPU consumer de 24 GB, pero no hay datos publicados de cuantización.
+- Cabe en consumer GPU: no disponible; depende de la cuantización del modelo base, que no se documenta.
+- Opciones de despliegue: no se documentan servidores de inferencia específicos (vLLM, llama.cpp, Ollama, TGI). Los pesos están en formato PyTorch (.pt) y el código de entrenamiento/evaluación no se describe en detalle en la model card.
+- Latencia y throughput: una decisión completa del Thinker a k=48 tarda 51,1 ms en B200 (8 s de audio, 1.024 tokens de historial, sin frames ni KV cache); a k=24, 29,6 ms; a k=16, 22,4 ms; a k=8, 15,7 ms. En streaming con KV cache de 8.192 tokens, las capas solas cuestan 13,4 ms (k=8), 26,3 ms (k=16) y 77,1 ms (k=48).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hybrid Omni Turn-Taking T2 (este) | Backbone 30B MoE (3B activos) con early-exit | No disponible | Clasificación de turno sobre Qwen3-Omni, 5 checkpoints | Solo investigación (mixed-training-data) | Hugging Face (Miiche/hybrid-omni-turn-t2) |
-| Modelo completo de Junyan (48 capas, LoRA) | Backbone 30B MoE | No disponible | Clasificación de turno sin early-exit | No disponible | Referencia citada en la model card |
-| Qwen3-Omni-30B-A3B-Instruct | 30B totales / 3B activos | No disponible | Modelo omni-modal generativo | Apache-2.0 | Hugging Face (Qwen/Qwen3-Omni-30B-A3B-Instruct) |
+| Hybrid Omni-Modal Turn-Taking T2 (este) | 30B totales / 3B activos (base) | No disponible (streaming con 8.192 tokens de KV cache) | Decisión de turno multimodal con early-exit | other (mixed-training-data) | Hugging Face, 36 ejecuciones |
+| Modelo completo de Junyan Li (referencia) | 30B / 3B (base) | No disponible | Decisión de turno | No disponible | No disponible en la información |
+| Easy Turn (referencia de etiquetas) | No disponible | No disponible | Estados de turno (complete/incomplete/backchannel/wait) | No disponible | No disponible en la información |
+| Qwen3-Omni-30B-A3B-Instruct (base) | 30B / 3B | No disponible | Modelo omni generativo | No disponible en la información | Hugging Face (Qwen) |
+
+No se dispone de comparativas cuantitativas con modelos alternativos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia solo para investigación: los datos de entrenamiento mezclan fuentes bajo licencias propias, dos no comerciales (CC BY-NC 4.0) y una no comercial sin derivados (MagicData-RAMC, CC BY-NC-ND 4.0); no se permite uso comercial.
-- No es un modelo generativo: solo emite decisiones de turno; requiere el backbone completo para generar respuestas.
-- Sin soporte de vídeo: el entrenamiento no incluyó vídeo y las versiones con vídeo no están disponibles todavía.
-- Idiomas no documentados: la model card no especifica idiomas soportados; los benchmarks son en inglés, por lo que el rendimiento en castellano no está validado.
-- Riesgo de corte prematuro: con k=8 el cut-off a 300 ms sube al 11,6-11,9%, frente al 5,5% del modelo de 48 capas; el early-exit agresivo degrada la calidad de la decisión.
-- Dependencia de una revisión concreta del backbone: los pesos se cargan contra la revisión 26291f793822fb6be9555850f06dfe95f2d7e695 de Qwen3-Omni; cambios en el backbone pueden romper la compatibilidad.
-- Código en rama no principal: el soporte de --exit-layer está en la rama exec/t2-20261204 (commit 23c7b79 o posterior), no en main.
-- Sin datos de sesgo ni de alucinación: la model card no documenta sesgos conocidos ni tasas de error por dominio; el modelo es un clasificador, por lo que el riesgo de alucinación se traslada al backbone.
-- Contexto y latencia no documentados: no se especifican la longitud de contexto efectiva ni cifras de latencia o throughput en producción.
+- El modelo no es generativo: solo emite etiquetas de decisión de turno; no puede usarse como asistente conversacional por sí solo.
+- La evaluación principal es en inglés (eot-bench English validation); el rendimiento en otros idiomas no está documentado.
+- El vídeo no aporta mejora significativa en Seamless dev; los casos que solo la visión puede decidir (mano levantada, mirada apartada) requieren datos de T3, no disponibles aquí.
+- Un modelo entrenado con VoxTurn (sin vídeo) empeora notablemente si se le pasa vídeo que nunca vio (AUC 0,674-0,747 en frozen + block).
+- El cabezal MLP sobre backbone congelado no es viable (AUC 0,68-0,94); debe usarse LoRA + MLP o frozen + block.
+- Por debajo de k=8 el ahorro de tiempo se satura (unos 7 ms de la decisión quedan fuera de las capas) mientras el cut-off sigue aumentando.
+- La licencia es "other" con nombre "mixed-training-data" y enlace a LICENSES.md de VoxTurn-V; las restricciones exactas para uso comercial no se detallan en la model card y deben consultarse en ese enlace.
+- Un solo seed por punto en la curva de precisión-latencia; el dip de LoRA en k=12 (0,961) probablemente sea ruido de seed, no medido con repeticiones.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero sí hay riesgo de falsos positivos/negativos en la detección de fin de turno e interrupción, con cut-offs del 5,5 % al 16,2 % según el punto de operación.
+- Sesgos conocidos: no documentados en la información disponible.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un modelo de investigación reciente (creado el 2026-12-07) sin validación externa extensa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Miiche/hybrid-omni-turn-t2
+- Hugging Face del modelo: https://huggingface.co/Miiche/hybrid-omni-turn-t2
+- Dataset VoxTurn: https://huggingface.co/datasets/Miiche/VoxTurn
+- Dataset VoxTurn-V: https://huggingface.co/datasets/Miiche/VoxTurn-V
+- Licencias de datos de entrenamiento: https://huggingface.co/datasets/Miiche/VoxTurn-V/blob/main/LICENSES.md
 - Modelo base: https://huggingface.co/Qwen/Qwen3-Omni-30B-A3B-Instruct
-- Dataset de entrenamiento: https://huggingface.co/datasets/Miiche/voxturn-mixture-full
-- Licencias del dataset: https://huggingface.co/datasets/Miiche/voxturn-mixture-full/blob/main/LICENSES.md
-- eot-bench: https://huggingface.co/datasets/livekit/eot-bench-data
+- eot-bench: https://huggingface.co/datasets/livekit/eot-bench-data (revisión `ca9d98a`)
+- Proyecto Hybrid-Omni-Modal-Turn-Taking-and-Reasoning-Model (tarea T2): no disponible como enlace directo en la información

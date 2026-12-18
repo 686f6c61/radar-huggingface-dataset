@@ -2,91 +2,106 @@
 
 ## Resumen
 
-SANA-Video-2.5-FineQuant-ComfyUI es una suite de cuantizacion publicada por el usuario StudioYebisu-ship-it que empaqueta el modelo de generacion conjunta de audio y video `SANA_Video_2.5_fewstep` (16.900 millones de parametros, desarrollado originalmente por Efficient-Large-Model) junto con el codificador de texto `Qwen3-VL-4B-Instruct` de Qwen, en formatos optimizados para ComfyUI mediante el sistema `comfy_quant`. El repositorio no introduce un modelo nuevo, sino un conjunto de checkpoints cuantizados en varias precisiones (FP8, MXFP8, NVFP4, INT8, W4A8, GPTQ y la tecnica convrot) pensados para reducir los requisitos de memoria del modelo original sin salir del ecosistema ComfyUI.
+SANA-Video 2.5 FineQuant ComfyUI es un paquete de cuantizaciones preparadas para ComfyUI del modelo de generación conjunta de vídeo y audio SANA-Video 2.5 (variante few-step, 16,94B parámetros) de Efficient-Large-Model, junto con el codificador de texto Qwen3-VL-4B-Instruct. El autor del repositorio es StudioYebisu-ship-it, que distribuye nueve variantes cuantizadas del DiT (entre 10,86 y 23,68 GiB) y dos codificadores de texto cuantizados (~4,0 GiB) en formato `comfy_quant`.
 
-El modelo base es un flow model conjunto de audio y video de 16.900 millones de parametros que genera video y pista de audio sincronizada a partir de una descripcion textual, con soporte de inferencia en pocos pasos (`fewstep`). La propuesta de esta ficha es relevante para desarrolladores que quieran ejecutar generacion texto-a-video con audio en GPUs de consumo o en entornos con VRAM limitada, aprovechando las distintas opciones de cuantizacion que ofrece el autor.
+El objetivo es hacer viable la inferencia de un modelo de vídeo con audio estéreo a 32 kHz en GPU de consumo de 12, 16, 20-24 y 32 GB, aplicando cuantización selectiva: los bloques de vídeo (14,1B parámetros, con `K % 256 == 0`) usan ConvRot-256 Hessian-GPTQ, MSE clipping o AWQ-NVFP4, mientras que los bloques de audio (`K = 1408`) se protegen con `int8_row`, `fp8`, `mxfp8` o `bf16` para preservar la calidad de voz y audio.
 
-El repositorio se publico el 8 de diciembre de 2026 y, en el momento de redactar esta ficha, no registra descargas ni interacciones, y el propio autor indica que los checkpoints y las muestras comparativas se estan subiendo de forma incremental. La informacion disponible sobre arquitectura interna, datos de entrenamiento y benchmarks es muy limitada.
+Es relevante porque demuestra que es posible reducir un modelo de 16,94B a ~11 GiB con pérdidas de calidad medidas (PSNR/SSIM y Log-Mel Cosine) y ofrecer una guía explícita de qué variante usar según la VRAM disponible, algo poco habitual en el ecosistema de modelos de vídeo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Flow model conjunto de audio y video (joint audio-video flow model), pocos pasos de inferencia |
-| Parametros totales | 16,9 mil millones (16.9B) en el modelo base SANA-Video_2.5; el codificador de texto Qwen3-VL-4B-Instruct aporta 4B adicionales |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8, MXFP8, NVFP4, INT8, W4A8, GPTQ y convrot (suite "all-fine quantization") |
-| Idiomas soportados | en, zh |
-| Licencia | apache-2.0-and-minimax-h3-community (licencia compuesta; ver enlace LICENSE_MiniMax_H3) |
-| Formato de pesos | checkpoints para ComfyUI con sistema `comfy_quant`; no se detallan extensiones de fichero |
-| Tamano del modelo base | 16,9B parametros (SANA-Video_2.5) |
-| Codificador de texto | Qwen/Qwen3-VL-4B-Instruct |
-| Pipeline | text-to-video (con audio) |
-| Libreria | comfyui |
+| Arquitectura | DiT (Diffusion Transformer) con bloques de vídeo y audio separados; codificador de texto Qwen3-VL-4B-Instruct |
+| Parametros totales | 16,94B (modelo conjunto vídeo + audio) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | FP8 (e4m3fn), MXFP8, NVFP4, INT8, W4A8, W5A8, W6A8, ConvRot-256 GPTQ, AWQ-NVFP4, int8_row, bf16 mix |
+| Idiomas soportados | Inglés (en), chino (zh) |
+| Licencia | Apache-2.0 y MiniMax-H3 Community (dual) |
+| Formato de pesos | safetensors (layouts `comfy_quant` / `comfy-kitchen`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `SANA_Video_2.5` es un flow model conjunto de audio y video de 16.900 millones de parametros, disenado para generar video y audio sincronizados a partir de texto. La variante empaquetada se denomina `SANA_Video_2.5_fewstep`, lo que indica que el modelo esta entrenado o destilado para requerir pocos pasos de muestreo en inferencia. El codificador de texto asociado es `Qwen3-VL-4B-Instruct`, un modelo vision-lenguaje de 4.000 millones de parametros, lo que sugiere que la codificacion de prompts puede aprovechar capacidades multimodales, aunque la model card no detalla como se integra.
+El modelo base SANA-Video 2.5 es un modelo de difusión de tipo DiT que genera vídeo y audio estéreo a 32 kHz de forma conjunta. La arquitectura separa los bloques de vídeo (14,1B parámetros, dimensiones múltiplo de 256) de los bloques de audio (`K = 1408`), lo que permite aplicar esquemas de cuantización distintos a cada modalidad. El codificador de texto es Qwen3-VL-4B-Instruct, un modelo multimodal de 4B parámetros.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas especificas mas alla de la propia cuantizacion. El repositorio se limita a describir la suite de cuantizacion: checkpoints en FP8, MXFP8, NVFP4, INT8, W4A8, GPTQ y convrot, con verificacion comparativa en GPUs Colab en paralelo, cuyos resultados y muestras se estan subiendo de forma incremental. Tampoco se detalla el proceso de calibracion de las cuantizaciones ni las perdidas de calidad asociadas a cada formato.
+El paquete FineQuant no reentrena el modelo: aplica cuantización post-entrenamiento (PTQ) con GPTQ basado en Hessian y rotaciones ConvRot-256 sobre los bloques de vídeo, y técnicas específicas (AWQ-NVFP4, MSE clipping, `int8_row`) sobre los bloques de audio. El autor indica que se validó con generaciones comparativas de tres escenas usando la misma semilla (seed=42, 8 pasos, 1344×768, 24 FPS, 5 s), midiendo PSNR, SSIM, Latent Cosine para vídeo y Stereo Log-Mel Cosine y diferencia RMS en dB para audio. No se proporcionan datos sobre el entrenamiento original del modelo base (número de tokens, composición del dataset, RLHF/DPO).
 
 ## Capacidades
 
-- Generacion de video a partir de texto (text-to-video).
-- Generacion conjunta de audio y video sincronizados (text-to-audio-video).
-- Inferencia en pocos pasos (`fewstep`), orientada a reducir el coste computacional del muestreo.
-- Codificacion de prompts mediante un modelo vision-lenguaje (`Qwen3-VL-4B-Instruct`), con posible aprovechamiento de entrada multimodal, aunque no confirmado en la model card.
-- Soporte multilingue limitado a ingles (en) y chino (zh).
-- Integracion con ComfyUI mediante el sistema de cuantizacion `comfy_quant`.
-- Multiples precisiones de cuantizacion para ajustar el equilibrio entre calidad y VRAM (FP8, MXFP8, NVFP4, INT8, W4A8, GPTQ, convrot).
-- No se documentan capacidades de tool calling, function calling, agentes ni razonamiento multi-paso, por tratarse de un modelo generativo de video y audio.
+- Generación de vídeo a partir de texto (text-to-video) con resolución 1344×768, 24 FPS y duración de 5 segundos en los ejemplos.
+- Generación conjunta de audio estéreo a 32 kHz sincronizado con el vídeo (text-to-audio-video).
+- Generación de diálogo hablado en inglés y chino, además de efectos de sonido y música (guitarra acústica, piano, violonchelo en los ejemplos).
+- Modo few-step: los ejemplos se generan con 8 pasos de difusión.
+- Integración nativa con ComfyUI mediante layouts `comfy_quant` y `comfy.ops.mixed_precision_ops`.
+- Codificador de texto multimodal Qwen3-VL-4B-Instruct (con capacidades de visión en su versión original).
+- No se menciona soporte de tool calling, agentes ni modo thinking.
 
 ## Casos de uso
 
-- Generacion de clips de video con audio para prototipado creativo: el modelo permite obtener video y pista de audio sincronizada a partir de un prompt de texto, adecuado para equipos de diseno que necesitan iterar rapidamente sobre conceptos audiovisuales.
-- Produccion de contenido para redes sociales: con la variante `fewstep` y las cuantizaciones FP8 o NVFP4 se pueden generar clips cortos en GPUs de consumo, reduciendo el coste frente al modelo sin cuantizar.
-- Previsualizacion de storyboards audiovisuales: guionistas y directores pueden convertir descripciones textuales en bocetos de video con audio para validar escenas antes de la produccion.
-- Generacion de material de marketing: creacion de videos promocionales cortos con locucion o ambiente sonoro generado, usando los checkpoints INT8 o W4A8 para desplegar en hardware mas modesto.
-- Investigacion en generacion conjunta de audio y video: el repositorio ofrece multiples variantes cuantizadas del mismo modelo base, lo que facilita estudios comparativos de calidad frente a precision (FP8 vs NVFP4 vs INT8 vs W4A8).
-- Integracion en flujos ComfyUI existentes: al usar el sistema `comfy_quant`, los checkpoints se pueden cargar en nodos de ComfyUI dentro de pipelines de generacion ya montados, sin reescribir la infraestructura.
-- Educacion y demos: el modelo permite mostrar generacion texto-a-video con audio en entornos con recursos limitados, gracias a las variantes de baja precision.
+- **Generación de vídeo publicitario con audio integrado**: el modelo produce clips de 5 segundos a 1344×768 y 24 FPS con pista de audio estéreo a 32 kHz, lo que permite generar anuncios cortos con locución y música en una sola pasada sin pipeline separado de TTS.
+- **Prototipado en GPU de consumo (12-16 GB)**: la variante `w4a8_mix` (10,86 GiB) o `nvfp4_fp8mix` (11,50 GiB) permite ejecutar el modelo en tarjetas como RTX 4070 Ti o RTX 4080, algo inviable con el modelo en bf16.
+- **Producción en estación de trabajo de 24 GB**: la variante `int8_bf16mix` (19,20 GiB, PSNR 26,37 dB) está pensada para RTX 3090/4090 y ofrece un equilibrio calidad/VRAM con los 8 bloques superiores de vídeo y audio en bf16.
+- **Generación de escenas anime con diálogo**: los ejemplos incluyen una escena anime 2D con diálogo en inglés y música, lo que muestra su uso en doblaje o cortos animados generados automáticamente.
+- **Contenido en chino con audio ambiental**: la escena 2 (faro costero con habla en chino, tormenta y violonchelo) valida el soporte multilingüe para mercados de habla china.
+- **Investigación en cuantización de modelos de difusión**: el repositorio publica métricas comparativas por variante (PSNR, SSIM, Mel Cosine) que sirven como referencia para estudiar el impacto de GPTQ, AWQ-NVFP4 y ConvRot-256 en modelos de vídeo-audio.
+- **Pipelines ComfyUI existentes**: al usar el formato `comfy_quant`, los checkpoints se cargan directamente en flujos de ComfyUI sin conversión adicional, facilitando la integración en flujos de trabajo ya montados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica que la verificacion comparativa entre cuantizaciones en GPUs Colab esta en proceso de subida, pero no se aportan cifras de calidad, latencia ni throughput.
+Métricas publicadas por el autor sobre tres escenas comparativas (seed=42, 8 pasos, 1344×768, 24 FPS, 5 s):
+
+| Variante | Tamano (GiB) | Video PSNR (dB) | Video SSIM | Audio Mel Cos |
+|---|---|---|---|---|
+| nvfp4_fp8mix | 11,50 | 18,80 | 0,7235 | 0,9994 |
+| w4a8_mix | 10,86 | 22,92 | 0,8520 | 0,9987 |
+| w5a8_mix | 12,81 | 24,11 | 0,8842 | 0,9993 |
+| w6a8 | 13,65 | 24,93 | 0,9021 | 0,9989 |
+| fp8_e4m3fn | 16,09 | 23,25 | 0,8754 | 0,9997 |
+| int8 | 16,11 | 25,06 | 0,9036 | 0,9989 |
+| int8_bf16mix | 19,20 | 26,37 | 0,9237 | 0,9996 |
+| mxfp8_bf16mix | 19,57 | 23,62 | 0,8773 | 0,9993 |
+| int8_bf16hq | 23,68 | 27,90 | 0,9402 | 0,9999 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, VBench, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. Como referencia orientativa, un modelo de 16,9B parametros en FP16 requeriria del orden de 34 GB solo para pesos, mas el codificador de texto de 4B; las variantes FP8, MXFP8, NVFP4, INT8 y W4A8 reducen esa cifra de forma proporcional a su precision, pero no se publican mediciones concretas.
-- GPU recomendadas: no disponible. Por tamano, las variantes de baja precision podrian caber en GPUs de consumo de gama alta con 16-24 GB de VRAM, mientras que las variantes FP8 o sin cuantizar requeririan GPUs de datacenter (A100, H100) o multiples GPUs.
-- Cabe en GPU de consumo: probablemente en las variantes mas agresivas (W4A8, NVFP4, INT8) en GPUs de 16-24 GB, aunque no se confirma en la model card.
-- Opciones de despliegue: ComfyUI con el sistema `comfy_quant`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este repositorio.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia (solo DiT): entre 10,86 GiB (`w4a8_mix`) y 23,68 GiB (`int8_bf16hq`); añadir ~4,0 GiB por el codificador de texto cuantizado y el espacio de activaciones y VAE.
+- GPU recomendadas por tramo según el autor:
+  - 12-16 GB: `nvfp4_fp8mix` (Blackwell FP4) o `w4a8_mix` (universal).
+  - 16 GB: `w5a8_mix` o `w6a8`.
+  - 20-24 GB: `fp8_e4m3fn`, `int8`, `int8_bf16mix` (recomendada) o `mxfp8_bf16mix` (Blackwell).
+  - 32 GB: `int8_bf16hq` (casi sin pérdida).
+- Cabe en GPU de consumo: sí, desde 12 GB con las variantes w4a8/nvfp4; RTX 4090 (24 GB) admite la variante flagship `int8_bf16mix`.
+- Opciones de despliegue: ComfyUI con `comfy_quant` / `comfy-kitchen` y `comfy.ops.mixed_precision_ops`; VAE de vídeo LTX-2.3 y VAE de audio MiniMax-H3.
+- Latencia y throughput: no disponibles. Los ejemplos usan 8 pasos de difusión, pero no se publican tiempos por paso ni FPS de generación.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo ni de alternativas comparables en la informacion proporcionada. Como referencia estructural, el modelo base SANA-Video_2.5 (16,9B, generacion conjunta de audio y video) se situa en la categoria de modelos texto-a-video con audio, pero no se aportan cifras que permitan una comparacion rigurosa con otros modelos de la misma categoria.
-
-| Modelo | Parametros | Contexto | Audio | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SANA-Video-2.5-FineQuant-ComfyUI | 16,9B (base) + 4B (encoder) | no disponible | Si | apache-2.0-and-minimax-h3-community | Hugging Face (ComfyUI) |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| SANA-Video 2.5 FineQuant (este) | 16,94B (DiT) + Qwen3-VL-4B | No disponible | Vídeo + audio 32 kHz | Apache-2.0 + MiniMax-H3 Community | Hugging Face, ComfyUI |
+| SANA-Video 2.5 (base, bf16) | 16,94B | No disponible | Vídeo + audio 32 kHz | Apache-2.0 + MiniMax-H3 Community | Hugging Face |
+| Qwen3-VL-4B-Instruct (codificador) | 4B | No disponible | Texto + visión | No disponible en la información | Hugging Face |
+
+No se dispone de datos de benchmarks comparativos frente a otros modelos de generación de vídeo con audio (por ejemplo, Veo, Sora, Wan) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos del modelo base ni del proceso de cuantizacion.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; en modelos generativos de video, el riesgo se traduce en contenido visual o sonoro incoherente con el prompt.
-- Limitaciones de idioma: solo se soportan ingles (en) y chino (zh); no se garantiza un comportamiento correcto en castellano ni en otros idiomas.
-- Licencia compuesta `apache-2.0-and-minimax-h3-community`: es necesario revisar el fichero LICENSE_MiniMax_H3 antes de cualquier uso comercial, ya que la licencia de la comunidad MiniMax H3 puede imponer restricciones adicionales.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el autor indica que los checkpoints se estan subiendo de forma incremental; puede haber ficheros incompletos o ausentes.
-- No se publican mediciones de perdida de calidad por cuantizacion, por lo que no se puede garantizar que las variantes mas agresivas (W4A8, NVFP4) mantengan la fidelidad del modelo original.
-- No se documentan requisitos de hardware, latencia ni throughput, lo que dificulta la planificacion de despliegues en produccion.
-- El repositorio es una recopilacion de cuantizaciones de terceros, no un modelo entrenado por el autor; la responsabilidad sobre el modelo base recae en Efficient-Large-Model.
+- Licencia dual Apache-2.0 y MiniMax-H3 Community: es necesario revisar los términos de la licencia MiniMax-H3 antes de uso comercial, ya que puede imponer restricciones adicionales.
+- Las variantes más agresivas (`nvfp4_fp8mix`, `w4a8_mix`) muestran pérdidas notables de calidad de vídeo (PSNR 18,80 y 22,92 dB frente a 27,90 dB de la variante casi sin pérdida); el audio se mantiene estable en todas (Mel Cos ≥ 0,9987).
+- El modelo solo soporta inglés y chino según la model card; no hay evidencia de soporte para castellano.
+- Riesgo de alucinación visual y de audio inherente a los modelos de difusión: no se documentan mecanismos de mitigación.
+- No se publican datos de sesgos, composición del dataset de entrenamiento ni evaluaciones de seguridad.
+- El repositorio ocupa 164,2 GB por incluir las nueve variantes y los codificadores; es necesario descargar solo el checkpoint correspondiente a la VRAM objetivo.
+- La variante `nvfp4_fp8mix` requiere GPU Blackwell para aprovechar FP4; en hardware anterior puede degradar o no ejecutarse.
+- No se proporcionan tiempos de inferencia ni requisitos de RAM del sistema, lo que dificulta planificar despliegues en producción.
+- El modelo base es una variante few-step; no se documenta el comportamiento con más pasos de difusión.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/StudioYebisu-ship-it/SANA-Video-2.5-FineQuant-ComfyUI
-- Modelo base SANA-Video_2.5: https://huggingface.co/Efficient-Large-Model/SANA-Video_2.5
+- Modelo base SANA-Video 2.5: https://huggingface.co/Efficient-Large-Model/SANA-Video_2.5
 - Codificador de texto Qwen3-VL-4B-Instruct: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
-- Licencia MiniMax H3: https://huggingface.co/StudioYebisu-ship-it/SANA-Video-2.5-FineQuant-ComfyUI/blob/main/LICENSE_MiniMax_H3
+- Licencia MiniMax-H3: https://huggingface.co/StudioYebisu-ship-it/SANA-Video-2.5-FineQuant-ComfyUI/blob/main/LICENSE_MiniMax_H3

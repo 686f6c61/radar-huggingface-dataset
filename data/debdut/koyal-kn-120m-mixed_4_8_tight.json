@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "debdut/koyal-kn-120m-mixed_4_8_tight",
+  "slug": "debdut-koyal-kn-120m-mixed_4_8_tight",
+  "author": "debdut",
+  "url": "https://huggingface.co/debdut/koyal-kn-120m-mixed_4_8_tight",
+  "created_at": "2026-12-18T09:48:42.000Z",
+  "updated_at": "2026-12-18T09:49:04.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 37686718,
+  "parameters_human": "37.7M",
+  "storage_bytes": 105121351,
+  "storage_human": "105 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

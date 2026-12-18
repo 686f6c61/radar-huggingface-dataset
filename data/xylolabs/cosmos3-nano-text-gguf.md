@@ -2,109 +2,100 @@
 
 ## Resumen
 
-Cosmos3-Nano-Text-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo base nvidia/Cosmos3-Nano, publicada por Xylolabs. Se trata de la torre de texto extraida del modelo multimodal original, convertida a GGUF y cuantizada para su ejecucion con llama.cpp en CUDA, Metal o CPU. El modelo cuenta con 8.190.735.360 parametros y esta orientado a generacion de texto conversacional en ingles y coreano.
+Cosmos3-Nano-Text-GGUF es una cuantización en formato GGUF del modelo de texto extraído de nvidia/Cosmos3-Nano, publicada por Xylolabs para su uso con llama.cpp en CUDA, Metal o CPU. El modelo base procede de NVIDIA, y según la model card del autor de la cuantización, el componente de texto parte de Qwen3-VL-8B, del que se extrajo la torre de texto, se convirtió a GGUF y se cuantizó. El repositorio contiene pesos de 8.190.735.360 parámetros (aproximadamente 8,2 mil millones) y ocupa 25,9 GB en total, distribuyendo varias cuantizaciones.
 
-La relevancia de esta publicacion radica en que permite desplegar un modelo de 8.200 millones de parametros en hardware de consumo, con opciones de cuantizacion que van desde 8,71 GB (Q8_0) hasta 4,56 GB (IQ4_XS), manteniendo una fidelidad medida frente a BF16 mediante divergencia KL y acuerdo top-1. El repositorio incluye cuatro niveles de cuantizacion y una matriz de importancia (imatrix) para los niveles cuantizados.
+La relevancia de esta ficha radica en que ofrece una alternativa de despliegue local y ligera para un modelo de la familia Cosmos 3 de NVIDIA, con cuantizaciones calibradas mediante imatrix y métricas de fidelidad frente a BF16 (KL y coincidencia top-1) publicadas para inglés y coreano. El contexto operativo recomendado en la model card alcanza hasta 64K tokens en GPUs de 24 GB o superiores y en Apple Silicon, lo que lo sitúa en la categoría de modelos de 8B utilizables en hardware de consumo.
 
-El modelo base procede de la familia Cosmos 3 de NVIDIA, y segun la model card del cuantizador, el modelo parte de Qwen3-VL-8B, del que se extrajo la torre de texto. La licencia es OpenMDW-1.1, con la licencia Apache 2.0 del equipo Qwen incluida como aviso adicional.
+La licencia es OpenMDW-1.1, con la licencia Apache 2.0 de Qwen incluida en el repositorio. El modelo está etiquetado para generación de texto conversacional en inglés y coreano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (torre de texto extraida de Qwen3-VL-8B, segun la model card) |
-| Parametros totales | 8.190.735.360 |
-| Parametros activos | No disponible (no es MoE segun los datos disponibles) |
-| Longitud de contexto | Hasta 256K segun la tabla de hardware de la model card; el ejemplo de llama-cli usa `-c 8192` |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, IQ4_XS |
-| Idiomas soportados | Ingles (en) y coreano (ko) |
-| Licencia | OpenMDW-1.1 (con aviso de Apache 2.0 del equipo Qwen) |
-| Formato de pesos | GGUF (un archivo por cuantizacion) |
+| Arquitectura | no disponible (el modelo base deriva de la torre de texto de Qwen3-VL-8B según la model card) |
+| Parametros totales | 8.190.735.360 (~8,2B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | hasta 64K tokens según la model card (ejemplo de ejecución con `-c 8192`) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, IQ4_XS (con imatrix) |
+| Idiomas soportados | en, ko |
+| Licencia | openmdw-1.1 (incluye Apache 2.0 de Qwen en `APACHE_LICENSE`) |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura del modelo base en la informacion proporcionada. La model card del cuantizador indica que el modelo parte de Qwen3-VL-8B, del que se extrajo la torre de texto, se convirtio a GGUF y se cuantizo. No se especifican detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo tecnicas de alineacion como RLHF o DPO.
+No se dispone de detalles de arquitectura, datos de entrenamiento ni proceso de alineación (RLHF/DPO) en la información proporcionada. La model card indica que el modelo base es nvidia/Cosmos3-Nano y que el componente de texto se extrajo de Qwen3-VL-8B, se convirtió a GGUF y se cuantizó. El proceso de cuantización emplea imatrix y publica métricas de fidelidad frente a BF16 en inglés y coreano.
 
-La innovacion tecnica destacable de esta publicacion es el proceso de cuantizacion: se genero una matriz de importancia (imatrix, 10,70 MB) que se utilizo para los niveles cuantizados, y se publicaron metricas de fidelidad frente a BF16 en texto en ingles y coreano. Los archivos GGUF incluyen el modelo de lenguaje completo, el tokenizador original y la plantilla de chat.
+Las cuantizaciones disponibles y sus métricas declaradas son:
 
-## Capacidades
-
-- Generacion de texto conversacional en ingles y coreano.
-- Razonamiento y generacion de texto general (pipeline text-generation).
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- Ejecucion mediante llama.cpp en CUDA, Metal y CPU.
-- Soporte de plantilla de chat con `--jinja` en llama.cpp.
-- Capacidades multimodales: no disponibles en esta version, ya que se trata unicamente de la torre de texto extraida del modelo original.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Modo thinking: no disponible en la informacion proporcionada.
-
-## Casos de uso
-
-- Asistente conversacional en ingles o coreano: el modelo puede gestionar conversaciones multi-turno con una ventana de contexto configurable (hasta 256K en hardware con memoria suficiente), adecuado para aplicaciones de chat desplegadas en GPU de consumo.
-- Despliegue en estaciones de trabajo con GPU de 24 GB: con la cuantizacion Q8_0 (8,71 GB) cabe en una RTX 4090 o RTX 3090 con contexto de 64K, lo que permite ejecutar el modelo localmente sin infraestructura en la nube.
-- Inferencia en CPU o Apple Silicon: las cuantizaciones IQ4_XS (4,56 GB) y Q5_K_M (5,85 GB) permiten ejecutar el modelo en equipos sin GPU dedicada mediante llama.cpp, con la penalizacion de fidelidad documentada (KL de 0,0222 y 0,0090 respectivamente).
-- Integracion en pipelines de generacion de texto: al ser compatible con llama-server, puede exponerse como API HTTP para integrarse en aplicaciones existentes que consuman endpoints de generacion de texto.
-- Evaluacion y prototipado de modelos: la disponibilidad de cuatro niveles de cuantizacion con metricas KL y top-1 permite comparar el impacto de la cuantizacion en la calidad de salida antes de decidir el despliegue en produccion.
-- Aplicaciones de bajo consumo de memoria en servidores con multiples GPU: la tabla de hardware de la model card documenta configuraciones desde una H100 (80 GB, contexto 256K) hasta Mac Studio M5 Ultra (512 GB unificados), lo que facilita planificar el despliegue segun los recursos disponibles.
-- Procesamiento de documentos largos en coreano o ingles: con contexto de hasta 256K en hardware de alta memoria, el modelo puede emplearse en tareas de resumen o analisis de textos extensos en esos idiomas.
-
-## Benchmarks y rendimiento
-
-La model card proporciona metricas de fidelidad de la cuantizacion frente a BF16 en texto en ingles y coreano:
-
-| Cuantizacion | Tamano | KL medio vs BF16 | Mismo top-1 vs BF16 |
+| Cuantizacion | Tamano | KL medio vs BF16 | Coincidencia top-1 vs BF16 |
 |---|---|---|---|
 | Q8_0 | 8,71 GB | 0,0013 | 97,84% |
 | Q6_K | 6,73 GB | 0,0044 | 96,10% |
 | Q5_K_M | 5,85 GB | 0,0090 | 94,79% |
 | IQ4_XS | 4,56 GB | 0,0222 | 92,26% |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se especifican innovaciones técnicas adicionales como decodificación especulativa o atención lineal en la información disponible.
+
+## Capacidades
+
+- Generación de texto conversacional en inglés y coreano.
+- Ejecución mediante llama.cpp (`llama-cli` y `llama-server`) con soporte de plantilla Jinja (`--jinja`).
+- Compatible con endpoints (etiqueta `endpoints_compatible`).
+- Capacidades de razonamiento, código, matemáticas, tool calling, agentes o visión: no disponibles en la información proporcionada para esta cuantización de texto.
+- No se indica soporte de modo pensamiento ni etiquetas think.
+
+## Casos de uso
+
+- Despliegue local en estaciones de trabajo con GPU de 24 GB: usar Q8_0 (8,71 GB) para obtener la mayor fidelidad frente a BF16 (KL 0,0013) en tareas de generación de texto en inglés y coreano.
+- Servidor de inferencia ligero con `llama-server`: exponer el modelo con la misma interfaz que llama.cpp para integrarlo en aplicaciones internas con contexto de hasta 8K o más según hardware.
+- Ejecución en Apple Silicon: aprovechar el soporte Metal de llama.cpp para correr Q5_K_M o IQ4_XS en Macs con memoria unificada, priorizando velocidad y huella reducida.
+- Prototipado de asistentes conversacionales bilingües inglés-coreano: el modelo está etiquetado para ambos idiomas y la model card reporta métricas de fidelidad evaluadas en esos dos idiomas.
+- Evaluación comparativa de cuantizaciones: usar las métricas KL y top-1 publicadas para seleccionar el equilibrio entre tamaño y calidad según el presupuesto de VRAM.
+- Integración en pipelines de CI/CD para pruebas de regresión de texto: al ser un GGUF ejecutable en CPU, permite validar respuestas en entornos sin GPU.
+- Investigación sobre cuantización con imatrix: el repositorio sirve como referencia reproducible de cuantizaciones calibradas con métricas de degradación publicadas.
+
+## Benchmarks y rendimiento
+
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card solo reporta métricas de fidelidad de cuantización frente a BF16:
+
+| Cuantizacion | Tamano | KL medio vs BF16 | Coincidencia top-1 vs BF16 |
+|---|---|---|---|
+| Q8_0 | 8,71 GB | 0,0013 | 97,84% |
+| Q6_K | 6,73 GB | 0,0044 | 96,10% |
+| Q5_K_M | 5,85 GB | 0,0090 | 94,79% |
+| IQ4_XS | 4,56 GB | 0,0222 | 92,26% |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 4,56 GB (IQ4_XS) y 8,71 GB (Q8_0) solo para los pesos; hay que anadir la memoria para la cache KV segun el contexto configurado.
-- GPU recomendadas segun la model card:
-  - RTX 4090 / RTX 3090 (24 GB): Q8_0, contexto 64K.
-  - RTX 5090 (32 GB): Q8_0, contexto 64K.
-  - RTX 6000 Ada o 2 x 24 GB (48 GB): Q8_0, contexto 128K.
-  - H100 (80 GB): Q8_0, contexto 256K.
-  - RTX PRO 6000 Blackwell (96 GB): Q8_0, contexto 256K.
-  - DGX Spark (128 GB unificados): Q8_0, contexto 256K.
-  - Mac Studio M5 Max (128 GB unificados): Q8_0, contexto 256K.
-  - B200 (192 GB): Q8_0, contexto 256K.
-  - Mac Studio M5 Ultra (256 GB y 512 GB unificados): Q8_0, contexto 256K.
-  - B300 (288 GB HBM3e): Q8_0, contexto 256K.
-- Cabe en GPU de consumo: si, en RTX 4090, RTX 3090 y RTX 5090 con Q8_0 y contexto de 64K; con cuantizaciones inferiores cabe en GPU con menos memoria.
-- Opciones de despliegue: llama.cpp (commit `cd959bae99ff4bed22bef2604f45241c09bbb8c8` o posterior), con soporte para CUDA, Metal y CPU. Se mencionan llama-cli y llama-server.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: entre 4,56 GB (IQ4_XS) y 8,71 GB (Q8_0) solo para pesos; hay que añadir el coste del contexto KV.
+- GPU recomendadas: la model card indica que cabe en GPUs de 24 GB o superiores (por ejemplo, RTX 3090, RTX 4090, A5000) y en Apple Silicon Macs, hasta 64K de contexto con Q8_0.
+- Cabe en GPU de consumo: sí, en GPUs con 24 GB o más; con cuantizaciones IQ4_XS o Q5_K_M es viable en GPUs de 8-12 GB para contextos moderados, aunque la model card no detalla cifras para esos casos.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`) con CUDA, Metal o CPU. Se requiere el commit `cd959bae99ff4bed22bef2604f45241c09bbb8c8` o posterior.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Cosmos3-Nano-Text-GGUF | 8.190.735.360 | Hasta 256K (segun hardware) | OpenMDW-1.1 | GGUF | Torre de texto extraida de Qwen3-VL-8B, cuantizada |
-| nvidia/Cosmos3-Nano (modelo base) | No disponible | No disponible | No disponible | No disponible | Modelo original multimodal del que se extrajo la torre de texto |
-| Qwen3-VL-8B | No disponible | No disponible | Apache 2.0 (segun la model card del cuantizador) | No disponible | Modelo del que parte la torre de texto segun la model card |
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada. Como referencia estructural, el modelo base declarado es nvidia/Cosmos3-Nano y el componente de texto parte de Qwen3-VL-8B, pero no se han facilitado métricas que permitan una comparación cuantitativa.
 
-No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa detallada con alternativas de la misma categoria.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Cosmos3-Nano-Text-GGUF (esta ficha) | ~8,2B | hasta 64K | openmdw-1.1 | GGUF en Hugging Face |
+| nvidia/Cosmos3-Nano (base) | no disponible | no disponible | no disponible | Hugging Face |
+| Qwen3-VL-8B (origen de la torre de texto) | no disponible | no disponible | Apache 2.0 (según model card) | no disponible |
 
 ## Limitaciones y advertencias
 
-- Solo se soportan dos idiomas: ingles y coreano. El rendimiento en castellano u otros idiomas no esta documentado y es previsible que sea inferior.
-- Esta version contiene unicamente la torre de texto; las capacidades multimodales del modelo base nvidia/Cosmos3-Nano no estan disponibles.
-- La cuantizacion introduce perdida de fidelidad frente a BF16, cuantificada en la tabla de KL y top-1: con IQ4_XS el acuerdo top-1 baja al 92,26%.
-- Riesgo de alucinacion: no se han publicado evaluaciones especificas en la informacion disponible.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Licencia OpenMDW-1.1: es necesario revisar los terminos del archivo `LICENSE` del repositorio para determinar las restricciones de uso comercial. Ademas, se incluye la licencia Apache 2.0 del equipo Qwen como aviso.
-- Requiere una version concreta o posterior de llama.cpp (commit `cd959bae99ff4bed22bef2604f45241c09bbb8c8`); versiones anteriores pueden no soportar el modelo.
-- El contexto maximo de 256K depende del hardware; en GPU de consumo el contexto practico se reduce a 64K segun la tabla de la model card.
-- No se dispone de informacion sobre tool calling, modo thinking ni capacidades de agentes en esta version.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: no cuantificado en la información disponible; como modelo generativo de texto, debe validarse en producción.
+- Limitaciones de contexto o idioma: el modelo está etiquetado solo para inglés y coreano; no se garantiza calidad en otros idiomas. El contexto máximo declarado es de hasta 64K tokens con Q8_0 en hardware adecuado.
+- Restricciones de licencia: OpenMDW-1.1 es la licencia del repositorio; se incluye además la Apache 2.0 de Qwen en `APACHE_LICENSE`. Deben revisarse los términos de OpenMDW-1.1 antes de uso comercial.
+- Es una cuantización: las métricas KL y top-1 muestran degradación creciente al bajar de Q8_0 a IQ4_XS (de 0,0013 a 0,0222 de KL medio), por lo que conviene seleccionar la cuantización en función de la tolerancia a errores.
+- Requiere una versión concreta o posterior de llama.cpp (`cd959bae99ff4bed22bef2604f45241c09bbb8c8`); versiones antiguas pueden no cargar el modelo correctamente.
+- No se documentan capacidades de visión, tool calling ni agentes para esta cuantización de texto; no deben asumirse.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Xylolabs/Cosmos3-Nano-Text-GGUF
 - Modelo base: https://huggingface.co/nvidia/Cosmos3-Nano
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
+- Benchmarks del repositorio: ./BENCHMARKS.md (referenciado en la model card)
 - Repositorio de assets de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks del cuantizador: https://huggingface.co/Xylolabs/Cosmos3-Nano-Text-GGUF/blob/main/BENCHMARKS.md

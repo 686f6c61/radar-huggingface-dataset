@@ -2,78 +2,92 @@
 
 ## Resumen
 
-Control.dit es un controlador basado en Diffusion Transformer (DiT) de aproximadamente 150 millones de parametros, publicado por el usuario amrit-lal-singh en Hugging Face bajo el pipeline de robotica. El modelo forma parte de un sistema denominado HVLA (probablemente Vision-Language-Action) y esta disenado para generar acciones relativas al efector final (EE-relative actions) en tareas de manipulacion robotica, tomando como entrada imagenes de muneca, texto de comando y representaciones de objetos y destinos.
+`control.dit` es un repositorio de checkpoints de controladores basados en Diffusion Transformer (DiT) para robótica, publicado por el usuario de Hugging Face `amrit-lal-singh` bajo la etiqueta `robotics` y `diffusion-transformer`. El repositorio agrupa dos generaciones de controladores: los checkpoints `ctrl_85k`, `ctrl_ft1` y `ctrl_ft2` (un DiT de aproximadamente 150 millones de parámetros que consume imágenes de muñeca codificadas con C-RADIOv4, texto de comando con SigLIP2, slots de objeto y destino, y produce acciones relativas al efector final), y la generación `ctrl_v5`, con 390,5 millones de parámetros entrenados que incluye un alineador de percepción, un alineador de acción, un DiT de efector final y un DiT de ángulos articulares.
 
-El modelo combina multiples codificadores: C-RADIOv4 para las imagenes de muneca, SigLIP2 para el texto de comando, y slots dedicados para objeto y destino. La salida son acciones relativas al efector final, lo que lo situa en la categoria de los modelos de politica visomotora para robotica. Se distribuye en tres checkpoints: un modelo base entrenado hasta el paso 85.000, y dos fine-tunes posteriores (ft1 y ft2), siendo ft2 el modelo actual segun la model card.
+El modelo resuelve el problema de generar trayectorias de acción continuas para manipulación robótica a partir de observaciones visuales y comandos en lenguaje natural, dentro de un pipeline de tipo HVLA (visión-lenguaje-acción jerárquico). Es relevante porque publica los pesos en bruto junto con el estado del optimizador y la planificación de learning rate, lo que permite reanudar el entrenamiento, y porque reporta resultados del pipeline completo en el benchmark VLABench.
 
-La relevancia de este lanzamiento es limitada por su naturaleza: se trata de un repositorio con cero descargas y cero likes, licencia "other" sin especificar terminos, y sin documentacion publica mas alla de la model card. No obstante, para investigadores en robotica y aprendizaje por imitacion, representa un ejemplo de controlador DiT con arquitectura multimodal que puede servir como referencia o punto de partida, siempre que se aclaren los terminos de licencia.
+El repositorio ocupa 206,2 GB e incluye ficheros PyTorch pickle (`.pt`), no safetensors ni GGUF. La información pública disponible sobre arquitectura interna, datos de entrenamiento y licencia es muy limitada: la model card solo describe los checkpoints y una métrica de evaluación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion Transformer (DiT) con codificadores multimodales (C-RADIOv4 para vision, SigLIP2 para texto) |
-| Parametros totales | ~150M |
+| Arquitectura | Diffusion Transformer (DiT) para control robótico; en `ctrl_v5`, alineador de percepción, alineador de acción, DiT de efector final y DiT de ángulos articulares |
+| Parametros totales | ~150M en la familia `ctrl_*` (ctrl_85k, ctrl_ft1, ctrl_ft2); 390,5M parámetros entrenados en `ctrl_v5` |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | other (terminos no especificados) |
-| Formato de pesos | .pt (PyTorch, checkpoints EMA y raw con optimizador) |
+| Tipos de cuantizacion | no disponible (solo se publican pesos en precisión de entrenamiento, formato pickle `.pt`) |
+| Idiomas soportados | no disponible (el texto de comando se codifica con SigLIP2; no se detalla cobertura lingüística) |
+| Licencia | other |
+| Formato de pesos | PyTorch pickle (`.pt`); ficheros `ema_*.pt` (solo pesos EMA) y `keep_*.pt` (pesos crudos + optimizador + estado del schedule) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Diffusion Transformer de aproximadamente 150 millones de parametros que actua como controlador de politica. La entrada combina imagenes de muneca procesadas por C-RADIOv4, texto de comando procesado por SigLIP2, y slots dedicados para objeto y destino. La salida son acciones relativas al efector final (EE-relative actions), un esquema comun en control de robots manipuladores que facilita la generalizacion entre configuraciones.
+La familia `ctrl_*` es un controlador DiT de aproximadamente 150 millones de parámetros que toma como entrada una imagen de muñeca codificada con C-RADIOv4, el texto del comando codificado con SigLIP2, slots de objeto y de destino, y emite acciones relativas al efector final. Se publican tres variantes: `ctrl_85k` (run `ctrl_xl_ee_v2`, paso 85.000, modelo base), `ctrl_ft1` (run `ctrl_xl_ee_v2_ft1`, paso 73.333, fine-tune del EMA de 85k) y `ctrl_ft2` (run `ctrl_xl_ee_v3_ft2`, paso 74.500, fine-tune del EMA de 85k sobre el índice v3, indicado como modelo actual y usado con `--weights raw`).
 
-El entrenamiento se estructura en tres fases segun los checkpoints publicados: un modelo base (`ctrl_85k`, run `ctrl_xl_ee_v2`) entrenado hasta el paso 85.000; un primer fine-tune (`ctrl_ft1`, run `ctrl_xl_ee_v2_ft1`) hasta el paso 73.333 partiendo de los pesos EMA del base; y un segundo fine-tune (`ctrl_ft2`, run `ctrl_xl_ee_v3_ft2`) hasta el paso 74.500 sobre el indice v3, que es el modelo actual. Se desconoce el volumen de datos de entrenamiento, la composicion del dataset, si hubo RLHF/DPO y cualquier innovacion tecnica adicional, ya que la model card no proporciona esos detalles.
+La generación `ctrl_v5` (run `control_v5_both`, 2026-12-07) amplía el diseño a 390,5 millones de parámetros entrenados, con un alineador de percepción, un alineador de acción, un DiT de efector final y un DiT de ángulos articulares. Se publican cuatro checkpoints: `keep_0045704.pt` y `ema_0045704.pt` (paso 45.704, 5.850.112 filas, finales) y `keep_0032000.pt` y `ema_0032000.pt` (paso 32.000, 4.096.000 filas, anteriores a la caída de learning rate, pensados para reanudar entrenamiento). Los encoders congelados y la tabla de texto no se incluyen en el repositorio. La carga se realiza mediante `load_v5_ckpt(path, device, weights="ema"|"raw", dit="ee"|"joint")` de `hvla/eval/ctrl_policy.py`. No se detallan el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de acciones relativas al efector final para control de robots manipuladores.
-- Percepcion visual mediante imagenes de muneca (wrist images) codificadas con C-RADIOv4.
-- Comprension de comandos en lenguaje natural mediante SigLIP2.
-- Representacion de objetos y destinos mediante slots dedicados.
-- Controlador de politica para tareas de manipulacion visomotora.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, capacidades multilingues explicitas ni modos especiales como thinking, vision general o audio.
+- Generación de acciones robóticas continuas relativas al efector final a partir de imagen de muñeca y comando textual.
+- Control de ángulos articulares mediante un DiT específico en `ctrl_v5` (`dit="joint"`), además del DiT de efector final (`dit="ee"`).
+- Condicionamiento multimodal: imagen de muñeca (C-RADIOv4), texto de comando (SigLIP2) y slots de objeto y destino.
+- Soporte de dos modos de pesos: EMA y crudos (`weights="ema"` o `weights="raw"`).
+- Reanudación de entrenamiento desde checkpoints intermedios con estado de optimizador y schedule incluidos.
+- Capacidades multilingües: no disponibles en la información pública.
+- Tool calling, agentes, modo de razonamiento explícito, visión general o audio: no disponibles; el modelo es específico de control robótico.
 
 ## Casos de uso
 
-- Manipulacion robotica guiada por lenguaje: el controlador recibe un comando textual y una imagen de muneca para generar acciones EE-relativas, adecuado para tareas de pick-and-place en entornos de laboratorio.
-- Investigacion en aprendizaje por imitacion: sirve como politica de referencia para comparar variantes de Diffusion Transformer frente a politicas basadas en transformers autoregresivos.
-- Fine-tuning sobre datasets propios: los checkpoints ft1 y ft2 demuestran un flujo de fine-tuning incremental que otros equipos pueden replicar con sus propios datos de robot.
-- Evaluacion de codificadores multimodales: al combinar C-RADIOv4 y SigLIP2, permite estudiar el impacto de distintos backbones visuales y textuales en el control.
-- Prototipado de sistemas HVLA: util como componente de controlador dentro de una arquitectura mayor de vision-lenguaje-accion.
-- Benchmarking de esquemas de accion EE-relativas: permite comparar la eficacia de acciones relativas al efector final frente a acciones absolutas en tareas de manipulacion.
+- Manipulación robótica de precisión en laboratorio: el controlador DiT de efector final genera acciones relativas a partir de la imagen de muñeca, adecuado para tareas de pick-and-place donde la realimentación visual de corto alcance es crítica.
+- Ejecución de comandos en lenguaje natural sobre un brazo robótico: el condicionamiento con texto SigLIP2 permite traducir instrucciones como "coloca la taza en la bandeja" en trayectorias de efector final sin reentrenar el codificador de texto.
+- Control articular de robots de múltiples grados de libertad: el DiT de ángulos articulares de `ctrl_v5` (`dit="joint"`) permite generar consignas articulares directamente, útil en robots con cinemática conocida.
+- Investigación en políticas de difusión para robótica: los checkpoints `keep_*` incluyen optimizador y estado del schedule, lo que permite reproducir el entrenamiento o continuarlo desde el paso 32.000 antes de la caída de learning rate.
+- Evaluación comparativa en benchmarks de manipulación: el pipeline VLABench reportado (400 episodios, 5 pistas × 10 tareas × 8) sirve como referencia para comparar variantes de checkpoint (191/400 en 4,096M y en el fichero final; 199/400 en el checkpoint de 5,376M no publicado).
+- Integración en un pipeline HVLA jerárquico: el repositorio `hvla` referenciado en la model card (`docs/controller/TODO.md`, `docs/changes/2026-11-18_controller_finetune-ft2-index-v3.md`) documenta el flujo de evaluación y fine-tuning, útil para equipos que quieran adaptar el controlador a un índice de objetos propio (índice v3 en `ctrl_ft2`).
+- Fine-tuning sobre dominios específicos: al publicarse el EMA base de 85k y sus fine-tunes `ft1` y `ft2`, es posible partir de `ctrl_85k` y reproducir el esquema de adaptación a nuevos índices de objetos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Evaluación | Configuración | Resultado |
+|---|---|---|
+| VLABench, pipeline completo | 400 episodios (5 pistas × 10 tareas × 8, una ejecución cada una), EMA, DiT de efector final | 191 / 400 con checkpoint de 4,096M filas; 191 / 400 con el fichero final de 5,850,112 filas; 199 / 400 con checkpoint de 5,376M filas (no publicado) |
+
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible oficialmente; para un modelo de ~150M parametros en precision FP32 se estiman en torno a 0,6 GB solo de pesos, mas el coste de los codificadores C-RADIOv4 y SigLIP2, que no se detalla.
-- GPU recomendadas: no disponible; por tamano, cabria en GPUs consumer como RTX 3060, RTX 4070 o RTX 4090, pero no se confirma.
-- Cabe en GPU consumer: probablemente si, dado el tamano del controlador, aunque los codificadores multimodales anadidos podrian incrementar los requisitos.
-- Opciones de despliegue: no disponible; los pesos son `.pt` de PyTorch y no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI (herramientas orientadas a LLM, no a controladores roboticos).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia orientativa por tamaño de parámetros, un modelo de ~150M en fp32 ocupa del orden de 0,6 GB de pesos y uno de 390,5M del orden de 1,6 GB, sin contar encoders congelados (C-RADIOv4, SigLIP2) ni estado de inferencia de difusión, que no se detallan.
+- GPU recomendadas: no disponible. El repositorio no especifica GPU de referencia; por tamaño, cabría en GPUs de consumo, pero la model card no lo confirma.
+- Cabe en GPU de consumo: no confirmado en la información disponible.
+- Opciones de despliegue: carga mediante PyTorch pickle con `load_v5_ckpt(path, device, weights, dit)` del repositorio `hvla`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que además no aplican a un controlador DiT.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (controladores DiT para robotica) ni datos de rendimiento que permitan una comparacion rigurosa.
+No se dispone de información suficiente para comparar este modelo con alternativas concretas de la misma categoría (controladores DiT para robótica). La model card no cita modelos de referencia ni comparativas. Los únicos puntos de comparación internos son las variantes del propio repositorio:
+
+| Variante | Parámetros | Paso / filas | Notas |
+|---|---|---|---|
+| ctrl_85k | ~150M | 85.000 | Modelo base, EMA y raw + optimizador |
+| ctrl_ft1 | ~150M | 73.333 | Fine-tune del EMA de 85k |
+| ctrl_ft2 | ~150M | 74.500 | Fine-tune sobre índice v3, modelo actual |
+| ctrl_v5 (ema/keep 0045704) | 390,5M entrenados | 45.704 / 5.850.112 filas | Final, con DiT de efector final y de ángulos articulares |
+| ctrl_v5 (ema/keep 0032000) | 390,5M entrenados | 32.000 / 4.096.000 filas | Anterior a la caída de learning rate, para reanudar |
 
 ## Limitaciones y advertencias
 
-- Licencia "other" sin terminos especificados: no se puede confirmar el uso comercial; es imprescindible contactar con el autor antes de cualquier despliegue en produccion.
-- Repositorio con cero descargas y cero likes: no hay evidencia de validacion por parte de la comunidad.
-- Documentacion minima: la model card remite a un repositorio externo (hvla) con archivos TODO.md y notas de cambios que no se incluyen en la informacion disponible.
-- Riesgo de alucinacion y sesgos: no evaluado ni documentado; al ser un controlador de acciones, el riesgo se traduce en acciones erroneas o inseguras en el robot.
-- Idiomas soportados no especificados: el codificador SigLIP2 sugiere capacidad multilingue, pero no se confirma.
-- Contexto no especificado: se desconoce la ventana de contexto del texto de comando.
-- Pesos en formato `.pt` con checkpoints que incluyen optimizador (`keep_*.pt`), lo que incrementa el tamano del repositorio (8,9 GB) y requiere conversion para despliegue ligero.
-- Sin garantias de seguridad fisica: cualquier uso en robot real debe acompanarse de capas de seguridad externas.
+- Licencia `other`: no se detallan los términos, por lo que el uso comercial no está confirmado y requiere consultar al autor.
+- Los encoders congelados (C-RADIOv4, SigLIP2) y la tabla de texto no se incluyen en el repositorio; es necesario obtenerlos por separado para ejecutar el modelo.
+- Los pesos están en formato PyTorch pickle (`.pt`), lo que implica cargar objetos serializados y no ofrece el aislamiento de safetensors.
+- El repositorio ocupa 206,2 GB, en gran parte por los ficheros `keep_*` con estado de optimizador; el almacenamiento necesario para descargarlo es elevado.
+- El modelo está especializado en control robótico; no es un modelo de lenguaje general y no se documentan capacidades de texto, código o razonamiento.
+- No se documentan sesgos, riesgos de alucinación, cobertura lingüística ni límites de contexto; al ser un controlador de acciones, el riesgo principal es la ejecución de trayectorias incorrectas en entornos físicos, que debe mitigarse con supervisión y límites de seguridad.
+- El rendimiento reportado en VLABench es de 191/400 (47,75 %) con los checkpoints publicados; el mejor resultado citado (199/400) corresponde a un checkpoint no publicado.
+- No se especifican requisitos de hardware ni latencias, lo que dificulta planificar despliegues en tiempo real.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/amrit-lal-singh/control.dit
-- Repositorio hvla (referenciado en la model card): no disponible como URL directa en la informacion proporcionada; la model card menciona `docs/controller/TODO.md` y `docs/changes/2026-11-18_controller_finetune-ft2-index-v3.md`.
-- Paper, blog, demo o repositorio adicional: no disponible.
+- Repositorio en Hugging Face: https://huggingface.co/amrit-lal-singh/control.dit
+- Repositorio de código `hvla` (referenciado en la model card, sin URL directa): rutas `docs/controller/TODO.md` y `docs/changes/2026-11-18_controller_finetune-ft2-index-v3.md`
+- No se han encontrado otros enlaces (papers, blogs, demos) en la información disponible.

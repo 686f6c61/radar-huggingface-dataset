@@ -2,96 +2,106 @@
 
 ## Resumen
 
-Pine-1-MLX-8bit es una cuantización en formato MLX de 8 bits del modelo multimodal Pine-1-Preview, desarrollado por Xylolabs. Se trata de un modelo de lenguaje y visión de tipo Mixture-of-Experts (MoE) con 35.000 millones de parámetros totales y 3.000 millones activos por token, derivado de Qwen4-35B-A3B y ajustado para razonamiento, programación y uso de herramientas en coreano e inglés. La cuantización está pensada específicamente para Apple Silicon y conserva el codificador de visión en BF16 sin pérdida, además de las tablas n-gram PLE y un drafter MTP nativo para decodificación especulativa.
+Pine-1-MLX-8bit es una cuantizacion en formato MLX affine de 8 bits del modelo multimodal Pine-1-Preview, desarrollado por Xylolabs. Pine-1-Preview es un modelo Mixture-of-Experts de 35B parametros totales con 3B activos por token, obtenido mediante fine-tuning de Qwen/Qwen4-35B-A3B para razonamiento, programacion y uso de herramientas en coreano e ingles. La arquitectura combina capas Gated DeltaNet con atencion dispersa, un codificador de vision y un cabezal nativo de prediccion multi-token (MTP).
 
-El modelo resulta relevante porque demuestra que es posible comprimir un MoE multimodal de 35B a 61,15 GB manteniendo una fidelidad muy alta respecto al original en BF16 (KL de 0,021 en WikiText-2 y 93,76 % de coincidencia top-1). Está publicado bajo licencia Apache 2.0, lo que facilita su uso comercial y su integración en flujos de trabajo locales sobre Macs con memoria unificada de 96 GB o más.
+Esta variante MLX esta disenada especificamente para Apple Silicon y permite ejecutar el modelo en Macs con memoria unificada mediante cuantizacion de 8 bits con group_size=64 y optimizacion OBS. Incluye el codificador de vision en BF16 sin perdida, las tablas PLE de n-gramas y un drafter MTP entrenado, lo que habilita decodificacion especulativa nativa y vision multimodal en hardware de Apple.
+
+La relevancia actual radica en que ofrece un modelo MoE de 35B con contexto de 1M tokens y capacidades multimodales en un formato optimizado para Mac, con una divergencia KL media de 0,021 frente al modelo BF16 original, lo que permite despliegues locales de calidad casi identica al modelo completo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE híbrido (Gated DeltaNet + Sparse Attention) + codificador de visión + MTP nativo |
+| Arquitectura | MoE hibrida (Gated DeltaNet + atencion dispersa) + codificador de vision + MTP nativo |
 | Parametros totales | 35B (+ 20B de embedding n-gram) |
 | Parametros activos | 3B por token |
 | Longitud de contexto | 1.048.576 tokens (max_position_embeddings) |
-| Tipos de cuantizacion | 8-bit affine (group_size=64) con OBS; visión en BF16 sin pérdida |
-| Idiomas soportados | Coreano e inglés (según la model card del modelo base) |
-| Licencia | Apache 2.0 |
+| Tipos de cuantizacion | 8-bit affine (group_size=64, OBS) |
+| Idiomas soportados | Coreano e ingles (segun model card del modelo base) |
+| Licencia | Apache-2.0 |
 | Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-Pine-1-Preview se basa en Qwen4-35B-A3B e incorpora una arquitectura híbrida MoE con 40 capas organizadas en 10 bloques de (3 × Gated DeltaNet + 1 × Sparse Attention). El componente MoE cuenta con 256 expertos enrutados (8 activos más 1 compartido, dimensión 512) y un vocabulario de 248.320 tokens con LM head no atado. La dimensión oculta es de 2.048, con 32 cabezas V / 16 QK para Gated DeltaNet (dimensión de cabeza 128) y 16 Q / 2 KV para Sparse Attention (dimensión de cabeza 256). El modelo incluye un codificador de visión intacto y un cabezal nativo de Multi-Token Prediction (MTP) de 31 tensores entrenado con pesos base congelados.
+Pine-1-Preview se basa en Qwen/Qwen4-35B-A3B, con 40 capas organizadas en 10 bloques de 3 capas Gated DeltaNet mas 1 capa de atencion dispersa. La dimension oculta es 2048, con 32 cabezas V y 16 QK (dim 128) en las capas DeltaNet, y 16 cabezas Q y 2 KV (dim 256) en la atencion dispersa. El MoE tiene 256 expertos enrutados, con 8 enrutados y 1 compartido activos por token, de dimension 512. El vocabulario es de 248.320 tokens con lm_head sin atar. El modelo integra ademas un cabezal MTP nativo de 31 tensores con K=1..3, entrenado con pesos base congelados (deriva de logits base de 0,000000), con tasas de aceptacion de tokens del 82,0% para K=1, 74,1% para K=2 y 66,4% para K=3.
 
-El post-entrenamiento consistió en ajuste supervisado y aprendizaje por refuerzo verificable en coreano e inglés. La cuantización MLX-8bit aplica cuantización affine de 8 bits con group_size=64 y OBS a los expertos enrutados, la atención densa, DeltaNet, los expertos compartidos, las tablas PLE n-gram, los embeddings y el lm_head; las normas, routers, tensores de control y pesos de visión permanecen en BF16/FP32. El repositorio incluye además un drafter MTP empaquetado en layout 8-bit affine de oMLX (model-mtp.safetensors, 912,9 MB) para decodificación especulativa Lightning.
+El post-entrenamiento incluye fine-tuning supervisado en coreano e ingles y aprendizaje por refuerzo verificable. Esta variante MLX-8bit cuantiza expertos enrutados, atencion densa, DeltaNet, expertos compartidos, tablas PLE de n-gramas, embeddings y lm_head a 8 bits affine (group_size=64) con OBS; las normas, routers, tensores de control y pesos de vision permanecen en BF16/FP32. El codificador de vision se incluye sin perdida (model-vision.safetensors, 893,2 MB, 333 tensores) y el drafter MTP en layout 8-bit affine oMLX (model-mtp.safetensors, 912,9 MB, 76 tensores).
 
 ## Capacidades
 
-- Generación de texto multimodal con soporte de visión mediante el codificador BF16 incluido.
-- Razonamiento y resolución de problemas, con ajuste específico para coreano e inglés.
-- Generación y comprensión de código, además de uso de herramientas (tool calling / function calling).
-- Razonamiento multi-paso y flujos de agente, potenciado por el cabezal MTP nativo para decodificación especulativa.
-- Capacidades multilingües limitadas a coreano e inglés según la documentación del modelo base.
-- Decodificación especulativa nativa mediante MTP (K=1..3) con el drafter incluido.
-- Soporte de contexto largo de hasta 1.048.576 tokens.
+- Generacion de texto en coreano e ingles con razonamiento avanzado.
+- Programacion y generacion de codigo.
+- Capacidades matematicas y razonamiento verificable.
+- Vision multimodal mediante codificador de vision integrado.
+- Soporte de tool calling y function calling.
+- Razonamiento multi-paso y uso en agentes.
+- Decodificacion especulativa nativa mediante MTP (hasta K=3).
+- Contexto largo de hasta 1.048.576 tokens.
+- Capacidades multilingues limitadas a coreano e ingles.
 
 ## Casos de uso
 
-- Asistente de programación local en Mac: el modelo puede integrarse en entornos de desarrollo sobre Apple Silicon para autocompletar y revisar código, aprovechando su ventana de contexto de 1M tokens para analizar repositorios completos y su soporte de tool calling.
-- Atención al cliente en coreano e inglés: gestiona conversaciones multi-turno con contexto extenso gracias a la ventana de 1M tokens y al ajuste específico en ambos idiomas.
-- Análisis de documentos con imágenes: el codificador de visión BF16 permite procesar capturas, diagramas o documentos escaneados junto con texto en un único flujo multimodal.
-- Agentes autónomos de múltiples pasos: el cabezal MTP nativo y el soporte de function calling facilitan la planificación y ejecución de tareas encadenadas con baja latencia en inferencia local.
-- Investigación en modelos MoE híbridos: la combinación de Gated DeltaNet y Sparse Attention con MTP lo convierte en una plataforma útil para estudiar eficiencia de atención y decodificación especulativa.
-- Despliegue en estaciones de trabajo Apple Silicon de 96 GB o más: al ser una cuantización MLX de 61,15 GB, permite ejecutar un MoE de 35B en local sin GPU dedicada, con opciones de offload SSD para PLE cuando el checkpoint supera el 70 % de la memoria unificada.
-- Evaluación de cuantizaciones: el repositorio incluye métricas de fidelidad (KL y top-1) frente a BF16, lo que lo hace útil como referencia para estudiar el impacto de la cuantización 8-bit en modelos MoE multimodales.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 1M tokens, manteniendo el historial completo de la interaccion sin truncamiento, lo que es adecuado para sesiones largas de soporte.
+- Generacion de codigo en produccion: soporta tool calling y puede integrarse en pipelines de CI/CD para autocompletado, revision de codigo y generacion de tests, con la ventaja de ejecutarse localmente en Apple Silicon.
+- Analisis de documentos con vision: el codificador de vision integrado permite procesar imagenes y documentos escaneados junto con texto, adecuado para extraccion de informacion de facturas, formularios o capturas.
+- Asistentes de razonamiento en coreano e ingles: el fine-tuning especifico en ambos idiomas y el RL verificable lo hacen adecuado para tareas de razonamiento matematico y logico en esos idiomas.
+- Agentes autonomos multi-paso: el soporte de tool calling y el razonamiento multi-paso permiten construir agentes que planifican y ejecutan tareas con llamadas a herramientas externas.
+- Despliegue local en Mac para desarrollo: al estar en formato MLX 8-bit, permite a desarrolladores probar un MoE de 35B en un Mac con memoria unificada suficiente, sin depender de la nube.
+- Decodificacion especulativa para baja latencia: el drafter MTP nativo con tasas de aceptacion del 82% en K=1 acelera la generacion en escenarios interactivos.
 
 ## Benchmarks y rendimiento
 
-La model card publica métricas de fidelidad de la cuantización frente al modelo en BF16, medidas en mlx-lm sobre WikiText-2, chat y texto reservado:
+La model card incluye datos de precision de la cuantizacion frente al modelo BF16 en mlx-lm:
 
-| Cuantización | Tamaño | WikiText-2 KL | Top-1 | Chat KL | Held-out KL | Top-1 | 7-Q check |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Xylolabs MLX-8bit | 61,15 GB | 0,021141 | 93,76 % | 0,027666 | 0,020919 | 94,16 % | 7/7 |
+| Metrica | Valor |
+|---|---|
+| Tamano | 61,15 GB |
+| WikiText-2 KL | 0,021141 |
+| WikiText-2 top-1 | 93,76% |
+| Chat KL | 0,027666 |
+| Held-out KL | 0,020919 |
+| Held-out top-1 | 94,16% |
+| 7-Q check | 7/7 |
+| Notas | multimodal + PLE + MTP |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible; la model card referencia una imagen comparativa de benchmarks del modelo base, pero los valores numericos no estan presentes en el texto proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el checkpoint completo ocupa 61,15 GB (59,35 GB de lenguaje y PLE, 893,2 MB de visión BF16 y 912,9 MB de drafter MTP). La model card recomienda Macs Apple Silicon con 96 GB o más de memoria unificada.
-- GPU recomendadas: Apple Silicon con memoria unificada de 96 GB o superior. No se documentan requisitos para GPU NVIDIA o AMD, ya que el formato es MLX.
-- Cabe en GPU de consumo: sí, en equipos Apple Silicon de gama alta (96 GB+); no está pensado para GPUs de consumo convencionales.
-- Opciones de despliegue: mlx-lm (>= 0.32.3 con soporte Qwen4) para inferencia de texto; oMLX (>= 0.8.6rc1) para visión multimodal, offload SSD de PLE y decodificación especulativa Lightning MTP. Se requiere mlx >= 0.32.5.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/memoria unificada estimada: el repositorio ocupa 61,2 GB en disco; en Apple Silicon se requiere memoria unificada suficiente para cargar el checkpoint, y la model card recomienda activar qwen4_ple_ssd_offload en Macs donde el checkpoint supere el 70% de la memoria unificada.
+- GPU recomendadas: Apple Silicon (M-series) con memoria unificada; no esta disenado para GPU NVIDIA/AMD, ya que el formato es MLX.
+- Cabe en consumer GPU: no aplica en el sentido tradicional; requiere un Mac con memoria unificada amplia (los 61,2 GB de checkpoint implican configuraciones de gama alta).
+- Opciones de despliegue: mlx-lm (>= 0.32.3 con soporte Qwen4) para inferencia de texto; oMLX (>= 0.8.6rc1) para vision multimodal, offload PLE en SSD y decodificacion especulativa Lightning MTP.
+- Latencia y throughput: no disponibles en la informacion proporcionada; la decodificacion especulativa MTP con aceptacion del 82% en K=1 sugiere aceleracion significativa, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Pine-1-MLX-8bit | 35B totales / 3B activos (+ 20B n-gram) | 1.048.576 | Apache 2.0 | Hugging Face (MLX) |
-| Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | no disponible | Hugging Face |
-| Pine-1-Preview (BF16) | 35B totales / 3B activos (+ 20B n-gram) | 1.048.576 | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| Pine-1-MLX-8bit | 35B (3B activos) | 1.048.576 | Apache-2.0 | MLX safetensors 8-bit | Hugging Face |
+| Pine-1-Preview (BF16) | 35B (3B activos) | 1.048.576 | Apache-2.0 | safetensors BF16 | Hugging Face |
+| Qwen/Qwen4-35B-A3B | 35B (3B activos) | no disponible | no disponible | safetensors | Hugging Face |
 
-La comparativa se limita al modelo base Qwen4-35B-A3B y a la versión BF16 de Pine-1-Preview, ambos citados en la documentación. No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
+La comparativa se limita a las variantes del mismo modelo base y al modelo original de Qwen, ya que no se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Idiomas: el ajuste se centra en coreano e inglés; el rendimiento en castellano u otros idiomas no está documentado.
-- Riesgo de alucinación: no se han publicado evaluaciones específicas de veracidad o alucinación para esta cuantización.
-- Sesgos: no se documentan análisis de sesgos en la información disponible.
-- Licencia: Apache 2.0 permite uso comercial, pero se debe conservar el archivo LICENSE y la atribución en NOTICE.
-- Requisitos de software: depende de versiones específicas de mlx (>= 0.32.5), mlx-lm (>= 0.32.3 con soporte Qwen4) u oMLX (>= 0.8.6rc1); versiones anteriores pueden no cargar el modelo correctamente.
-- Memoria: en Macs donde el checkpoint supera el 70 % de la memoria unificada es necesario activar qwen4_ple_ssd_offload, lo que puede afectar al rendimiento.
-- Cuantización: aunque la fidelidad medida es alta (KL ~0,021), la cuantización 8-bit introduce degradación respecto a BF16 que puede notarse en tareas sensibles.
-- Alcance del recuento de parámetros: el dato de parámetros no está verificado y no debe usarse para inferir tamaño de pesos ni VRAM.
+- Idiomas limitados a coreano e ingles segun la model card del modelo base; el rendimiento en castellano no esta documentado.
+- La cuantizacion introduce una divergencia KL media de 0,021 frente a BF16, con top-1 del 93,76% en WikiText-2; no es identica al modelo completo.
+- El formato MLX restringe el despliegue a Apple Silicon; no es directamente ejecutable en GPU NVIDIA con vLLM o TGI.
+- El checkpoint de 61,2 GB requiere Macs con memoria unificada amplia; en equipos con menos memoria es necesario el offload PLE a SSD, lo que puede afectar la latencia.
+- La model card no documenta sesgos conocidos ni tasas de alucinacion; se recomienda evaluacion propia en produccion.
+- El recuento de parametros no esta verificado por el autor segun la metadata de Hugging Face.
+- La licencia Apache-2.0 permite uso comercial, pero se debe conservar el aviso de atribucion en NOTICE.
+- El modelo es una version "Preview" del autor, lo que implica que puede haber cambios en versiones posteriores.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/Pine-1-MLX-8bit
 - Modelo base: https://huggingface.co/Xylolabs/Pine-1-Preview
-- Arquitectura base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Benchmark de precisión: https://huggingface.co/Xylolabs/Pine-1-Preview-MLX-8bit/blob/main/BENCHMARKS.md
-- CSV de precisión por tamaño: https://huggingface.co/Xylolabs/Pine-1-Preview-MLX-8bit/blob/main/accuracy-by-size.csv
-- Página del autor: https://xylolabs.com/en/
-- Perfil de Hugging Face: https://huggingface.co/Xylolabs
-- GitHub: https://github.com/XylolabsInc
-- Licencia: https://www.apache.org/licenses/LICENSE-2.0
+- Modelo Qwen base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Homepage de Xylolabs: https://xylolabs.com/en/
+- Organizacion en Hugging Face: https://huggingface.co/Xylolabs
+- GitHub de Xylolabs: https://github.com/XylolabsInc
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Repositorio de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq

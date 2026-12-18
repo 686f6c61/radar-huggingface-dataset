@@ -2,88 +2,106 @@
 
 ## Resumen
 
-`memprediksi-saham` es un modelo de clasificación tabular binaria publicado por el usuario Vaneboyyy en Hugging Face. Su objetivo declarado es predecir si el precio de cierre de la acción de Hyundai Motor Company (ticker 005380.KS) subirá o no al día siguiente respecto al cierre actual. Está entrenado con la librería scikit-learn y serializado en formato joblib, por lo que no se trata de un modelo de lenguaje ni de una red neuronal profunda, sino de un pipeline de machine learning clásico sobre datos tabulares.
+`Vaneboyyy/memprediksi-saham` es un clasificador binario tabular entrenado con scikit-learn que predice si el precio de cierre de Hyundai Motor Company (ticker 005380.KS) subira al dia siguiente respecto al cierre actual. El modelo lo desarrolla el usuario Vaneboyyy como trabajo academico de la asignatura Business Data Science (MN1135) y se publica en Hugging Face bajo licencia MIT con el pipeline `tabular-classification`.
 
-El modelo se distribuye bajo licencia MIT y su repositorio ocupa 0.0 GB, lo que sugiere un artefacto de pequeño tamaño (coherente con un estimador de scikit-learn). No se especifica en la model card qué algoritmo concreto se ha utilizado (regresión logística, random forest, gradient boosting, etc.), ni el conjunto de features de entrada, ni el proceso de ingeniería de variables.
+Tecnicamente es un `RandomForestClassifier` de 200 arboles entrenado sobre 1.517 filas (80 % de 1.897 filas validas) con 11 caracteristicas numericas derivadas de precios y volumen diarios (OHLC, Adj Close, Volume, Daily_Return, HL_PCT, MA5, MA20 y Volume_Change) extraidas del dataset Hyundai Motor Company Stock Data de Kaggle, con rango temporal del 4 de enero de 2016 al 17 de noviembre de 2023.
 
-La relevancia de esta ficha es limitada desde el punto de vista de la evaluación de modelos de IA generativa: se trata de un artefacto de predicción financiera con rendimiento cercano al azar (ROC-AUC de 0.5126) y sin documentación técnica suficiente para reproducir el entrenamiento. Se incluye aquí por rigor, dejando constancia explícita de los datos disponibles y de los que faltan.
+El interes practico es limitado: el propio autor reporta ROC-AUC de 0,5126 y F1 de 0,4417 sobre las 380 filas de test, valores compatibles con un predictor apenas mejor que el azar. Es relevante como ejemplo docente de pipeline tabular completo (entrenamiento, persistencia en joblib, publicacion en Hugging Face) y como caso de estudio de los peligros del particionado aleatorio en series temporales financieras.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (estimador de scikit-learn serializado en joblib; algoritmo concreto no especificado) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo tabular, no secuencial) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (no procesa lenguaje natural; la model card está en indonesio) |
+| Arquitectura | RandomForestClassifier (scikit-learn 1.6.1), 200 arboles, `max_depth=None`, `min_samples_leaf=10`, `class_weight="balanced"` |
+| Parametros totales | no disponible (modelo basado en arboles; el numero de nodos no se publica) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entrada tabular fija de 11 caracteristicas) |
+| Tipos de cuantizacion | no aplica (persistencia nativa en joblib; no hay cuantizacion) |
+| Idiomas soportados | no disponible (entrada y salida numericas, sin componente de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | joblib |
+| Formato de pesos | joblib (`model_saya.joblib`, `feature_names.joblib`, `scaler.joblib`) |
+| Tamano del repositorio | 0,0 GB (inferior a 1 MB) |
+| Libreria / version | scikit-learn 1.6.1 (requerida para compatibilidad de deserializacion) |
+| Tarea | Clasificacion binaria tabular |
+| Numero de caracteristicas | 11 |
+| Escalado de entrada | Ninguno (el `scaler.joblib` incluido no se utiliza) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna. Los tags del repositorio (`tabular-classification`, `scikit-learn`) y el formato de pesos (joblib) indican que se trata de un estimador clásico de scikit-learn entrenado sobre un dataset tabular. No se especifica si es un modelo lineal, un ensemble de árboles o un método de boosting.
+El modelo es un bosque aleatorio de 200 arboles de decision sin limite de profundidad y con `min_samples_leaf=10`, configurado con `class_weight="balanced"` para compensar el desbalance de clases (44,6 % de clase positiva en entrenamiento). No hay red neuronal, atencion ni mecanismo secuencial: cada prediccion es una funcion determinista de 11 valores numericos. La salida es una probabilidad de clase 1 obtenida por voto agregado de los arboles (`predict_proba`).
 
-El dataset de entrenamiento se describe como "Hyundai Motor Company Stock Data (005380.KS.csv)", con 1934 filas y una variable objetivo binaria `Target` (1 = sube, 0 = baja o se mantiene). No se documentan las features de entrada, el particionado train/test, el número de épocas, ni si hubo validación cruzada, búsqueda de hiperparámetros o técnicas de regularización. Tampoco se indica el rango temporal de los datos, dato crítico en series financieras por el riesgo de fuga de información (look-ahead bias).
-
-No hay evidencia de innovaciones técnicas destacables: no se menciona decodificación especulativa, atención lineal ni mecanismos propios de modelos generativos, lo cual es esperable dado el tipo de artefacto.
+El dataset de partida contiene 1.934 filas brutas, de las que 1.897 quedan tras eliminar filas con valores nulos o infinitos. La particion es 80:20 (1.517 entrenamiento, 380 test) con muestreo aleatorio estratificado y `random_state=42`. Las caracteristicas son OHLC, Adj Close, Volume, Daily_Return, HL_PCT, MA5, MA20 y Volume_Change; todas numericas y sin normalizacion. No se documenta ningun proceso de validacion temporal, ajuste de hiperparametros, regularizacion adicional ni entrenamiento por refuerzo. La innovacion tecnica es inexistente: se trata de un baseline clasico de machine learning tabular.
 
 ## Capacidades
 
-- Clasificación binaria tabular: predice la dirección del movimiento del precio de cierre del día siguiente para un único activo (Hyundai Motor, 005380.KS).
-- Inferencia sobre registros tabulares individuales mediante carga del artefacto joblib con scikit-learn.
-- No soporta generación de texto, razonamiento, código, matemáticas ni visión.
+- Clasificacion binaria tabular: predice si el cierre del dia siguiente sera estrictamente mayor que el cierre actual (clase 1) o no (clase 0).
+- Salida probabilistica mediante `predict_proba`, con umbral implicito de 0,5.
+- Entrada de 11 caracteristicas numericas sin escalado; no requiere preprocesado adicional mas alla de calcular las variables derivadas (medias moviles, retornos, cambios de volumen).
+- Inferencia local en CPU con coste minimo (milisegundos por lote pequeno).
+- No soporta generacion de texto, codigo, matematicas, vision, audio ni razonamiento multi-paso.
 - No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingües (no procesa lenguaje).
-- No dispone de modo de razonamiento (thinking mode), audio ni otras modalidades.
+- No soporta agentes ni planificacion.
+- No tiene capacidades multilingues ni modo de pensamiento.
+- Persistencia portable: el modelo se serializa y carga con `joblib` y se distribuye via `huggingface_hub`.
 
 ## Casos de uso
 
-- Experimentación académica sobre predicción de series financieras: útil como línea base mínima para comparar con modelos más sofisticados (LSTM, transformers temporales) sobre el mismo activo.
-- Docencia de pipelines de scikit-learn: sirve como ejemplo de extremo a extremo de clasificación tabular con serialización joblib.
-- Pruebas de integración de artefactos joblib en servicios de inferencia: permite validar el flujo de carga y predicción en un backend Python antes de sustituir el modelo por uno más capaz.
-- Reproducción de resultados declarados: dado que la model card publica F1, recall, precision y ROC-AUC, se puede verificar si el artefacto reproduce esas métricas sobre el mismo dataset.
-- Análisis de viabilidad de estrategias de trading simples: como referencia de que un modelo con ROC-AUC ≈ 0.51 no aporta señal predictiva explotable, útil para descartar enfoques triviales.
-- Benchmark negativo o control: en un estudio comparativo, sirve como suelo de rendimiento frente al cual medir la mejora de modelos alternativos.
+- Docencia y aprendizaje de pipelines tabulares: sirve como ejemplo completo de entrenamiento, serializacion en joblib y publicacion en Hugging Face, con codigo de inferencia reproducible en la model card.
+- Reproduccion de experimentos academicos: permite verificar el flujo completo de un trabajo de asignatura (carga del CSV de Kaggle, ingenieria de caracteristicas, particion 80:20, evaluacion con F1, recall, precision y ROC-AUC).
+- Estudio de fugas de informacion en series temporales: el modelo es un caso practico para ilustrar por que un particionado aleatorio con medias moviles solapadas produce metricas optimistas y como sustituirlo por una particion cronologica.
+- Comparacion de baselines en investigacion financiera: su ROC-AUC de 0,5126 sirve como referencia minima frente a la que contrastar modelos secuenciales (LSTM, Transformers temporales) o modelos con variables exogenas.
+- Prototipo de integracion de modelos tabulares en Hugging Face Hub: util para validar flujos de descarga con `hf_hub_download` y carga con `joblib` en un entorno controlado.
+- Analisis de sensibilidad de caracteristicas: al ser un bosque aleatorio, permite inspeccionar importancias de variables para entender que peso tienen MA5, MA20, HL_PCT o Volume_Change en la prediccion, aunque la calidad del modelo limite las conclusiones.
+- Filtro preliminar en un cuadro de mando experimental: podria integrarse como senal adicional en un sistema de monitorizacion, siempre que se trate como variable de investigacion y no como recomendacion de inversion.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados son las métricas sobre el conjunto de prueba declaradas en la model card:
+Resultados reportados por el autor sobre las 380 filas de test:
 
 | Metrica | Valor |
 |---|---|
-| F1-score | 0.4417 |
-| Recall | 0.426 |
-| Precision | 0.4586 |
-| ROC-AUC | 0.5126 |
+| F1 | 0,4417 |
+| Recall | 0,4260 |
+| Precision | 0,4586 |
+| ROC-AUC | 0,5126 |
+| Accuracy | no disponible |
+| Log-loss | no disponible |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ni comparaciones con otros modelos sobre el mismo dataset. Un ROC-AUC de 0.5126 es prácticamente indistinguible de una clasificación aleatoria (0.5), lo que sugiere una capacidad predictiva muy limitada.
+No se han publicado resultados de benchmarks en la informacion disponible comparando con otros modelos. Los valores anteriores son los unicos datos de rendimiento disponibles y corresponden a una particion aleatoria, no cronologica.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; el modelo se ejecuta en CPU.
-- GPU recomendadas: ninguna; no requiere aceleración por hardware.
-- Cabe en cualquier consumer GPU y en equipos sin GPU: el tamaño del repositorio (0.0 GB) indica un artefacto de pocos kilobytes o megabytes.
-- Opciones de despliegue: carga directa con `joblib.load` y `scikit-learn` en Python; integrable en FastAPI, Flask o scripts batch.
-- Latencia y throughput: no disponibles; por la naturaleza del estimador, la inferencia por registro es del orden de microsegundos a milisegundos en CPU, aunque no se han publicado mediciones.
+- VRAM: 0 GB; el modelo es un bosque de 200 arboles serializado en joblib y cabe en memoria RAM convencional (unos pocos MB).
+- GPU recomendadas: ninguna; la inferencia es en CPU y no se beneficia de aceleracion GPU.
+- Cabe en cualquier equipo consumer, incluidos portatiles basicos y Raspberry Pi.
+- Opciones de despliegue: script Python con `scikit-learn==1.6.1`, `pandas`, `joblib` y `huggingface_hub`; tambien puede servirse mediante un endpoint FastAPI o Flask que cargue el joblib al arrancar. No aplica vLLM, llama.cpp, Ollama ni TGI, que son runners para modelos de lenguaje.
+- Latencia y throughput: no disponibles de forma explicita; por la naturaleza del modelo (200 arboles con `min_samples_leaf=10`) se espera del orden de milisegundos por prediccion individual en CPU, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de predicción tabular sobre el mismo activo ni referencias a alternativas. Como referencia conceptual, cabría comparar con modelos de series temporales (ARIMA, LSTM, Temporal Fusion Transformer) o con clasificadores de scikit-learn sobre las mismas features, pero no se dispone de datos de rendimiento de esos modelos en este contexto.
+| Modelo | Tipo | Caracteristicas | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Vaneboyyy/memprediksi-saham | RandomForestClassifier (scikit-learn) | 11 numericas, sin contexto secuencial | MIT | Hugging Face |
+| Baselines de regresion logistica sobre las mismas 11 caracteristicas | Modelo lineal | 11 numericas | no disponible | no disponible |
+| Modelos secuenciales tipo LSTM o Transformer temporal sobre 005380.KS | Red neuronal | Ventana de precios y volumen | no disponible | no disponible |
+| Prophet o ARIMA sobre la serie de cierres | Serie temporal estadistica | Serie univariante o multivariante | no disponible | no disponible |
+
+No se dispone de resultados de benchmarks publicados para estos modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparacion cuantitativa. La unica referencia objetiva es el ROC-AUC de 0,5126 del modelo descrito, que se situa en el entorno de un clasificador aleatorio.
 
 ## Limitaciones y advertencias
 
-- Rendimiento cercano al azar: ROC-AUC de 0.5126 indica ausencia de señal predictiva útil; no debe usarse para decisiones de inversión.
-- Sesgo de supervivencia y de selección: entrenado sobre un único activo y un único periodo, sin documentar el rango temporal; no generaliza a otros activos ni mercados.
-- Riesgo de fuga de información (look-ahead bias): no se documenta cómo se construyeron las features ni si se evitó el uso de datos futuros.
-- Documentación insuficiente: no se especifican features, algoritmo, hiperparámetros ni particionado, lo que impide reproducir el entrenamiento.
-- Sin soporte lingüístico ni generativo: no es adecuado para tareas de NLP, código o razonamiento.
-- Licencia MIT: permite uso comercial y modificación, pero sin garantías; el autor no ofrece soporte ni mantenimiento.
-- Fecha de creación futura (2026-12-08) en los metadatos: inconsistencia que conviene verificar antes de confiar en el repositorio.
-- Cero descargas y cero likes: sin validación por parte de la comunidad.
+- Rendimiento cercano al azar: ROC-AUC de 0,5126 y recall de 0,426 indican que el modelo apenas distingue dias de subida de dias sin subida y que pierde la mayoria de las subidas reales.
+- Fuga temporal probable: la particion aleatoria 80:20 sobre datos de series temporales permite que filas de test sean contiguas a filas de entrenamiento, y las caracteristicas MA5, MA20 y Daily_Return se solapan entre dias consecutivos. Las metricas reportadas son probablemente optimistas respecto a un uso real.
+- Cobertura estrecha: solo es valido para el ticker 005380.KS y para un regimen de mercado similar al del periodo 2016-2023. No debe aplicarse a otras acciones ni a condiciones de mercado muy distintas.
+- Sin variables exogenas: no incorpora noticias, resultados trimestrales, tipos de interes, tipo de cambio ni factores macroeconomicos, por lo que no captura causas, solo patrones estadisticos de precio y volumen.
+- Dependencia de version: requiere `scikit-learn==1.6.1` para deserializar correctamente el joblib; versiones distintas pueden fallar o producir comportamiento inconsistente.
+- `scaler.joblib` se distribuye pero no se usa; quien lo aplique por error alterara la entrada respecto al entrenamiento.
+- Sin informacion sobre sesgos demograficos o linguisticos porque el modelo no procesa texto ni datos personales; el sesgo relevante es el de seleccion del activo y del periodo historico.
+- Restricciones de licencia: MIT permite uso comercial, modificacion y redistribucion con atribucion, pero el propio autor declara que el modelo es academico y no constituye asesoramiento financiero.
+- No debe usarse como base para decisiones de compra o venta de valores; cualquier uso en produccion financiera requeriria validacion cronologica, datos adicionales y supervision regulatoria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Vaneboyyy/memprediksi-saham
+- Hugging Face: https://huggingface.co/Vaneboyyy/memprediksi-saham
+- Dataset de origen citado en la model card: Hyundai Motor Company Stock Data (`005380.KS.csv`), Kaggle (URL exacta no disponible en la informacion proporcionada)
+- Paper, blog o repositorio adicional: no disponible

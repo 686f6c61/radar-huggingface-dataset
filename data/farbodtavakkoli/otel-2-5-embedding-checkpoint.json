@@ -40,7 +40,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 4,
   "trending_score": 0,
   "parameters": 744371512,
   "parameters_human": "744.4M",
@@ -57,8 +57,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "farbodtavakkoli/OTel-2.5-Embedding-740M",
+  "renamed_at": "2026-12-18T10:50:57.545Z",
   "benchmarks": [],
   "sources": []
 }

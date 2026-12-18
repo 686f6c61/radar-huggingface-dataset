@@ -2,49 +2,49 @@
 
 ## Resumen
 
-humanizer-chat-i1-GGUF es una reempaquetación en formato GGUF del modelo jialinyyzz/humanizer, un fine-tune de aproximadamente 11.900 millones de parámetros orientado a conversación y a la "humanización" de texto. El trabajo lo publica el usuario binarynoise partiendo de las cuantizaciones i1 generadas por mradermacher. El modelo no introduce pesos nuevos: toma una cuantización existente y le incorpora la plantilla de chat oficial y los parámetros de muestreo por defecto en los metadatos del fichero GGUF, de modo que llama.cpp y las aplicaciones construidas sobre él generen el prompt exacto a partir del último mensaje del usuario y detengan la generación en el token EOS.
+`binarynoise/humanizer-chat-i1-GGUF` es una version conversacional en formato GGUF del modelo `jialinyyzz/humanizer`, un modelo de lenguaje de aproximadamente 11.900 millones de parametros (11,9 B segun los metadatos del Hub) orientado a generar texto con estilo humano y natural. El autor, `binarynoise`, parte de los cuantizados publicados por `mradermacher` (`mradermacher/humanizer-i1-GGUF`) y les anade una plantilla de chat oficial junto con los parametros de muestreo recomendados en los metadatos, de modo que llama.cpp y las aplicaciones construidas sobre el generen el prompt exacto a partir del ultimo mensaje del usuario y detengan la generacion en EOS.
 
-La relevancia de esta ficha es práctica: elimina la fricción de configurar manualmente plantilla y muestreo en un modelo cuyo formato de prompt no es estándar. Con un contexto recomendado de 8192 tokens y sin cadenas de parada adicionales, el fichero Q4_K_M ocupa un espacio manejable y puede ejecutarse en hardware de consumo. El repositorio es pequeño (7,4 GB) y está pensado como distribución lista para usar más que como un modelo nuevo.
+El modelo esta pensado para su uso en inferencia local con llama.cpp y derivados, con soporte declarado para ingles y chino. Su relevancia practica reside en que empaqueta el formato de prompt y los ajustes de decodificacion (temperatura 1.0, top-p 0.95, top-k desactivado, min-p desactivado, penalizacion de repeticion 1.0) dentro del propio fichero GGUF, lo que elimina errores de configuracion manual en despliegues conversacionales.
 
-La información pública disponible es escasa: no se detallan datos de entrenamiento, benchmarks ni licencia, y el modelo solo declara soporte para inglés y chino. Las descargas y los "likes" son cero en el momento de la consulta, lo que indica que se trata de una publicación reciente y de nicho.
+No se dispone de informacion sobre la licencia, el pipeline ni resultados de benchmarks en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada del modelo base; detalles no disponibles) |
-| Parametros totales | 11.907.350.576 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 8192 tokens (recomendado por el autor) |
-| Tipos de cuantizacion | i1 (imatrix) en GGUF; el fichero destacado es Q4_K_M |
+| Arquitectura | no disponible |
+| Parametros totales | 11.907.350.576 (metadatos del Hub) |
+| Parametros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF cuantizado; el repo incluye varias cuantizaciones i1 (tamano del repo: 17,2 GB) |
 | Idiomas soportados | en, zh |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (safetensors en el modelo original) |
+| Formato de pesos | GGUF (safetensors en el modelo base no disponible) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna más allá de que el modelo base jialinyyzz/humanizer es un transformer de unos 11.900 millones de parámetros. El repositorio es una derivación: parte de las cuantizaciones i1 de mradermacher (generadas con imatrix) y las reempaqueta añadiendo la plantilla de chat oficial y los valores de muestreo por defecto en los metadatos GGUF (temperatura 1.0, top-p 0.95, top-k desactivado, min-p desactivado, penalización de repetición 1.0). No hay información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+No se ha publicado informacion sobre la arquitectura interna (tipo de transformer, atencion, capas, dimensiones) en la informacion disponible. Los metadatos indican que el modelo base es `jialinyyzz/humanizer`, sobre el que `mradermacher` genero cuantizaciones i1 (con fichero de importancia, segun la etiqueta `imatrix`) y que `binarynoise` reempaqueto anadiendo la plantilla de chat y los valores de muestreo en los metadatos del GGUF.
 
-La innovación técnica del repositorio es de empaquetado, no de modelado: el script make_chat_gguf.py permite recrear el fichero de chat a partir de cualquier cuantización, de modo que la plantilla y el muestreo viajan dentro del propio GGUF. Esto garantiza reproducibilidad del prompt y evita configuraciones manuales erróneas en llama.cpp.
+El proceso de creacion de la version chat es reproducible mediante el script `make_chat_gguf.py`, que transforma cualquier cuantizacion `humanizer.i1-X.gguf` en `humanizer-chat-X.gguf`. No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset ni si se aplicaron tecnicas de RLHF, DPO o similar.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés y chino.
-- "Humanización" de texto: el nombre del modelo sugiere reescritura para reducir marcas de texto generado, aunque la model card no detalla el mecanismo.
-- Plantilla de chat integrada en el GGUF, con construcción automática del prompt desde el último mensaje del usuario.
-- Muestreo por defecto embebido en los metadatos (temperatura 1.0, top-p 0.95) y parada en EOS sin cadenas de parada adicionales.
-- Compatibilidad con endpoints (tag endpoints_compatible) y con el ecosistema llama.cpp.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Generacion de texto conversacional en ingles y chino con estilo humanizado.
+- Formato de chat embebido en el GGUF: llama.cpp construye el prompt a partir del ultimo mensaje del usuario.
+- Parametros de muestreo oficiales precargados en los metadatos (temperatura 1.0, top-p 0.95, top-k off, min-p off, repetition penalty 1.0).
+- Detencion de la generacion en el token EOS.
+- Compatible con endpoints (etiqueta `endpoints_compatible`).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision, audio ni modo thinking en la informacion proporcionada.
 
 ## Casos de uso
 
-- Reescritura de textos para que suenen más naturales: el modelo puede recibir un borrador y devolver una versión reformulada, aprovechando su orientación a "humanizar" contenido en inglés o chino.
-- Chat de propósito general en local: con 8192 tokens de contexto y plantilla integrada, sirve para asistentes conversacionales desplegados en estaciones de trabajo sin conexión.
-- Prototipado rápido con llama.cpp: al llevar la plantilla y el muestreo en los metadatos, un desarrollador puede cargar el GGUF y obtener el prompt correcto sin configuración adicional.
-- Generación de contenido multilingüe inglés-chino: útil para equipos que necesitan borradores en ambos idiomas dentro del mismo flujo.
-- Evaluación de cuantizaciones: el script make_chat_gguf.py permite convertir otras cuantizaciones i1 al formato de chat para comparar calidad y latencia.
-- Integración en aplicaciones de escritorio basadas en llama.cpp: el tag endpoints_compatible facilita conectarlo a interfaces que esperan un endpoint compatible con la API de chat.
-- Fine-tuning posterior sobre la base: al derivar de un modelo de 11,9B, puede servir como punto de partida para ajustes específicos de estilo.
+- Generacion de texto con estilo humano para blogs y newsletters: el modelo puede reescribir o redactar parrafos con un tono menos mecanico, aprovechando su orientacion "humanizer" y los ajustes de muestreo precargados para evitar repeticiones y rigidez.
+- Chat conversacional local en llama.cpp: al incluir la plantilla de chat oficial en el GGUF, aplicaciones como llama.cpp, Ollama o interfaces compatibles pueden mantener conversaciones multi-turno sin configuracion manual del prompt.
+- Prototipado de asistentes en ingles y chino: adecuado para equipos que necesitan un asistente bilingue en entornos sin conexion o con requisitos de privacidad, ejecutandolo en hardware local.
+- Reescritura de contenido para reducir estilo artificial: util en pipelines editoriales donde se detecta texto generado por IA y se quiere una version mas natural antes de publicar.
+- Generacion de respuestas en foros y comunidades: el modelo puede redactar respuestas con registro conversacional, con la ventaja de que los parametros de decodificacion ya estan fijados en el fichero.
+- Evaluacion comparativa de cuantizaciones: el repositorio con multiples cuantizaciones i1 permite medir el impacto de la cuantizacion en calidad y velocidad sobre el mismo modelo base.
+- Integracion en aplicaciones de escritorio basadas en llama.cpp: la etiqueta `endpoints_compatible` y el formato GGUF facilitan su uso en clientes locales que consumen modelos cuantizados.
 
 ## Benchmarks y rendimiento
 
@@ -52,34 +52,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero Q4_K_M de un modelo de 11,9B ocupa del orden de 7 GB; se recomienda reservar entre 8 y 10 GB de VRAM para inferencia con contexto de 8192 tokens.
-- GPU recomendadas: RTX 4090 (24 GB) y RTX 3090 (24 GB) para Q4_K_M con contexto completo; A100 o H100 para despliegues con mayor concurrencia o cuantizaciones superiores.
-- GPU de consumo: cabe en tarjetas de 12 GB (RTX 3060 12 GB, RTX 4070) usando Q4_K_M con contexto reducido; en 8 GB conviene bajar a cuantizaciones Q3 o Q2.
-- Opciones de despliegue: llama.cpp, Ollama y cualquier aplicación construida sobre llama.cpp; el tag endpoints_compatible sugiere compatibilidad con servidores de API de chat.
-- Latencia y throughput: no disponibles; dependen de la GPU y de la cuantización elegida.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 11,9 B de parametros, las cuantizaciones de 4 bits rondarian los 7-8 GB y las de 8 bits unos 12-13 GB, pero el repo ocupa 17,2 GB en total al incluir varias cuantizaciones.
+- GPU recomendadas: no se especifican en la informacion proporcionada; por tamano, encaja en GPUs consumer de gama alta (por ejemplo, RTX 4090) con cuantizaciones bajas y en GPUs de datacenter (A100, H100) sin problema.
+- Cabe en GPU consumer: previsiblemente si con cuantizaciones de 4 bits en GPUs con 8-12 GB de VRAM, aunque no se confirma en la documentacion.
+- Opciones de despliegue: llama.cpp (formato GGUF nativo), y aplicaciones construidas sobre llama.cpp; Ollama y vLLM no se mencionan en la informacion disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
+No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. Como referencia estructural, el propio modelo base `jialinyyzz/humanizer` y su version cuantizada `mradermacher/humanizer-i1-GGUF` son los antecesores directos, diferenciandose esta version por incorporar la plantilla de chat y los parametros de muestreo en los metadatos.
+
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| binarynoise/humanizer-chat-i1-GGUF | 11,9B | 8192 | no disponible | GGUF | Plantilla de chat y muestreo embebidos |
-| mradermacher/humanizer-i1-GGUF | 11,9B | no disponible | no disponible | GGUF | Cuantizaciones i1 sin plantilla de chat |
-| jialinyyzz/humanizer | 11,9B | no disponible | no disponible | safetensors | Modelo base original |
-
-No se dispone de datos de benchmarks que permitan comparar rendimiento con alternativas de la misma categoría.
+| binarynoise/humanizer-chat-i1-GGUF | 11,9 B | no disponible | no disponible | GGUF | Version chat con plantilla y sampling embebidos |
+| mradermacher/humanizer-i1-GGUF | no disponible | no disponible | no disponible | GGUF | Cuantizaciones i1 del modelo base |
+| jialinyyzz/humanizer | no disponible | no disponible | no disponible | no disponible | Modelo base original |
 
 ## Limitaciones y advertencias
 
-- No se documenta la licencia, por lo que no puede confirmarse el uso comercial; conviene verificar la licencia del modelo base jialinyyzz/humanizer antes de desplegarlo en producción.
-- Solo se declaran inglés y chino; el rendimiento en castellano no está garantizado.
-- No hay información sobre sesgos, alucinación ni evaluación de seguridad.
-- El contexto recomendado es de 8192 tokens; superarlo puede degradar la calidad o provocar errores.
-- El repositorio tiene cero descargas y cero "likes", sin validación comunitaria conocida.
-- Al ser una reempaquetación, hereda cualquier limitación del modelo base y de la cuantización i1 de origen.
-- Los parámetros de muestreo por defecto (temperatura 1.0, top-p 0.95) están pensados para el formato oficial; alterarlos puede romper el comportamiento esperado.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: no se documenta; como modelo generativo de 11,9 B, cabe esperar alucinaciones en tareas factuales, pero no hay evaluacion publicada en la informacion disponible.
+- Limitaciones de contexto o idioma: solo se declaran ingles y chino; la longitud de contexto no esta disponible.
+- Restricciones de licencia para uso comercial: la licencia no esta disponible, por lo que no se puede confirmar el uso comercial sin consultar el modelo base.
+- Caveats para produccion: el modelo cuenta con 446 descargas y 0 likes en el momento de la consulta, lo que indica una adopcion limitada; no hay benchmarks ni documentacion de arquitectura que respalden su calidad en produccion. La fecha de creacion indicada (2026-12-07) debe verificarse antes de citarla.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/binarynoise/humanizer-chat-i1-GGUF
 - Modelo base original: https://huggingface.co/jialinyyzz/humanizer
-- Cuantizaciones i1 de referencia: https://huggingface.co/mradermacher/humanizer-i1-GGUF
+- Cuantizaciones i1 del modelo base: https://huggingface.co/mradermacher/humanizer-i1-GGUF

@@ -1,93 +1,81 @@
 # kjarni-ai/nli-MiniLM2-L6-H768
 
 ## Resumen
+`kjarni-ai/nli-MiniLM2-L6-H768` es una redistribución del cross-encoder `cross-encoder/nli-MiniLM2-L6-H768` del equipo de sentence-transformers, publicado sin modificaciones en pesos, configuración ni tokenizador. El modelo original es un MiniLMv2 de 6 capas y dimensión oculta 768, destilado de RoBERTa-large y entrenado sobre SNLI y MultiNLI para inferencia de lenguaje natural (NLI) en inglés. Su uso principal es la clasificación zero-shot: dado un texto y un conjunto de etiquetas definidas en tiempo de ejecución, el modelo puntúa cada etiqueta mediante una hipótesis textual y devuelve la más probable, sin necesidad de reentrenamiento.
 
-nli-MiniLM2-L6-H768 es un cross-encoder de la familia MiniLMv2, destilado de RoBERTa-large y entrenado por el equipo de sentence-transformers sobre los corpus SNLI y MultiNLI para la tarea de inferencia de lenguaje natural (NLI). El modelo recibe un par de frases y devuelve una puntuacion de tres vias: implicacion (entailment), contradiccion o neutralidad. Esa capacidad es la que habilita la clasificacion zero-shot: cada etiqueta candidata se convierte en una hipotesis ("This example is shipping.") y el modelo estima si el texto la implica.
-
-El repositorio `kjarni-ai/nli-MiniLM2-L6-H768` no modifica el modelo original: los pesos safetensors, la configuracion y el tokenizador son identicos byte a byte a los de `cross-encoder/nli-MiniLM2-L6-H768` en la revision `b95119ce93d3e065de6214e38cd4a97b0f2f2c6d`. Lo que aporta es un empaquetado para que el modelo se ejecute localmente desde la libreria nativa Kjarni, sin runtime de Python, sin PyTorch, sin ONNX Runtime y sin servidor. Se invoca como `minilm-zeroshot` desde CLI, Rust, Python, C#, C++ y Go.
-
-Con 82,1 millones de parametros y un peso de unos 330 MB, es un modelo pequeno pensado para clasificacion de texto en ingles con baja latencia y despliegue offline. Resulta relevante para equipos que quieren incorporar clasificacion zero-shot en produccion sin arrastrar una pila de ML completa, a costa de limitarse al ingles y a tareas de clasificacion, sin generacion libre.
+La relevancia de esta ficha concreta es de empaquetado y distribución: el autor lo aloja para que se ejecute localmente a través de Kjarni, una librería nativa (Rust con bindings para Python, C#, C++ y Go) que no requiere runtime de Python, PyTorch, ONNX Runtime ni servidor. El repositorio ocupa 0,3 GB y los pesos suman 82.121.221 parámetros. La licencia es Apache 2.0 y el modelo está orientado exclusivamente al inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer cross-encoder MiniLMv2 (6 capas, dimension oculta 768), destilado de RoBERTa-large |
+| Arquitectura | Transformer cross-encoder MiniLMv2 (destilado de RoBERTa-large), 6 capas, dimensión oculta 768 |
 | Parametros totales | 82.121.221 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible; el repo distribuye pesos safetensors sin cuantizar |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (se omiten las copias ONNX y OpenVINO del original) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantizacion | No disponible (el repo contiene safetensors en precisión original; no se documentan variantes cuantizadas) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (las copias ONNX y OpenVINO del modelo original se han omitido) |
 
 ## Arquitectura y entrenamiento
+El modelo es un cross-encoder basado en MiniLMv2, una familia de transformers pequeña obtenida por destilación de RoBERTa-large. A diferencia de un bi-encoder, procesa simultáneamente el par (premisa, hipótesis) en una sola pasada de atención, lo que permite capturar interacciones finas entre ambos textos a costa de no poder precomputar embeddings. La salida es una clasificación de tres clases NLI: implicación (entailment), contradicción y neutralidad.
 
-El modelo es un cross-encoder basado en MiniLMv2, una familia de transformers compactos obtenidos por destilacion. En concreto, se destila de RoBERTa-large y consta de 6 capas con dimension oculta de 768. A diferencia de un bi-encoder, que codifica cada frase por separado, el cross-encoder procesa el par (premisa, hipotesis) de forma conjunta con atencion cruzada, lo que le permite capturar interacciones finas entre ambas frases a cambio de no poder precomputar embeddings.
-
-El entrenamiento lo realizo el equipo de sentence-transformers sobre SNLI y MultiNLI, los dos corpus de referencia para NLI en ingles, con la cabeza de clasificacion de tres clases (entailment, contradiction, neutral). La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron etapas de RLHF o DPO; se trata de un modelo de clasificacion supervisada, no de un modelo generativo alineado. La innovacion practica de este repositorio no esta en el modelo, sino en el empaquetado: ejecucion nativa desde una unica libreria con bindings en seis lenguajes, y equivalencia numerica con el pipeline de transformers (las puntuaciones coinciden hasta cuatro decimales).
+El entrenamiento original, realizado por el equipo de sentence-transformers, se hizo sobre SNLI y MultiNLI. No se documentan en la información disponible el número exacto de tokens de entrenamiento, la composición detallada del dataset ni si hubo etapas de RLHF o DPO. La redistribución de `kjarni-ai` no introduce cambios en el modelo: los ficheros safetensors, configuración y tokenizador son idénticos byte a byte a los de `cross-encoder/nli-MiniLM2-L6-H768` en la revisión `b95119ce93d3e065de6214e38cd4a97b0f2f2c6d`. El único cambio es el README y la exclusión de las copias ONNX y OpenVINO.
 
 ## Capacidades
-
-- Clasificacion zero-shot de texto en ingles: el usuario define las etiquetas en tiempo de ejecucion, sin reentrenamiento.
-- Inferencia de lenguaje natural de tres vias (implicacion, contradiccion, neutralidad) como tarea subyacente.
-- Clasificacion multi-etiqueta opcional (`--multi-label`, `multi_label=True`), evaluando cada etiqueta de forma independiente para textos que abordan varios temas.
-- Plantillas de hipotesis personalizables (`--hypothesis`), por ejemplo "This review is about {}.".
-- Puntuaciones normalizadas que suman uno en modo mono-etiqueta.
-- Ejecucion totalmente offline y local, sin servidor ni runtime de Python.
-- API en CLI, Rust, Python, C#, C++ (C++23) y Go.
-- No soporta generacion de texto, tool calling, agentes, vision ni audio.
+- Clasificación zero-shot de texto en inglés: asigna un texto a etiquetas arbitrarias definidas en tiempo de ejecución sin entrenamiento adicional.
+- Inferencia de lenguaje natural (NLI): evalúa si una premisa implica, contradice o es neutral respecto a una hipótesis.
+- Clasificación multi-etiqueta opcional (`--multi-label` / `multi_label=True`), útil cuando un texto puede pertenecer a varias categorías simultáneamente.
+- Plantillas de hipótesis personalizables (`--hypothesis`), por ejemplo `"This review is about {}."`, para adaptar el formato de evaluación al dominio.
+- Ejecución local sin dependencias de Python, PyTorch, ONNX Runtime ni servidor, mediante la librería nativa Kjarni.
+- API disponible en línea de comandos, Rust, Python, C#, C++23 y Go.
+- No dispone de generación de texto, razonamiento multi-paso, tool calling, capacidades de agente, visión ni audio.
 
 ## Casos de uso
-
-- Triaje de tickets de soporte: clasificar mensajes de clientes en categorias como envio, tallaje, precio o calidad con una sola llamada, usando `--labels` sin entrenar un modelo especifico. La salida incluye la etiqueta ganadora y su probabilidad, lo que permite enrutar automaticamente.
-- Moderacion de contenido ligera: definir etiquetas como spam, ofensivo, legal o dudoso y aplicar el clasificador en un paso previo a la revision humana, ejecutandolo en el mismo proceso que el backend en Rust o Go.
-- Etiquetado de resenas de producto: clasificar opiniones por aspecto (envio, calidad, atencion) con modo multi-etiqueta, ya que una misma resena suele tratar varios temas.
-- Enrutamiento de correo entrante: asignar departamentos (facturacion, soporte tecnico, ventas) a partir de la plantilla de hipotesis personalizada, sin mantener un modelo por categoria.
-- Clasificacion en entornos sin conectividad: el modelo se descarga en el primer uso y luego funciona offline, lo que encaja en despliegues en edge, plantas industriales o entornos con requisitos de soberania de datos.
-- Preetiquetado para anotacion humana: generar etiquetas iniciales sobre grandes volumenes de texto en ingles antes de la revision manual, reduciendo el coste de anotacion.
-- Integracion en pipelines nativos: al exponerse desde C++ y Go, puede embeberse en servicios existentes sin anadir una capa Python, manteniendo la latencia baja en clasificacion de alto volumen.
+- **Enrutamiento de tickets de soporte**: clasificar mensajes de clientes en categorías como `shipping`, `sizing`, `price` o `quality` sin entrenar un clasificador específico. El ejemplo de la model card muestra puntuaciones del 81,6 % para `shipping` en un mensaje sobre un paquete retrasado, lo que ilustra la viabilidad en producción para triaje automático.
+- **Moderación de contenido**: etiquetar comentarios o publicaciones en categorías como `spam`, `abuso`, `off-topic` o `legítimo` definidas en tiempo de ejecución, con la ventaja de poder cambiar el conjunto de etiquetas sin reentrenar.
+- **Análisis de reseñas de producto**: clasificar reseñas en aspectos como `calidad`, `precio`, `envío` o `talla`, usando el modo multi-etiqueta cuando una reseña cubre varios temas.
+- **Clasificación de documentos en pipelines internos**: asignar correos, informes o contratos a departamentos o tipos documentales mediante la CLI de Kjarni, integrándolo en scripts sin levantar un servicio Python.
+- **Filtrado previo en pipelines de datos**: descartar o etiquetar grandes volúmenes de texto en inglés antes de pasarlos a un modelo generativo, reduciendo coste computacional.
+- **Aplicaciones de escritorio o embebidas**: al ejecutarse desde una librería nativa sin runtime de Python, encaja en aplicaciones Rust, C# o C++ que necesiten clasificación local con requisitos de despliegue mínimos.
+- **Sistemas de encuestas y feedback**: categorizar respuestas abiertas en etiquetas definidas por el analista en el momento de la consulta, sin necesidad de anotar datos de entrenamiento.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la model card original de `cross-encoder/nli-MiniLM2-L6-H768` para datos de evaluacion, pero no incluye cifras concretas. La unica referencia cuantitativa es la equivalencia funcional: las puntuaciones de Kjarni coinciden con el pipeline `zero-shot-classification` de transformers hasta cuatro decimales.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: el modelo pesa unos 330 MB en safetensors; en FP32 ocupa aproximadamente 330 MB de memoria, por lo que cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no requiere GPU. Funciona en CPU con latencia baja por su tamano (6 capas, 82 M de parametros); cualquier GPU moderna (RTX 3060 en adelante, A100, H100) acelera el throughput pero no es necesaria.
-- Cabe en GPU consumer: si, en cualquier modelo con al menos 1 GB de VRAM libre, e incluso en GPUs integradas.
-- Opciones de despliegue: libreria nativa Kjarni (CLI, Rust, Python via `pip install kjarni`, C#, C++, Go). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Por el tamano del modelo se espera latencia de milisegundos en CPU, pero no hay cifras publicadas.
+- **VRAM estimada**: el modelo pesa aproximadamente 330 MB en safetensors, por lo que la inferencia cabe holgadamente en cualquier GPU con 1-2 GB de VRAM libre; también es viable en CPU.
+- **GPU recomendadas**: no requiere GPU dedicada. Cualquier GPU consumer (GTX 1660, RTX 3060, RTX 4090) ejecuta el modelo con margen sobrado; en entornos de servidor, A100 o H100 no aportan ventaja significativa dado el tamaño.
+- **Consumer GPU**: sí, cabe en cualquier GPU consumer moderna e incluso en equipos sin GPU.
+- **Opciones de despliegue**: Kjarni (CLI, Rust, Python, C#, C++, Go) es la vía documentada. Al ser pesos safetensors estándar de un cross-encoder, también es compatible con `transformers` (`pipeline("zero-shot-classification")`) y con sentence-transformers. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no están orientados a cross-encoders de clasificación.
+- **Latencia y throughput**: no disponibles en la información proporcionada. La model card indica que las puntuaciones de Kjarni coinciden con las de `transformers` hasta cuatro decimales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| kjarni-ai/nli-MiniLM2-L6-H768 | 82,1 M | no disponible | Clasificacion zero-shot / NLI | apache-2.0 | Hugging Face + runtime Kjarni |
-| cross-encoder/nli-MiniLM2-L6-H768 | 82,1 M (pesos identicos) | no disponible | Clasificacion zero-shot / NLI | apache-2.0 | Hugging Face, requiere transformers/PyTorch |
-| cross-encoder/nli-deberta-v3-base | no disponible en la informacion | no disponible | Clasificacion zero-shot / NLI | no disponible en la informacion | Hugging Face |
-| facebook/bart-large-mnli | no disponible en la informacion | no disponible | Clasificacion zero-shot / NLI | no disponible en la informacion | Hugging Face |
+| kjarni-ai/nli-MiniLM2-L6-H768 | 82,1 M | No disponible | Zero-shot classification / NLI (en) | Apache 2.0 | Hugging Face, Kjarni |
+| cross-encoder/nli-MiniLM2-L6-H768 | 82,1 M | No disponible | Zero-shot classification / NLI (en) | Apache 2.0 | Hugging Face (modelo original) |
+| cross-encoder/nli-deberta-v3-base | No disponible en la información | No disponible | Zero-shot classification / NLI (en) | No disponible en la información | Hugging Face |
+| facebook/bart-large-mnli | No disponible en la información | No disponible | Zero-shot classification / NLI (en) | No disponible en la información | Hugging Face |
 
-La diferencia frente al modelo original de sentence-transformers es exclusivamente de empaquetado: mismos pesos, distinto runtime (nativo y sin Python en el caso de Kjarni). Las alternativas de mayor tamano como DeBERTa-v3 o BART-large ofrecen presumiblemente mayor precision a costa de mas parametros y latencia, pero no se dispone de cifras en la informacion proporcionada para establecer una comparacion cuantitativa.
+La comparativa con `cross-encoder/nli-MiniLM2-L6-H768` es directa: son el mismo modelo con pesos idénticos; la diferencia es el empaquetado para Kjarni y la omisión de las copias ONNX y OpenVINO. Frente a alternativas como `nli-deberta-v3-base` o `bart-large-mnli`, el MiniLMv2 es sustancialmente más pequeño, lo que reduce requisitos de memoria y latencia a costa de capacidad potencial en tareas más complejas; no se dispone de datos de benchmark en la información proporcionada para cuantificar esa diferencia.
 
 ## Limitaciones y advertencias
-
-- Solo soporta ingles; el rendimiento en otros idiomas no esta garantizado ni documentado.
-- Es un modelo de clasificacion, no generativo: no produce texto libre, no soporta tool calling ni razonamiento multi-paso.
-- Riesgo de alucinacion acotado al ambito de la clasificacion: puede asignar etiquetas con alta confianza a textos ambiguos o fuera de dominio, por lo que conviene fijar umbrales y revision humana en casos criticos.
-- Sesgos conocidos: al derivarse de RoBERTa-large y entrenarse sobre SNLI y MultiNLI, puede heredar sesgos de esos corpus; la informacion disponible no detalla auditorias de sesgo.
-- La longitud maxima de contexto no se especifica en la informacion proporcionada; textos muy largos pueden truncarse.
-- La licencia apache-2.0 permite uso comercial, pero el modelo base y los corpus de entrenamiento (SNLI, MultiNLI) tienen sus propias condiciones que conviene revisar.
-- El repositorio no incluye las copias ONNX y OpenVINO, por lo que no puede desplegarse con esos runtimes a partir de este repo.
-- La equivalencia con transformers esta verificada hasta cuatro decimales, pero cambios de version en la libreria Kjarni (0.8.7 frente a 0.8.8 para zero-shot en algunos lenguajes) pueden afectar a la API.
+- **Solo inglés**: el modelo está entrenado y etiquetado para inglés; su uso en castellano u otros idiomas no está soportado y probablemente degrade la calidad de forma notable.
+- **Riesgo de alucinación en clasificación**: al basarse en NLI, el modelo puede asignar puntuaciones altas a etiquetas semánticamente próximas o ambiguas; conviene calibrar umbrales y validar con datos del dominio.
+- **Sesgos**: al derivar de RoBERTa-large y entrenarse sobre SNLI y MultiNLI, hereda sesgos presentes en esos corpus; no se documentan análisis específicos de sesgo en la información disponible.
+- **Longitud de contexto**: no disponible en la información proporcionada; los cross-encoders MiniLM suelen tener límites moderados, por lo que textos largos pueden truncarse.
+- **Licencia**: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; no se documentan restricciones adicionales.
+- **Caveat de producción**: el modelo no genera texto ni mantiene conversaciones; es exclusivamente un clasificador. Las puntuaciones suman uno en modo estándar y se evalúan de forma independiente en modo multi-etiqueta, lo que cambia la interpretación de los resultados.
+- **Compatibilidad de versiones**: en Kjarni, la clasificación zero-shot en lenguajes distintos de CLI y Rust requiere la versión 0.8.8 o superior; la 0.8.7 no la soporta en esos lenguajes.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/kjarni-ai/nli-MiniLM2-L6-H768
+- Hugging Face: https://huggingface.co/kjarni-ai/nli-MiniLM2-L6-H768
 - Modelo base original: https://huggingface.co/cross-encoder/nli-MiniLM2-L6-H768
-- Documentacion de Kjarni: https://kjarni.ai
-- Repositorio de Kjarni en GitHub: https://github.com/kjarni-ai/kjarni
+- Guía de clasificación zero-shot sin PyTorch: https://kjarni.ai/blog/zero-shot-classification-python/
+- Documentación de Kjarni: https://kjarni.ai
+- Repositorio Kjarni: https://github.com/kjarni-ai/kjarni
 - Releases de Kjarni: https://github.com/kjarni-ai/kjarni/releases/latest
-- Instalacion de Kjarni: https://github.com/kjarni-ai/kjarni#install
-- Binding de Go: https://github.com/kjarni-ai/kjarni-go
+- Bindings Go: https://github.com/kjarni-ai/kjarni-go

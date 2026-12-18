@@ -2,105 +2,113 @@
 
 ## Resumen
 
-SiliGoedel-V3 es una versión empaquetada y cuantizada del demostrador de teoremas Lean 4 PrincetonPLI/Goedel-Prover-V3, publicada por Moissanite Labs / Foundation-0 bajo el identificador ahrazzle/SiliGoedel-V3. El modelo original es un transformer denso de aproximadamente 27.360 millones de parámetros (arquitectura Qwen3_5ForConditionalGeneration) especializado en demostración automática de teoremas en Lean 4. SiliGoedel-V3 conserva únicamente el núcleo de texto (26.896 millones de parámetros tras eliminar 333 tensores del codificador visual no utilizados en la tarea de demostración) y lo comprime en un contenedor binario propietario de 7,92 GiB.
+SiliGoedel-V3 es una versión cuantizada en red de Goedel-Prover-V3, un demostrador automático de teoremas para Lean 4 desarrollado originalmente por Princeton PLI y adaptado por Moissanite Labs / Foundation-0. El modelo original, de aproximadamente 27B parámetros en BF16 (50,96 GiB), se comprime mediante cuantización en retícula (lattice quantization) hasta 7,92 GiB más una capa de corrección de 97 MiB, con una media de 2,53 bits por peso y una reducción de 6,4x respecto al original.
 
-La propuesta del autor es permitir la ejecución local de un modelo de casi 27.000 millones de parámetros en una GPU de consumo de 8 GiB (RTX 3080 Laptop), algo inviable con los pesos BF16 originales (50,96 GiB). Para lograrlo combina tres técnicas: cuantización reticular estratificada (D4_SHIFT256, E8 y MXFP8), un equilibrio diagonal de gauge sin error analítico y un adaptador LoRA de recuperación (K=1) entrenado por destilación KL para compensar la degradación de la cuantización. El resultado reportado es una perplejidad de 2,8848 en Lean 4 retenido, frente a 2,8174 del profesor BF16.
+El objetivo es ejecutar un demostrador de teoremas Lean 4 de calidad cercana al modelo original en una única GPU de 8 GiB de VRAM (probado en una RTX 3080 Laptop), algo imposible con los pesos BF16. La arquitectura subyacente es la del modelo base Goedel-Prover-V3 (transformer denso con encoder de visión que se elimina en esta versión), con vocabulario de 248.320 tokens y licencia Apache 2.0 heredada.
 
-Es relevante porque demuestra una vía práctica para desplegar demostradores de teoremas de gran tamaño en hardware de consumo, con un stack de inferencia CUDA personalizado (librería custom-cuda) en lugar de frameworks estándar. La licencia es Apache-2.0, heredada del modelo base.
+Es relevante porque demuestra que la cuantización extrema basada en retículas D4/E8, junto con rotaciones Hadamard, balanceo exacto de pares de capas y un adaptador corrector de rango 16, permite conservar la funcionalidad de un prover de 27B en hardware de consumo, con una pérdida medida de 2,4% en perplejidad sobre pruebas Lean retenidas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration, text-only (48 capas Gated DeltaNet + 16 capas GQA full-attention) |
-| Parámetros totales | 26.895.998.464 (texto empaquetado, 851 tensores); modelo base completo ~27.36B |
-| Parámetros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | no disponible (no especificada en la información proporcionada) |
-| Tipos de cuantización | D4_SHIFT256_H64 (2.125 bpw), E8_H64 (4.125 bpw), MXFP8_G32 (8.25 bpw), FP32_RAW para normas/conv/GDN; sidecar LoRA rank-16 BF16 |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 (heredada de PrincetonPLI/Goedel-Prover-V3) |
-| Formato de pesos | .slqw v4 (contenedor binario propietario) + lora_k1_recovery.safetensors |
-
-Otras especificaciones: dimensiones H=5120, I=17408, V=248320; tamaño del repo 8,6 GB; archivo .slqw de 7,9215 GiB (6,7002 GiB de payload en GPU + 1,2211 GiB de embed_tokens en CPU-mmap); sidecar LoRA de 97,07 MiB.
+| Arquitectura | Transformer denso (base: Goedel-Prover-V3; encoder de visión eliminado en esta versión) |
+| Parametros totales | ~27B (heredados del modelo base; no se indica recuento exacto tras eliminar el encoder de visión) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Cuantización en retícula D4 y E8 con rotación Hadamard; mezcla de precisión: capas pequeñas (norms, convoluciones) exactas, embeddings y proyecciones K/V de atención a 8 o 4 bits, matrices densas grandes a ~2 bits; media de 2,53 bits por peso |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache 2.0 (heredada de Goedel-Prover-V3) |
+| Formato de pesos | Contenedor propietario `.slqw` (SiliQwen); 7,92 GiB de pesos + 97 MiB de capa de corrección |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer híbrido de Qwen3.5 con 64 capas: 48 capas de recurrencia Gated DeltaNet (estado constante) y 16 capas de atención completa GQA. Esta proporción de capas recurrentes es lo que permite que el estado de inferencia sea pequeño y, según el autor, que el modelo quepa en 8 GiB. El modelo original incluye un codificador visual (333 tensores, 460,7 M de parámetros, 878,77 MiB) que SiliGoedel-V3 elimina por completo, ya que no se usa en demostración de teoremas.
+SiliGoedel-V3 parte de Goedel-Prover-V3 (Princeton PLI), un transformer denso de ~27B parámetros especializado en demostración de teoremas en Lean 4. La adaptación de Moissanite Labs elimina en primer lugar el encoder de visión del modelo original, innecesario para demostración textual. Sobre el modelo restante se aplica un pipeline de cuantización en varias etapas: balanceo exacto de pares de capas (proyecciones up/down de bloques feed-forward y otras tres familias de pares) para reducir el rango dinámico sin alterar la función; rotación Hadamard para distribuir la energía de cada vector antes del redondeo; y redondeo al punto más cercano de retículas D4 (matrices grandes) o E8 (donde la precisión importa más), con asignación de bits variable según la sensibilidad de cada tensor.
 
-El pipeline de compresión tiene tres etapas. Primero, un equilibrio diagonal de gauge exacto sobre 64 capas y lm_head (1.774.592 grados de libertad, factores limitados a [0,25, 4,0]), con un delta de logits BF16 medio de 0,023541 antes de cuantizar. Segundo, cuantización reticular estratificada: 368 matrices grandes del backbone en D4_SHIFT256_H64 (2,125 bpw, SQNR 9,98–9,99 dB), 32 matrices compartidas k_proj/v_proj y lm_head en E8_H64 (4,125 bpw, SQNR 20,96–20,99 dB), 96 proyecciones GDN in_proj_a/in_proj_b y embed_tokens en MXFP8_G32 (8,25 bpw, SQNR 31,51–31,52 dB), y 353 parámetros de normas/conv/GDN en FP32_RAW. El error de ida y vuelta de Voronoi es 0,0 en los 851 tensores. Tercero, un adaptador LoRA de recuperación (192 adaptadores rank-16 BF16, 97,07 MiB) entrenado por destilación KL sobre 49.152 tokens de demostraciones completas de NuminaMath-LEAN (Apache-2.0, sin solapamiento con eval/val), que reduce la NLL retenida de +0,3165 a +0,0237 respecto al profesor.
+La compresión se complementa con un adaptador de corrección de rango 16 (97 MiB en total) entrenado sobre 49.152 tokens de demostraciones completas para acercar las salidas al modelo original. Además, la tabla de embeddings de 248.320 tokens se mantiene en RAM del sistema y se lee zero-copy mediante TokenPage, liberando VRAM. El stack incluye kernels CUDA propios (SiliKernels) para Ampere y AVX2 que desempaquetan y multiplican los formatos de retícula sin spills de registros.
+
+No se especifican en la información disponible el número de tokens de preentrenamiento del modelo base, la composición del dataset ni si hubo etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de demostraciones formales en Lean 4 (pure Init, versión 4.36.0 verificada).
-- Razonamiento matemático y construcción de pruebas paso a paso.
-- Generación de texto y modo conversacional (pipeline text-generation, tag conversational).
-- Razonamiento multi-paso orientado a demostración de teoremas.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas a inglés (language: en).
-- Capacidades especiales: no incluye visión (codificador visual eliminado); no se menciona modo thinking, audio ni otras modalidades.
-- Inferencia determinista bit-exacta en decodificación greedy (3 pasadas verificadas).
+- Generación de demostraciones formales en Lean 4 a partir de un enunciado de teorema.
+- Razonamiento matemático y simbólico orientado a demostración automática.
+- Generación de texto conversacional (pipeline `text-generation`), aunque el uso previsto es la demostración.
+- Verificación de pruebas contra un compilador Lean 4 real (Lean 4.36.0 en las pruebas reportadas).
+- Ejecución local en una única GPU de 8 GiB de VRAM con carga en frío de 2,8 s.
+- Reproducibilidad bit-exacta en ejecuciones greedy (3 ejecuciones verificadas en frío, en caliente y tras calentamiento térmico).
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo thinking en la información disponible.
+- Capacidad multilingüe limitada al inglés según la model card.
 
 ## Casos de uso
 
-- Verificación formal de lemmas en Lean 4 en estación de trabajo local: el modelo genera pruebas que se compilan con Lean 4.36.0 en una RTX 3080 Laptop de 8 GiB, lo que permite iterar sin acceso a clúster.
-- Asistencia a matemáticos en entornos con hardware limitado: dado que el modelo ocupa 7,92 GiB en disco y 7,23 GiB de VRAM pico, se puede ejecutar en portátiles con GPU de consumo para explorar demostraciones interactivamente.
-- Integración en pipelines de CI para verificación de pruebas: el contenedor .slqw y el script verify_siligoedel_v3.py permiten validar integridad (CRC-32, SHA-256, IRIS) antes de desplegar.
-- Investigación en cuantización extrema: sirve como caso de estudio reproducible de cuantización reticular (D4/E8/MXFP8) con recuperación LoRA y métricas de perplejidad y KL publicadas.
-- Docencia de demostración automática de teoremas: el bajo requisito de VRAM facilita desplegar un demostrador de 27B en aulas o laboratorios con GPUs modestas.
-- Evaluación comparativa de destilación KL: el sidecar LoRA y los receipts de auditoría permiten reproducir la recuperación de NLL (+0,3165 a +0,0237) y comparar estrategias de recuperación.
-- Prototipado de asistentes de prueba formal en inglés: el modelo solo soporta inglés, adecuado para entornos de investigación donde el idioma de trabajo sea ese.
+- Demostración automática de teoremas en Lean 4 en estación de trabajo local: el modelo recibe un enunciado y genera la táctica o prueba completa, verificable con el compilador Lean 4 en la misma máquina, sin depender de servidores multi-GPU.
+- Investigación en verificación formal con presupuesto de hardware reducido: permite iterar sobre pipelines de demostración (prompting, búsqueda, corrección) en una RTX 3080 Laptop de 8 GiB en lugar de requerir un servidor con varias A100/H100.
+- Reproducción de experimentos de cuantización extrema: el contenedor `.slqw` y las retículas D4/E8 permiten estudiar el impacto de cada componente (rotación, balanceo, adaptador corrector) con error de reconstrucción 0,0 y ejecuciones bit-exactas.
+- Evaluación comparativa de calidad de prueba: con perplejidad retenida de 2,8848 frente a 2,8174 del original (+2,4%) y 3/6 teoremas demostrados frente a 4/6, sirve para estudios de degradación por cuantización en tareas de razonamiento formal.
+- Educación y formación en Lean 4: generación de borradores de prueba para que estudiantes los revisen y completen, ejecutándose en portátiles con GPU de 8 GiB.
+- Integración en pipelines de CI de proyectos Lean pequeños: el modelo puede generar candidatos de prueba que luego se validan automáticamente con `lake build` o el compilador Lean, siempre que el throughput de ~5 tokens/s sea aceptable para el volumen de teoremas.
+- Auditoría y verificación de artefactos de cuantización: el stack incluye comprobaciones CRC-32, SHA-256, IRIS y paridad de `SHA256SUMS`, útil para validar integridad de pesos en entornos de investigación.
 
 ## Benchmarks y rendimiento
 
-| Métrica | SiliGoedel-V3 (cuantizado) | Profesor BF16 (Goedel-Prover-V3) |
+| Metrica | SiliGoedel-V3 | Goedel-Prover-V3 (original) |
 |---|---|---|
-| Perplejidad Lean 4 retenida | 2,8848 | 2,8174 |
-| NLL retenida | +0,0237 vs. profesor | referencia |
-| top64_KL | 0,1549 | — |
-| Compilación Lean 4.36.0 pure Init | 3/6 | 4/6 |
-| SQNR D4_SHIFT256_H64 | 9,98–9,99 dB | — |
-| SQNR E8_H64 | 20,96–20,99 dB | — |
-| SQNR MXFP8_G32 | 31,51–31,52 dB | — |
-| Error de ida y vuelta Voronoi | 0,0 (851/851 tensores) | — |
-| Delta de logits BF16 medio (pre-cuantización) | 0,023541 (máx. 0,9375) | — |
+| Perplejidad en pruebas Lean retenidas | 2,8848 | 2,8174 (+2,4% para SiliGoedel) |
+| Teoremas demostrados (Lean 4.36.0, 6 retenidos) | 3 de 6 | 4 de 6 |
+| Teoremas demostrados sin capa de corrección | 2 de 6 | — |
+| Error de reconstrucción de pesos | 0,0 (round-trip exacto) | — |
+| Velocidad de decodificación | 5,1 a 5,5 tokens/s | No disponible |
+| Carga en frío | 2,8 s | No disponible |
+| Memoria GPU en uso | 6,70 GiB (pico 7,23 GiB durante generación) | No disponible |
+| Memoria de sistema para pesos | 1,22 GiB | No disponible |
+| Tamaño de pesos | 7,92 GiB + 97 MiB de corrección | 50,96 GiB (BF16) |
+| Compresión | 6,4x; 2,53 bits/peso de media | — |
 
-Rendimiento de inferencia medido en RTX 3080 Laptop (8 GiB, 7,7087 GiB CUDA usable): carga en frío 2,78 s, VRAM pico asignada 7,2335 GiB, RAM host pico 1,7420 GiB (VmHWM), decodificación 5,11–5,45 tok/s en pasadas fría, caliente y térmicamente saturada, con determinismo greedy bit-exacto 3x.
+No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K, MiniF2F, ProofNet) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 7,2335 GiB pico asignada en RTX 3080 Laptop; payload GPU de 6,7002 GiB más 1,2211 GiB de embed_tokens en CPU-mmap.
-- GPU recomendadas: RTX 3080 Laptop (8 GiB) verificada; se requiere al menos 8 GiB de VRAM CUDA utilizable (7,7087 GiB en el caso medido). GPUs de mayor VRAM (A100, H100) no se mencionan como probadas, pero el autor cita verificación en Blackwell de 96 GiB para el entrenamiento del LoRA y la compilación Lean.
-- Cabe en GPU de consumo: sí, en RTX 3080 Laptop de 8 GiB; no se confirma compatibilidad con GPUs de 6 GiB o menos.
-- Opciones de despliegue: stack custom-cuda propio (librería custom-cuda), con verify_siligoedel_v3.py y compatibilidad con hf download --local-dir. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 5,11–5,45 tok/s de decodificación en RTX 3080 Laptop; carga en frío 2,78 s.
+- VRAM: 8 GiB en una única GPU NVIDIA; en uso 6,70 GiB para pesos y pico de 7,23 GiB durante la generación.
+- RAM del sistema: ~1,8 GiB (1,22 GiB para pesos en RAM, más el resto del proceso); la tabla de embeddings de 248.320 tokens se mantiene en RAM mediante TokenPage.
+- GPU probada: RTX 3080 Laptop (Ampere). Los kernels SiliKernels están escritos para Ampere y AVX2; no se documenta soporte para otras arquitecturas (Hopper, Ada, Blackwell) en la información disponible.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GiB o más de VRAM (RTX 3060 Ti, 3070, 3080, 4060 Ti 8 GiB, etc., sujeto a disponibilidad de kernels compatibles).
+- Despliegue: librería propia `custom-cuda` con kernels SiliKernels; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Dependencias: Python con `torch`, `tokenizers` y `safetensors`; la verificación offline del download solo requiere la biblioteca estándar de Python.
+- Latencia y throughput: 5,1 a 5,5 tokens/s de decodificación; 2,8 s de carga en frío.
+- Reproducibilidad: 3 ejecuciones greedy bit-exactas en frío, en caliente y tras calentamiento térmico.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| SiliGoedel-V3 | 26,90B (texto) | no disponible | Apache-2.0 | Hugging Face (.slqw) | Cuantizado a 8 GiB, 5,11–5,45 tok/s en RTX 3080 Laptop |
-| PrincetonPLI/Goedel-Prover-V3 (BF16) | ~27,36B | no disponible | Apache-2.0 | Hugging Face | Profesor de referencia, 50,96 GiB BF16, requiere hardware de mayor VRAM |
-| Qwen/Qwen3.8-27B (base) | ~27B | no disponible | no disponible | Hugging Face | Modelo base del que deriva Goedel-Prover-V3; no especializado en Lean |
+| SiliGoedel-V3 | ~27B (pesos cuantizados a 7,92 GiB, 2,53 bits/peso) | No disponible | Apache 2.0 | Hugging Face (`ahrazzle/SiliGoedel-V3`), 1.330 descargas | Lean 4, 8 GiB VRAM, 5,1-5,5 tok/s |
+| Goedel-Prover-V3 (original) | ~27B BF16 (50,96 GiB) | No disponible | Apache 2.0 | Hugging Face (`PrincetonPLI/Goedel-Prover-V3`) | Lean 4, requiere hardware multi-GPU; 4/6 teoremas retenidos frente a 3/6 de SiliGoedel |
+| DeepSeek-Prover-V2 | No disponible en la información | No disponible | No disponible | No disponible | Alternativa conocida en demostración formal; sin datos verificados aquí |
 
-No se dispone de datos de benchmarks comparativos con otros demostradores de teoremas en la información proporcionada.
+No se dispone de datos de benchmarks comparativos con otros demostradores cuantizados en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: el modelo no soporta castellano ni otros idiomas según la model card.
-- Riesgo de alucinación: como demostrador de teoremas, puede generar pruebas no válidas; la compilación con Lean 4.36.0 es imprescindible para validar la salida. La tasa de compilación pure Init baja de 4/6 a 3/6 respecto al profesor BF16.
-- Degradación por cuantización: la perplejidad retenida sube un 2,39% frente al profesor; el LoRA de recuperación no alcanza paridad total.
-- Formato propietario: el contenedor .slqw v4 y la librería custom-cuda no son estándar; no hay soporte confirmado en vLLM, llama.cpp, Ollama o TGI, lo que limita la portabilidad.
-- Dependencia de hardware: verificado solo en RTX 3080 Laptop de 8 GiB y en Blackwell de 96 GiB para entrenamiento; el comportamiento en otras GPUs no está documentado.
-- Eliminación de visión: el codificador visual se ha eliminado, por lo que no hay capacidades multimodales.
-- Licencia Apache-2.0 heredada: permite uso comercial, pero conviene revisar la licencia del modelo base y del dataset NuminaMath-LEAN (CC BY-SA 4.0) por posibles obligaciones de atribución.
-- Estado de auditoría: la model card indica [BLINDED PASS] con 49/49 autotests de CPU; no se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+- Pérdida de calidad medible: +2,4% de perplejidad frente al original y 3/6 teoremas demostrados frente a 4/6; sin la capa de corrección cae a 2/6.
+- Sesgos: no se documentan sesgos específicos; al ser un modelo derivado de un prover matemático en inglés, su dominio es estrecho y no está pensado para generación general.
+- Riesgo de alucinación: las demostraciones generadas deben verificarse siempre con el compilador Lean 4; el modelo puede producir tácticas sintácticamente válidas pero incorrectas.
+- Limitación de idioma: solo inglés.
+- Longitud de contexto: no disponible en la información; no se recomienda asumir ventanas largas sin verificación.
+- Restricciones de licencia: Apache 2.0 heredada, uso comercial permitido con las obligaciones estándar de atribución y aviso de licencia.
+- Dependencia de kernels propios: el formato `.slqw` y SiliKernels no son estándar; no hay soporte documentado en vLLM, llama.cpp, Ollama ni TGI, lo que limita la portabilidad.
+- Hardware restringido: kernels Ampere/AVX2; no se documenta funcionamiento en otras arquitecturas GPU.
+- Uso previsto limitado: la model card indica explícitamente que es para investigación local y reproducción, no para servir a muchos usuarios simultáneamente (throughput de ~5 tokens/s).
+- Estado del artefacto: marcado como `[BLINDED PASS]` con auditoría ciega multi-arquitectura (0 P0, 0 P1) y 49/49 autotests CPU fail-closed; aun así, la información sobre benchmarks públicos es escasa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ahrazzle/SiliGoedel-V3
 - Colección Best in Class (Custom Stack): https://huggingface.co/collections/ahrazzle/best-in-class-custom-stack-6b09fd348ec8b911eb469008
-- Repositorio SiliQuant: https://github.com/Moissanite-Labs/siliquant
-- Licencia Apache-2.0 de Goedel-Prover-V3: https://github.com/princeton-pli/Goedel-Prover-V3/blob/main/LICENSE
-- Modelo base: https://huggingface.co/PrincetonPLI/Goedel-Prover-V3
-- Dataset NuminaMath-LEAN: https://huggingface.co/datasets/project-numina/NuminaMath-LEAN
+- SiliQuant (cuantización en retícula): https://github.com/Moissanite-Labs/siliquant
+- SiliQwen (formato de contenedor y pipeline de recuperación): https://github.com/Moissanite-Labs/siliqwen
+- SiliKernels (kernels GPU): https://github.com/Moissanite-Labs/silikernels
+- TokenPage (embeddings mapeados en CPU): https://github.com/Moissanite-Labs/tokenpage
+- Aletheia (verificación): https://github.com/Foundation-0/aletheia
+- Goedel-Prover-V3 (upstream): https://github.com/princeton-pli/Goedel-Prover-V3
+- Licencia Apache 2.0 heredada: https://github.com/princeton-pli/Goedel-Prover-V3/blob/main/LICENSE

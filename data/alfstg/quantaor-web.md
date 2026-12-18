@@ -2,82 +2,83 @@
 
 ## Resumen
 
-`alfstg/quantaor-web` no es un modelo de lenguaje, sino un repositorio de artefactos cifrados que dan soporte a la demo web QuantAoR, una herramienta de segmentación médica que mide la raíz aórtica sobre tomografías computarizadas (TC) con contraste directamente en el navegador. Los archivos son exportaciones ONNX en media precisión (fp16) de modelos TotalSegmentator (Wasserthal et al.), cifradas con AES-256-GCM para que solo puedan descifrarse dentro de la página del autor y por usuarios con acceso concedido.
+`alfstg/quantaor-web` es un repositorio de pesos de modelos de segmentación médica en formato ONNX cifrado, publicados por el autor alfstg para el prototipo web QuantAoR. El prototipo mide la raíz aórtica sobre tomografías computarizadas (TC) con contraste directamente en el navegador. No es un modelo de lenguaje ni un modelo generativo de propósito general: son exportaciones de modelos de TotalSegmentator (Wasserthal et al.) en precisión media (fp16), cifradas con AES-256-GCM.
 
-El repositorio tiene un tamaño de 0,5 GB y contiene ocho archivos `.onnx.enc`: un modelo cardiaco, uno coronario, cinco variantes `pa_f0` a `pa_f4` y un modelo `total6mm`. Su publicación no busca distribución de pesos ni inferencia libre, sino servir como contenedor de los binarios que la aplicación web descarga y descifra en tiempo de ejecución.
+Los archivos solo pueden descifrarse dentro de la página del prototipo por usuarios a los que el autor haya concedido acceso explícito. El autor indica que no están pensados para ningún otro uso. El repositorio ocupa aproximadamente 0,8 GB e incluye 14 archivos `.onnx.enc` correspondientes a distintos componentes anatómicos (anillo, senos, arteria pulmonar, coronarias, cardiaco y un modelo total a 6 mm).
 
-Por su naturaleza (contenido cifrado, licencia `other` y uso restringido a una demo concreta), no es un modelo evaluable ni reutilizable por terceros. Esta ficha documenta sus características técnicas tal y como aparecen en la información disponible, señalando explícitamente los datos no publicados.
+Su relevancia es acotada: se trata de un artefacto de distribución restringida para una aplicación clínica concreta, no de un modelo abierto reutilizable. Cualquier evaluador debe tener en cuenta que el contenido está cifrado y que la licencia remite a los términos de TotalSegmentator.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Redes de segmentación 3D derivadas de TotalSegmentator (nnU-Net), exportadas a ONNX; arquitectura exacta por archivo no disponible |
+| Arquitectura | Redes de segmentación derivadas de TotalSegmentator (arquitectura exacta no disponible) |
 | Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión/segmentación, no de lenguaje) |
-| Tipos de cuantización | fp16 (media precisión) en la exportación ONNX; no se documentan otras |
-| Idiomas soportados | no disponible (no es un modelo lingüístico) |
-| Licencia | other (sujeta a los términos de TotalSegmentator para los modelos que lo requieran) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no aplica (modelo de visión/segmentación) |
+| Tipos de cuantización | fp16 (precisión media) en exportación ONNX |
+| Idiomas soportados | no disponible |
+| Licencia | other (sujeta a los términos de TotalSegmentator) |
 | Formato de pesos | ONNX cifrado con AES-256-GCM (extensión `.onnx.enc`) |
 
 ## Arquitectura y entrenamiento
 
-Los binarios son exportaciones ONNX de modelos TotalSegmentator, un conjunto de herramientas de segmentación de estructuras anatómicas en imágenes médicas construido sobre la familia nnU-Net. La model card no detalla la topología concreta de cada archivo ni el número de parámetros. Los nombres sugieren especialización por región: `cardiac` para estructuras cardiacas, `coronary` para arterias coronarias, `pa_f0` a `pa_f4` para una tarea concreta (probablemente arteria pulmonar o un conjunto por fases) y `total6mm` para una segmentación global con remuestreo a 6 mm.
+Los archivos son exportaciones ONNX en fp16 de modelos de TotalSegmentator, un conjunto de redes de segmentación de estructuras anatómicas en imágenes médicas desarrollado por Wasserthal et al. El repositorio incluye variantes específicas por estructura: cinco plegados del anillo (`annulus_f0` a `annulus_f4`), cinco de la arteria pulmonar (`pa_f0` a `pa_f4`), además de `cardiac`, `coronary`, `sinuses` y `total6mm`. El sufijo `f0`–`f4` sugiere un esquema de validación cruzada en cinco particiones, habitual en TotalSegmentator, aunque el autor no detalla el procedimiento de entrenamiento.
 
-No se publica información sobre datos de entrenamiento (número de volúmenes, composición del dataset, resolución), ni sobre procesos de ajuste fino, RLHF o similares, que en este dominio no aplican. La innovación técnica relevante no está en el modelo en sí, sino en el pipeline de despliegue: exportación a ONNX fp16, cifrado AES-256-GCM (versión de clave 1) y descifrado en el navegador para ejecutar la inferencia en cliente, lo que evita enviar imágenes médicas a un servidor.
+No se proporciona información sobre el número de tokens, composición del dataset, técnicas de aumento de datos ni procesos de ajuste fino posteriores. La innovación técnica destacable no está en el modelo en sí, sino en el pipeline de despliegue: exportación a ONNX, cifrado AES-256-GCM (versión de clave 1) y ejecución en el navegador mediante el prototipo QuantAoR, lo que permite inferencia local sin enviar imágenes médicas a un servidor.
 
 ## Capacidades
 
-- Segmentación de estructuras anatómicas en TC con contraste, orientada a la medición de la raíz aórtica.
-- Segmentación cardiaca y coronaria según los modelos `cardiac` y `coronary`.
-- Segmentación global con el modelo `total6mm`.
-- Ejecución en navegador mediante ONNX Runtime (implícita en el diseño de la demo QuantAoR).
-- Descifrado en cliente con AES-256-GCM para usuarios autorizados.
+- Segmentación de estructuras anatómicas cardiacas y vasculares en TC con contraste: anillo aórtico, senos de Valsalva, arteria pulmonar y arterias coronarias.
+- Segmentación cardíaca general (`cardiac`) y segmentación total a resolución de 6 mm (`total6mm`).
+- Ejecución en navegador mediante ONNX, con descifrado en cliente restringido a usuarios autorizados.
 - No soporta generación de texto, razonamiento, código, tool calling, agentes ni capacidades multilingües.
-- No dispone de modo thinking, visión general, audio ni otras capacidades de modelos fundacionales.
+- No dispone de modo de razonamiento, visión general ni audio.
 
 ## Casos de uso
 
-- Medición asistida de la raíz aórtica en TC con contraste: es el caso de uso declarado; la demo carga los modelos cifrados y calcula la medición en el navegador.
-- Investigación en segmentación cardiaca: los archivos `cardiac` y `coronary` permiten, a quien tenga acceso, reproducir la segmentación de estructuras cardiacas y coronarias.
-- Prototipado de inferencia médica en cliente: sirve como referencia de cómo empaquetar modelos ONNX cifrados y descifrarlos en el navegador para preservar la privacidad de las imágenes.
-- Evaluación de pipelines TotalSegmentator en fp16: útil para medir el impacto de la media precisión en la calidad de segmentación.
-- Docencia sobre despliegue seguro de modelos médicos: ejemplo de cifrado AES-256-GCM aplicado a artefactos de inferencia.
-- Integración en visores DICOM web: los modelos podrían alimentar visores que necesiten segmentación anatómica sin backend, siempre con acceso autorizado.
+- Medición de la raíz aórtica en TC con contraste: el prototipo QuantAoR usa los modelos `annulus`, `sinuses` y `pa` para localizar el plano del anillo aórtico y calcular diámetros, una medición relevante en la planificación de implante valvular aórtico transcatéter (TAVI).
+- Segmentación de arterias coronarias: el modelo `coronary` permite extraer el árbol coronario para visualización o cuantificación de calcio en el navegador.
+- Segmentación cardíaca completa: el modelo `cardiac` sirve como paso previo para aislar el corazón y orientar los modelos específicos de anillo y senos.
+- Segmentación anatómica general a 6 mm: `total6mm` actúa como modelo de referencia o inicialización para localizar estructuras torácicas antes de refinar con los modelos específicos.
+- Procesamiento local con privacidad: al ejecutarse en el navegador tras descifrado en cliente, las imágenes no salen del equipo del usuario, lo que encaja en flujos clínicos con requisitos de confidencialidad.
+- Prototipado de aplicaciones web de imagen médica: el pipeline ONNX + cifrado sirve como referencia para distribuir modelos restringidos a usuarios con acceso concedido.
+- Validación cruzada en investigación: los cinco plegados (`f0`–`f4`) permiten evaluar la variabilidad de la segmentación entre particiones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. El autor no incluye métricas de Dice, precisión ni comparativas con otros modelos en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; al ser modelos de segmentación 3D en fp16, el consumo depende del volumen de entrada y del modelo concreto, no documentado.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; la ejecución en navegador sugiere uso de WebGPU o WebGL, pero no se especifica.
-- Opciones de despliegue: navegador con ONNX Runtime (diseño previsto por la demo); otros entornos no soportados por el cifrado.
+- VRAM estimada: no disponible. El repositorio pesa 0,8 GB en fp16 cifrado, pero no se detalla el tamaño por archivo ni el pico de memoria en inferencia.
+- GPU recomendadas: no disponible. Al ejecutarse en navegador mediante ONNX, la inferencia puede usar WebGPU o WASM, pero el autor no especifica requisitos.
+- Compatibilidad con GPU de consumo: no confirmada; depende del backend ONNX del navegador y del tamaño de cada modelo.
+- Opciones de despliegue: el único despliegue previsto es la página del prototipo QuantAoR; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI (no aplican a modelos de segmentación).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| alfstg/quantaor-web | Segmentación 3D ONNX cifrado | no disponible | no aplica | other | Restringida (cifrado, acceso por invitación) |
-| TotalSegmentator (original) | Segmentación 3D nnU-Net | no disponible | no aplica | Sujeta a sus términos (algunos modelos requieren licencia) | Pública en GitHub |
-| MONAI Model Zoo | Colección de modelos médicos | Variable | no aplica | Variable por modelo | Pública |
+| Modelo | Tipo | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `alfstg/quantaor-web` | Segmentación médica (derivado de TotalSegmentator) | ONNX cifrado AES-256-GCM | other (términos de TotalSegmentator) | Restringida, solo en el prototipo QuantAoR |
+| TotalSegmentator (Wasserthal et al.) | Segmentación médica | PyTorch / nnU-Net | Sujeta a sus propios términos | Pública en GitHub |
+| Modelos ONNX de segmentación cardíaca (p. ej. exportaciones nnU-Net) | Segmentación médica | ONNX | Variable según autor | Pública según repositorio |
+
+La comparativa directa no está disponible más allá de señalar que este repositorio es una exportación cifrada y restringida de TotalSegmentator, por lo que no es un sustituto abierto de este último.
 
 ## Limitaciones y advertencias
 
-- Los pesos están cifrados con AES-256-GCM y solo pueden descifrarse en la página del autor por usuarios con acceso; no son utilizables fuera de ese contexto.
-- No es un modelo de lenguaje: no admite prompts, generación de texto ni tareas de NLP.
-- Algunos modelos derivan de TotalSegmentator y su uso queda sujeto a los términos de ese proyecto, que puede requerir licencia para determinados modelos.
-- La licencia `other` no aclara condiciones de uso comercial; debe consultarse con el autor.
-- No se documentan sesgos, tasas de alucinación ni limitaciones de idioma porque no aplican a un modelo de segmentación.
-- No hay información sobre precisión clínica, validación regulatoria ni adecuación para uso diagnóstico; no debe emplearse en decisiones médicas sin validación independiente.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado en diciembre de 2026; no hay evidencia de uso o mantenimiento por terceros.
+- Los pesos están cifrados con AES-256-GCM y solo pueden descifrarse en la página del prototipo por usuarios autorizados; no son utilizables fuera de ese contexto.
+- La licencia es `other` y remite a los términos de TotalSegmentator; parte de los modelos exportados requieren licencia, por lo que el uso comercial o clínico debe verificarse con el autor y con los términos originales.
+- No se documentan sesgos, dominio de entrenamiento ni rendimiento en poblaciones o equipos distintos de los usados por TotalSegmentator.
+- Riesgo de alucinación no aplica en el sentido habitual, pero sí existe riesgo de segmentación errónea en imágenes fuera de distribución (contraste deficiente, artefactos, anatomía atípica).
+- No hay información sobre idiomas, contexto ni métricas de calidad; cualquier uso clínico requiere validación externa.
+- El repositorio tiene 0 descargas y 0 likes, y no se ha actualizado desde su creación; no hay evidencia de mantenimiento.
+- El prototipo es una demostración; no debe considerarse un dispositivo médico validado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/alfstg/quantaor-web
-- Demo QuantAoR: https://alfonsosantiago.me/QuantAoR/
+- Prototipo QuantAoR: https://alfonsosantiago.me/QuantAoR/
 - TotalSegmentator (GitHub): https://github.com/wasserth/TotalSegmentator

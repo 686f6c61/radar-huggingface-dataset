@@ -2,103 +2,106 @@
 
 ## Resumen
 
-`WaveCut/gemma-4-31B-it-QAT-Q4_0-MTP-NInfer-v3` es un artefacto empaquetado para **NInfer-all** (el fork `iamwavecut/ninfer-all` del motor NInfer) que reúne en un único fichero GGUF el modelo denso **Gemma 4 31B it** de Google en su variante QAT Q4_0, su asistente de **multi-token prediction (MTP)** para decodificación especulativa y su **torre de visión** multimodal. El pipeline declarado es `image-text-to-text`: acepta texto, imágenes y vídeo como entrada.
+Artefacto GGUF de terceros que empaqueta el modelo denso Gemma 4 31B instruct de Google, entrenado con cuantización consciente (QAT) en formato Q4_0, junto con su asistente de predicción multi-token (MTP) y su torre de visión, todo en un único fichero para el motor NInfer v3 (rama `master` del fork `iamwavecut/ninfer-all`). El modelo resuelve inferencia multimodal (texto, imagen y vídeo) de un modelo de 31B de parámetros en una sola GPU de consumo, con decodificación especulativa integrada mediante el asistente MTP y reutilización de prefijos de prompt.
 
-La relevancia práctica del artefacto no está en los pesos (que son, byte a byte, los bloques Q4_0 publicados por Google, sin recuantizar), sino en el empaquetado y en el motor: permite ejecutar el modelo completo, con visión y borrador especulativo, en **una sola GPU**, con hasta ocho peticiones concurrentes con reutilización de prefijo de prompt (incluidas imágenes), salida estructurada, *tool calls* devueltos en formato OpenAI y razonamiento en un canal separado cuando se activa el modo *thinking*. Fue medido sobre una RTX 3090.
-
-Es un artefacto **exclusivo de NInfer-all**: el NInfer upstream rechaza el fichero, porque la familia Gemma 4 y los formatos `gguf_*` solo existen en esa línea a partir de un commit concreto.
+La relevancia inmediata es de despliegue: el artefacto conserva byte a byte los bloques ggml de la release oficial QAT de Google, sin recuantizar, y añade soporte de llamadas a herramientas devueltas como tool calls de OpenAI, salida estructurada, hasta ocho peticiones concurrentes y un canal de razonamiento separado cuando se activa el modo thinking. Está medido en una RTX 3090; el resto de builds lo compilan pero no han sido medidos. El repositorio ocupa 38,2 GB.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (sin expertos enrutados) con 60 bloques: 50 de ventana deslizante y 10 de atención completa, ancho 5376, MLP GeGLU denso de ancho 21 504 |
-| Parámetros totales | 31B (según denominación del modelo base `google/gemma-4-31B-it`; no se detalla el desglose exacto) |
-| Parámetros activos | No aplica (modelo denso; el motor rechaza `--expert-residency` y `--tensor-parallel`) |
+| Arquitectura | Transformer denso con atención híbrida: 60 bloques (50 de ventana deslizante y 10 de atención completa), ancho 5376, MLP GeGLU denso de ancho 21 504 |
+| Parámetros totales | 31B (según denominación del modelo base; desglose exacto no disponible) |
+| Parámetros activos | No aplica: modelo denso, sin expertos enrutados |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | Q4_0 (matrices de los 60 bloques y asistente MTP), Q6_K (tabla de tokens y cabeza atada), FP32 (normas y escalares de capa), BF16 (matrices de la torre de visión), FP32 (normas de la torre de visión) |
+| Tipos de cuantización | Q4_0 en las matrices de los bloques y del asistente MTP; Q6_K en la tabla de tokens y la cabeza atada; FP32 en normas y escalares de capa; BF16 en las matrices de la torre de visión y de la proyección de parches y tabla de posiciones |
 | Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 (con enlace a la licencia de Gemma 4 de Google: `ai.google.dev/gemma/docs/gemma_4_license`) |
-| Formato de pesos | GGUF, empaquetado para la librería `ninfer` (NInfer-all v3) |
-| Componentes incluidos | Modelo texto + asistente MTP (4 bloques de ancho 1024) + torre de visión (27 bloques de ancho 1152, proyector `gemma4v`) + tokenizador, plantilla de chat, configuración de generación y procesador de imagen/vídeo |
-| Tamaño del repositorio | 38,2 GB |
-| Motor requerido | NInfer-all (`master` de `iamwavecut/ninfer-all`), desde el commit `acdad409`; imagen Docker `ghcr.io/iamwavecut/ninfer-all` |
-| Modelo base | `google/gemma-4-31B-it-qat-q4_0-gguf` y `google/gemma-4-31B-it-qat-q4_0-unquantized-assistant` |
+| Licencia | Apache 2.0 (con enlace a la licencia específica de Gemma 4 de Google) |
+| Formato de pesos | GGUF en contenedor NInfer v3 (componentes `gguf_*`, `mtp` y `vision` en un mismo artefacto) |
+
+Componentes internos del artefacto:
+
+| Componente | Representación |
+|---|---|
+| Bloques del modelo (60) | Bloques Q4_0 de `gemma-4-31B_q4_0-it.gguf`; Q, K, V de cada bloque y las filas gate/up del MLP comparten un mismo padre |
+| Tabla de tokens y cabeza atada | Q6_K |
+| Asistente MTP | Asistente QAT de Google en Q4_0 (formato objetivo de su entrenamiento): 4 bloques de ancho 1024 que leen la caché KV del modelo y estados de ancho 5376, con tabla de tokens Q4_0 como cabeza |
+| Torre de visión | `gemma-4-31B-it-mmproj.gguf` (proyector `gemma4v` de llama.cpp): 27 bloques de ancho 1152, matrices BF16 (Q/K/V un padre, gate/up otro), normas FP32, proyección de parches y tabla de posiciones en BF16, vectores de estandarización y proyección al ancho del modelo de texto |
+| Tokenizador, plantilla de chat, configuración de generación y procesador de imagen y vídeo | `google/gemma-4-31B-it` en la revisión `842da379`, con plantilla de chat canónica y `processor_config.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer denso de Google entrenado con **quantization-aware training (QAT)** para el formato Q4_0, de modo que la cuantización forma parte del entrenamiento y no es un post-procesado. Consta de 60 bloques de ancho 5376, de los cuales 50 usan atención de ventana deslizante y 10 atención completa, con un MLP GeGLU denso de ancho 21 504. Los bloques Q4_0 se conservan tal cual los publica Google: el motor multiplica los bloques *in place*, sin recuantizar. La tabla de tokens y la cabeza atada están en Q6_K y las normas y escalares de capa en FP32.
+El modelo base es un transformer denso de 31B de parámetros con atención híbrida: de los 60 bloques, 50 usan ventana deslizante y 10 usan atención completa, con ancho de modelo 5376 y un MLP GeGLU denso de ancho 21 504. No hay mezcla de expertos, por lo que las opciones de residencia de expertos (`--expert-residency host|disk`) y de paralelismo tensorial (`--tensor-parallel`) del motor rechazan este artefacto. Sobre el modelo se añade un asistente de predicción multi-token (MTP) de cuatro bloques de ancho 1024 que lee la caché KV del propio modelo y sus estados de ancho 5376, entrenado con QAT en Q4_0, y una torre de visión de 27 bloques de ancho 1152 con proyector `gemma4v`.
 
-Sobre el modelo base, este artefacto añade dos componentes entrenados: el **asistente MTP** de Google (QAT, en Q4_0, con cuatro bloques de ancho 1024 que leen la caché KV del propio modelo y estados de 5376, y tabla de tokens Q4_0 como cabeza), usado para decodificación especulativa con `--spec mtp`; y la **torre de visión** del release (`gemma-4-31B-it-mmproj.gguf`, formato `clip` de llama.cpp, proyector `gemma4v`), con 27 bloques de ancho 1152 en BF16 que codifican imágenes y vídeo con `--vision`.
-
-La revisión del 27 de noviembre de 2026 incorpora la corrección de *glitch tokens* de Google en el tokenizador: los pesos son idénticos byte a byte, pero el texto que usaba esos tokens ahora se codifica como subpalabras entrenadas. En una prueba de repetir 30 cadenas afectadas (greedy, sin *thinking*), esta versión reproduce 24 frente a 16 de la revisión anterior. No se dispone de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO.
+El entrenamiento original corresponde a Google (Gemma 4 31B instruct con QAT Q4_0); el número de tokens de entrenamiento, la composición del dataset y si hubo RLHF o DPO no están disponibles en la información proporcionada. La innovación técnica destacable de este artefacto es el empaquetado de tres componentes (modelo, asistente MTP y torre de visión) en un único GGUF NInfer v3 sin recuantizar ningún bloque, habilitando decodificación especulativa con `--spec mtp` y codificación de imagen y vídeo con `--vision` en la misma GPU. La revisión del 27 de noviembre de 2026 incorpora la remediación de tokens defectuosos de Google en el tokenizador: al pedir la repetición exacta de 30 cadenas afectadas (greedy, thinking desactivado), esta versión repite 24 frente a 16 de la anterior, con los pesos idénticos byte a byte.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en un canal dedicado cuando la petición activa el modo *thinking*.
-- Entrada multimodal de imagen y vídeo mediante la torre de visión incluida (`--vision`), además de texto.
-- Decodificación especulativa con el asistente MTP (`--spec mtp`), que acelera la generación usando borradores propios.
-- *Tool calling*: las llamadas a herramientas en el marcado de Gemma se devuelven como *tool calls* en formato OpenAI.
-- Salida estructurada (JSON y esquemas).
-- Servicio concurrente: de una a ocho peticiones simultáneas con reutilización de prefijo de prompt, incluidas las imágenes.
-- Procesamiento de imagen y vídeo con el procesador incluido en el artefacto.
+- Generación de texto y razonamiento, con canal de razonamiento propio cuando la petición activa el modo thinking (etiquetas think).
+- Comprensión de imagen y vídeo: entrada image-text-to-text mediante la torre de visión integrada y el procesador de imagen y vídeo de la release.
+- Llamadas a herramientas: las tool calls en el marcado de Gemma se devuelven como tool calls en formato OpenAI.
+- Salida estructurada.
+- Concurrencia de una a ocho peticiones simultáneas con reutilización de prefijos de prompt, incluidas las imágenes.
+- Decodificación especulativa mediante el asistente MTP (`--spec mtp`).
 - Capacidades multilingües: no disponibles en la información proporcionada.
+- Ejecución íntegra del modelo en una sola GPU.
 
 ## Casos de uso
 
-- **Atención al cliente multimodal**: el modelo gestiona conversaciones multi-turno con imágenes adjuntas (capturas de pedidos, fotos de producto) gracias a la torre de visión y a la reutilización de prefijo de prompt, que evita reprocesar el historial y las imágenes en cada turno.
-- **Análisis de vídeo en local**: con `--vision` y una sola GPU, se pueden resumir o etiquetar clips cortos y extraer información estructurada sin enviar el material a un servicio externo.
-- **Agentes con herramientas en producción**: el *tool calling* en formato OpenAI permite conectar el modelo a APIs y funciones existentes sin adaptadores propios, y la salida estructurada garantiza contratos JSON en pipelines automatizados.
-- **Asistente de código con razonamiento**: el canal de *thinking* separado permite activar razonamiento extendido solo en peticiones complejas, manteniendo respuestas rápidas en el resto.
-- **Procesamiento documental con imágenes**: digitalización y extracción de campos de facturas o formularios escaneados combinando visión y salida estructurada en un único modelo.
-- **Servicio de inferencia multiusuario en una RTX 3090**: hasta ocho peticiones concurrentes con prefijo reutilizado hacen viable atender a varios usuarios desde una estación de trabajo con una sola GPU de 24 GB.
-- **Pipelines de CI/CD y revisión de código**: el modelo puede integrarse como paso de revisión o generación de parches con llamadas a herramientas del repositorio, siempre que el entorno tenga NInfer-all instalado.
+- Asistente multimodal local en estación de trabajo: con una RTX 3090 se puede servir un modelo de 31B que atiende texto, imagen y vídeo en la misma GPU, útil para prototipado y evaluación sin depender de API externas.
+- Análisis de documentos con imágenes: extracción y razonamiento sobre capturas, diagramas o páginas escaneadas combinando la torre de visión con la ventana de contexto del modelo; la reutilización de prefijos de prompt con imágenes reduce el coste de repetir el mismo documento en varias preguntas.
+- Agentes con herramientas: el retorno de tool calls en formato OpenAI permite integrar el modelo en frameworks de agentes existentes sin adaptadores de parseo propios, con razonamiento multi-paso en el canal think.
+- Atención al cliente automatizada: hasta ocho peticiones concurrentes con reutilización de prefijos de prompt permiten servir conversaciones multi-turno con un prompt de sistema largo compartido.
+- Procesamiento de vídeo por lotes: la codificación de vídeo con `--vision` y la decodificación especulativa MTP aceleran tareas de resumen o etiquetado de clips en un único servidor.
+- Generación de código asistida en local: el modelo instruct con salida estructurada y tool calling puede alimentar pipelines de revisión o generación de parches en entornos con requisitos de privacidad, siempre que el motor NInfer-all esté desplegado.
+- Evaluación comparativa de cuantización QAT: al conservar los bloques Q4_0 originales sin recuantizar, sirve para medir el impacto real de la decodificación especulativa MTP frente a inferencia sin asistente en el mismo hardware.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La única medida reportada es cualitativa y de tokenizador: 24 de 30 cadenas de tokens defectuosos repetidas exactamente en modo greedy con thinking desactivado, frente a 16 en la revisión anterior. El artefacto fue medido en una RTX 3090; no se publican cifras de latencia ni de throughput.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: el repositorio ocupa 38,2 GB, pero el modelo está cuantizado en Q4_0 con tabla Q6_K y torre de visión en BF16; el autor indica que se ejecuta completo en una sola GPU y lo midió en una RTX 3090 (24 GB). No se detalla la VRAM exacta consumida.
-- **GPU recomendadas**: RTX 3090 (medida por el autor). Otras compilaciones de NInfer-all compilan el artefacto pero no han sido medidas.
-- **Consumer GPU**: sí, cabe en una RTX 3090 de 24 GB según la medición del autor; no hay datos para GPUs de menor VRAM.
-- **Opciones de despliegue**: exclusivamente NInfer-all (fork `iamwavecut/ninfer-all`, rama `master`, desde el commit `acdad409`), desde sus releases de GitHub o con la imagen Docker `ghcr.io/iamwavecut/ninfer-all`. El NInfer upstream rechaza el fichero. No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI.
-- **Restricciones del motor**: al ser un modelo denso, `--expert-residency host|disk` y `--tensor-parallel` son rechazados.
-- **Latencia y throughput**: no disponibles (no se publican cifras).
+- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 38,2 GB y el modelo está cuantizado en Q4_0 con tabla de tokens Q6_K, asistente MTP en Q4_0 y torre de visión en BF16.
+- GPU de referencia: RTX 3090, el único hardware en el que el autor indica haber medido el artefacto.
+- Otras GPU: el autor afirma que otros builds lo compilan pero no lo han medido; no se indican modelos concretos como A100, H100 o RTX 4090.
+- Cabe en GPU de consumo: sí, según la medición en RTX 3090; no hay datos para otras consumer GPU.
+- Opciones de despliegue: exclusivamente NInfer-all (rama `master` del fork `iamwavecut/ninfer-all`), desde sus releases de GitHub o mediante la imagen Docker `ghcr.io/iamwavecut/ninfer-all`. Las builds estándar de NInfer rechazan el fichero: la familia Gemma 4 y los formatos `gguf_*` solo existen en esa línea, y los anchos del 31B requieren el commit `acdad409` o posterior. Build compatible indicada: `2026-12-17.4`.
+- Opciones no disponibles: vLLM, llama.cpp, Ollama y TGI no están soportados para este artefacto.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Modalidad | Licencia | Motor / formato | Notas |
-|---|---|---|---|---|---|---|
-| WaveCut/gemma-4-31B-it-QAT-Q4_0-MTP-NInfer-v3 | 31B denso | No disponible | Texto + imagen + vídeo | Apache 2.0 | NInfer-all (GGUF empaquetado) | Incluye asistente MTP y torre de visión; solo NInfer-all |
-| google/gemma-4-31B-it-qat-q4_0-gguf | 31B denso | No disponible | Texto (base del empaquetado) | Apache 2.0 | GGUF (Q4_0) | Pesos originales de Google, sin asistente ni torre empaquetados |
-| google/gemma-4-31B-it-qat-q4_0-unquantized-assistant | Asistente MTP | No aplica | Borrador especulativo | Apache 2.0 | Pesos sin cuantizar | Componente MTP usado como base del asistente incluido |
-| unsloth/gemma-4-31B-it-qat-GGUF | 31B denso | No disponible | Texto | Apache 2.0 | GGUF (llama.cpp) | Incluye `mtp-gemma-4-31B-it.gguf`; orientado a llama.cpp, no a NInfer-all |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Motor de despliegue |
+|---|---|---|---|---|---|
+| Este artefacto (WaveCut/gemma-4-31B-it-QAT-Q4_0-MTP-NInfer-v3) | 31B densos | No disponible | Q4_0 (QAT), Q6_K en tabla de tokens, BF16 en visión | Apache 2.0 | Solo NInfer-all |
+| google/gemma-4-31B-it-qat-q4_0-gguf | 31B densos | No disponible | Q4_0 (QAT) | Apache 2.0 | Ecosistema GGUF estándar |
+| google/gemma-4-31B-it-qat-q4_0-unquantized-assistant | Asistente MTP (4 bloques de ancho 1024) | No aplica | Sin cuantizar (origen del componente MTP) | Apache 2.0 | Uso como componente |
+| unsloth/gemma-4-31B-it-qat-GGUF | 31B densos | No disponible | Q4_0 (QAT) | Apache 2.0 | Ecosistema GGUF estándar |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+No hay datos de rendimiento comparativo publicados en la información disponible. La diferencia funcional del artefacto de WaveCut frente a las releases GGUF estándar es el empaquetado conjunto de modelo, asistente MTP y torre de visión para un único motor con decodificación especulativa y soporte de imagen y vídeo.
 
 ## Limitaciones y advertencias
 
-- **Exclusividad de motor**: el artefacto solo funciona con NInfer-all; el NInfer upstream lo rechaza y no hay soporte para llama.cpp, vLLM, Ollama ni TGI. Esto limita el despliegue a un fork mantenido por un único desarrollador.
-- **Dependencia de mantenimiento**: el autor solicita patrocinio para costear las GPU de desarrollo; el proyecto es un fork personal y las versiones mínimas dependen de un commit concreto (`acdad409`).
-- **Medición limitada**: solo se ha medido en una RTX 3090; el resto de compilaciones compilan pero no están verificadas.
-- **Sin datos de contexto ni idiomas**: la longitud de contexto y los idiomas soportados no están documentados en la información disponible, lo que impide planificar cargas que dependan de ventanas largas o cobertura lingüística concreta.
-- **Riesgo de alucinación**: no hay evaluación publicada de fidelidad ni de tasas de alucinación; como en cualquier modelo generativo, requiere verificación en producción.
-- **Sesgos**: no se documentan sesgos conocidos en la información disponible.
-- **Licencia**: se declara Apache 2.0, pero el enlace de licencia apunta a los términos de Gemma 4 de Google; conviene revisar las condiciones de uso comercial de Gemma antes de desplegar.
-- **Cuantización Q4_0**: aunque es QAT, la precisión de 4 bits puede degradar tareas sensibles; no hay benchmarks que cuantifiquen la pérdida.
-- **Tokenizador**: la corrección de *glitch tokens* solo está en la revisión posterior al 27 de noviembre de 2026; la revisión `d032b2d8` reproduce 16 de 30 cadenas afectadas frente a 24 de la actual.
+- Dependencia fuerte del motor: el fichero solo funciona en NInfer-all; las builds estándar de NInfer lo rechazan y no se ha verificado su uso en vLLM, llama.cpp, Ollama ni TGI.
+- Medición limitada a una RTX 3090; el resto de builds se compilan sin medir, por lo que el rendimiento en otras GPU es desconocido.
+- Sin expertos enrutados: las opciones `--expert-residency host|disk` y `--tensor-parallel` no son aplicables, lo que limita el escalado a configuraciones multi-GPU.
+- Licencia: el campo del repositorio declara Apache 2.0, pero enlaza a la licencia específica de Gemma 4 de Google; conviene revisar los términos de uso comercial de Gemma antes de producción.
+- Idiomas soportados no disponibles: no se puede asumir cobertura multilingüe sin verificarla.
+- Longitud de contexto no disponible: no se puede dimensionar el caso de uso de contexto largo sin consultar la release base.
+- Riesgo de alucinación y sesgos: no hay información específica en la documentación proporcionada más allá de los propios del modelo base Gemma 4.
+- El autor solicita patrocinio para costes de alquiler de GPU del proyecto NInfer-all; la continuidad del mantenimiento del motor no está garantizada.
+- El artefacto depende de una revisión concreta del fork (`acdad409` o posterior) y de una build compatible concreta (`2026-12-17.4`); actualizaciones del motor pueden romper la compatibilidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/WaveCut/gemma-4-31B-it-QAT-Q4_0-MTP-NInfer-v3
-- Modelo base (GGUF QAT Q4_0): https://huggingface.co/google/gemma-4-31B-it-qat-q4_0-gguf
-- Asistente MTP sin cuantizar: https://huggingface.co/google/gemma-4-31B-it-qat-q4_0-unquantized-assistant
-- Modelo Gemma 4 31B it (tokenizador y procesadores): https://huggingface.co/google/gemma-4-31B-it
-- GGUF QAT de Unsloth: https://huggingface.co/unsloth/gemma-4-31B-it-qat-GGUF
-- NInfer-all (fork): https://github.com/iamwavecut/ninfer-all
-- Releases de NInfer-all: https://github.com/iamwavecut/ninfer-all/releases/latest
-- Commit mínimo requerido: https://github.com/iamwavecut/ninfer-all/commit/acdad409f6c32d5634d714767e05f7e1af96d536
-- NInfer upstream: https://github.com/Neroued/ninfer
+- Repositorio Hugging Face: https://huggingface.co/WaveCut/gemma-4-31B-it-QAT-Q4_0-MTP-NInfer-v3
+- Modelo base: https://huggingface.co/google/gemma-4-31B-it-qat-q4_0-gguf
+- Asistente QAT: https://huggingface.co/google/gemma-4-31B-it-qat-q4_0-unquantized-assistant
+- Modelo de referencia (tokenizador y plantilla): https://huggingface.co/google/gemma-4-31B-it
+- GGUF de Unsloth: https://huggingface.co/unsloth/gemma-4-31B-it-qat-GGUF
+- Motor NInfer upstream: https://github.com/Neroued/ninfer
+- Fork NInfer-all: https://github.com/iamwavecut/ninfer-all
+- Build compatible: https://github.com/iamwavecut/ninfer-all/releases/tag/2026-12-17.4
+- Commit de soporte del 31B: https://github.com/iamwavecut/ninfer-all/commit/acdad409f6c32d5634d714767e05f7e1af96d536
 - Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license

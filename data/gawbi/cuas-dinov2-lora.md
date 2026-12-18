@@ -2,98 +2,109 @@
 
 ## Resumen
 
-`gawbi/cuas-dinov2-lora` es un adaptador LoRA sobre el modelo de visión `facebook/dinov2-small` (ViT-S/14, 22,3 M de parámetros congelados), desarrollado por el usuario gawbi como parte de un proyecto académico de visión para vigilancia anti-dron. El adaptador añade 278.912 parámetros entrenables (un 1,25 % del total) repartidos entre matrices LoRA de rango 8 en las proyecciones query y value de las 12 capas de atención y una cabeza de proyección 384→256→128 que produce embeddings L2-normalizados de 128 dimensiones.
+`gawbi/cuas-dinov2-lora` es un conjunto de adaptadores LoRA y una cabeza de proyección entrenados sobre el modelo base congelado `facebook/dinov2-small` (ViT-S/14, 12 capas, 22,3 M de parámetros) para actuar como codificador de apariencia en tareas de identificación de objetivos aéreos en entornos de contramedidas anti-dron (C-UAS). El modelo recibe recortes de 32×32 píxeles (RGB, térmico o visible) reescalados a 112×112 y devuelve un vector unitario de 128 dimensiones normalizado en L2, pensado para alimentar un clasificador posterior basado en trayectorias (un Track Transformer causal).
 
-El problema que aborda es la clasificación de apariencia de pequeños recortes de 32×32 píxeles en imágenes térmicas e infrarrojas: distinguir drones de aves, aviones y helicópteros. No es un clasificador autónomo, sino el codificador de apariencia de un Track Transformer causal que consume sus embeddings como tokens cada 0,1 segundos. Su relevancia es metodológica: demuestra que adaptar con LoRA un backbone fundacional congelado supera a un CNN entrenado desde cero y a un DINOv2 completamente congelado en una tarea de nicho con datos escasos.
+Lo relevante es la eficiencia: solo se entrenan 278.912 parámetros (el 1,25 % del total de 22,3 M) mediante LoRA de rango 8 en las proyecciones query y value de las 12 capas de atención, más una cabeza 384→256→128 con activación GELU. El entrenamiento usa pérdida contrastiva supervisada (SupCon, τ = 0,1) sobre recortes de drones, aves, aviones y helicópteros. Se publican cinco ficheros, uno por fold de validación cruzada, cada uno de aproximadamente 1,1 MB.
 
-El modelo se entrenó con pérdida de contraste supervisada (SupCon) sobre recortes extraídos de un único dataset público (Svanström et al., 2021) y se distribuye como cinco ficheros `foldK.pt` de validación cruzada, cada uno de aproximadamente 1,1 MB. La licencia es Apache-2.0 y el pipeline declarado es `image-feature-extraction`.
+El modelo está orientado a investigación en identificación de blancos aéreos con sensores de vigilancia (térmicos y visibles). No incluye capacidad de puntería ni de intercepción, y su utilidad práctica depende de un pipeline de detección y seguimiento externo no incluido en el repositorio.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | ViT-S/14 (DINOv2) congelado + adaptadores LoRA + cabeza de proyección MLP |
-| Parámetros totales | 22.335.488 (22,3 M) |
-| Parámetros activos | 278.912 entrenables (1,25 %); LoRA 147.456 + cabeza 131.456 |
-| Longitud de contexto | no aplica (modelo de visión; entrada 32×32 reescalada a 112×112, 64 parches de 14 px + token CLS) |
-| Tipos de cuantización | no disponible (pesos en `state_dict` PyTorch de precisión nativa) |
-| Idiomas soportados | no disponible (modelo de visión, sin capacidades lingüísticas) |
+| Arquitectura | ViT-S/14 (DINOv2-small) congelado + LoRA (r=8, α=16) en query y value de 12 capas + cabeza MLP 384→256→128 (GELU) |
+| Parametros totales | 22.335.488 (22,3 M) incluyendo el modelo base congelado |
+| Parametros activos | No es MoE. Parámetros entrenables: 278.912 (1,25 % del total); LoRA: 147.456; cabeza: 131.456 |
+| Longitud de contexto | No aplica (modelo de visión; entrada de 32×32 reescalada a 112×112, 8×8 parches de 14 px + token CLS) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No aplica (modelo de visión) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch `state_dict` (`.pt`), 52 tensores por fichero, ~1,1 MB por fold |
+| Formato de pesos | PyTorch `state_dict` (`.pt`), un fichero por fold (`fold0.pt` a `fold4.pt`), ~1,1 MB cada uno; requiere `peft` y el modelo base `facebook/dinov2-small` |
 
 ## Arquitectura y entrenamiento
 
-La base es DINOv2 ViT-S/14: 12 capas de atención, parches de 14 píxeles y 384 dimensiones de embedding, con los 22.056.576 pesos del backbone completamente congelados. Sobre ella se aplican adaptadores LoRA de rango r=8 y α=16 en las proyecciones query y value de las 12 capas (W′ = W + (α/r)·B·A, con B inicializada a cero), y una cabeza 384→256→128 con activación GELU cuya salida se L2-normaliza para dar un vector unitario de 128 dimensiones. La entrada son recortes de 32×32 en RGB con valores en [0,1], reescalados a 112×112.
+La arquitectura parte de `facebook/dinov2-small`, un Vision Transformer ViT-S/14 de 12 capas y 22.056.576 parámetros congelados. Sobre él se aplican adaptadores LoRA de rango 8 y α = 16 en las proyecciones `q_proj` y `v_proj` de las 12 capas de atención, y una cabeza de proyección 384→256→128 con GELU cuya salida se normaliza en L2. La entrada son recortes de 32×32 píxeles (RGB, valores 0–1) reescalados a 112×112, que se dividen en 8×8 parches de 14 píxeles más el token CLS; la salida es el embedding de 128 dimensiones del token CLS proyectado.
 
-El entrenamiento usa pérdida SupCon con temperatura τ=0,1, lotes de 128 recortes equilibrados por clase (32 por clase), aumentación de datos (volteo horizontal, brillo y contraste, ruido, pequeños desplazamientos y cambios de escala) y optimizador AdamW con lr 5e-4 (OneCycle), weight decay 1e-4, 6 épocas de 100 pasos. El conjunto son recortes de 32×32 extraídos a 10 Hz siguiendo la trayectoria de ground truth de las etiquetas restauradas, combinando imágenes térmicas y visibles. Se generaron cinco ficheros correspondientes a cinco folds de validación cruzada, cada uno entrenado solo con clips de entrenamiento de los folds restantes (entre 46.162 y 46.872 recortes por fold). El entrenamiento se ejecutó en un Apple M5 con backend MPS el 2 de diciembre de 2026.
+El entrenamiento usa pérdida contrastiva supervisada (SupCon, τ = 0,1) sobre recortes de 32×32 extraídos a 10 Hz siguiendo la trayectoria de verdad fundamental de un conjunto de datos de detección de drones multi-sensor (Svanström et al., 2021, CC0). Los lotes son de 128 recortes con 32 por clase para equilibrar clases, con aumentos de volteo horizontal, brillo/contraste, ruido y pequeñas traslaciones y cambios de escala. Se optimiza con AdamW, lr 5e-4 con OneCycle, weight decay 1e-4, 6 épocas × 100 pasos, sobre Apple M5 (MPS). Se publican cinco folds de validación cruzada, cada uno entrenado solo con los clips de entrenamiento de los folds restantes (entre 46.162 y 46.872 recortes por fold).
 
 ## Capacidades
 
-- Extracción de embeddings visuales de 128 dimensiones a partir de recortes de 32×32 (térmicos o visibles), pensados para alimentar un modelo de seguimiento posterior.
-- Discriminación de cuatro clases de apariencia: dron, ave, avión y helicóptero.
-- Funciona como encoder de apariencia dentro de un Track Transformer causal que consume un token cada 0,1 s.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es exclusivamente un modelo de visión.
-- No tiene capacidades multilingües ni de generación de texto.
-- No incorpora modo de razonamiento, visión generativa, audio ni otras capacidades multimodales más allá de la entrada de imagen.
+- Extracción de características visuales: genera un embedding de 128 dimensiones normalizado L2 a partir de recortes de 32×32 píxeles.
+- Discriminación de clases aéreas: entrenado para separar drones, aves, aviones y helicópteros en imágenes térmicas y visibles.
+- Robusto a condiciones de sensor: entrenado con recortes térmicos e infrarrojos además de visibles.
+- Integración como codificador de apariencia en pipelines de seguimiento: pensado para alimentar un Track Transformer causal con tokens cada 0,1 s.
+- No incluye generación de texto, tool calling, agentes, capacidades multilingües ni modos de razonamiento.
+- No es un clasificador autónomo: produce embeddings, no etiquetas.
 
 ## Casos de uso
 
-- Vigilancia anti-dron en investigación: el encoder transforma cada recorte de un objetivo detectado en un embedding de 128 dimensiones que un Track Transformer usa para decidir si el objeto es un dron, un ave, un avión o un helicóptero, mejorando la precisión a nivel de pista frente a un CNN desde cero (0,840 frente a 0,778 de balanced accuracy en la media de 6 semillas).
-- Filtrado de falsos positivos en sistemas de detección aérea: al integrarse como segundo estadio tras un detector, reduce las alarmas provocadas por aves en escenarios de sensores térmicos, donde la silueta es ambigua.
-- Procesamiento de imágenes térmicas e infrarrojas de bajo coste: el modelo acepta recortes de solo 32×32 píxeles, lo que permite trabajar con sensores de baja resolución o con recortes muy pequeños de un frame mayor.
-- Investigación académica sobre adaptación eficiente: sirve como referencia reproducible para estudiar el efecto de LoRA frente a fine-tuning completo o backbone congelado en tareas de visión con datasets pequeños (cinco folds y seis semillas publicados).
-- Clasificación de tráfico aéreo en clips cortos: combinado con el Track Transformer, permite etiquetar secuencias de vídeo de aeronaves y drones en conjuntos de datos de vigilancia para tareas de anotación asistida.
-- Prototipado de pipelines de seguimiento multiobjeto: al ser un adaptador ligero (1,1 MB por fold) se puede cargar y descargar rápidamente en entornos de experimentación con recursos limitados, incluidos portátiles con GPU de consumo.
+- Identificación de drones en vigilancia perimetral: el embedding de 128 dimensiones se usa como entrada a un clasificador o track transformer que distingue drones de aves y aeronaves tripuladas en secuencias de sensores térmicos, aprovechando que el adaptador LoRA mejora la separabilidad de clases frente a un CNN entrenado desde cero (0,840 frente a 0,778 de exactitud equilibrada a nivel de pista).
+- Sistemas C-UAS de investigación: como componente de apariencia en un pipeline de detección y seguimiento para estudiar la clasificación de blancos aéreos en entornos con múltiples sensores.
+- Clasificación de objetivos en imágenes térmicas de bajo coste: el modelo opera sobre recortes de 32×32 píxeles, lo que permite procesar flujos de sensores de baja resolución con un coste computacional reducido (278.912 parámetros entrenables).
+- Prototipado de sistemas de seguimiento multi-objeto: al ser un adaptador ligero sobre DINOv2-small, se integra en pipelines existentes que ya usan DINOv2 como extractor de características sin necesidad de reentrenar el modelo base.
+- Evaluación comparativa de codificadores de apariencia: sirve como referencia reproducible (cinco folds, semillas múltiples) para comparar estrategias de adaptación (CNN desde cero, DINOv2 congelado, DINOv2+LoRA) en tareas de clasificación de objetivos aéreos.
+- Investigación en aprendizaje contrastivo supervisado aplicado a visión: el código y los datos de entrenamiento están publicados, lo que permite reproducir y extender el experimento SupCon con LoRA sobre modelos fundacionales de visión.
+- Detección de aves en entornos aeroportuarios: el modelo separa aves de drones y aeronaves, lo que puede apoyar estudios de riesgo de colisión en pistas y aproximaciones.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados en la model card miden balanced accuracy de 4 clases (azar = 0,25) sobre 650 clips, usando la trayectoria de ground truth como referencia y el mismo Track Transformer en todos los casos.
+Los resultados publicados corresponden a exactitud equilibrada de 4 clases (azar = 0,25) evaluada con verdad fundamental de trayectoria sobre 650 clips, usando el mismo Track Transformer causal con cada codificador de apariencia.
 
-| Codificador de apariencia | kNN por frame | Track Transformer 1 s | Track Transformer pista completa |
+| Codificador de apariencia | kNN (fotograma, solo codificador) | Track Transformer 1 s | Track Transformer pista completa |
 |---|---|---|---|
-| CNN pequeño desde cero | 0,717 ± 0,047 | 0,731 ± 0,072 | 0,786 ± 0,071 |
+| CNN pequeña (entrenada desde cero) | 0,717 ± 0,047 | 0,731 ± 0,072 | 0,786 ± 0,071 |
 | DINOv2 congelado + cabeza | 0,675 ± 0,051 | 0,724 ± 0,057 | 0,787 ± 0,045 |
 | DINOv2 + LoRA (este modelo) | 0,763 ± 0,050 | 0,798 ± 0,060 | 0,842 ± 0,056 |
 
-Media de 6 semillas sobre pista completa: LoRA − CNN = +0,062 [IC 95 % +0,042, +0,083] (0,778 → 0,840); DINOv2 congelado − CNN = +0,007 [−0,019, +0,032]. En los 601 clips rodados por los autores originales la mejora es +0,059 [+0,034, +0,084]; en los 49 clips de YouTube es +0,200 [+0,095, +0,298]. La comparación LoRA − CNN con bootstrap emparejado (2.000 remuestreos) da +0,058 [IC 95 % +0,026, +0,089] y es positiva en los 5 folds.
+Comparación con 6 semillas (pista completa, 650 clips):
+
+| Comparación | Diferencia media entre semillas [IC 95 %] | Semillas con diferencia positiva |
+|---|---|---|
+| LoRA − CNN (0,778 → 0,840) | +0,062 [+0,042, +0,083] | 6 / 6 |
+| DINOv2 congelado − CNN | +0,007 [−0,019, +0,032] | 4 / 6 |
+| LoRA − CNN, solo 601 clips del autor original | +0,059 [+0,034, +0,084] | 6 / 6 |
+| LoRA − CNN, solo 49 clips de YouTube | +0,200 [+0,095, +0,298] | 6 / 6 |
+
+Diferencia LoRA − CNN con bootstrap emparejado de 2.000 repeticiones sobre los mismos 650 clips: +0,058 [IC 95 % +0,026, +0,089]. Los cinco folds muestran valores superiores para LoRA.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en FP32 para el backbone ViT-S/14 más el adaptador; los adaptadores suman solo 278.912 parámetros (1,1 MB por fold).
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; se ha entrenado y validado en Apple M5 con backend MPS, lo que indica que hardware de consumo es adecuado.
-- Cabe en GPU de consumo: sí, en cualquier RTX 20xx o superior, e incluso en CPU para inferencia por lotes pequeños.
-- Opciones de despliegue: PyTorch nativo (el código de referencia está en `cuas/embed/foundation.py` del repositorio VVS); compatible con `transformers` 5.x en los nombres de capa (`q_proj`, `v_proj`); en `transformers` 4.x hay que renombrar las claves a `query` y `value`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; el modelo base DINOv2-small (22,3 M de parámetros) y los adaptadores (~1,1 MB por fold) son muy ligeros y caben en cualquier GPU consumer. Una estimación razonable en fp32 ronda los 100 MB de pesos, aunque no se publica una cifra medida.
+- GPU recomendadas: el entrenamiento se realizó en Apple M5 (MPS). Para inferencia, cualquier GPU consumer moderna (RTX 3060 o superior) es suficiente; también funciona en CPU.
+- Cabe en GPU consumer: sí, con margen amplio.
+- Opciones de despliegue: PyTorch con `peft` y `transformers` (el código de referencia usa `cuas.embed.foundation.FoundationEmbed` del repositorio `gawbi/VVS`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (son herramientas para modelos de lenguaje, no aplicables aquí).
+- Latencia y throughput: no disponibles. El modelo procesa recortes de 32×32 reescalados a 112×112, por lo que la inferencia es de coste bajo, pero no se publican mediciones.
+- Nota de compatibilidad: los nombres de capa guardados corresponden a `transformers` 5.x (`q_proj`, `v_proj`); en 4.x los mismos nombres son `query` y `value`, por lo que es necesario renombrar las claves al cargar.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto / entrada | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| gawbi/cuas-dinov2-lora | 22,3 M (278.912 entrenables) | 32×32 → 112×112 | Embedding de apariencia anti-dron | Apache-2.0 | Hugging Face |
-| facebook/dinov2-small | 22,1 M | 224×224 (parches 14) | Features visuales generales | Apache-2.0 | Hugging Face |
-| DINOv2-small congelado + cabeza (línea base del autor) | 22,1 M + cabeza | 32×32 → 112×112 | Embedding de apariencia anti-dron | Apache-2.0 | No publicada como modelo independiente |
-| CNN pequeño desde cero (línea base del autor) | no disponible | 32×32 | Clasificación de 4 clases | no disponible | No publicada como modelo independiente |
+| `gawbi/cuas-dinov2-lora` | 22,3 M totales (278.912 entrenables) | Recortes 32×32 → 112×112 | 0,842 exactitud equilibrada (pista completa) | Apache-2.0 | Hugging Face, 5 folds |
+| `facebook/dinov2-small` (congelado + cabeza) | 22,1 M congelados + cabeza | Recortes 32×32 → 112×112 | 0,787 exactitud equilibrada (pista completa) | Apache-2.0 | Hugging Face |
+| CNN pequeña entrenada desde cero | No disponible | Recortes 32×32 | 0,786 exactitud equilibrada (pista completa) | No disponible | Código del repositorio `gawbi/VVS` |
 
-El adaptador mejora al DINOv2 congelado con la misma cabeza en +0,055 de balanced accuracy a nivel de pista (0,842 frente a 0,787), y al CNN desde cero en +0,056 (0,842 frente a 0,786). Frente a DINOv2-small original, la diferencia clave es la especialización en recortes térmicos de 32×32 y la proyección a 128 dimensiones, a cambio de perder generalidad visual.
+La comparativa se limita a los tres codificadores evaluados en la model card; no se proporcionan comparaciones con otros modelos fundacionales de visión (por ejemplo, CLIP o SigLIP) ni con detectores específicos de drones.
 
 ## Limitaciones y advertencias
 
-- Posible aprendizaje de sesgos de fuente: los clips visibles de aviones y helicópteros incluyen vídeos de YouTube, y la mejora es mucho mayor en esos 49 clips (+0,200) que en los 601 rodados por los autores (+0,059). El propio autor señala que el codificador podría estar aprendiendo diferencias de calidad o compresión de la fuente en lugar de la apariencia del objetivo.
-- Entrenamiento y evaluación sobre un único dataset (Svanström et al., 2021); no se ha validado con otros sensores, ubicaciones o condiciones meteorológicas.
-- La evaluación usa recortes de la trayectoria de ground truth; no se ha medido el efecto del LoRA sobre pistas generadas por un detector real.
-- El adaptador no es un clasificador: por sí solo produce embeddings; las métricas de identificación requieren el Track Transformer, que no se ha publicado.
-- Riesgo de alucinación no aplica al no generar texto, pero sí existe riesgo de clasificación errónea en objetivos pequeños, ocluidos o con baja relación señal-ruido.
-- Uso previsto limitado a investigación en identificación de objetivos; el autor excluye explícitamente aplicaciones de puntería o interceptación.
-- Licencia Apache-2.0 permite uso comercial, pero la base DINOv2 también es Apache-2.0; conviene verificar la licencia del dataset de origen (CC0 según la model card).
-- Compatibilidad de nombres de capa: en `transformers` 4.x el `load_state_dict` con `strict=False` falla en la comprobación de claves inesperadas y requiere renombrar `q_proj`/`v_proj` a `query`/`value`.
+- Posible aprendizaje de claves de origen: los clips de aviones y helicópteros en visible provienen parcialmente de vídeos de YouTube. La mejora es mucho mayor en los 49 clips de YouTube (+0,200) que en los 601 clips del autor original (+0,059), lo que sugiere que el codificador podría estar capturando diferencias de calidad o compresión de la fuente además de la clase del objetivo. La duda no queda resuelta del todo.
+- Un solo conjunto de datos: entrenamiento y evaluación usan únicamente el conjunto de Svanström et al. (2021); no se ha validado con otros sensores, ubicaciones o condiciones.
+- Evaluación con verdad fundamental de trayectoria: los resultados se miden sobre recortes extraídos de trayectorias correctas; no se ha comprobado el efecto de LoRA con trayectorias generadas por un detector real.
+- No es un clasificador autónomo: el modelo produce embeddings; las puntuaciones de identificación requieren el Track Transformer, que no está publicado en el repositorio.
+- Alcance de uso: identificación de objetivos aéreos para investigación en vigilancia; no incluye puntería ni intercepción.
+- Riesgo de alucinación: no aplica en el sentido habitual de modelos generativos, pero sí existe riesgo de falsos positivos o negativos en la clasificación aguas abajo, no cuantificado fuera del conjunto de evaluación.
+- Sesgos conocidos: no se documentan análisis de sesgo por condiciones meteorológicas, hora del día, distancia o tipo de sensor.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo base DINOv2 también es Apache-2.0; el conjunto de datos de Svanström et al. es CC0. No se documentan restricciones adicionales.
+- Compatibilidad de versiones: los pesos guardados usan nombres de capa de `transformers` 5.x; en versiones 4.x hay que renombrar las claves (`query`/`value` en lugar de `q_proj`/`v_proj`).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/gawbi/cuas-dinov2-lora
-- Dataset de etiquetas: https://huggingface.co/datasets/gawbi/cuas-labels
-- Repositorio de código: https://github.com/gawbi/VVS
 - Modelo base: https://huggingface.co/facebook/dinov2-small
-- DINOv2 (paper): Oquab et al., "DINOv2: Learning Robust Visual Features without Supervision," TMLR 2024
-- LoRA (paper): Hu et al., "LoRA: Low-Rank Adaptation of Large Language Models," ICLR 2022
-- SupCon (paper): Khosla et al., "Supervised Contrastive Learning," NeurIPS 2020
-- Dataset original: Svanström et al., "A dataset for multi-sensor drone detection," Data in Brief 39, 2021 (CC0)
+- Conjunto de datos: https://huggingface.co/datasets/gawbi/cuas-labels
+- Repositorio de código: https://github.com/gawbi/VVS
+- DINOv2 (Oquab et al., TMLR 2024): https://arxiv.org/abs/2304.07193
+- LoRA (Hu et al., ICLR 2022): https://arxiv.org/abs/2106.09685
+- SupCon (Khosla et al., NeurIPS 2020): https://arxiv.org/abs/2004.11362
+- Conjunto de datos de detección de drones multi-sensor (Svanström et al., Data in Brief 39, 2021): https://doi.org/10.1016/j.dib.2021.107659

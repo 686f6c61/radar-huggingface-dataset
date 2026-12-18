@@ -2,51 +2,51 @@
 
 ## Resumen
 
-Dialog-DCN-1-E4B-GGUF es la versión cuantizada en formato GGUF del modelo Dialog-DCN-1-E4B, publicado por el usuario mradermacher a partir del modelo original de PolyAI. Se trata de un modelo conversacional de tipo Mixture of Experts (MoE) con aproximadamente 8.190 millones de parámetros totales en los pesos del repositorio, lo que sugiere que la denominación "E4B" corresponde a unos 4.000 millones de parámetros activos por token en el modelo base.
+Dialog-DCN-1-E4B es un modelo de decisión conversacional (decision model) orientado a agentes de voz, desarrollado por PolyAI. Esta ficha corresponde a la versión cuantizada en formato GGUF publicada por mradermacher a partir del modelo base PolyAI/Dialog-DCN-1-E4B. El modelo está etiquetado como perteneciente a la familia Gemma 4 y combina capacidades de audio, habla y toma de decisiones en diálogo, lo que lo sitúa en el nicho de sistemas de voice agents que deben decidir la siguiente acción en una conversación en lugar de generar texto libre.
 
-El modelo está orientado a tareas de diálogo y conversación, según la etiqueta "conversational" del repositorio de Hugging Face. Su relevancia práctica radica en que permite ejecutar un modelo conversacional MoE de tamaño medio en hardware de consumo mediante cuantizaciones GGUF de 2 a 8 bits, con opciones que van desde Q2_K hasta Q8_0 y F16.
+El nombre "E4B" sugiere una variante de 4.000 millones de parámetros efectivos, aunque los metadatos del Hub reportan 8.189.157.930 parámetros en los pesos completos, lo que apunta a una arquitectura con parámetros totales y activos diferenciados (posiblemente MoE) o a un recuento que incluye componentes adicionales. La ventana de contexto, la composición del entrenamiento y los detalles de arquitectura no están documentados en la información disponible.
 
-La información pública disponible sobre esta ficha es limitada: la model card del repositorio GGUF únicamente indica que se trata de cuantizaciones estáticas del modelo PolyAI/Dialog-DCN-1-E4B y lista las variantes generadas. No se han publicado datos sobre arquitectura interna, datos de entrenamiento, benchmarks ni licencia en la información proporcionada.
+Su relevancia actual radica en que ofrece una alternativa cuantizada y ejecutable localmente (GGUF, con opciones desde 3,3 GB en Q2_K hasta 16,4 GB en f16) para integrar decisiones de diálogo en pipelines de agentes de voz, bajo licencia Apache 2.0 y con soporte declarado únicamente para inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), segun la nomenclatura "E4B" del modelo base; detalles internos no disponibles |
-| Parametros totales | 8.189.157.930 (segun metadatos del Hub) |
-| Parametros activos | no disponible (la nomenclatura "E4B" sugiere aproximadamente 4B activos, sin confirmacion) |
+| Arquitectura | no disponible (etiquetado como familia gemma4) |
+| Parametros totales | 8.189.157.930 (metadatos del Hub) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (conversion tipo hf, quantize_version 2) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones estáticas de PolyAI/Dialog-DCN-1-E4B) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base PolyAI/Dialog-DCN-1-E4B emplea una arquitectura de tipo Mixture of Experts, inferida de la nomenclatura "E4B" y del tamaño total de pesos (aproximadamente 8.190 millones de parámetros). No se dispone de información sobre el número de expertos, la dimensión del modelo, el mecanismo de enrutamiento ni la estrategia de atención utilizada.
+No se ha publicado información detallada sobre la arquitectura interna en la documentación disponible. Las etiquetas del modelo indican que pertenece a la familia Gemma 4 y que está orientado a tareas de decisión en diálogo ("decision-model", "decisions", "voice-agents"), lo que sugiere un modelo diseñado para clasificar o seleccionar acciones en el contexto de una conversación de voz, en lugar de un modelo generativo de propósito general. Los metadatos del Hub registran 8.189.157.930 parámetros en los pesos completos, mientras que el sufijo "E4B" del nombre apunta a 4.000 millones de parámetros efectivos; esta discrepancia es consistente con una arquitectura de mezcla de expertos (MoE) o con un recuento que incluye módulos adicionales, pero no hay confirmación en la información proporcionada.
 
-Tampoco se han publicado en la información disponible datos sobre el corpus de entrenamiento, el número de tokens procesados, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO. La model card del repositorio GGUF es únicamente una ficha de conversión generada automáticamente por la herramienta de cuantización de mradermacher, que indica el modelo origen y las variantes generadas.
-
-La innovación técnica destacable en este repositorio es la disponibilidad de cuantizaciones estáticas en múltiples niveles de precisión, incluyendo una variante IQ4_XS de cuantización entera de 4 bits con escalado, que reduce el tamaño en disco manteniendo una calidad razonable para despliegue en local.
+Tampoco se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si se aplicaron técnicas de alineación como RLHF o DPO. La model card de la versión cuantizada es únicamente un README de cuantización generado por mradermacher y no incluye detalles del entrenamiento del modelo base. Se indica que las cuantizaciones son estáticas y que no estaban disponibles cuantizaciones ponderadas o con imatrix en el momento de la publicación.
 
 ## Capacidades
 
-- Generación de texto conversacional: el modelo está etiquetado como "conversational" en el Hub, lo que indica que su uso previsto es el diálogo multi-turno.
-- Razonamiento y matemáticas: no disponible en la información proporcionada.
-- Generación de código: no disponible en la información proporcionada.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible; no se especifican idiomas soportados.
-- Capacidades especiales (modo thinking, visión, audio): no disponible en la información proporcionada.
+- Toma de decisiones en diálogo conversacional: el modelo está etiquetado como "decision-model" y "decisions", lo que indica que su función principal es seleccionar acciones o respuestas en el contexto de una conversación.
+- Procesamiento de audio y habla: las etiquetas "audio" y "speech" sugieren soporte para entradas o tareas relacionadas con voz.
+- Agentes de voz: diseñado explícitamente para el caso de uso de "voice-agents", es decir, agentes conversacionales por voz.
+- Conversacional: etiqueta "conversational" que indica uso en diálogos multi-turno.
+- Soporte multilingüe: limitado al inglés según la etiqueta de idioma.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Razonamiento multi-paso y modo thinking: no disponible en la información proporcionada.
+- Capacidades de visión: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistentes conversacionales en local: el modelo puede desplegarse con llama.cpp u Ollama en equipos de consumo usando cuantizaciones Q4_K_M o Q5_K_M, gestionando conversaciones multi-turno sin depender de servicios en la nube. Es adecuado por su tamaño MoE moderado y su orientación conversacional.
-- Chatbots de atención al cliente autoalojados: al ejecutarse en infraestructura propia, permite mantener la privacidad de las conversaciones y evitar costes por token en despliegues con volumen alto de interacciones.
-- Integración en aplicaciones de escritorio: la disponibilidad de GGUF con cuantizaciones desde Q2_K permite incrustar el modelo en aplicaciones de escritorio o móviles con recursos limitados, ofreciendo respuestas conversacionales sin conexión.
-- Prototipado rápido de pipelines de diálogo: los desarrolladores pueden evaluar el comportamiento conversacional del modelo antes de decidir si adoptan la versión completa o el modelo base sin cuantizar, gracias a la variedad de niveles de compresión disponibles.
-- Investigación sobre cuantización de modelos MoE: la disponibilidad de 12 variantes de cuantización (desde F16 hasta Q2_K e IQ4_XS) permite estudiar el impacto de la precisión numérica en la calidad de las respuestas de un modelo MoE conversacional.
-- Despliegue en entornos con GPU limitada: las variantes Q3_K_S o Q2_K reducen el peso a un rango que puede caber en GPUs de consumo con 8-12 GB de VRAM, facilitando la inferencia local en estaciones de trabajo modestas.
+- Atención al cliente automatizada por voz: el modelo puede integrarse en un sistema de IVR o agente telefónico para decidir la siguiente acción en la conversación (transferir, consultar, responder) a partir del contexto del diálogo, aprovechando su etiqueta de "voice-agents" y "decision-model".
+- Enrutamiento de llamadas en centros de contacto: dado un turno de conversación transcrito, el modelo decide la intención o la acción siguiente, lo que permite clasificar y derivar llamadas a departamentos o agentes humanos.
+- Asistentes de voz para reservas y gestión de citas: el modelo puede seleccionar la acción adecuada en cada turno (confirmar, pedir datos, cancelar) dentro de un flujo conversacional controlado.
+- Integración en pipelines de agentes conversacionales con GGUF: al estar disponible en cuantizaciones desde 3,3 GB (Q2_K) hasta 5,1 GB (Q4_K_M), puede desplegarse en servidores modestos o en equipos locales mediante llama.cpp u Ollama para prototipado y pruebas de agentes de voz.
+- Evaluación de decisiones en diálogo para investigación: investigadores que necesiten comparar políticas de decisión en conversaciones de voz pueden usar el modelo cuantizado en Q8_0 o f16 como referencia reproducible en inglés.
+- Sistemas de moderación o control de flujo conversacional: el modelo puede decidir si una conversación debe continuar, escalar o cerrarse, integrado como componente de decisión dentro de un orquestador de agentes.
+- Despliegue en entornos con recursos limitados: las cuantizaciones Q3_K_S (3,9 GB) o Q4_K_S (5,0 GB) permiten ejecutar el modelo en GPUs de consumo como una RTX 4090 o incluso en CPU con llama.cpp para cargas de baja concurrencia.
 
 ## Benchmarks y rendimiento
 
@@ -54,32 +54,35 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa basada en el tamaño de los pesos (8.190 millones de parámetros), la variante F16 requeriría aproximadamente 16,4 GB solo para pesos; Q8_0 unos 8,7 GB; Q4_K_M unos 4,9 GB; Q2_K unos 3,4 GB. Estas cifras son estimaciones por cálculo directo y no provienen de la documentación del modelo.
-- GPU recomendadas: no disponible en la información proporcionada. Por el tamaño de pesos, una GPU con 24 GB de VRAM (RTX 3090, RTX 4090, A10G) podría ejecutar cómodamente las cuantizaciones Q4_K_M a Q8_0 con contexto moderado.
-- Cabe en GPU de consumo: previsiblemente sí para cuantizaciones Q4_K_M e inferiores en GPUs de 8-12 GB (RTX 3060 12 GB, RTX 4070), aunque no hay confirmación oficial.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF como llama-cpp-python. El tag "endpoints_compatible" del Hub sugiere compatibilidad con la API de endpoints de Hugging Face.
+- VRAM estimada para inferencia: entre 3,3 GB (Q2_K) y 16,4 GB (f16) según la cuantización elegida. Las opciones recomendadas por el autor de la cuantización son Q4_K_S (5,0 GB) y Q4_K_M (5,1 GB), marcadas como "fast, recommended".
+- GPU recomendadas: no hay datos específicos del autor; por tamaño, las cuantizaciones Q4_K_M (5,1 GB) caben en GPUs de consumo como RTX 3060 12 GB, RTX 4070, RTX 4090 o superiores. Las cuantizaciones Q8_0 (8,8 GB) y f16 (16,4 GB) requieren GPUs con al menos 12 GB y 24 GB de VRAM respectivamente, como RTX 4090, A100 o H100.
+- Cabe en GPU de consumo: sí, en cuantizaciones desde Q2_K hasta Q6_K (6,9 GB) en GPUs con 8-12 GB de VRAM; Q8_0 y f16 requieren GPUs de gama alta o profesional.
+- Opciones de despliegue: llama.cpp y Ollama son las opciones naturales para GGUF; también es compatible con endpoints según la etiqueta "endpoints_compatible". No se menciona soporte de vLLM o TGI en la información disponible.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente sobre el modelo base ni sobre modelos comparables de la misma categoría (MoE conversacional de tamaño medio) en la información proporcionada. Los datos de benchmarks, contexto y licencia del modelo original son desconocidos, por lo que no es posible establecer una comparativa rigurosa con alternativas como Mixtral 8x7B, Qwen MoE o modelos conversacionales densos de tamaño similar.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. El modelo pertenece a la categoría de modelos de decisión conversacional para agentes de voz, un nicho poco cubierto por modelos de propósito general; no se han encontrado alternativas documentadas en la información disponible para establecer una comparativa rigurosa.
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Dialog-DCN-1-E4B-GGUF | 8,19B totales (activos no disponibles) | no disponible | no disponible | GGUF en Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Dialog-DCN-1-E4B (GGUF) | 8.189.157.930 (metadatos) | no disponible | no disponible | apache-2.0 | GGUF en Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; no se ha publicado información sobre sesgos del modelo base ni de esta conversión.
-- Riesgo de alucinación: no evaluado en la información disponible; todo modelo generativo de diálogo presenta riesgo de generar contenido incorrecto, especialmente sin datos de alineación documentados.
-- Limitaciones de contexto o idioma: no se especifica la longitud de contexto ni los idiomas soportados, lo que impide garantizar su comportamiento en castellano u otros idiomas.
-- Restricciones de licencia para uso comercial: la licencia no está disponible en la información proporcionada, por lo que no puede confirmarse si el uso comercial está permitido. Es imprescindible consultar la licencia del modelo original PolyAI/Dialog-DCN-1-E4B antes de cualquier despliegue en producción.
-- Caveats de producción: las cuantizaciones de baja precisión (Q2_K, Q3_K) pueden degradar notablemente la calidad de las respuestas; se recomienda evaluar Q4_K_M o superior para uso real. Además, el repositorio tiene 0 descargas y 0 likes, lo que indica ausencia de validación comunitaria.
-- El repositorio es una conversión de terceros (mradermacher), no una publicación oficial del autor del modelo; la fidelidad de la conversión GGUF no ha sido verificada de forma independiente en la información disponible.
+- Sesgos conocidos: no disponible en la información proporcionada; al estar entrenado únicamente en inglés, es probable que presente sesgos culturales y lingüísticos propios de datos en inglés, pero no hay documentación al respecto.
+- Riesgo de alucinación: no disponible; al tratarse de un modelo de decisión, el riesgo se manifiesta más en decisiones incorrectas que en texto inventado, pero no hay evaluación publicada.
+- Limitaciones de contexto o idioma: el modelo solo declara soporte para inglés ("en"); no se recomienda su uso en castellano u otros idiomas sin evaluación previa. La longitud de contexto no está documentada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; no obstante, conviene revisar la licencia del modelo base PolyAI/Dialog-DCN-1-E4B por si impone condiciones adicionales.
+- Caveats para producción: las cuantizaciones son estáticas y el autor indica que no había cuantizaciones ponderadas o con imatrix disponibles en el momento de la publicación; las cuantizaciones de baja precisión (Q2_K, Q3_K_M) pueden degradar la calidad de las decisiones. El repositorio ocupa 73,2 GB en total, por lo que conviene descargar solo el archivo de cuantización necesario. No hay benchmarks publicados que permitan estimar la fiabilidad en producción.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Dialog-DCN-1-E4B-GGUF
+- Modelo cuantizado en Hugging Face: https://huggingface.co/mradermacher/Dialog-DCN-1-E4B-GGUF
 - Modelo base: https://huggingface.co/PolyAI/Dialog-DCN-1-E4B
-- Paper, blog, demo o repositorio adicional: no disponible en la información proporcionada.
+- Página de descarga y visión general de cuantizaciones: https://hf.tst.eu/model#Dialog-DCN-1-E4B-GGUF
+- README de referencia sobre uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfica comparativa de cuantizaciones de ikawrakow: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y solicitudes de cuantización de mradermacher: https://huggingface.co/mradermacher/model_requests

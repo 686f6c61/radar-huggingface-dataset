@@ -26,7 +26,7 @@
     "vision",
     "image-text-to-text",
     "base_model:deepseek-ai/DeepSeek-V4.1-Flash-1214",
-    "base_model:finetune:deepseek-ai/DeepSeek-V4.1-Flash-1214",
+    "base_model:drafter:deepseek-ai/DeepSeek-V4.1-Flash-1214",
     "license:mit",
     "region:us"
   ],

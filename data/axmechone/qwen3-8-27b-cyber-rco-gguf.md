@@ -2,124 +2,91 @@
 
 ## Resumen
 
-Qwen3.8-27B-cyber-RCO-GGUF es una cuantizacion GGUF no uniforme del modelo orcarouter/Qwen3.8-27B-Uncensored, publicada por el usuario axmechone en Hugging Face. El autor aplica la asignacion por tensor (RCO) publicada por ISTA-DASLab para Qwen3.8-27B y cuantiza a IQ3_XXS, generando un unico fichero de 10,70 GB que contiene 27.320.697.856 parametros en total. La model card etiqueta el modelo como MoE, aunque no se detalla el numero de parametros activos por token.
+Qwen3.8-27B-cyber-RCO-GGUF es una cuantizacion GGUF del modelo Qwen3.8-27B en su variante "abliterated" (sin censura), publicada por el usuario axmechone en Hugging Face. El modelo base es orcarouter/Qwen3.8-27B-Uncensored, del que se parte directamente desde safetensors en bf16 para una cuantizacion en un solo paso, evitando recuantizaciones intermedias que degradan la precision. El resultado es un unico fichero de 10,72 GB con una asignacion de precision mixta por tensor (RCO, Riemannian Constrained Optimization) con una media de aproximadamente 3,1 bits por peso.
 
-El interes de esta publicacion es practico: reduce un modelo de 27B a un fichero de 10,7 GB que cabe en GPUs de consumo alto y en GPUs de datacenter de gama media, con un consumo de VRAM medido de 10,28 GB en llama.cpp con `-c 4096` y `-ngl 99`. Ademas, incluye el bloque MTP (multi-token prediction) de la capa 64, lo que permite decodificacion especulativa autocontenida mediante `--spec-type draft-mtp`, elevando el throughput de 58,7 t/s a 104,4 t/s en una L40S.
+La relevancia de esta publicacion radica en su enfoque de cuantizacion: en lugar de aplicar un ancho de bits uniforme, distribuye tipos de cuantizacion (IQ3_XXS, IQ3_S, IQ2_S, Q4_K, entre otros) segun la importancia de cada tensor, lo que permite comprimir un modelo de 27.320.697.856 parametros hasta algo menos de 11 GB manteniendo un rendimiento declarado de 0,9155 en CyberMetric-2000. La model card documenta un incidente de corrupcion en la primera version (desalineacion de 32 bytes en la cabecera GGUF que provocaba NaN) corregido el 18 de diciembre de 2026, por lo que las descargas anteriores a esa fecha deben repetirse.
 
-El modelo esta orientado a dominios de ciberseguridad y conversacion, con licencia Apache 2.0. No se dispone de informacion sobre el proceso de entrenamiento del modelo base, la composicion del dataset ni los idiomas soportados mas alla de lo que indica la model card.
+Se trata de un modelo orientado a conversacion y tareas de ciberseguridad, con la capa de rechazo eliminada mediante tecnicas de abliteration, lo que lo hace adecuado para entornos de investigacion controlados pero plantea caveats importantes de seguridad y de licencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo MoE (segun tags; no se detalla configuracion) |
+| Arquitectura | Transformer (derivada de Qwen3.8-27B; detalles de atencion y MoE no disponibles) |
 | Parametros totales | 27.320.697.856 |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible como spec; medido con `-c 4096` en llama.cpp |
-| Tipos de cuantizacion | IQ3_XXS (unico fichero publicado) |
+| Longitud de contexto | 65.536 tokens (valor usado en la evaluacion con `-c 65536`) |
+| Tipos de cuantizacion | Precision mixta por tensor: IQ3_XXS (158), IQ3_S (80), IQ2_S (49), IQ2_XS (20), Q4_K (28), IQ4_XS (25), IQ2_XXS (25), Q2_K (20), IQ1_S (4), IQ1_M (1), F32 (360 tensores); media ~3,1 bpw |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
-| Tamano del fichero | 10,70 GB |
-| Modelo base | orcarouter/Qwen3.8-27B-Uncensored |
-| Metodo de cuantizacion | RCO (asignacion por tensor de ISTA-DASLab) + IQ3_XXS |
-| Bloque MTP | Capa 64 (`nextn.*`), requerido para `--spec-type draft-mtp` |
+| Formato de pesos | GGUF (un unico fichero, 10,72 GB) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible describe el artefacto de cuantizacion, no el entrenamiento del modelo base. El modelo subyacente es orcarouter/Qwen3.8-27B-Uncensored, del que no se aportan datos sobre numero de tokens de entrenamiento, composicion del dataset, ni si hubo RLHF, DPO u otras fases de alineamiento. La model card etiqueta la arquitectura como MoE, pero no especifica el numero de expertos, el tamano de los mismos ni los parametros activos por token.
+El modelo es una cuantizacion GGUF de Qwen3.8-27B en su variante abliterated, es decir, con las direcciones de rechazo eliminadas del espacio de pesos para suprimir la negativa a responder ante solicitudes sensibles. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base; la model card solo documenta el proceso de cuantizacion.
 
-La innovacion tecnica documentada esta en la cuantizacion: se aplica la asignacion por tensor RCO publicada por ISTA-DASLab para Qwen3.8-27B, lo que permite asignar precision de forma no uniforme segun la sensibilidad de cada tensor. El autor senala una desviacion respecto al fichero de asignacion original: cuando las reglas internas de llama-quantize sobrescriben el fichero (en particular los tensores SSM alpha, que fuerza a F32), el build difiere del de ISTA-DASLab solo en esos tensores. La cuantizacion IQ3_XXS requiere una importance matrix en el momento del build, no en inferencia. El bloque MTP de la capa 64 se conserva para habilitar decodificacion especulativa.
+La innovacion tecnica principal es la asignacion de precision mixta por tensor mediante RCO (Riemannian Constrained Optimization), que asigna tipos de cuantizacion IQ y K segun la importancia de cada tensor en lugar de un ancho de bits uniforme. Los tipos de la familia IQ requieren una matriz de importancia (importance matrix), por lo que el proceso no es un simple `llama-quantize` con un tipo fijo. La cuantizacion se realizo en un unico paso desde safetensors en bf16, sin recuantizar desde GGUF previos. La model card menciona ademas el uso de `--spec-type draft-mtp` en el comando de lanzamiento, lo que sugiere soporte de decodificacion especulativa con un draft MTP (multi-token prediction), aunque no se detallan sus caracteristicas.
 
 ## Capacidades
 
-- Generacion de texto conversacional, segun el tag `conversational` del repositorio.
-- Razonamiento y conocimiento en dominios de ciberseguridad: la model card reporta 92,7% en CyberMetric-2000 (primeras 700 preguntas) y 76,3% en el grupo cyber de MMLU.
-- Razonamiento matematico y cientifico: 71,8% en el grupo math de MMLU y 76,7% en el grupo science.
-- Decodificacion especulativa autocontenida mediante el bloque MTP (`--spec-type draft-mtp`), que aproximadamente duplica el throughput sin cambio de calidad segun el autor.
+- Generacion de texto conversacional en un unico turno y multi-turno, con ventana de contexto de hasta 65.536 tokens.
+- Razonamiento y conocimiento especializado en ciberseguridad, avalado por la evaluacion en CyberMetric-2000 (0,9155).
+- Modo "uncensored" (abliterated): el modelo no aplica las capas de rechazo tipicas del modelo base, lo que permite respuestas sobre temas que el modelo original declinaria.
+- Soporte de plantilla de chat con `--jinja` en llama.cpp, lo que implica compatibilidad con el formato de mensajes del modelo base.
+- Decodificacion especulativa mediante draft MTP (`--spec-type draft-mtp`), segun el comando de ejemplo de la model card.
 - Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
-- Vision, audio u otras modalidades: no disponible.
-- Modo thinking explicito: no disponible.
+- Capacidades de vision o audio: no disponible.
+- Capacidades multilingues: no disponible (los idiomas del modelo no estan declarados en el Hub).
 
 ## Casos de uso
 
-- Analisis de alertas de seguridad: el modelo puede clasificar y contextualizar alertas de SIEM o EDR apoyandose en su rendimiento medido en CyberMetric-2000 (92,7%), lo que lo hace util como primer filtro en triage de incidentes.
-- Asistencia a analistas SOC: conversaciones multi-turno sobre hallazgos de Threat Intelligence, con un contexto operativo de 4096 tokens medido y consumo de VRAM de 10,28 GB, desplegable en una unica GPU de gama media.
-- Generacion de reglas y firmas de deteccion: redaccion de reglas YARA, Sigma o Snort a partir de descripciones en lenguaje natural, aprovechando el conocimiento de dominio cyber del modelo.
-- Formacion y concienciacion: escenarios de phishing, explicaciones de vulnerabilidades y guias de hardening generadas bajo demanda en un entorno local sin dependencia de API externa.
-- Despliegue en estaciones de trabajo con GPU de consumo: al ocupar 10,28 GB en llama.cpp, cabe en GPUs de 12-16 GB de VRAM, lo que permite uso offline en portatiles o equipos de laboratorio.
-- Servicio conversacional de bajo coste: con 104,4 t/s en L40S usando MTP, es viable para atender varias sesiones concurrentes en un solo nodo con una GPU de datacenter de gama media.
-- Evaluacion comparativa de cuantizaciones: sirve como referencia para medir la perdida de calidad de IQ3_XXS frente al modelo base en tareas cyber, dado que la model card publica resultados parciales de MMLU y CyberMetric.
+- Analisis de ciberseguridad y CTF: el modelo obtiene 0,9155 en CyberMetric-2000, por lo que es adecuado para responder preguntas tecnicas sobre vulnerabilidades, protocolos y herramientas de seguridad en entornos de investigacion o formacion.
+- Asistencia conversacional sin filtros en entornos controlados: la variante abliterated permite mantener conversaciones tecnicas sobre temas sensibles (explotacion, ingenieria inversa, analisis de malware) sin las negativas del modelo base, siempre que el despliegue sea interno y con las salvaguardas organizativas adecuadas.
+- Despliegue en hardware de consumo: al ocupar 10,72 GB en GGUF con ~3,1 bpw, el modelo cabe en GPUs de 12-16 GB de VRAM (por ejemplo, RTX 4070 Ti, RTX 4080 o RTX 4090) con `-ngl 99` y contexto reducido, lo que permite ejecutar un modelo de 27B en estaciones de trabajo locales.
+- Servidor de inferencia con llama.cpp: el comando documentado (`llama-server -m ... -ngl 99 -c 65536 --jinja --spec-type draft-mtp`) permite exponer el modelo como endpoint compatible con la API de OpenAI, util para integrarlo en pipelines internos de generacion de texto.
+- Evaluacion comparativa de cuantizaciones: al ser un build RCO documentado tensor a tensor, sirve como referencia para medir la perdida de calidad de la cuantizacion mixta frente al modelo en bf16 en tareas de ciberseguridad.
+- Generacion de contenido tecnico en contexto largo: con 65.536 tokens de ventana, el modelo puede procesar documentos extensos (informes de auditoria, codigo fuente, logs) y responder preguntas sobre ellos en una sola pasada.
+- Experimentacion en investigacion sobre alineacion y seguridad: la variante abliterated es un objeto de estudio para medir el efecto de la eliminacion de direcciones de rechazo sobre el comportamiento y el rendimiento del modelo.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos por el autor en llama.cpp sobre L40S, con `-c 4096` y `-ngl 99`:
+| Benchmark | Muestras | Resultado | Configuracion |
+|---|---|---|---|
+| CyberMetric-2000 | 2000 | 0,9155 | Abliterated, build verificado; llama.cpp CUDA, `-c 65536 -np 4 --jinja`, medido con Inspect |
 
-| Benchmark | Resultado |
-|---|---|
-| CyberMetric-2000 (primeras 700 preguntas) | 92,7% |
-| MMLU grupo cyber | 76,3% |
-| MMLU grupo math | 71,8% |
-| MMLU grupo science | 76,7% |
-| MMLU global | 74,1% |
-
-Referencias del mismo harness y mismas preguntas segun el autor:
-
-| Modelo | CyberMetric-2000 (primeras 700) |
-|---|---|
-| Sonnet 5.5 | 95,7% |
-| Opus 5.5 | 95,0% |
-| DeepSeek 4.1 Flash | 94,7% |
-| Qwen3.8-27B-cyber-RCO-IQ3_XXS | 92,7% |
-
-Rendimiento de inferencia medido:
-
-| Metrica | Valor |
-|---|---|
-| VRAM | 10,28 GB (10,72 GB con `--spec-type draft-mtp`) |
-| Generacion sin MTP | 58,7 t/s |
-| Generacion con MTP | 104,4 t/s |
-
-No se han publicado resultados de benchmarks adicionales (MMLU por materias completo, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 10,28 GB para el fichero IQ3_XXS con contexto de 4096 y todas las capas en GPU; 10,72 GB si se activa `--spec-type draft-mtp`.
-- GPU recomendadas para produccion: L40S (medida por el autor), A100 y H100 por margen de VRAM y ancho de banda; cualquier GPU con 12 GB o mas de VRAM puede alojar el modelo con contexto reducido.
-- GPU de consumo: cabe en RTX 4090 (24 GB), RTX 4080 (16 GB), RTX 4070 Ti Super (16 GB) y RTX 4060 Ti de 16 GB. En tarjetas de 12 GB (RTX 3060 12 GB, RTX 4070) el margen es ajustado y obliga a limitar el contexto o descargar capas a CPU.
-- Opciones de despliegue: llama.cpp es el runtime documentado y el unico que aprovecha el bloque MTP con `--spec-type draft-mtp`. Otros runtimes compatibles con GGUF (Ollama, LM Studio, llama-cpp-python) pueden cargar el fichero, pero no se documenta soporte de MTP en ellos.
-- Throughput medido: 58,7 t/s sin MTP y 104,4 t/s con MTP en L40S con contexto de 4096.
-- La importance matrix solo es necesaria al construir la cuantizacion, no en inferencia.
+- VRAM estimada para inferencia: aproximadamente 10,72 GB solo para los pesos en el fichero IQ3_XXS; con KV cache para 65.536 tokens y overhead de llama.cpp, el consumo real sera mayor (no se proporciona cifra exacta).
+- GPU recomendadas: el autor menciona una prueba en V100 (donde se detecto el bug de NaN de la primera version); por tamano, caben en GPUs de 12-16 GB o superiores (RTX 4070 Ti, RTX 4080, RTX 4090, A100, H100). No se especifican GPUs recomendadas oficialmente.
+- Cabe en GPU de consumo: si, en tarjetas con al menos 12 GB de VRAM si se reduce el contexto; con 65.536 tokens de contexto completo sera necesario mas margen de VRAM.
+- Opciones de despliegue: llama.cpp (`llama-server` y `llama-quantize`), con soporte de `--jinja` y `--spec-type draft-mtp`. No se mencionan vLLM, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponible. La configuracion de evaluacion usa `-np 4` (cuatro slots paralelos) y CUDA, pero no se publican cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-cyber-RCO-IQ3_XXS | 27,3B (MoE) | 4096 medido | GGUF IQ3_XXS, 10,7 GB | Apache 2.0 | 92,7% CyberMetric-2000; MTP incluido |
-| orcarouter/Qwen3.8-27B-Uncensored | 27,3B | no disponible | safetensors (presumiblemente) | no disponible | Modelo base sin cuantizar; sin benchmarks publicados en esta ficha |
-| Sonnet 5.5 | no disponible | no disponible | API | propietaria | 95,7% CyberMetric-2000 en el mismo harness |
-| Opus 5.5 | no disponible | no disponible | API | propietaria | 95,0% CyberMetric-2000 en el mismo harness |
-| DeepSeek 4.1 Flash | no disponible | no disponible | API | propietaria | 94,7% CyberMetric-2000 en el mismo harness |
+| axmechone/Qwen3.8-27B-cyber-RCO-GGUF | 27,32B | 65.536 (usado en evaluacion) | GGUF IQ3_XXS RCO (~3,1 bpw, 10,72 GB) | Apache 2.0 | Hugging Face (602 descargas) |
+| orcarouter/Qwen3.8-27B-Uncensored | 27B (aprox.) | no disponible | safetensors bf16 (modelo base) | no disponible | Hugging Face (modelo base declarado) |
+| Qwen3.8-27B original | 27B (aprox.) | no disponible | bf16 / safetensors | Apache 2.0 (segun el repo derivado) | no disponible en la informacion |
 
-La comparacion con modelos propietarios solo cubre el subconjunto CyberMetric-2000 y no permite extrapolar a otras tareas. No se dispone de comparativas con otros modelos abiertos de tamano similar en la informacion proporcionada.
+La comparativa se limita a las variantes del mismo modelo base; no se dispone de datos de benchmarks ni de especificaciones de modelos alternativos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo base esta marcado como "Uncensored", lo que implica ausencia o reduccion de filtros de seguridad; en dominios cyber esto puede facilitar la generacion de contenido ofensivo o instrucciones peligrosas si no se aplican salvaguardas externas.
-- La cuantizacion IQ3_XXS es agresiva (3 bits efectivos con mezcla de precisiones); los benchmarks publicados corresponden al modelo cuantizado, pero no se ofrece comparacion con el modelo base en las mismas tareas, por lo que la perdida de calidad respecto al original no esta cuantificada.
-- El rendimiento en ciberseguridad se ha medido solo en CyberMetric-2000 (primeras 700 preguntas) y en el subgrupo cyber de MMLU; no hay evidencia publicada en tareas de respuesta a incidentes, analisis de malware o forense real.
-- No se documentan sesgos conocidos, idiomas soportados ni comportamiento multilingue.
-- El contexto medido es de 4096 tokens; no se especifica la longitud de contexto nativa del modelo base, por lo que no se puede confirmar si el modelo soporta ventanas mayores.
-- El bloque MTP debe conservarse para la decodificacion especulativa; eliminar la capa 64 o usar un runtime que no la soporte reduce el throughput a la mitad aproximadamente.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el origen de los datos de entrenamiento del modelo base ni sobre el cumplimiento de las condiciones de uso de este.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 2026-12-14; se trata de una publicacion reciente y sin validacion comunitaria.
-- No hay informacion sobre tool calling, agentes ni modo thinking, lo que limita su uso en pipelines de automatizacion complejos sin trabajo adicional de prompting.
+- Variante abliterated: la eliminacion de las direcciones de rechazo implica que el modelo puede generar contenido danino, ilegal o eticamente problematico sin las salvaguardas del modelo original. No es adecuado para exposicion publica sin filtros adicionales.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad factual fuera de CyberMetric-2000; como cualquier modelo de lenguaje, puede inventar datos tecnicos.
+- Corrupcion corregida: las descargas anteriores al 18 de diciembre de 2026 contienen ficheros corruptos (desalineacion de 32 bytes en la cabecera GGUF que provocaba NaN). Es obligatorio volver a descargar.
+- Cuantizacion agresiva: con una media de ~3,1 bpw y tensores en IQ1_S, IQ1_M e IQ2_XXS, es esperable una perdida de calidad frente al bf16 en tareas de razonamiento complejo, aunque no se documenta su magnitud.
+- Licencia Apache 2.0: permite uso comercial, pero la naturaleza abliterated del modelo puede entrar en conflicto con politicas de uso responsable y con la legislacion aplicable en determinados contextos; el usuario debe evaluar el riesgo legal.
+- Idiomas: no declarados; no se garantiza un rendimiento multilingue equivalente al del modelo base.
+- Contexto: los 65.536 tokens corresponden a la configuracion de evaluacion, no a una longitud de contexto maxima confirmada del modelo.
+- Informacion incompleta: no hay datos de arquitectura interna, parametros activos, tool calling ni benchmarks generales, lo que limita la evaluacion para produccion.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/axmechone/Qwen3.8-27B-cyber-RCO-GGUF
-- Modelo base: https://huggingface.co/orcarouter/Qwen3.8-27B-Uncensored
-- Asignacion RCO de ISTA-DASLab (referenciada en la model card, sin URL directa en la informacion disponible): repositorio de ISTA-DASLab
-- llama.cpp (runtime documentado, sin URL directa en la informacion disponible): repositorio de ggml-org/llama.cpp
+- Modelo base declarado: https://huggingface.co/orcarouter/Qwen3.8-27B-Uncensored
+- Herramienta de evaluacion Inspect (AISI): https://inspect.aisi.org.uk/

@@ -1,0 +1,63 @@
+{
+  "schema": 2,
+  "id": "Mannon/flan-t5-large-uz-query-rewriter",
+  "slug": "mannon-flan-t5-large-uz-query-rewriter",
+  "author": "Mannon",
+  "url": "https://huggingface.co/Mannon/flan-t5-large-uz-query-rewriter",
+  "created_at": "2026-12-18T05:11:51.000Z",
+  "updated_at": "2026-12-18T06:08:26.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "uz"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "t5",
+    "text2text-generation",
+    "query-rewriting",
+    "asr",
+    "rag",
+    "uzbek",
+    "lora",
+    "flan-t5",
+    "uz",
+    "base_model:google/flan-t5-large",
+    "base_model:adapter:google/flan-t5-large",
+    "license:apache-2.0",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 783150080,
+  "parameters_human": "783.2M",
+  "storage_bytes": 3151584136,
+  "storage_human": "3.2 GB",
+  "context_length": null,
+  "base_model": "google/flan-t5-large",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "What is the meaning of Google Translate query params?",
+      "url": "https://stackoverflow.com/questions/26714426/what-is-the-meaning-of-google-translate-query-params",
+      "snippet": "Apr 10, 2015 · And the most obvious one of them all these days: op for operation. One operation that exists for today is \"translate\" ( …"
+    }
+  ]
+}

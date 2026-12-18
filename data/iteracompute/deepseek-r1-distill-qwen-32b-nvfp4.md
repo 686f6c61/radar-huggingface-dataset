@@ -1,90 +1,90 @@
 # IteraCompute/DeepSeek-R1-Distill-Qwen-32B-NVFP4
 
 ## Resumen
-IteraCompute/DeepSeek-R1-Distill-Qwen-32B-NVFP4 es una cuantizacion en formato NVFP4 (W4A16) del modelo de razonamiento deepseek-ai/DeepSeek-R1-Distill-Qwen-32B, publicada por IteraCompute. El objetivo es reducir el peso del checkpoint de 61,03 GiB en BF16 a 19,25 GiB (-68,5 %), permitiendo ejecutar un modelo de 32B y 64 capas en una unica GPU de 24-32 GB, como RTX 4090, L4, A10G, RTX 5090 o RTX PRO 6000, en lugar de requerir una A100/H100 de 80 GB o dos GPUs de 48 GB.
 
-La cuantizacion emplea el formato NVFP4 E2M1 con `group_size=16` y escalas por bloque FP8-E4M3, aplicado a las 448 matrices lineales densas del modelo base Qwen2ForCausalLM. Las capas sensibles (`embed_tokens` de 152K, `lm_head`, los 192 sesgos de atencion QKV y las 129 RMSNorms) se conservan en BF16 nativo. La ficha tecnica esta orientada a desarrolladores que necesitan desplegar modelos de razonamiento de 32B en hardware consumer o de gama media con vLLM.
+DeepSeek-R1-Distill-Qwen-32B-NVFP4 es una version cuantizada en precision mixta NVFP4 (W4A16) del modelo de razonamiento DeepSeek-R1-Distill-Qwen-32B de DeepSeek, publicada por IteraCompute. El modelo base es un Qwen2ForCausalLM de 64 capas entrenado por destilacion del modelo de razonamiento DeepSeek-R1 sobre la arquitectura Qwen2-32B, orientado a tareas de razonamiento paso a paso, matematicas y codigo.
 
-La relevancia actual radica en que DeepSeek-R1-Distill-Qwen-32B es un modelo de razonamiento con etiquetas think que hasta ahora exigia VRAM de gama alta; esta build NVFP4 lo hace viable en GPUs Blackwell y en GPUs de 24 GB con vLLM y `compressed-tensors`, manteniendo una fidelidad de pesos medida de 20,477 dB de SQNR medio.
+La relevancia de esta build reside en la compresion: reduce el checkpoint en BF16 de 61,03 GiB a 19,25 GiB (-68,5%), lo que permite desplegar un modelo de 32B en una unica GPU de 24 GB (RTX 4090, L4, A10G) o de 32 GB (RTX 5090, RTX PRO 6000). Emplea cuantizacion microscaling NVFP4 E2M1 con group_size=16 y escalas FP8-E4M3 por bloque, manteniendo en BF16 nativo las capas sensibles (embed_tokens, lm_head, biases de atencion y RMSNorms).
+
+El modelo se distribuye bajo licencia MIT, con pesos en safetensors y soporte para vLLM mediante compressed-tensors. Esta optimizado para GPUs NVIDIA Blackwell, aunque puede ejecutarse en arquitecturas anteriores con los kernels adecuados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2ForCausalLM), 64 capas |
-| Parametros totales | 32B (modelo base); recuento exacto no disponible en la informacion proporcionada |
-| Parametros activos | No aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer decoder-only (Qwen2ForCausalLM, 64 capas) |
+| Parametros totales | 32B (modelo base DeepSeek-R1-Distill-Qwen-32B) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | NVFP4 E2M1 W4A16 con `group_size=16` y escalas FP8-E4M3 por bloque; capas sensibles en BF16 nativo |
-| Idiomas soportados | Ingles (en), chino (zh), multilingue |
+| Tipos de cuantizacion | NVFP4 (W4A16), E2M1 con group_size=16 y escalas FP8-E4M3; capas sensibles en BF16 |
+| Idiomas soportados | Ingles, chino, multilingue |
 | Licencia | MIT |
-| Formato de pesos | Safetensors (formato `compressed-tensors`, 5 shards, 1.667 tensores) |
+| Formato de pesos | safetensors (compressed-tensors, 5 shards, 1667 tensores) |
 
 ## Arquitectura y entrenamiento
-El modelo base es DeepSeek-R1-Distill-Qwen-32B, un transformer decoder-only de arquitectura Qwen2 con 64 capas, destilado por DeepSeek a partir de DeepSeek-R1 sobre la base Qwen2-32B. Esta build concreta no reentrena el modelo: aplica cuantizacion post-entrenamiento NVFP4 (W4A16) sobre las 448 matrices lineales densas, manteniendo en BF16 nativo `embed_tokens`, `lm_head`, los 192 sesgos de atencion QKV y las 129 RMSNorms. Los detalles de datos de entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO) no estan disponibles en la informacion proporcionada.
 
-La innovacion tecnica de esta build es la cuantizacion microscaling NVFP4 con escalas FP8-E4M3 por bloque de 16 elementos y `weight_global_scale` co-fusionada de forma bit-identica para los pares `gate_proj`/`up_proj` y `q_proj`/`k_proj`/`v_proj`. El resultado medido es un SQNR medio de 20,477 dB (minimo 20,39 dB, RMSE aproximado del 9,47 %). El checkpoint ocupa 19,25 GiB: 16,35 GiB en capas lineales NVFP4 y 2,90 GiB en capas BF16 preservadas. Existe una build hermana en MXFP4 (~17,6 GiB) para GPUs no Blackwell como RTX 4090, A100, H100 (Marlin) y AMD ROCm.
+El modelo base es un transformer decoder-only Qwen2ForCausalLM de 64 capas y aproximadamente 32B de parametros, obtenido por DeepSeek mediante destilacion de conocimiento del modelo de razonamiento DeepSeek-R1. El proceso de destilacion transfiere patrones de razonamiento (cadenas de pensamiento internas con etiquetas think) desde el modelo profesor hacia la arquitectura Qwen2, lo que permite al modelo destilado generar trazas de razonamiento antes de emitir la respuesta final. No se dispone de datos detallados sobre el numero de tokens de entrenamiento ni sobre la composicion del dataset en la informacion proporcionada.
+
+La build NVFP4 de IteraCompute cuantiza las 448 matrices lineales densas de las 64 capas con NVFP4 E2M1 (group_size=16) y escalas FP8-E4M3 por bloque, con escalas globales co-fusionadas para los pares gate_proj/up_proj y q_proj/k_proj/v_proj. Se preservan en BF16 nativo los 152K embeddings de embed_tokens, lm_head, los 192 biases de atencion QKV y las 129 RMSNorms. El SQNR medio de las capas lineales cuantizadas es de 20,477 dB (minimo 20,39 dB, RMSE aproximado del 9,47%). La cuantizacion se realizo desde el commit fijado 711ad2ea6aa40cfca18895e8aca02ab92df1a746 con verificacion estructural y sumas SHA256.
 
 ## Capacidades
-- Generacion de texto y razonamiento multi-paso con etiquetas think (modo de razonamiento de DeepSeek-R1).
-- Resolucion de problemas matematicos, logicos y de codigo, heredados del proceso de destilacion de DeepSeek-R1.
-- Generacion y comprension de codigo en lenguajes habituales.
-- Soporte multilingue: ingles, chino y otros idiomas (etiqueta `multilingual`).
-- Conversacion multi-turno (pipeline `text-generation`, tag `conversational`).
-- No se documenta soporte explicito de tool calling, function calling, vision, audio ni agentes en la informacion proporcionada.
+
+- Generacion de texto con razonamiento paso a paso (cadenas de pensamiento con etiquetas think).
+- Razonamiento matematico y resolucion de problemas de varios pasos.
+- Generacion y comprension de codigo.
+- Soporte multilingue (ingles, chino y otros idiomas).
+- Conversacion multi-turno.
+- Capacidad de seguir instrucciones complejas derivada del entrenamiento del modelo base.
+- Tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: parcialmente cubierto por las cadenas de pensamiento, sin confirmacion explicita de soporte de agentes.
+- Vision y audio: no disponibles.
 
 ## Casos de uso
-- Razonamiento matematico en produccion: el modelo puede resolver problemas de varios pasos usando el modo de razonamiento con etiquetas think; su tamano de 32B ofrece mayor precision que variantes de 7B/14B manteniendo despliegue en una sola GPU de 24 GB.
-- Asistente de codigo en IDE o CI/CD: generacion y revision de codigo en pipelines con vLLM como backend, aprovechando el formato `compressed-tensors` y el soporte nativo de vLLM para servirlo como endpoint OpenAI-compatible.
-- Analisis y depuracion de codigo en entornos con VRAM limitada: al caber en RTX 4090 (24 GB) o RTX 5090 (32 GB), permite ejecutar un modelo de razonamiento de 32B en estaciones de trabajo sin GPU de datacenter.
-- Investigacion en tecnicas de cuantizacion: el checkpoint incluye `quantization-run.json`, `SHA256SUMS` y script de validacion estructural, lo que lo convierte en referencia reproducible para estudios de fidelidad NVFP4 frente a BF16 y MXFP4.
-- Evaluacion comparativa de formatos FP4: la disponibilidad de builds gemelas NVFP4 y MXFP4 del mismo modelo base permite comparar fidelidad (SQNR) y rendimiento entre ambos formatos en Blackwell y en GPUs con Marlin.
-- Despliegue multilingue en ingles y chino: atencion o generacion de contenido en ambos idiomas con un unico checkpoint, util en entornos empresariales con usuarios de habla china e inglesa.
-- Servicio de inferencia con vLLM en una unica GPU L40S/A100 de 40-48 GB: el checkpoint de 19,25 GiB deja margen para cache KV y batching, permitiendo mayor throughput que el BF16 de 61 GiB que exigiria 80 GB.
+
+- Razonamiento matematico asistido: el modelo genera cadenas de pensamiento explicitas antes de la respuesta final, lo que lo hace adecuado para resolver problemas de algebra, calculo y estadistica donde se requiere justificar cada paso.
+- Generacion de codigo en entornos con VRAM limitada: al caber en una GPU de 24 GB, puede desplegarse en estaciones de trabajo con RTX 4090 para autocompletado y generacion de codigo sin depender de GPUs de datacenter.
+- Asistente de analisis tecnico: la ventana de contexto y el razonamiento estructurado permiten analizar documentacion tecnica, informes y especificaciones, produciendo resumenes con justificacion.
+- Prototipado de agentes de razonamiento: las trazas think permiten depurar y auditar el proceso de decision del modelo en pipelines de investigacion sobre razonamiento automatico.
+- Educacion y tutoria: el modelo puede explicar conceptos paso a paso en ingles y chino, con trazas de razonamiento visibles para el estudiante.
+- Despliegue en edge o servidores con GPU consumer: la compresion del 68,5% frente a BF16 permite servir el modelo en infraestructura de bajo coste con vLLM y compressed-tensors.
+- Evaluacion comparativa de cuantizacion: util como referencia para medir el impacto de NVFP4 frente a MXFP4 o BF16 en tareas de razonamiento, dado el SQNR documentado de 20,477 dB.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos de rendimiento publicados son de fidelidad de cuantizacion:
 
-| Metrica | Valor |
-|---|---|
-| Tamano del checkpoint | 19,25 GiB (20,67 GB) |
-| Reduccion frente a BF16 | -68,5 % (BF16: 61,03 GiB) |
-| SQNR medio de capas lineales | 20,477 dB |
-| SQNR minimo | 20,39 dB |
-| RMSE aproximado | 9,47 % |
-| Capas lineales cuantizadas | 448 |
-| Tensores totales | 1.667 (5 shards) |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: 19,25 GiB de pesos; con cache KV y overhead de vLLM, el modelo cabe en GPUs de 24 GB con contexto moderado y en 32 GB con mayor margen.
-- GPU recomendadas: NVIDIA Blackwell (RTX 5090, RTX PRO 6000, B200) para NVFP4 nativo; tambien RTX 4090, L4, A10G (24 GB) y A100/L40S (40-48 GB) segun la model card.
-- Cabe en GPU consumer: si, en RTX 4090 (24 GB) y RTX 5090 (32 GB); para GPUs no Blackwell la model card recomienda la build gemela MXFP4 con Marlin.
-- Opciones de despliegue: vLLM con `compressed-tensors` (libreria declarada del repo); no se documentan otras opciones como llama.cpp, Ollama o TGI en la informacion proporcionada.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+
+- VRAM estimada para inferencia: 19,25 GiB de pesos (20,67 GB) mas KV cache y overhead de runtime; aproximadamente 21-23 GB en configuraciones tipicas de contexto corto, lo que permite ejecucion en GPUs de 24 GB.
+- GPU recomendadas: NVIDIA Blackwell (RTX 5090, RTX PRO 6000, B200) para kernels NVFP4 nativos; RTX 4090, L4, A10G (24 GB) y A100/L40S (40-48 GB) como alternativas.
+- Cabe en GPU consumer: si, en RTX 4090 (24 GB) y RTX 5090 (32 GB).
+- Opciones de despliegue: vLLM con compressed-tensors (libreria declarada), y en general backends que soporten NVFP4/compressed-tensors. No se confirma soporte de llama.cpp, Ollama ni TGI en la informacion proporcionada.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tamano checkpoint | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Tamano checkpoint | Licencia |
 |---|---|---|---|---|---|
-| IteraCompute/DeepSeek-R1-Distill-Qwen-32B-NVFP4 | 32B | 19,25 GiB | No disponible | MIT | NVFP4 W4A16, SQNR 20,477 dB, orientado a Blackwell y 24-32 GB |
-| IteraCompute/DeepSeek-R1-Distill-Qwen-32B-MXFP4 | 32B | ~17,6 GiB | No disponible | MIT | MXFP4, compatible con Marlin (RTX 4090, A100, H100) y AMD ROCm |
-| deepseek-ai/DeepSeek-R1-Distill-Qwen-32B (BF16) | 32B | 61,03 GiB | No disponible | MIT | Referencia sin cuantizar; requiere 80 GB o 2x48 GB |
+| DeepSeek-R1-Distill-Qwen-32B (BF16) | 32B | No disponible | BF16 | 61,03 GiB | MIT |
+| IteraCompute/DeepSeek-R1-Distill-Qwen-32B-NVFP4 | 32B | No disponible | NVFP4 W4A16 | 19,25 GiB | MIT |
+| IteraCompute/DeepSeek-R1-Distill-Qwen-32B-MXFP4 | 32B | No disponible | MXFP4 | 18,34 GiB | MIT |
+
+La build NVFP4 ofrece mayor fidelidad (SQNR 20,477 dB frente a 18,903 dB de la MXFP4) a cambio de un checkpoint ligeramente mayor (19,25 GiB frente a 18,34 GiB). La build MXFP4 esta orientada a GPUs no Blackwell (RTX 4090, A100, H100 con Marlin y AMD ROCm), mientras que NVFP4 esta optimizada para Blackwell.
 
 ## Limitaciones y advertencias
-- La cuantizacion NVFP4 introduce un RMSE aproximado del 9,47 % en pesos lineales; aunque el SQNR medio es 20,477 dB, puede haber degradacion en tareas sensibles a precision numerica frente al BF16.
-- El formato NVFP4 esta orientado a NVIDIA Blackwell; en GPUs anteriores el rendimiento puede no aprovecharse o requerir la build MXFP4 con Marlin.
-- El modelo base es un destilado de DeepSeek-R1: puede heredar sesgos de los datos de entrenamiento originales y presenta riesgo de alucinacion en tareas factuales, no cuantificado en la informacion disponible.
-- La longitud de contexto no esta documentada en la informacion proporcionada; no debe asumirse el contexto del modelo base sin verificarlo.
-- Los idiomas declarados son en, zh y multilingue; el rendimiento en castellano no esta verificado.
-- La licencia MIT permite uso comercial sin restricciones adicionales conocidas, pero debe verificarse la licencia y condiciones del modelo base deepseek-ai/DeepSeek-R1-Distill-Qwen-32B.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta; es una publicacion reciente sin validacion comunitaria extensa.
-- El recuento de parametros no esta verificado por la plataforma; no debe inferirse VRAM a partir de el.
+
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion proporcionada; al ser un modelo destilado de DeepSeek-R1, puede heredar sesgos del modelo profesor y del dataset de entrenamiento.
+- Riesgo de alucinacion: presente, como en cualquier modelo de lenguaje; las cadenas de pensamiento no garantizan correccion factual.
+- Limitaciones de contexto o idioma: la longitud de contexto no esta documentada en la informacion disponible; el soporte multilingue se declara pero los idiomas principales son ingles y chino.
+- Restricciones de licencia: MIT, sin restricciones conocidas para uso comercial.
+- Caveats para produccion: la cuantizacion NVFP4 requiere kernels y versiones de vLLM compatibles con compressed-tensors; en GPUs no Blackwell el rendimiento puede degradarse o requerir kernels alternativos. El SQNR de 20,477 dB implica un RMSE aproximado del 9,47% en capas lineales, lo que puede afectar tareas de alta precision numerica.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/IteraCompute/DeepSeek-R1-Distill-Qwen-32B-NVFP4
+
+- Modelo en Hugging Face: https://huggingface.co/IteraCompute/DeepSeek-R1-Distill-Qwen-32B-NVFP4
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-32B
 - Build hermana MXFP4: https://huggingface.co/IteraCompute/DeepSeek-R1-Distill-Qwen-32B-MXFP4
 - Coleccion de modelos FP4 de IteraCompute: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775
-- Repositorio del pipeline de cuantizacion: https://github.com/IteraCompute/qwen4-35b-a3b-quant
-- Web de IteraCompute (modelos): https://iteracompute.com/models/
-- Web de IteraCompute (IteraBot Desktop): https://iteracompute.com/harness/
+- Repositorio de pipeline de cuantizacion: https://github.com/IteraCompute/qwen4-35b-a3b-quant
+- Web de IteraCompute: https://iteracompute.com/models/
+- IteraBot Desktop: https://iteracompute.com/harness/

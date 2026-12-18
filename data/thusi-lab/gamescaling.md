@@ -2,94 +2,98 @@
 
 ## Resumen
 
-GameScaling es una familia de modelos de lenguaje y vision-lenguaje desarrollada por el equipo de I+D de Honkai AI de miHoYo en colaboración con la Universidad de Tsinghua, la Universidad de la Academia China de Ciencias (UCAS), la Universidad de Hong Kong, la Universidad Nacional de Singapur y la Universidad de Pekín. El modelo está diseñado específicamente como agente encarnado (embodied agent) para operar en entornos de videojuegos mediante entradas de teclado y ratón, combinando percepción visual con razonamiento de acciones a nivel de píxel y control.
+GameScaling es una familia de modelos de lenguaje y vision-lenguaje desarrollada por THUSI-Lab en colaboracion con el equipo de I+D de Honkai AI de miHoYo, la Universidad de Tsinghua, la Universidad de la Academia China de Ciencias, la Universidad de Hong Kong, la Universidad Nacional de Singapur y la Universidad de Pekin. El modelo se presenta como un trabajo de investigacion aceptado en ICLR 2027 titulado "Scaling in Games: Continued Pre-Training for Embodied Agents in Diverse Virtual Worlds".
 
-La familia se construye mediante continued pre-training sobre la serie Qwen3.5 (0.8B, 2B, 9B y 27B), e incluye múltiples variantes identificadas como S1 y S3, que probablemente corresponden a distintas etapas o escalas de entrenamiento. El modelo se distribuye bajo licencia Apache 2.0 y está etiquetado como `image-text-to-text`, lo que confirma su naturaleza multimodal. El repositorio principal ocupa 162,4 GB, lo que sugiere que aloja los pesos de varias de las variantes de la familia en un único espacio.
+La propuesta central es el entrenamiento continuado (continued pre-training) de modelos base Qwen3.5 (0.8B, 2B, 9B y 27B) sobre datos de videojuegos para construir agentes encarnados capaces de operar en multiples mundos virtuales mediante entradas de teclado y raton. El pipeline declarado es `image-text-to-text`, lo que indica que el modelo procesa observaciones visuales del juego junto con texto para producir acciones.
 
-La relevancia del modelo radica en su enfoque: en lugar de entrenar agentes específicos para un único juego, GameScaling apuesta por el escalado del pre-entrenamiento continuado sobre datos de múltiples mundos virtuales diversos, buscando generalización entre juegos. El modelo está orientado a la investigación en agentes encarnados y solo declara soporte para inglés.
+La relevancia actual radica en que se publican checkpoints para cuatro escalas de parametros y dos variantes de entrenamiento (S1 y S3), lo que permite estudiar el escalado de agentes encarnados en entornos virtuales con un modelo de licencia Apache 2.0 y pesos abiertos. El repositorio principal ocupa 162,4 GB y acumula 1100 descargas y 92 likes en el momento de la consulta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), derivada de Qwen3.5 |
-| Parámetros totales | Familia con variantes de 0,8B, 2B, 9B y 27B |
-| Parámetros activos | No aplica (no se indica que sea MoE) |
+| Arquitectura | Transformer multimodal (image-text-to-text) derivado de Qwen3.5; detalles internos no disponibles |
+| Parametros totales | Cuatro escalas: 0.8B, 2B, 9B y 27B |
+| Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | Inglés (en) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Formato de pesos | Pesos de transformers (safetensors presumiblemente; no confirmado explicitamente) |
 
 ## Arquitectura y entrenamiento
 
-GameScaling parte de los modelos Qwen3.5 (0.8B, 2B, 9B y 27B) y aplica continued pre-training sobre datos de interacción en videojuegos, con entradas multimodales (imagen y texto) y salidas orientadas a acciones de teclado y ratón. La arquitectura es, por tanto, la de un transformer multimodal de la familia Qwen3.5, adaptado a la tarea de agente encarnado. No se detalla en la información disponible el número exacto de tokens de entrenamiento ni la composición del dataset, más allá de que abarca "diversos mundos virtuales".
+GameScaling se construye mediante fine-tuning y entrenamiento continuado sobre la familia Qwen3.5 en cuatro tamanos (0.8B, 2B, 9B y 27B), segun los campos `base_model` y `base_model_relation: finetune` de la model card. El pipeline declarado es `image-text-to-text`, lo que implica un modelo multimodal que recibe imagenes (observaciones del videojuego) y texto (instrucciones, historial) y genera texto (acciones de teclado y raton). La model card no detalla la arquitectura interna concreta (atencion, capas, mecanismos de vision), por lo que esos datos quedan como no disponibles.
 
-El trabajo se enmarca en una línea de investigación que estudia el escalado del pre-entrenamiento continuado como vía para obtener agentes generalistas en entornos interactivos. Las variantes S1 y S3 sugieren etapas incrementales de entrenamiento (posiblemente "stage 1" y "stage 3"), aunque la información proporcionada no especifica la diferencia exacta entre ellas. No se indica si se emplearon técnicas de RLHF o DPO.
+El entrenamiento se describe como continued pre-training para agentes encarnados en diversos mundos virtuales, con etiquetas que mencionan `game-agent`, `embodied-agent`, `keyboard-mouse` y `continued-pretraining`. Se publican dos variantes por escala, etiquetadas S1 y S3 (GameScaling-0.8B-S1, GameScaling-0.8B-S3, GameScaling-2B-S1, GameScaling-2B-S3, GameScaling-9B-S1, GameScaling-9B-S3, GameScaling-27B-S1 y GameScaling-27B-S3), lo que sugiere dos configuraciones o etapas de entrenamiento distintas, aunque la model card no explica en detalle la diferencia entre S1 y S3. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Percepción visual de la pantalla del juego y generación de acciones de teclado y ratón.
-- Razonamiento multimodal imagen-texto para la toma de decisiones en entornos interactivos.
-- Ejecución de tareas de agente encarnado de múltiples pasos en mundos virtuales.
-- Comprensión de instrucciones en lenguaje natural para guiar el comportamiento del agente.
-- Adaptación a distintos videojuegos gracias al pre-entrenamiento continuado sobre datos diversos.
-- Capacidades de generación de texto y razonamiento heredadas del modelo base Qwen3.5.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas al inglés según la model card.
+- Generacion de texto y razonamiento multimodal a partir de observaciones visuales y texto.
+- Control de agentes en videojuegos mediante entradas de teclado y raton (etiqueta `keyboard-mouse`).
+- Razonamiento encarnado en entornos virtuales (etiqueta `embodied-agent`).
+- Procesamiento de imagen y texto conjuntamente (pipeline `image-text-to-text`).
+- Capacidad de operar en multiples mundos virtuales diversos, segun el titulo del trabajo.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes multi-paso: parcialmente implicito por la naturaleza de agente encarnado, pero no detallado.
+- Capacidades multilingues: solo ingles declarado.
+- Modo thinking, vision adicional o audio: no disponible.
 
 ## Casos de uso
 
-- Investigación en agentes encarnados: el modelo sirve como base para estudiar generalización entre juegos y transferencia de políticas de control visual-a-acción en entornos simulados.
-- Automatización de pruebas de videojuegos (QA): un agente basado en GameScaling puede ejecutar secuencias de acciones repetitivas y detectar fallos de comportamiento en builds de desarrollo.
-- Benchmarking de agentes en mundos virtuales: permite evaluar de forma estandarizada la capacidad de un modelo de operar mediante teclado y ratón en distintos títulos.
-- Generación de demostraciones sintéticas: el modelo puede producir trayectorias de juego que sirvan como datos de entrenamiento para otros agentes o para análisis de comportamiento.
-- Asistencia a jugadores e investigación de UX: analizar cómo un agente interpreta la interfaz visual y reacciona ante estímulos del juego para estudiar diseño de interacción.
-- Prototipado de NPCs controlados por modelos: integración en entornos de simulación para probar comportamientos autónomos guiados por instrucciones en lenguaje natural.
-- Educación e investigación académica: base para experimentos de escalado de pre-entrenamiento continuado en dominios interactivos.
+- Agentes autonomos en videojuegos: el modelo recibe capturas de pantalla del juego y genera secuencias de teclado y raton para completar tareas, aprovechando el entrenamiento continuado sobre datos de multiples mundos virtuales.
+- Investigacion en agentes encarnados: sirve como base para estudiar el escalado de agentes en entornos virtuales, comparando el rendimiento entre las escalas 0.8B, 2B, 9B y 27B y entre las variantes S1 y S3.
+- Automatizacion de pruebas de videojuegos (QA): un agente basado en GameScaling puede ejecutar rutas de prueba repetitivas en entornos de desarrollo, detectando fallos de interaccion mediante observacion visual.
+- Generacion de demostraciones y replay: el modelo puede producir trayectorias de acciones a partir de observaciones, utiles para generar datos sinteticos de entrenamiento o demostraciones para otros agentes.
+- Prototipado de NPCs con control reactivo: integrado en un bucle de percepcion-accion, el modelo puede controlar personajes en entornos simulados con entradas de teclado y raton.
+- Investigacion multimodal: como modelo image-text-to-text con licencia Apache 2.0, puede reutilizarse como base para experimentos de vision-lenguaje en dominios distintos a los videojuegos.
+- Despliegue en entornos con recursos limitados: las variantes 0.8B y 2B permiten ejecutar agentes en hardware modesto, mientras que 9B y 27B cubren escenarios de mayor capacidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni metricas especificas de agentes en videojuegos. Los articulos referenciados (arXiv:2610.28698, arXiv:2611.30771, arXiv:2605.09965, arXiv:2611.18397) podrian contener dichos resultados, pero no se han proporcionado en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (orientativa, según tamaño y cuantización):
-  - 0,8B: ~2 GB en FP16; ~1 GB en cuantización de 4 bits.
-  - 2B: ~4-5 GB en FP16; ~2 GB en 4 bits.
-  - 9B: ~18-20 GB en FP16; ~6-7 GB en 4 bits.
-  - 27B: ~54-56 GB en FP16; ~16-18 GB en 4 bits.
-- GPU recomendadas: A100 (40/80 GB) o H100 para las variantes de 9B y 27B en precisión completa; RTX 4090 (24 GB) suficiente para 9B en FP16 y para 27B en cuantización de 4 bits.
-- Cabe en GPU de consumo: sí, las variantes de 0,8B y 2B caben en cualquier GPU moderna; la de 9B cabe en RTX 4090/3090; la de 27B requiere cuantización para GPUs de 24 GB.
-- Opciones de despliegue: transformers (librería declarada); vLLM, llama.cpp, Ollama o TGI no están confirmados en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita. Como referencia orientativa por tamano y cuantizacion en FP16/BF16: 0.8B requiere aproximadamente 2 GB, 2B aproximadamente 4-5 GB, 9B aproximadamente 18-20 GB y 27B aproximadamente 54-56 GB; en cuantizacion de 4 bits las cifras se reducen aproximadamente a la mitad o menos. Estos calculos son estimaciones generales, no datos publicados por el autor.
+- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, las variantes 0.8B y 2B caben en GPUs de consumo como RTX 3060, RTX 4060 o RTX 4090; la variante 9B cabe en RTX 4090 en cuantizacion; la variante 27B requiere GPUs de datacenter como A100 80GB o H100 en precision completa.
+- Cabe en consumer GPU: si para 0.8B, 2B y 9B (con cuantizacion); 27B requiere hardware profesional.
+- Opciones de despliegue: transformers (libreria declarada); no se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Modalidad | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GameScaling | 0,8B / 2B / 9B / 27B | No disponible | Imagen-texto | Apache 2.0 | Agente encarnado en videojuegos |
-| Qwen3.5 (base) | 0,8B / 2B / 9B / 27B | No disponible | Texto / multimodal según variante | Apache 2.0 (según variante) | Modelo generalista |
-| Alternativas de agente encarnado | No disponible | No disponible | No disponible | No disponible | No disponible |
+| GameScaling (THUSI-Lab) | 0.8B / 2B / 9B / 27B | No disponible | No disponible | Apache 2.0 | Hugging Face, pesos abiertos |
+| Qwen3.5 (base) | 0.8B / 2B / 9B / 27B | No disponible | No disponible | No disponible en la informacion | Hugging Face |
+| Alternativas de agentes encarnados en videojuegos | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de benchmarks que permitan una comparación cuantitativa con otras alternativas de la misma categoría.
+La informacion proporcionada no incluye datos de rendimiento ni de contexto que permitan una comparativa cuantitativa con alternativas. El modelo base Qwen3.5 es el referente directo, pero no se dispone de sus especificaciones detalladas en esta ficha. No se identifican otros modelos comparables en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo solo declara soporte para inglés, lo que limita su uso en entornos en castellano u otros idiomas.
-- Al ser un modelo orientado a agentes en videojuegos, su rendimiento fuera de ese dominio (tareas de texto general, código, matemáticas) puede degradarse respecto al Qwen3.5 original.
-- Riesgo de alucinación inherente a los modelos generativos, especialmente al predecir acciones en estados visuales no vistos durante el entrenamiento.
-- No se detalla la composición del dataset de entrenamiento, por lo que no se pueden evaluar sesgos específicos ni la cobertura de géneros de juego.
-- La licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia de los modelos base Qwen3.5 subyacentes y de los datos de juego utilizados.
-- Las variantes S1 y S3 no están documentadas en detalle; se desconoce cuál es la recomendada para producción.
-- El tamaño del repositorio (162,4 GB) implica requisitos de almacenamiento considerables si se descarga la familia completa.
-- No se confirma compatibilidad con motores de inferencia de alto rendimiento (vLLM, TGI), lo que puede limitar el despliegue en producción.
+- Sesgos conocidos: no disponible; no se documentan sesgos en la model card.
+- Riesgo de alucinacion: no cuantificado; al ser un modelo multimodal orientado a agentes, puede generar acciones incorrectas o incoherentes con el estado del entorno.
+- Limitaciones de contexto o idioma: solo se declara soporte de ingles; la longitud de contexto no esta disponible, lo que impide evaluar su idoneidad para tareas de largo horizonte.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo deriva de Qwen3.5, cuyas condiciones deben verificarse por separado.
+- Caveat para produccion: la model card no documenta el dataset de entrenamiento, los datos de benchmarks ni los requisitos de hardware, lo que dificulta una evaluacion rigurosa antes de desplegarlo. Las variantes S1 y S3 no se explican en detalle.
+- El repositorio ocupa 162,4 GB, lo que implica costes de almacenamiento y descarga considerables.
+- La informacion de la model card esta parcialmente truncada en la fuente, por lo que pueden faltar secciones relevantes.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/THUSI-Lab/GameScaling
-- Paper (arXiv): https://arxiv.org/abs/2610.28698
-- Daily Paper: https://huggingface.co/papers/2610.28698
+- Paper (Daily Paper): https://huggingface.co/papers/2610.28698
+- arXiv: https://arxiv.org/abs/2610.28698
 - GitHub: https://github.com/THUSI-Lab/GameScaling
-- Página del proyecto: https://gamescaling.github.io/
-- Variantes: https://huggingface.co/THUSI-Lab/GameScaling-0.8B-S1, https://huggingface.co/THUSI-Lab/GameScaling-0.8B-S3, https://huggingface.co/THUSI-Lab/GameScaling-2B-S1, https://huggingface.co/THUSI-Lab/GameScaling-2B-S3, https://huggingface.co/THUSI-Lab/GameScaling-9B-S1, https://huggingface.co/THUSI-Lab/GameScaling-9B-S3, https://huggingface.co/THUSI-Lab/GameScaling-27B-S1
+- Project Page: https://gamescaling.github.io/
+- Variantes publicadas:
+  - https://huggingface.co/THUSI-Lab/GameScaling-0.8B-S1
+  - https://huggingface.co/THUSI-Lab/GameScaling-0.8B-S3
+  - https://huggingface.co/THUSI-Lab/GameScaling-2B-S1
+  - https://huggingface.co/THUSI-Lab/GameScaling-2B-S3
+  - https://huggingface.co/THUSI-Lab/GameScaling-9B-S1
+  - https://huggingface.co/THUSI-Lab/GameScaling-9B-S3
+  - https://huggingface.co/THUSI-Lab/GameScaling-27B-S1
+  - https://huggingface.co/THUSI-Lab/GameScaling-27B-S3

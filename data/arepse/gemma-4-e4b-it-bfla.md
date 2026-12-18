@@ -2,104 +2,114 @@
 
 ## Resumen
 
-Gemma-4-E4B-it-BFLA es una distribución de inferencia del modelo google/gemma-4-E4B-it que sustituye el mecanismo de atención densa en las capas de atención global durante la fase de prefill por Block-Filtered Long-Context Attention (BFLA), un operador de atención dispersa descrito en el artículo arXiv:2605.12193. El autor, Arepse, no reentrena ni modifica los pesos del modelo base: publica un launcher y un operador precompilado que se cargan desde el Hugging Face Hub para servir los pesos originales con vLLM.
+Gemma-4-E4B-it-BFLA es una variante de despliegue del modelo Gemma-4-E4B-it de Google, publicada por el usuario Arepse, que sustituye la atención densa en las capas de atención global durante la fase de prefill por Block-Filtered Long-Context Attention (BFLA). El objetivo es reducir el coste computacional del prefill en contextos largos sin degradar la calidad, manteniendo intactos los pesos originales y el resto del pipeline de decodificación (atención con ventana deslizante y KV sharing gestionados por vLLM con kernels Triton).
 
-El objetivo es acelerar el prefill en contextos largos (hasta 131.072 tokens) manteniendo la calidad de respuesta. Según la model card, BFLA aplica un presupuesto de selección por ratio-K de 1/3, con un mínimo de 2.048 y un máximo de 32.768 tokens, sobre las capas de atención global, mientras que vLLM conserva la atención de ventana deslizante y el KV sharing nativos del modelo.
+El modelo está pensado para servir en vLLM sobre GPUs SM90 (H100/H200) con pesos y caché KV en BF16, ventana de contexto de 131.072 tokens, prefill troceado y hasta 4 peticiones concurrentes. Su relevancia radica en que demuestra que una técnica de atención dispersa aplicada solo en prefill puede acelerar el TTFT entre 3,9× y 4,0× en 128K tokens manteniendo o mejorando la precisión en benchmarks de contexto largo (LongBench-v2, RULER, InfiniteBench).
 
-Es relevante para equipos que despliegan Gemma-4-E4B-it con ventanas de contexto muy largas y necesitan reducir el tiempo hasta el primer token (TTFT) sin recurrir a aproximaciones que degraden la precisión en tareas de recuperación de contexto. El paquete está pensado para GPUs SM90 (H100/H200) con BF16 y CUDA 13.0.
+La licencia declarada es Apache 2.0 para el launcher, mientras que los pesos subyacentes provienen de Gemma-4-E4B-it y se rigen por la licencia del modelo original.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer del modelo base (gemma-4-E4B-it) con atención de ventana deslizante y KV sharing; prefill con BFLA (atención dispersa) en capas de atención global |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
+| Arquitectura | Transformer con atención global y atención de ventana deslizante; prefill con BFLA en capas de atención global |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | 131.072 tokens |
-| Tipos de cuantización | BF16 (pesos y KV cache); no se documentan otras cuantizaciones |
+| Tipos de cuantizacion | BF16 (pesos y caché KV); no se documentan otras |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (launcher); pesos sujetos a la licencia del modelo base |
-| Formato de pesos | pesos originales del modelo base (safetensors); operador BFLA precompilado cargado desde el Hub |
+| Licencia | Apache 2.0 (launcher); pesos sujetos a la licencia de google/gemma-4-E4B-it |
+| Formato de pesos | Pesos del modelo base (repositorio google/gemma-4-E4B-it); operador BFLA precompilado en huggingface.co/kernels/Arepse/bfla |
 
 ## Arquitectura y entrenamiento
 
-No hay entrenamiento propio: la publicación reutiliza los pesos de google/gemma-4-E4B-it fijados en un commit concreto y modifica únicamente la ruta de cómputo del prefill. En las capas de atención global, el prefill se ejecuta con el operador BFLA, que filtra bloques de tokens según un presupuesto de selección (ratio-K de 1/3, mínimo 2.048 y máximo 32.768 tokens). El resto del grafo, incluida la atención de ventana deslizante, el KV sharing, el decoding y el chunked prefill de 16.384 tokens por paso del scheduler, se ejecuta con las rutas nativas de vLLM basadas en Triton.
+El modelo no introduce un entrenamiento nuevo: reutiliza los pesos de Gemma-4-E4B-it (commit 4ecc2ba) y modifica únicamente el mecanismo de atención durante el prefill. En concreto, las capas de atención global aplican BFLA, una atención con filtrado por bloques que selecciona un subconjunto de tokens clave según un presupuesto Ratio-K de 1/3, con un mínimo de 2.048 y un máximo de 32.768 tokens. La decodificación y el resto de la atención (ventana deslizante y KV sharing) siguen ejecutándose con los kernels Triton nativos de vLLM.
 
-La innovación técnica es la integración del operador como kernel precompilado servido desde Hugging Face (kernels/Arepse/bfla), lo que evita compilar en el arranque. El launcher soporta tensor parallelism (por defecto 1, configurable a 2 GPUs), caché automática de prefijos y hasta 4 peticiones concurrentes. No se documentan datos de entrenamiento, composición del dataset ni etapas de RLHF/DPO, ya que no se realiza ajuste alguno sobre el modelo base.
+La configuración de servicio documentada incluye prefill troceado con `max_num_batched_tokens` de 16.384 tokens por paso del planificador, caché de prefijos automática, tensor parallelism 1 por defecto (configurable a 2 GPUs) y hasta 4 peticiones concurrentes. El operador BFLA se carga desde el Hub como kernel precompilado, lo que evita compilarlo en cada despliegue. No se documentan datos de entrenamiento, composición del dataset ni fases de RLHF/DPO, ya que el modelo hereda íntegramente el entrenamiento del base.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno con los pesos originales de Gemma-4-E4B-it.
-- Razonamiento de contexto largo: la ventana de 131.072 tokens permite tareas de recuperación y síntesis sobre documentos extensos.
-- Prefill acelerado en contextos largos: BFLA reduce el TTFT hasta 3,995× a 128K según la model card, con precisión igual o superior a la atención densa en los benchmarks reportados.
-- Servicio compatible con la API OpenAI de vLLM (`/v1/chat/completions`), lo que facilita la integración en aplicaciones existentes.
-- Caché automática de prefijos para reutilizar cómputo entre peticiones con prompts compartidos.
-- Tensor parallelism para repartir el modelo entre dos GPUs.
-- Capacidades específicas del modelo base (código, matemáticas, tool calling, multilingüismo): no detalladas en la información proporcionada; dependen de gemma-4-E4B-it.
+- Generación de texto en inglés y otros idiomas del modelo base (idiomas exactos no disponibles).
+- Razonamiento y respuesta a instrucciones heredados de Gemma-4-E4B-it (variante instruct).
+- Procesamiento de contextos muy largos de hasta 131.072 tokens con prefill acelerado mediante BFLA.
+- Servicio compatible con la API OpenAI de vLLM (`/v1/chat/completions`).
+- Soporte de tensor parallelism para repartir el modelo entre dos GPUs.
+- Caché de prefijos automática para reutilizar prefijos comunes entre peticiones.
+- No se documentan capacidades de visión, audio, tool calling ni modo de razonamiento explícito en la información disponible.
 
 ## Casos de uso
 
-- Análisis de documentación técnica extensa: el modelo puede ingerir contratos, manuales o repositorios completos de hasta 131.072 tokens en una sola pasada, y BFLA reduce el coste de prefill en cada consulta nueva.
-- Asistentes sobre bases de conocimiento con prompts largos: la caché automática de prefijos combinada con BFLA acelera las respuestas cuando muchos usuarios comparten un mismo contexto de sistema.
-- Procesamiento por lotes de informes largos: con hasta 4 peticiones concurrentes y chunked prefill de 16.384 tokens, resulta adecuado para pipelines de resumen y extracción sobre documentos de decenas de miles de tokens.
-- Evaluación de modelos de contexto largo: sirve como referencia para comparar TTFT y precisión frente a prefill denso en RULER, LongBench-v2 o InfiniteBench.
-- Despliegue interno de chat con API OpenAI: el endpoint compatible permite sustituir un backend existente sin reescribir el cliente.
-- Investigación sobre atención dispersa: el launcher permite reproducir los resultados del artículo con los pesos fijados y el operador precompilado.
+- Análisis de documentos extensos: informes, contratos o expedientes de decenas de miles de tokens que requieren preguntas y respuestas sobre el contenido completo, aprovechando la ventana de 131.072 tokens y el prefill acelerado.
+- Resumen de repositorios de código o logs largos: el modelo puede ingerir ficheros completos o trazas de sistema y generar resúmenes o extracciones sin trocear manualmente el contexto.
+- Evaluación de benchmarks de contexto largo: investigadores que comparan métodos de atención dispersa pueden reproducir las cifras de LongBench-v2, RULER e InfiniteBench con el mismo launcher.
+- Servicio de chat con historial largo: conversaciones multi-turno donde el historial crece hasta decenas de miles de tokens y la caché de prefijos evita recalcular prefijos repetidos.
+- Procesamiento por lotes de preguntas sobre una misma base documental: la caché de prefijos automática permite amortizar el prefill del documento común entre peticiones concurrentes (hasta 4 simultáneas).
+- Despliegue en infraestructura H100/H200: equipos con GPUs SM90 que necesitan reducir el TTFT en cargas de prefill largas sin cambiar de modelo ni de framework, usando vLLM y el kernel BFLA precompilado.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card, procedentes del artículo BFLA (tablas 1, 2, 3, 5, 6 y 7). LongBench-v2 se evalúa sobre 503 preguntas, tres ejecuciones, una petición activa, prefill sin chunking y límite de salida de 2.048 tokens.
+Resultados de LongBench-v2 (503 preguntas, tres ejecuciones, una petición activa, prefill sin trocear, límite de salida de 2.048 tokens):
 
-| Benchmark | Método de prefill | Métrica | Valor |
-|---|---|---|---|
-| LongBench-v2 | Denso (Triton) | Precisión / TTFT medio | 35,65% / 8,891 s |
-| LongBench-v2 | FlashPrefill V2 | Precisión / TTFT medio | 34,66% / 2,218 s |
-| LongBench-v2 | BFLA | Precisión / TTFT medio | 37,11% / 2,312 s |
-| RULER (13 tareas, 32K/64K/128K) | Denso (Triton) | Puntuación / speedup TTFT 128K | 90,89 / 1,000× |
-| RULER (13 tareas, 32K/64K/128K) | FlashPrefill V2 | Puntuación / speedup TTFT 128K | 87,00 / 3,780× |
-| RULER (13 tareas, 32K/64K/128K) | BFLA | Puntuación / speedup TTFT 128K | 91,79 / 3,995× |
-| InfiniteBench (12 tareas) | Denso (Triton) | Media macro / speedup E2E | 41,19 / 1,000× |
-| InfiniteBench (12 tareas) | FlashPrefill V2 | Media macro / speedup E2E | 40,99 / 2,740× |
-| InfiniteBench (12 tareas) | BFLA | Media macro / speedup E2E | 42,25 / 3,222× |
+| Metodo de prefill | Precision | TTFT medio (s) |
+|---|---:|---:|
+| Dense (Triton) | 35,65 % | 8,891 |
+| FlashPrefill V2 | 34,66 % | 2,218 |
+| BFLA | 37,11 % | 2,312 |
 
-En RULER, BFLA alcanza además un speedup E2E de 3,718× a 128K, y en InfiniteBench de 3,222×. No se reportan resultados de MMLU, HumanEval o GSM8K para esta distribución.
+Resultados de RULER (media de 13 tareas a 32K, 64K y 128K):
+
+| Metodo de prefill | Puntuacion global | Aceleracion TTFT a 128K | Aceleracion E2E a 128K |
+|---|---:|---:|---:|
+| Dense (Triton) | 90,89 | 1,000× | 1,000× |
+| FlashPrefill V2 | 87,00 | 3,780× | 3,537× |
+| BFLA | 91,79 | 3,995× | 3,718× |
+
+Resultados de InfiniteBench (media de 12 tareas):
+
+| Metodo de prefill | Media macro | Aceleracion TTFT | Aceleracion E2E |
+|---|---:|---:|---:|
+| Dense (Triton) | 41,19 | 1,000× | 1,000× |
+| FlashPrefill V2 | 40,99 | 3,747× | 2,740× |
+| BFLA | 42,25 | 3,906× | 3,222× |
 
 ## Requisitos de hardware
 
-- GPU SM90 (H100/H200) con memoria suficiente para servir en BF16; el operador BFLA está compilado para esa arquitectura.
-- Driver y toolkit compatibles con CUDA 13.0; Linux x86-64 y Python 3.12.
-- VRAM estimada: no disponible en la información proporcionada; depende del tamaño de los pesos de gemma-4-E4B-it en BF16 y del KV cache para 131.072 tokens.
-- Tensor parallelism soportado con 2 GPUs (`TP_SIZE=2`).
-- Despliegue mediante vLLM con el launcher `serve.sh` incluido; no se documentan integraciones con llama.cpp, Ollama ni TGI.
-- Throughput y latencia: TTFT medio de 2,312 s en LongBench-v2 y speedups de prefill de hasta 3,995× a 128K; no se publican cifras de tokens por segundo en decoding.
+- GPU SM90 obligatoria (H100, H200) con memoria suficiente para servir el modelo en BF16, según indica el autor.
+- Driver y toolkit CUDA 13.0 compatibles.
+- Linux x86-64 y Python 3.12.
+- Tensor parallelism opcional a 2 GPUs mediante `TP_SIZE=2`.
+- No se documenta el uso en GPUs de consumo (RTX 4090, etc.); el requisito de SM90 lo descarta en la configuración publicada.
+- Despliegue mediante vLLM con el launcher `serve.sh` incluido en el repositorio y el kernel BFLA precompilado cargado desde el Hub.
+- Latencia: TTFT medio de 2,312 s en LongBench-v2 con BFLA frente a 8,891 s con atención densa; aceleraciones de 3,9× a 4,0× en TTFT a 128K tokens según RULER e InfiniteBench.
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo de aceleración | Contexto | Precisión LongBench-v2 | Speedup TTFT 128K | Licencia |
+| Modelo | Parametros | Contexto | Prefill | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gemma-4-E4B-it-BFLA | Atención dispersa BFLA en prefill | 131.072 | 37,11% | 3,995× | Apache-2.0 (launcher) |
-| Gemma-4-E4B-it (denso, Triton) | Ninguna | 131.072 | 35,65% | 1,000× | Licencia del modelo base |
-| Gemma-4-E4B-it + FlashPrefill V2 | Atención dispersa FlashPrefill | 131.072 | 34,66% | 3,780× | Según implementación |
+| Gemma-4-E4B-it-BFLA | no disponible | 131.072 | BFLA | Apache 2.0 (launcher) | Hugging Face |
+| Gemma-4-E4B-it (base) | no disponible | no disponible | Denso (Triton) | Licencia de Gemma-4-E4B-it | Hugging Face |
+| Gemma-4-E4B-it + FlashPrefill V2 | no disponible | 131.072 | FlashPrefill V2 | no disponible | Referenciado en el paper BFLA |
 
-La comparación se limita a los métodos evaluados en el artículo; no se dispone de datos frente a otros modelos de la misma categoría.
+Frente al modelo base, BFLA reduce el TTFT a 128K en torno a 4× y mejora ligeramente la precisión en RULER (91,79 frente a 90,89) e InfiniteBench (42,25 frente a 41,19). Frente a FlashPrefill V2, BFLA obtiene mejor precisión en los tres benchmarks con aceleraciones de prefill comparables o superiores.
 
 ## Limitaciones y advertencias
 
-- Solo se ha validado en GPUs SM90 con CUDA 13.0; no hay soporte documentado para arquitecturas anteriores ni para ROCm.
-- El paquete no incluye pesos propios: depende del commit fijado de google/gemma-4-E4B-it y de su licencia, que puede imponer restricciones adicionales al uso comercial.
-- El operador BFLA se carga como kernel precompilado desde el Hub, lo que introduce una dependencia externa en el arranque del servicio.
-- La configuración por defecto limita la concurrencia a 4 peticiones; cargas mayores requieren ajustar el launcher y validar el rendimiento.
-- Los benchmarks reportados usan una única petición activa y prefill sin chunking; el rendimiento en producción con concurrencia y chunked prefill puede diferir.
-- No se documentan sesgos, tasas de alucinación ni cobertura idiomática específicos de esta distribución; deben evaluarse sobre el modelo base.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de uso en producción.
+- Requiere GPU SM90 y CUDA 13.0; no es desplegable en GPUs anteriores ni en entornos de consumo con la configuración publicada.
+- El repositorio tiene 0 descargas y 3 likes; el soporte de la comunidad y la validación en producción son limitados.
+- La licencia Apache 2.0 cubre el launcher; el uso de los pesos está sujeto a la licencia de google/gemma-4-E4B-it, que debe revisarse antes de uso comercial.
+- No se documentan idiomas soportados, parámetros totales ni cuantizaciones distintas de BF16.
+- El presupuesto de selección de BFLA (Ratio-K 1/3, entre 2.048 y 32.768 tokens) puede afectar a tareas que dependan de tokens clave fuera del subconjunto seleccionado; los benchmarks muestran mejora media, pero no garantizan ausencia de regresiones en casos concretos.
+- Los resultados publicados corresponden a una petición activa y prefill sin trocear; el rendimiento con hasta 4 peticiones concurrentes y prefill troceado no está cuantificado en la información disponible.
+- Riesgo de alucinación y sesgos heredados del modelo base Gemma-4-E4B-it, no evaluados específicamente en esta variante.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Arepse/Gemma-4-E4B-it-BFLA
+- Repositorio en Hugging Face: https://huggingface.co/Arepse/Gemma-4-E4B-it-BFLA
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Model card del modelo base (commit fijado): https://huggingface.co/google/gemma-4-E4B-it/blob/4ecc2ba63bcac23ba4a767fc87025b1450f84c9c/README.md
-- Pesos del modelo base (commit fijado): https://huggingface.co/google/gemma-4-E4B-it/tree/4ecc2ba63bcac23ba4a767fc87025b1450f84c9c
-- Repositorio BFLA: https://github.com/Alicewithrabbit/BFLA
-- Operador precompilado: https://huggingface.co/kernels/Arepse/bfla
-- Artículo BFLA: https://huggingface.co/papers/2605.12193
-- Artículo BFLA (HTML): https://arxiv.org/html/2605.12193v2
+- Commit de pesos del modelo base: https://huggingface.co/google/gemma-4-E4B-it/tree/4ecc2ba63bcac23ba4a767fc87025b1450f84c9c
+- Repositorio del código BFLA: https://github.com/Alicewithrabbit/BFLA
+- Kernel BFLA precompilado: https://huggingface.co/kernels/Arepse/bfla
+- Paper BFLA: https://huggingface.co/papers/2605.12193
+- Paper BFLA (arXiv HTML): https://arxiv.org/html/2605.12193v2
+- Paper BFLA (arXiv): https://arxiv.org/abs/2605.12193

@@ -2,47 +2,49 @@
 
 ## Resumen
 
-Himeyuri-Magnum-12B-DELLA-GGUF es la version cuantizada en formato GGUF del modelo yamatazen/Himeyuri-Magnum-12B-DELLA, un modelo de lenguaje de 12.247.782.400 parametros (aproximadamente 12,2 mil millones) obtenido mediante fusion de modelos con mergekit. La cuantizacion ha sido realizada por mradermacher y esta pensada para su uso en entornos de inferencia local con llama.cpp y herramientas compatibles con GGUF.
+Himeyuri-Magnum-12B-DELLA-GGUF es la version cuantizada en formato GGUF del modelo Himeyuri-Magnum-12B-DELLA, un modelo de lenguaje de 12.247.782.400 parametros (~12,2B) creado por yamatazen mediante tecnicas de fusion de modelos (mergekit) con los metodos magnitude amplification y DELLA. La cuantizacion corre a cargo de mradermacher, que publica un conjunto de ficheros GGUF con distintos niveles de compresion (desde Q2_K hasta Q8_0) para facilitar la inferencia en hardware local.
 
-El modelo base emplea tecnicas de fusion declaradas en sus etiquetas: mergekit, magnitude amplification y DELLA, con un formato de prompt tipo ChatML. Esta orientado a conversacion y declara soporte para ingles y japones. Su relevancia practica radica en que ofrece una alternativa de ~12B en GGUF con multiples niveles de cuantizacion (desde Q2_K hasta Q8_0), lo que permite desplegarlo en hardware de consumo con distintos compromisos entre calidad y memoria.
+El modelo esta orientado a conversacion (etiqueta chatml) y soporta ingles y japones. Al estar distribuido en GGUF, es directamente utilizable con motores de inferencia como llama.cpp, Ollama o LM Studio, sin necesidad de GPU de gran capacidad. El repositorio acumula 4.331 descargas, lo que indica un uso moderado dentro de la comunidad de modelos locales.
 
-No se dispone de informacion sobre la arquitectura interna del modelo base, los datos de entrenamiento, la licencia ni resultados de benchmarks en la informacion proporcionada.
+Su relevancia radica en que ofrece una alternativa de ~12B parametros, bilingue en ingles y japones, ejecutable en GPUs de consumo, aunque la informacion publica disponible sobre arquitectura interna, datos de entrenamiento y benchmarks es muy limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de fusion basado en mergekit; tipo transformer no confirmado en la informacion) |
+| Arquitectura | Transformer (derivada de fusion con mergekit; detalles internos no disponibles) |
 | Parametros totales | 12.247.782.400 (~12,2B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS, x-f16 (segun etiquetas de la model card) |
-| Idiomas soportados | en, ja |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones); modelo base en formato transformers |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 (y variantes i1 en repo separado) |
+| Idiomas soportados | Ingles (en), japones (ja) |
+| Licencia | No disponible |
+| Formato de pesos | GGUF (cuantizaciones), safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que el modelo base yamatazen/Himeyuri-Magnum-12B-DELLA es el resultado de una fusion de modelos realizada con mergekit, empleando la tecnica DELLA y magnitude amplification. No se especifica la arquitectura subyacente (transformer denso, MoE u otra), ni el numero de tokens de entrenamiento, ni la composicion del dataset, ni si hubo fases de RLHF o DPO.
+El modelo base es yamatazen/Himeyuri-Magnum-12B-DELLA, generado mediante mergekit combinando tecnicas de fusion de modelos: magnitude amplification y DELLA. No se dispone de informacion detallada sobre la arquitectura interna (numero de capas, dimensiones, atencion) ni sobre el proceso de entrenamiento (tokens, composicion del dataset, uso de RLHF o DPO). Tampoco se indica si el modelo base parte de un transformer denso estandar o de una variante con innovaciones tecnicas.
 
-El repositorio GGUF es una cuantizacion estatica del modelo base realizada por mradermacher, con cuantizaciones de tipo k-quant e IQ4_XS. La model card indica que las cuantizaciones ponderadas o con imatrix no estaban disponibles en el momento de la publicacion y que podrian solicitarse mediante discusion comunitaria. El formato de prompt asociado es ChatML.
+La cuantizacion GGUF realizada por mradermacher emplea el formato de cuantizacion estandar de llama.cpp (quantize_version 2, output_tensor_quantised 1, convert_type hf). Se ofrecen cuantizaciones estaticas en el repositorio principal y cuantizaciones ponderadas/imatrix en un repositorio separado (mradermacher/Himeyuri-Magnum-12B-DELLA-i1-GGUF).
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y japones, segun los idiomas declarados.
-- Formato de prompt ChatML, compatible con plantillas de conversacion multi-turno.
-- Etiquetas que indican uso conversacional (conversational) y compatibilidad con endpoints (endpoints_compatible).
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento en la informacion disponible.
+- Generacion de texto y conversacion multi-turno en formato ChatML.
+- Razonamiento general y respuesta a instrucciones.
+- Capacidades multilingues limitadas a ingles y japones.
+- No se documenta soporte explicito de tool calling / function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta vision, audio ni modo de razonamiento explicito (thinking mode).
 - No se documentan capacidades de generacion de codigo o matematicas de forma especifica.
 
 ## Casos de uso
 
-- Chat conversacional local en ingles y japones: el modelo puede desplegarse con llama.cpp u Ollama usando las cuantizaciones Q4_K_S o Q4_K_M, adecuadas para equipos con 8-16 GB de VRAM o RAM, ofreciendo respuestas conversacionales sin depender de la nube.
-- Prototipado de asistentes en japones: al declarar soporte para japones, es util para experimentar con interfaces conversacionales en ese idioma antes de invertir en un modelo mayor.
-- Evaluacion de tecnicas de fusion (mergekit/DELLA): sirve como caso de estudio para investigadores que quieran comparar el comportamiento de un modelo fusionado de ~12B frente a sus componentes originales.
-- Inferencia en CPU con cuantizacion agresiva: la variante Q2_K (4,9 GB) permite ejecutar el modelo en equipos sin GPU dedicada, util para pruebas de concepto y entornos de desarrollo con recursos limitados.
-- Despliegue en servidores de gama media con endpoints compatibles: la etiqueta endpoints_compatible sugiere integracion con APIs de inferencia tipo OpenAI, util para montar un servicio interno de chat.
-- Fine-tuning o evaluacion posterior: al estar disponible el modelo base en transformers y las cuantizaciones GGUF, se puede usar para experimentar con ajuste fino o para medir el impacto de la cuantizacion en la calidad de las respuestas.
+- Chat local bilingue ingles-japones: el modelo puede ejecutarse en una GPU de consumo con cuantizaciones Q4_K_M (7,6 GB) o Q5_K_M (8,8 GB), sirviendo para asistentes conversacionales en entornos sin conexion.
+- Prototipado de aplicaciones conversacionales: al estar en formato GGUF compatible con llama.cpp y Ollama, permite iterar rapidamente en el desarrollo de chatbots sin depender de APIs externas.
+- Inferencia en equipos con VRAM limitada: las cuantizaciones Q2_K (4,9 GB) y Q3_K_S (5,6 GB) permiten desplegar el modelo en GPUs de 6-8 GB, aunque con perdida de calidad.
+- Traduccion y generacion de contenido en japones: el soporte nativo de japones lo hace adecuado para tareas de redaccion o resumen en ese idioma.
+- Evaluacion comparativa de tecnicas de fusion: investigadores interesados en mergekit y DELLA pueden usar este modelo como caso de estudio de fusion de modelos de 12B.
+- Despliegue en servidores de inferencia compatibles con GGUF: mediante llama.cpp server o motores que soporten el formato, se puede exponer una API local para pruebas internas.
 
 ## Benchmarks y rendimiento
 
@@ -50,38 +52,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia segun cuantizacion (tamanos de fichero indicados en la model card): Q2_K ~4,9 GB; Q3_K_S ~5,6 GB; Q3_K_M ~6,2 GB; Q4_K_S ~7,2 GB; Q8_0 ~13,1 GB. A estos valores hay que anadir el overhead de contexto y del runtime.
-- GPU recomendadas: no disponibles de forma especifica; por tamano, las cuantizaciones Q4_K_S y Q8_0 encajan en GPUs de consumo como RTX 3060 12 GB, RTX 4070 12 GB o RTX 4090 24 GB, y en GPUs de datacenter como A100 o H100 sin problema.
-- Cabe en GPU de consumo: si, en tarjetas con 8-16 GB de VRAM usando cuantizaciones Q2_K a Q4_K_S; Q8_0 requiere aproximadamente 13-16 GB.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el modelo base puede usarse con transformers.
+- VRAM estimada para inferencia (segun cuantizacion): Q2_K ~4,9 GB; Q4_K_M ~7,6 GB; Q5_K_M ~8,8 GB; Q8_0 ~13,1 GB (mas overhead de contexto y KV cache).
+- GPU recomendadas: RTX 3060 12 GB o superior para Q4_K_M; RTX 4090 o A100/H100 para Q8_0 con contexto largo.
+- Cabe en GPU de consumo: si, en tarjetas de 8 GB con Q4_K_S (7,2 GB) o Q4_K_M (7,6 GB) ajustando el contexto; en 12 GB con Q5_K_M o Q6_K.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier motor compatible con GGUF (vLLM no soporta GGUF de forma nativa).
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. Como referencia estructural, el modelo se situa en la categoria de ~12B parametros en GGUF, comparable en tamano a otros modelos de 12-13B cuantizados, pero no se dispone de datos verificados para establecer una comparativa de rendimiento, contexto o licencia.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Himeyuri-Magnum-12B-DELLA-GGUF | ~12,2B | No disponible | No disponible | GGUF | Fusion mergekit, en/ja |
+| Modelos de ~12B GGUF de la comunidad (p. ej. Mistral-Nemo-12B) | ~12B | 128K (en Mistral-Nemo) | Apache 2.0 (en Mistral-Nemo) | GGUF/safetensors | Referencia de la misma categoria |
+| Qwen2.5-14B-Instruct-GGUF | ~14B | 32K | Apache 2.0 | GGUF | Alternativa multilingue mas grande |
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| Himeyuri-Magnum-12B-DELLA-GGUF | ~12,2B | no disponible | no disponible | GGUF |
-| Alternativas de ~12B | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de rendimiento comparativo para este modelo concreto; la comparativa se limita a caracteristicas estructurales.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta disponible en la informacion proporcionada; antes de un uso comercial es imprescindible consultar la licencia del modelo base yamatazen/Himeyuri-Magnum-12B-DELLA.
-- Al tratarse de una fusion de modelos, el comportamiento puede ser menos predecible que el de un modelo entrenado de forma unitaria; no hay benchmarks publicados que lo respalden.
-- Solo se declaran ingles y japones; el rendimiento en castellano no esta documentado.
-- La longitud de contexto no esta disponible, lo que impide planificar aplicaciones que dependan de ventanas largas.
-- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) degradan la calidad; la propia model card marca Q3_K_M como "lower quality" y recomienda Q4_K_S para velocidad y Q8_0 para mejor calidad.
-- No se documentan capacidades de tool calling, agentes ni vision, por lo que no es adecuado para pipelines que requieran esas funciones sin validacion previa.
-- Riesgo de alucinacion no cuantificado; no hay evaluaciones publicadas.
-- El repositorio tiene un tamano de 71,3 GB, lo que implica descargas considerables si se quieren todas las cuantizaciones.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; debe consultarse el modelo base antes de usarlo en produccion.
+- Sesgos conocidos: no documentados, pero al ser una fusion de modelos sin informacion de datos de entrenamiento, el riesgo de sesgos es desconocido.
+- Riesgo de alucinacion: no evaluado; sin benchmarks publicados no hay evidencia de robustez.
+- Limitaciones de contexto e idioma: solo ingles y japones; longitud de contexto no disponible.
+- Caveats para produccion: la ausencia de benchmarks, licencia y documentacion tecnica detallada desaconseja su uso en entornos criticos sin evaluacion previa.
+- Las cuantizaciones de baja precision (Q2_K, Q3_K) degradan notablemente la calidad; se recomienda Q4_K_M o superior.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Himeyuri-Magnum-12B-DELLA-GGUF
 - Modelo base: https://huggingface.co/yamatazen/Himeyuri-Magnum-12B-DELLA
-- Pagina de resumen de cuantizaciones: https://hf.tst.eu/model#Himeyuri-Magnum-12B-DELLA-GGUF
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Cuantizaciones i1 (imatrix): https://huggingface.co/mradermacher/Himeyuri-Magnum-12B-DELLA-i1-GGUF
+- Pagina de resumen del modelo: https://hf.tst.eu/model#Himeyuri-Magnum-12B-DELLA-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafica de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizacion de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Ejemplo de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

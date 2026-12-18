@@ -2,108 +2,110 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-FP8-BFLA es un repositorio de despliegue publicado por el usuario Arepse que empaqueta los pesos oficiales de Qwen/Qwen3.8-Flash-Next-FP8 (modelo de Qwen, en cuantizacion FP8) junto con un launcher de vLLM modificado. No se trata de un modelo nuevo entrenado por Arepse, sino de una configuracion de inferencia que sustituye el prefill denso por Block-Filtered Long-Context Attention (BFLA), un operador de atencion dispersa por bloques, manteniendo la decodificacion con la atencion dispersa nativa de Qwen (QSA). El autor declara que el launcher carga un operador BFLA precompilado desde el Hub de Hugging Face.
+Qwen3.8-Flash-Next-FP8-BFLA es un paquete de despliegue para vLLM publicado por el usuario Arepse que sirve los pesos originales de Qwen/Qwen3.8-Flash-Next-FP8 (Qwen) sustituyendo el prefill de atención densa por Block-Filtered Long-Context Attention (BFLA), una técnica descrita en el artículo arXiv:2605.12193, y manteniendo la atención dispersa nativa de Qwen (QSA) durante la decodificación. No es un modelo nuevo ni un ajuste fino: es una configuración de inferencia con un operador precompilado cargado desde el Hub de Hugging Face.
 
-El interes practico del repositorio esta en el rendimiento en ventanas de contexto muy largas: con una ventana de 1.000.000 de tokens y factor YaRN 4x, el autor reporta un TTFT medio de 7,432 s con BFLA frente a 18,557 s con prefill denso FA3, es decir, una mejora de 2,50x en tiempo hasta el primer token, con una precision en LongBench-v2 practicamente identica (58,05% frente a 58,25%). Es relevante para equipos que ya operan Qwen3.8-Flash-Next-FP8 en produccion y necesitan reducir el coste de prefill en cargas de contexto largo sin reentrenar ni cambiar de modelo base.
+El objetivo es reducir el coste del prefill en ventanas de contexto muy largas (hasta 1.000.000 de tokens con YaRN 4x) sin degradar la calidad medida en tareas de agentes y contexto largo. Según las mediciones del autor, BFLA reduce el tiempo hasta el primer token (TTFT) de 18,557 s a 7,432 s en LongBench-v2 con una ventana de 1M, un factor de 2,50x, con una precisión prácticamente idéntica (58,05 % frente a 58,25 %).
 
-La informacion disponible es escasa en cuanto a especificaciones del modelo subyacente: la model card no detalla numero de parametros, composicion del dataset ni idiomas soportados, y se limita a describir el launcher, la configuracion de servicio y los resultados de evaluacion. Todo lo relativo al modelo base debe consultarse en el repositorio oficial de Qwen.
+Su relevancia es de nicho pero concreta: los modelos de la familia Qwen3.8-Flash-Next están orientados a tareas de agente con contexto masivo, y el cuello de botella en producción es el prefill. Esta distribución ofrece un camino reproducible para evaluar esa optimización en hardware de dos H200.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con atencion dispersa nativa (Qwen Sparse Attention, QSA) en decodificacion; prefill con Block-Filtered Long-Context Attention (BFLA) |
+| Arquitectura | Transformer con atención dispersa nativa de Qwen (QSA); BFLA en prefill y QSA en decodificación |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | 1.000.000 tokens con 4x YaRN |
-| Tipos de cuantizacion | FP8 (pesos del checkpoint base) |
+| Tipos de cuantizacion | FP8 (pesos del modelo base Qwen3.8-Flash-Next-FP8) |
 | Idiomas soportados | no disponible |
-| Licencia | Launcher: Apache License 2.0; pesos del modelo: Qwen Community License 1.0 |
-| Formato de pesos | Pesos del modelo base Qwen3.8-Flash-Next-FP8 (formato exacto no especificado en la model card); operador BFLA precompilado distribuido como kernel en el Hub |
+| Licencia | qwen-community-1.0 para los pesos; Apache 2.0 para el launcher |
+| Formato de pesos | Safetensors (snapshot de Qwen3.8-Flash-Next-FP8) más operador BFLA precompilado desde huggingface.co/kernels/Arepse/bfla |
 | Entrada | Texto |
-| Paralelismo tensorial | 2 (TP=2) |
-| Prefill por chunk | 16.384 tokens por paso del planificador |
+| Tensor parallelism | 2 |
+| Prefill por chunks | Activado, max_num_batched_tokens 16.384 |
 | Peticiones concurrentes | Hasta 4 |
-| Cache de prefijo automatica | Activada |
-| Presupuesto de seleccion BFLA | Ratio-K de 1/3, minimo 2.048 y maximo 32.768 tokens |
+| Caché de prefijos | Automática, activada |
+| Presupuesto BFLA | Ratio-K de 1/3, mínimo 2.048 y máximo 32.768 tokens |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3.8-Flash-Next-FP8, del que la model card no aporta detalles de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO). Lo que si se describe es la arquitectura de atencion: Qwen emplea QSA (Qwen Sparse Attention) de forma nativa durante la decodificacion, y este launcher anade BFLA en la fase de prefill. BFLA filtra bloques de atencion antes de calcular el producto completo, con un presupuesto de seleccion controlado por el parametro Ratio-K (1/3 del total, con un minimo de 2.048 y un maximo de 32.768 tokens seleccionados). El objetivo es evitar que el coste cuadratico del prefill sobre ventanas de un millon de tokens domine la latencia.
+El componente diferencial es BFLA (Block-Filtered Long-Context Attention), presentado en el artículo arXiv:2605.12193 de Chong Wu y colaboradores (2026). La idea es filtrar por bloques las claves y valores que se procesan en el prefill, seleccionando un subconjunto con un presupuesto controlado (Ratio-K de 1/3, acotado entre 2.048 y 32.768 tokens) antes de aplicar la atención. En la fase de decodificación se delega en la atención dispersa nativa de Qwen (QSA), de modo que solo se modifica el coste del prefill, que es la fase dominante con contextos de cientos de miles de tokens.
 
-El launcher esta implementado sobre vLLM y carga el operador BFLA precompilado desde el Hub (kernels/Arepse/bfla). Requiere Linux x86-64, Python 3.12, dos GPU NVIDIA H200 y driver y toolkit compatibles con CUDA 13.0. La extension de contexto a 1M tokens se consigue con 4x YaRN sobre la ventana nativa del modelo base. No se documentan innovaciones adicionales como decodificacion especulativa ni modos de razonamiento extendido mas alla del parametro enable_thinking que expone la API compatible con OpenAI.
+No se dispone de información sobre el entrenamiento del modelo base en la documentación proporcionada: ni número de tokens, ni composición del dataset, ni si hubo RLHF o DPO. Tampoco se detalla la arquitectura interna de Qwen3.8-Flash-Next-FP8 más allá de que emplea atención dispersa nativa y cuantización FP8. El operador BFLA se distribuye precompilado y se carga desde el Hub, por lo que no requiere compilación en el entorno del usuario.
 
 ## Capacidades
 
-- Generacion de texto e instrucciones via API compatible con OpenAI (endpoint /v1/chat/completions).
-- Procesamiento de contexto muy largo: hasta 1.000.000 de tokens con 4x YaRN, orientado a tareas de recuperacion y razonamiento sobre documentos extensos.
-- Razonamiento con modo thinking controlable mediante chat_template_kwargs (enable_thinking), segun el ejemplo de la model card.
-- Evaluacion en tareas de agente y uso de terminal: el autor reporta resultados en DeepSWE 1.1 y Terminal Bench 2.1, lo que indica capacidad para tareas multi-paso de ingenieria de software y ejecucion en terminal.
-- Cache de prefijo automatica para reutilizar contexto entre peticiones concurrentes.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Vision, audio y otras modalidades: no disponibles; la model card declara entrada solo de texto.
+- Generación de texto en inglés y otros idiomas (idiomas exactos no disponibles).
+- Razonamiento y resolución de tareas de agente de múltiples pasos: los benchmarks declarados son DeepSWE 1.1 y Terminal Bench 2.1, ambos orientados a manipulación de repositorios y terminal.
+- Modo de razonamiento opcional controlado mediante `enable_thinking` en `chat_template_kwargs`.
+- Ventana de contexto de hasta 1.000.000 de tokens con YaRN 4x, apta para documentos y trazas de agente muy extensas.
+- API compatible con OpenAI a través de vLLM, con caché de prefijos automática y prefill por chunks.
+- Soporte de concurrencia limitada: hasta 4 peticiones simultáneas en la configuración recomendada.
+- Capacidades de visión, audio o tool calling: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Analisis de repositorios completos: con 1M tokens de contexto, el modelo puede ingerir un arbol de codigo extenso y responder preguntas sobre dependencias y arquitectura; BFLA reduce el coste de prefill, que es el cuello de botella en este escenario.
-- Revision de documentacion legal o contractual: carga de expedientes completos de cientos de miles de tokens en una sola peticion, con cache de prefijo para reutilizar el mismo expediente en preguntas sucesivas.
-- Agentes de ingenieria de software: los resultados reportados en DeepSWE 1.1 (57,52% pass@1) y Terminal Bench 2.1 (87,64% pass@1) lo sitúan como candidato para pipelines de resolucion automatica de issues y tareas de terminal.
-- Asistentes sobre bases de conocimiento internas: el cache de prefijo automatica permite mantener un corpus fijo precargado y atender hasta cuatro peticiones concurrentes con baja latencia de primer token.
-- Investigacion sobre atencion dispersa: el repositorio sirve como banco de pruebas reproducible para comparar BFLA frente a prefill denso FA3 y frente a QSA nativa en ventanas de 1M tokens.
-- Procesamiento por lotes de documentos largos: con chunked prefill de 16.384 tokens y TP=2 sobre dos H200, se puede dimensionar un servicio de resumen o extraccion sobre lotes de informes extensos.
-- Evaluacion comparativa de infraestructura: util para medir TTFT y throughput en H200 con CUDA 13.0 antes de comprometer una plataforma de serving a gran escala.
+- Agentes de ingeniería de software sobre repositorios grandes: el modelo está evaluado en DeepSWE 1.1 (57,52 % pass@1) y Terminal Bench 2.1 (87,64 % pass@1), de modo que encaja en pipelines donde un agente explora código, ejecuta comandos y aplica parches con contexto de hasta 1M tokens.
+- Análisis de documentación extensa con SLA de latencia: BFLA recorta el TTFT de 18,557 s a 7,432 s en cargas de 1M tokens, lo que hace viable servir consultas sobre corpus muy grandes en un solo paso de prefill.
+- Automatización de operaciones en terminal: el 87,64 % en Terminal Bench 2.1 lo sitúa como candidato para agentes que interpretan salida de shell y ejecutan secuencias de comandos correctivas.
+- Evaluación de técnicas de atención dispersa: el paquete permite reproducir la comparativa BFLA frente a QSA nativa con protocolos publicados, útil para equipos de investigación que quieran validar el artículo antes de adoptarlo.
+- Servicio de chat con contexto largo y caché de prefijos: con la caché automática activada y hasta 4 tareas concurrentes, es adecuado para asistentes que reutilizan un mismo documento base entre peticiones.
+- Prototipado de API compatible con OpenAI: el launcher expone `/v1/chat/completions` en el puerto 8000, lo que permite integrar el modelo en clientes existentes sin adaptadores adicionales.
+- Investigación en compresión de contexto: el presupuesto Ratio-K configurable (1/3, entre 2.048 y 32.768 tokens) permite estudiar el compromiso entre coste de prefill y calidad de recuperación.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor con ventana de 1M tokens y decodificacion QSA nativa en todos los casos:
+Resultados declarados por el autor (no verificados) con ventana de 1M tokens y decodificación QSA nativa. LongBench-v2 se midió con una sola petición activa y sin caché de prefijos; los benchmarks de agente usaron caché de prefijos con hasta cuatro tareas concurrentes.
 
-| Benchmark | BFLA | QSA nativa |
-|---|---:|---:|
-| LongBench-v2 accuracy | 58,05% (292/503) | 58,25% (293/503) |
-| LongBench-v2 TTFT medio | 7,432 s | 7,491 s |
-| DeepSWE 1.1 pass@1 | 57,52% (65/113) | 58,41% (66/113) |
-| Terminal Bench 2.1 pass@1 | 87,64% (78/89) | 84,27% (75/89) |
-| Prefill denso FA3, TTFT medio (referencia) | 18,557 s | no aplica |
+| Benchmark | BFLA | QSA nativa | Referencia externa |
+|---|---:|---:|---|
+| LongBench-v2 accuracy | 58,05 % (292/503) | 58,25 % (293/503) | no disponible |
+| LongBench-v2 TTFT medio | 7,432 s | 7,491 s | Prefill denso FA3: 18,557 s |
+| DeepSWE 1.1 pass@1 | 57,52 % (65/113) | 58,41 % (66/113) | Qwen reporta 58,7 % con mini-SWE-agent y 256K de contexto |
+| Terminal Bench 2.1 pass@1 | 87,64 % (78/89) | 84,27 % (75/89) | Artificial Analysis reporta 86,1 % con harness Terminus 2 |
 
-Condiciones declaradas: LongBench-v2 con una unica peticion activa y cache de prefijo desactivada; los benchmarks de agente con cache de prefijo activada y hasta cuatro tareas concurrentes. La comparacion con FA3 denso da una mejora de 2,50x en TTFT para BFLA. No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar del modelo base.
+La ganancia principal está en el TTFT: BFLA logra un factor de 2,50x frente al prefill denso con FA3, con una pérdida de precisión de 0,20 puntos en LongBench-v2 y de 0,89 puntos en DeepSWE 1.1, y una mejora de 3,37 puntos en Terminal Bench 2.1. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales en la información disponible.
 
 ## Requisitos de hardware
 
-- GPU: dos NVIDIA H200 en tensor parallelism 2, segun la configuracion oficial del launcher.
-- Sistema: Linux x86-64, Python 3.12, driver y toolkit compatibles con CUDA 13.0.
-- VRAM estimada: no disponible de forma explicita; el requisito practico es el de los pesos FP8 del modelo base repartidos entre dos H200 (141 GB por GPU en H200 SXM), mas cache KV para ventanas de hasta 1M tokens.
-- GPU de consumo: no cabe en GPU de consumo con la configuracion descrita; la model card no contempla alternativas de una sola GPU ni cuantizaciones de 4 bits.
-- Opciones de despliegue: vLLM a traves del launcher serve.sh incluido; el operador BFLA se descarga precompilado desde el Hub. No se documentan integraciones con llama.cpp, Ollama ni TGI.
-- Throughput y latencia: TTFT medio de 7,432 s en LongBench-v2 con 1M tokens y una peticion activa; hasta 4 peticiones concurrentes en cargas de agente. No se reporta throughput en tokens por segundo.
+- Configuración de referencia: dos GPU NVIDIA H200 con tensor parallelism 2, sistema Linux x86-64, Python 3.12 y driver y toolkit compatibles con CUDA 13.0.
+- VRAM estimada: no disponible de forma explícita; los pesos están en FP8 y el despliegue recomendado ocupa dos H200, lo que descarta en la práctica GPUs de consumo para la configuración documentada.
+- GPUs de consumo: no se documenta soporte en RTX 4090 ni en tarjetas con menos memoria; la ventana de 1M tokens y el tensor parallelism 2 hacen inviable ese escenario con la configuración publicada.
+- Opciones de despliegue: vLLM a través del launcher `serve.sh` incluido en el repositorio; no se mencionan llama.cpp, Ollama ni TGI.
+- Límites de servicio: `max_num_batched_tokens` de 16.384 tokens por paso del planificador, hasta 4 peticiones concurrentes, prefill por chunks y caché de prefijos automática.
+- Latencia: TTFT medio de 7,432 s con BFLA frente a 18,557 s con prefill denso FA3 en LongBench-v2 con 1M de tokens y una sola petición activa. El throughput no está disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque de atencion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-FP8-BFLA (este) | no disponible | 1M (4x YaRN) | BFLA en prefill + QSA en decodificacion | Launcher Apache 2.0; pesos Qwen Community License 1.0 | Hub de Hugging Face, launcher vLLM |
-| Qwen3.8-Flash-Next-FP8 (base) | no disponible | no disponible en la informacion | QSA nativa | Qwen Community License 1.0 | Hub de Hugging Face |
-| Prefill denso FA3 sobre el mismo modelo | no disponible | 1M | Atencion densa | Qwen Community License 1.0 | Referencia de evaluacion del autor |
+| Modelo | Contexto | DeepSWE 1.1 | Terminal Bench 2.1 | Licencia | Disponibilidad |
+|---|---|---:|---:|---|---|
+| Qwen3.8-Flash-Next-FP8-BFLA | 1M (YaRN 4x) | 57,52 % | 87,64 % | qwen-community-1.0 (pesos) + Apache 2.0 (launcher) | Hugging Face, launcher vLLM |
+| Qwen3.8-Flash-Next-FP8 (QSA nativa) | 1M (YaRN 4x) | 58,41 % | 84,27 % | qwen-community-1.0 | Hugging Face, vLLM |
+| Qwen3.8-Flash-Next (referencia del autor) | 256K en la evaluación citada | 58,7 % | 86,1 % (Terminus 2) | qwen-community-1.0 | Hugging Face |
 
-No se dispone de datos suficientes en la informacion proporcionada para comparar con otras familias de modelos de contexto largo (por ejemplo, variantes de Llama, Mistral o DeepSeek) en parametros, contexto o rendimiento.
+La comparativa se limita a variantes de la misma familia porque no se dispone de datos de modelos de otros fabricantes en la información proporcionada. Frente a QSA nativa, BFLA intercambia menos de un punto de pass@1 en DeepSWE por una reducción de 2,50x en TTFT; frente a la cifra publicada por Qwen con 256K de contexto, la diferencia en DeepSWE es de 1,18 puntos, atribuible en parte a la ventana de 1M y al distinto agente utilizado.
 
 ## Limitaciones y advertencias
 
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta; es un artefacto reciente y sin validacion independiente de la comunidad.
-- Los benchmarks los reporta el propio autor del launcher, no un tercero; deben tratarse como indicativos hasta que se repliquen.
-- El launcher esta atado a hardware concreto (dos H200) y a CUDA 13.0; no hay soporte documentado para otras GPU ni para versiones anteriores de CUDA.
-- La licencia de los pesos es Qwen Community License 1.0, con posibles restricciones para uso comercial que deben revisarse antes de desplegar en produccion; el launcher por si solo es Apache 2.0.
-- La model card no documenta sesgos, tasas de alucinacion ni cobertura idiomatica; no hay informacion para evaluar estos riesgos.
-- El contexto de 1M tokens depende de 4x YaRN; la degradacion de calidad mas alla de la ventana nativa no esta cuantificada en la informacion disponible.
-- El presupuesto de seleccion BFLA (Ratio-K 1/3, maximo 32.768 tokens) implica descartar bloques de atencion; el autor reporta una caida de 0,2 puntos en LongBench-v2 y de 0,89 puntos en DeepSWE 1.1, pero no se analiza el impacto en otros dominios.
-- Solo entrada de texto; no hay soporte de vision ni audio.
-- No se especifican requisitos de VRAM ni limites de concurrencia mas alla de 4 peticiones, lo que dificulta dimensionar un despliegue sin pruebas propias.
+- Los resultados de benchmarks están declarados por el autor y marcados como no verificados; no han pasado por una evaluación independiente.
+- El paquete no es un modelo entrenado: la calidad final depende íntegramente de Qwen3.8-Flash-Next-FP8 y de la fidelidad de la aproximación BFLA, que descarta bloques de contexto y puede degradar tareas de recuperación fina no cubiertas por los benchmarks publicados.
+- La licencia de los pesos es Qwen Community License 1.0, con condiciones específicas para uso comercial; el launcher es Apache 2.0. Es necesario revisar el texto completo antes de desplegar en producción.
+- El despliegue documentado exige dos H200 y CUDA 13.0, lo que restringe el acceso a equipos con ese hardware; no hay ruta oficial para GPUs de consumo.
+- La concurrencia está limitada a 4 peticiones y el presupuesto de tokens por paso a 16.384, lo que condiciona el throughput en cargas de alta demanda.
+- No se especifican los idiomas soportados ni el comportamiento multilingüe; la documentación está íntegramente en inglés.
+- La ventana de 1M depende de YaRN 4x, una extrapolación de contexto que puede perder precisión en posiciones muy alejadas del inicio.
+- Riesgo de alucinación y sesgos: no hay información específica en la documentación proporcionada.
+- El operador BFLA se carga como binario precompilado desde el Hub, lo que introduce una dependencia de terceros en la cadena de suministro del despliegue.
 
 ## Enlaces
 
-- Repositorio del launcher: https://huggingface.co/Arepse/Qwen3.8-Flash-Next-FP8-BFLA
-- Pesos del modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next-FP8
-- Licencia de los pesos: https://huggingface.co/Qwen/Qwen3.8-Flash-Next-FP8/blob/236dfdf285828023ca3bcd3f37366c58a3469b13/LICENSE
+- Modelo en Hugging Face: https://huggingface.co/Arepse/Qwen3.8-Flash-Next-FP8-BFLA
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next-FP8
+- Model card de Qwen3.8-Flash-Next: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Resultados de benchmarks de Qwen: https://huggingface.co/Qwen/Qwen3.8-Flash-Next#benchmark-results
 - Repositorio BFLA: https://github.com/Alicewithrabbit/BFLA
-- Protocolos de evaluacion: https://github.com/Alicewithrabbit/BFLA#evaluation-with-a-1m-token-context-window
-- Paper: https://arxiv.org/abs/2605.12193
+- Protocolos de evaluación con 1M de contexto: https://github.com/Alicewithrabbit/BFLA#evaluation-with-a-1m-token-context-window
+- Artículo BFLA (arXiv): https://arxiv.org/abs/2605.12193
 - Operador BFLA precompilado: https://huggingface.co/kernels/Arepse/bfla
+- Licencia Qwen Community 1.0: https://huggingface.co/Qwen/Qwen3.8-Flash-Next-FP8/blob/236dfdf285828023ca3bcd3f37366c58a3469b13/LICENSE
+- Resultados de Terminal Bench 2.1 en Artificial Analysis: https://artificialanalysis.ai/evaluations/terminalbench-2-1

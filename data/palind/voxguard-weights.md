@@ -2,90 +2,95 @@
 
 ## Resumen
 
-VoxGuard es un sistema de deteccion explicable de audio deepfake que combina artefactos acusticos de alta frecuencia con representaciones de voz auto-supervisadas. El repositorio `Palind/voxguard-weights` publica los checkpoints entrenados y las exportaciones ONNX verificadas de los cuatro modelos que componen el sistema, descritos en el articulo "VoxGuard: An Explainable Audio Deepfake Detection System Combining High-Frequency Acoustic Artifacts and Self-Supervised Speech Representations" (repositorio GitHub: Palind-Rome/voxguard).
+VoxGuard es un conjunto de pesos preentrenados para deteccion de audio profundo (audio deepfake) y anti-spoofing, publicado por el autor Palind como parte de un proyecto academico de la asignatura de reconocimiento de voz de la Universidad de Tongji. El repositorio agrupa cuatro modelos entrenados sobre ASVspoof 2019 Logical Access (LA) con semilla fija 42 y precision mixta BF16 sobre una NVIDIA A100-SXM4-80GB: `mfcc_lcnn`, `lfcc_lcnn`, `rawnet2` y `xlsr_aasist`.
 
-No se trata de un modelo generativo de lenguaje, sino de un conjunto de clasificadores binarios (bonafide vs. spoof) orientados a la deteccion de voz sintetica y ataques de replay. Los cuatro detectores son `mfcc_lcnn` (MFCC + LCNN con MFM), `lfcc_lcnn` (LFCC en banda 4-8 kHz + LCNN), `rawnet2` (RawNet2 end-to-end sobre audio crudo) y `xlsr_aasist` (Wav2Vec 2.0 XLS-R 300M + AASIST). Todos se entrenaron sobre ASVspoof 2019 Logical Access con semilla fija 42 y precision mixta BF16 en una unica NVIDIA A100-SXM4-80GB.
+La propuesta tecnica combina artefactos acusticos de alta frecuencia con representaciones auto-supervisadas del habla (Wav2Vec 2.0 XLS-R 300M) y clasificadores ligeros tipo LCNN o AASIST. El modelo mas ligero (`mfcc_lcnn` y `lfcc_lcnn`, 0,25 MB cada uno) y `rawnet2` (0,81 MB) se exportan a ONNX para inferencia compacta, mientras que `xlsr_aasist` (1204,45 MB) se distribuye solo como checkpoint PyTorch.
 
-La relevancia actual del proyecto reside en su enfoque en explicabilidad (artefactos de alta frecuencia) y en la publicacion de exportaciones ONNX con error maximo absoluto verificado frente a los checkpoints PyTorch, lo que facilita el despliegue en produccion. El repositorio ocupa 1,3 GB, dominado por el checkpoint de `xlsr_aasist` (1204,45 MB).
+Es relevante porque ofrece una linea base reproducible y de licencia MIT para tareas de deteccion de voz sintetica, con metricas de EER publicadas en el conjunto de desarrollo de ASVspoof 2019 LA y verificacion de equivalencia numerica entre los checkpoints completos y los exportados a ONNX.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conjunto de 4 detectores: MFCC + LCNN (MFM), LFCC + LCNN, RawNet2 end-to-end, Wav2Vec 2.0 XLS-R 300M + AASIST |
-| Parametros totales | No disponible (XLS-R 300M en el detector `xlsr_aasist`; el resto son modelos ligeros de 0,25-0,81 MB en disco) |
+| Arquitectura | Cuatro variantes: MFCC + LCNN (MFM), LFCC (4-8 kHz lineal) + LCNN, RawNet2 end-to-end y Wav2Vec 2.0 (XLS-R 300M) + AASIST |
+| Parametros totales | No disponible de forma explicita; tamanos de checkpoint: 0,25 MB (`mfcc_lcnn`), 0,25 MB (`lfcc_lcnn`), 0,81 MB (`rawnet2`), 1204,45 MB (`xlsr_aasist`) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (procesa utterances de duracion fija segun ASVspoof 2019 LA) |
-| Tipos de cuantizacion | No disponible (exportaciones ONNX en precision original; no se documentan variantes INT8/FP16) |
-| Idiomas soportados | No disponible (el dataset ASVspoof 2019 LA es predominantemente ingles; la model card no declara idiomas) |
+| Longitud de contexto | No disponible (modelo de clasificacion de audio, no generativo) |
+| Tipos de cuantizacion | No disponible; exportacion ONNX en precision del entrenamiento (BF16 mixto en entrenamiento) |
+| Idiomas soportados | No disponible (el dataset ASVspoof 2019 LA es en ingles, pero la tarea es deteccion de spoofing, no reconocimiento de idioma) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`.pth`) y ONNX (`model.onnx` para tres de los cuatro modelos) |
+| Formato de pesos | PyTorch (`best.pth`) y ONNX (`model.onnx`) para tres variantes; solo PyTorch para `xlsr_aasist` |
 
 ## Arquitectura y entrenamiento
 
-El sistema agrupa cuatro detectores independientes que cubren distintas representaciones de la senal de audio. `mfcc_lcnn` y `lfcc_lcnn` emplean LCNN (Light Convolutional Neural Network) con Max Feature Map sobre caracteristicas cepstrales; en el caso de `lfcc_lcnn` se extrae la banda lineal de 4 a 8 kHz, precisamente donde se concentran los artefactos de alta frecuencia de la sintesis neuronal. `rawnet2` opera directamente sobre la forma de onda con una arquitectura end-to-end, sin extraccion manual de caracteristicas. `xlsr_aasist` combina el extractor auto-supervisado Wav2Vec 2.0 XLS-R (300M parametros) con el clasificador AASIST, aprovechando representaciones aprendidas de voz para la deteccion de spoofing.
+El repositorio contiene cuatro clasificadores binarios de autenticidad de audio. `mfcc_lcnn` y `lfcc_lcnn` usan caracteristicas espectrales (MFCC y LFCC en banda lineal de 4 a 8 kHz) alimentando una Light CNN con Max-Feature-Map. `rawnet2` opera directamente sobre la forma de onda con una red convolucional residual end-to-end. `xlsr_aasist` combina el backbone auto-supervisado Wav2Vec 2.0 XLS-R de 300M de parametros con el clasificador AASIST, que modela relaciones espectrales y temporales mediante atencion heterogenea.
 
-El entrenamiento se realizo sobre ASVspoof 2019 Logical Access (25.380 utterances de train, 24.844 de dev), con semilla fija 42 y precision mixta BF16 en una A100-SXM4-80GB. Los estados del optimizador se eliminaron para reducir el tamano de distribucion, verificandose una diferencia maxima de logits de 0,0 frente a los checkpoints completos de entrenamiento. No se documentan en la informacion disponible detalles sobre RLHF, DPO ni composicion adicional del dataset mas alla de ASVspoof 2019 LA.
+Todos los modelos se entrenaron sobre ASVspoof 2019 Logical Access con 25.380 enunciados de entrenamiento y 24.844 de desarrollo, semilla fija 42 y precision mixta BF16 en una A100-SXM4-80GB. Los estados del optimizador se eliminaron para reducir el tamano de distribucion, con una diferencia maxima de logits de 0,0 verificada frente a los checkpoints completos de entrenamiento. Las exportaciones ONNX presentan errores absolutos maximos entre 1,43e-6 y 3,68e-4 segun la variante.
 
 ## Capacidades
 
-- Deteccion binaria de audio deepfake (bonafide vs. spoof) en utterances de voz.
-- Deteccion de ataques de sintesis y conversion de voz del corpus ASVspoof 2019 LA.
-- Analisis de artefactos acusticos de alta frecuencia (banda 4-8 kHz) mediante LFCC.
-- Procesamiento end-to-end de forma de onda cruda con RawNet2, sin pipeline de features.
-- Extraccion de representaciones auto-supervisadas de voz con XLS-R 300M para clasificacion con AASIST.
-- Exportacion ONNX verificada numericamente (`max_abs_err` entre 1,43e-6 y 3,68e-4) para integracion en runtimes sin PyTorch.
-- No soporta tool calling, function calling, agentes, vision, audio generativo ni modos de razonamiento extendido: es un clasificador de audio, no un modelo de lenguaje.
+- Clasificacion binaria de audio como real o sintetico (deteccion de deepfake de voz).
+- Anti-spoofing para sistemas de verificacion de hablante (ASV).
+- Extraccion de caracteristicas acusticas de alta frecuencia (LFCC 4-8 kHz) para detectar artefactos de sintesis.
+- Backbone auto-supervisado multilingue subyacente en `xlsr_aasist` (XLS-R), aunque la tarea entrenada es deteccion de spoofing.
+- Inferencia en CPU o GPU mediante ONNX Runtime para las tres variantes ligeras.
+- No soporta generacion de texto, tool calling, agentes, vision ni audio generativo: es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Verificacion anti-spoofing en sistemas de autenticacion por voz: los cuatro detectores pueden votar en ensemble sobre una utterance de acceso para rechazar intentos de suplantacion sintetica antes de validar la identidad del hablante.
-- Moderacion de contenido en plataformas de audio: integracion del detector `xlsr_aasist` en pipelines de subida para marcar posibles voces clonadas en podcasts, audiolibros o mensajes de voz.
-- Analisis forense de grabaciones: uso combinado de `lfcc_lcnn` y `rawnet2` para inspeccionar artefactos de alta frecuencia y patrones en la forma de onda en pericias sobre audio sospechoso.
-- Deteccion de fraude telefonico (vishing): despliegue en pasarelas de telefonia IP para puntuar en tiempo real llamadas entrantes y alertar de voces sinteticas.
-- Investigacion en seguridad de voz: banco de pruebas reproducible (semilla 42, checkpoints publicos) para comparar tecnicas anti-spoofing sobre ASVspoof 2019 LA.
-- Despliegue en entornos edge o sin GPU: los modelos `mfcc_lcnn`, `lfcc_lcnn` y `rawnet2` (0,25-0,81 MB en `.pth`) y sus exportaciones ONNX permiten inferencia en CPU o dispositivos embebidos para filtrado previo.
-- Proteccion de datasets de voz: filtrado automatico de utterances sinteticas antes de incorporar audio a corpus de entrenamiento de sistemas ASR o TTS.
+- Verificacion de identidad por voz en banca telefonica: el modelo puede puntuar cada segmento de audio entrante y rechazar muestras sinteticas antes de pasar al sistema ASV, usando `lfcc_lcnn` por su EER de 0,0628 % en desarrollo.
+- Moderacion de contenido en plataformas de audio: integracion en pipelines de subida para marcar voces clonadas, con `xlsr_aasist` como capa de alta precision cuando el coste computacional lo permite.
+- Deteccion de fraude en llamadas: analisis en tiempo casi real con `rawnet2` (0,81 MB, ONNX) desplegado en el borde o en servidores ligeros.
+- Evaluacion de sistemas TTS y voice cloning: uso del clasificador como metrica automatica de fidelidad o de deteccion durante el desarrollo de modelos generativos.
+- Investigacion en anti-spoofing: linea base reproducible con semilla fija y checkpoints verificados para comparar nuevas arquitecturas sobre ASVspoof 2019 LA.
+- Filtrado previo en datasets de habla: descarte automatico de grabaciones sinteticas antes de entrenar modelos de reconocimiento de voz.
+- Auditoria forense de grabaciones: combinacion de las cuatro variantes para obtener un voto conjunto y reducir falsos positivos en peritajes.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre ASVspoof 2019 LA (split dev):
+Resultados publicados en el conjunto de desarrollo de ASVspoof 2019 LA (EER, menor es mejor):
 
-| Modelo | Arquitectura | Mejor epoch | Dev EER (%) | Tamano (`best.pth`) | Error ONNX (`max_abs_err`) |
+| Modelo | Arquitectura | Mejor epoca | Dev EER (%) | Tamano `best.pth` | Exportacion ONNX |
 |---|---|---|---|---|---|
-| `mfcc_lcnn` | MFCC + LCNN (MFM) | 22 | 4,6555 | 0,25 MB | 8,58e-6 |
-| `lfcc_lcnn` | LFCC (4-8 kHz) + LCNN | 16 | 0,0628 | 0,25 MB | 3,68e-4 |
-| `rawnet2` | End-to-End RawNet2 | 25 | 0,3140 | 0,81 MB | 1,43e-6 |
-| `xlsr_aasist` | Wav2Vec 2.0 (XLS-R 300M) + AASIST | 8 | 0,0179 | 1204,45 MB | No disponible (solo checkpoint PyTorch) |
+| `mfcc_lcnn` | MFCC + LCNN (MFM) | 22 | 4,6555 | 0,25 MB | Si (`max_abs_err=8,58e-6`) |
+| `lfcc_lcnn` | LFCC (4-8 kHz lineal) + LCNN | 16 | 0,0628 | 0,25 MB | Si (`max_abs_err=3,68e-4`) |
+| `rawnet2` | RawNet2 end-to-end | 25 | 0,3140 | 0,81 MB | Si (`max_abs_err=1,43e-6`) |
+| `xlsr_aasist` | Wav2Vec 2.0 (XLS-R 300M) + AASIST | 8 | 0,0179 | 1204,45 MB | No (solo PyTorch) |
 
-No se han publicado resultados de benchmarks comparativos con otros sistemas en la informacion disponible.
+No se han publicado resultados de benchmarks adicionales (por ejemplo, en el conjunto de evaluacion oficial de ASVspoof 2019 LA) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. `xlsr_aasist` (XLS-R 300M + AASIST, 1204,45 MB en disco) requiere una GPU con al menos unos pocos GB de VRAM en FP32; los otros tres modelos son ligeros (0,25-0,81 MB) y caben holgadamente en cualquier GPU consumer, CPU o dispositivo embebido.
-- GPU recomendadas: el entrenamiento se realizo en una NVIDIA A100-SXM4-80GB; para inferencia, `xlsr_aasist` puede ejecutarse en RTX 3090/4090 o superiores, mientras que `mfcc_lcnn`, `lfcc_lcnn` y `rawnet2` funcionan en CPU.
-- Cabe en GPU consumer: si, todos los modelos; `xlsr_aasist` en GPUs con suficiente VRAM (no se especifica el minimo exacto).
-- Opciones de despliegue: PyTorch para los cuatro modelos; ONNX Runtime para `mfcc_lcnn`, `lfcc_lcnn` y `rawnet2`. La descarga se realiza con `python -m training.download_weights --manifest training/weights_manifest.json` desde la raiz del repositorio `voxguard`.
+- `mfcc_lcnn`, `lfcc_lcnn` y `rawnet2`: inferencia en CPU viable; VRAM despreciable (menos de 1 GB) y ejecucion en GPU consumer sin problema.
+- `xlsr_aasist`: backbone XLS-R 300M; se estima VRAM en torno a 1,5-3 GB en FP16/BF16 para inferencia por lotes pequenos, aunque no se proporciona una cifra oficial.
+- GPU recomendadas: cualquiera consumer (RTX 3060 o superior) para las variantes ligeras; para `xlsr_aasist`, RTX 4090, A100 o H100 si se procesan lotes grandes.
+- Opciones de despliegue: ONNX Runtime para las tres variantes exportadas; PyTorch para `xlsr_aasist`. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un clasificador de audio).
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye comparaciones con otros sistemas anti-spoofing (por ejemplo, AASIST original, RawNet2 original u otros detectores de ASVspoof 2019).
+| Modelo | Parametros / tamano | Contexto | Dev EER (%) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| VoxGuard `xlsr_aasist` | 1204,45 MB | No aplica | 0,0179 | MIT | Hugging Face + GitHub |
+| VoxGuard `lfcc_lcnn` | 0,25 MB | No aplica | 0,0628 | MIT | Hugging Face + GitHub |
+| VoxGuard `rawnet2` | 0,81 MB | No aplica | 0,3140 | MIT | Hugging Face + GitHub |
+| AASIST original | No disponible | No aplica | No disponible | No disponible | Repositorio academico |
+| RawNet2 original | No disponible | No aplica | No disponible | No disponible | Repositorio academico |
+
+No se dispone de datos comparativos detallados de modelos alternativos en la informacion proporcionada; las arquitecturas AASIST y RawNet2 son referencias conocidas en la literatura de anti-spoofing, pero sus cifras exactas no se incluyen aqui.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente sobre ASVspoof 2019 Logical Access; el rendimiento fuera de esa distribucion (otros corpus, acentos, idiomas, condiciones de canal) no esta documentado y puede degradarse.
-- El dataset ASVspoof 2019 LA es predominantemente en ingles; no se declara cobertura multilingue.
-- Riesgo de falsos positivos y negativos en audio real con ruido, codecs agresivos o reverberacion; no se publican metricas fuera del split dev de ASVspoof.
-- `xlsr_aasist` no tiene exportacion ONNX verificada en la informacion disponible, solo checkpoint PyTorch.
-- No se documentan sesgos demograficos (genero, edad, acento) ni evaluaciones de equidad.
-- La licencia MIT permite uso comercial, pero el usuario debe verificar las condiciones de uso de los datos ASVspoof 2019 y de los pesos preentrenados XLS-R subyacentes.
-- Es un clasificador binario, no un modelo generativo: no debe emplearse para tareas de sintesis, ASR ni comprension de lenguaje.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de validacion independiente por la comunidad.
+- Entrenado exclusivamente sobre ASVspoof 2019 Logical Access; el rendimiento puede degradarse frente a ataques de otro tipo (physical access, voice conversion, TTS modernos no presentes en el corpus).
+- No se han publicado resultados en el conjunto de evaluacion oficial; las cifras de EER corresponden solo a desarrollo y pueden no generalizar.
+- Es un proyecto academico de curso; no hay garantia de mantenimiento, soporte ni validacion en produccion.
+- Riesgo de sesgo hacia las condiciones acusticas del dataset (ingles, grabaciones de calidad controlada); el comportamiento en otros idiomas o canales telefonicos reales no esta documentado.
+- `xlsr_aasist` no tiene exportacion ONNX verificada, lo que limita su despliegue en entornos sin PyTorch.
+- Aunque la licencia MIT permite uso comercial, la ausencia de evaluacion independiente desaconseja desplegarlo como unica defensa en sistemas criticos.
+- Riesgo de falsos positivos en voces con procesado agresivo o codecs de baja calidad, que pueden confundirse con artefactos de sintesis.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Palind/voxguard-weights
 - Repositorio GitHub: https://github.com/Palind-Rome/voxguard
-- Articulo: "VoxGuard: An Explainable Audio Deepfake Detection System Combining High-Frequency Acoustic Artifacts and Self-Supervised Speech Representations" (referenciado en la model card; enlace directo no disponible)
-- Dataset de entrenamiento: ASVspoof 2019 Logical Access (enlace no disponible en la informacion proporcionada)
+- Dataset de referencia: ASVspoof 2019 Logical Access (no se proporciona URL en la informacion disponible)

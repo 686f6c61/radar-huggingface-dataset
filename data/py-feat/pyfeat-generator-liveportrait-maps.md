@@ -2,87 +2,90 @@
 
 ## Resumen
 
-`py-feat/pyfeat-generator-liveportrait-maps` no es un modelo de lenguaje ni una red neuronal generativa completa, sino un conjunto de tres ficheros de coeficientes lineales (mapas de expresión) que traducen unidades de acción facial (AUs) y blendshapes de ARKit a desplazamientos de los 21 keypoints implícitos que utiliza LivePortrait para animar rostros. Lo desarrolla el proyecto py-feat (cosanlab) y se integra en `pyfeat_generator.liveportrait.LivePortraitSession` y en la pestaña Generate de `pyfeat-live`, de modo que un usuario puede editar una cara moviendo sliders de AU o de blendshape en lugar de manipular directamente el espacio latente del renderizador.
+`py-feat/pyfeat-generator-liveportrait-maps` no es un modelo de aprendizaje profundo al uso, sino un paquete de mapas lineales que traducen unidades de accion facial (AUs) y blendshapes de ARKit a desplazamientos sobre los 21 keypoints implicitos que utiliza LivePortrait para controlar la expresion facial. Lo desarrolla el proyecto py-feat (cosanlab) y se integra en `pyfeat-generator` y en la pestana Generate de `pyfeat-live` para editar rostros a partir de deslizadores de AUs o blendshapes.
 
-La relevancia es práctica: LivePortrait es un motor de reenactment facial por keypoints, pero su espacio de expresión no es interpretable. Estos mapas aportan una capa de interpretabilidad alineada con el sistema de codificación facial de py-feat (20 AUs), lo que permite controlar el render con vocabulario estándar en investigación de emoción y comportamiento no verbal.
+El repositorio contiene cuatro ficheros `.npz` con matrices `W` de forma `(filas, 21, 3)`: dos mapas por defecto (uno de AUs y otro de blendshapes, ambos restringidos por region facial) y dos alternativas (una simetrica con division izquierda/derecha y otra de AUs con el componente de pose y mirada eliminado). Al ser transformaciones lineales independientes del backend de computo, los mismos ficheros sirven para Core ML, MPS y CUDA.
 
-El repositorio tiene un tamaño de 0.0 GB (contiene únicamente ficheros `.npz` de coeficientes), no declara pipeline, no registra descargas ni likes y no incluye los pesos de LivePortrait. La licencia es MIT para los mapas; los pesos del renderizador subyacente se rigen por la licencia del repositorio upstream.
+Su relevancia es practica: permite controlar la generacion de expresiones de LivePortrait mediante senales interpretables y estandarizadas (AUs de FACS y blendshapes de ARKit) en lugar de vectores latentes opacos, lo que facilita interfaces de usuario, pipelines de animacion y estudios conductuales. El repo ocupa 0.0 GB y no incluye los pesos de LivePortrait, que deben obtenerse del repositorio upstream con su propia licencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mapas lineales (ridge regression calibrada) sobre los 21 keypoints implícitos de LivePortrait |
-| Parametros totales | no disponible (no es una red neuronal; tensor `W` de forma `(filas, 21, 3)` por fichero) |
-| Parametros activos | no aplica |
-| Longitud de contexto | no aplica |
-| Tipos de cuantizacion | no aplica (coeficientes en punto flotante dentro de `.npz`) |
-| Idiomas soportados | no aplica (no procesa texto) |
-| Licencia | MIT (los pesos de LivePortrait no se incluyen y tienen licencia propia) |
-| Formato de pesos | `.npz` (NumPy), con arrays `au_names` y `W` |
+| Arquitectura | Mapas lineales (regresion ridge calibrada) sobre keypoints implicitos de LivePortrait; no es una red neuronal |
+| Parametros totales | No aplica: matrices `W` de forma `(filas, 21, 3)` almacenadas en `.npz` |
+| Parametros activos | No aplica |
+| Longitud de contexto | No aplica |
+| Tipos de cuantizacion | No aplica (ficheros `.npz` con arrays de punto flotante) |
+| Idiomas soportados | No aplica |
+| Licencia | MIT |
+| Formato de pesos | `.npz` (NumPy) con claves `au_names` y `W` |
 
 ## Arquitectura y entrenamiento
 
-Cada fichero contiene una matriz `W` de forma `(filas, 21, 3)`: para cada unidad de control (AU o blendshape) define el desplazamiento tridimensional que se suma a cada uno de los 21 keypoints implícitos de LivePortrait por unidad de valor del control. Se ofrecen tres variantes: `au_ridge_cal_proj.npz` (20 AUs de py-feat, mapa ridge calibrado con la componente de pose de cabeza y mirada eliminada), `au_ridge_cal_region.npz` (20 AUs, cada una restringida a los keypoints de su región facial: ceja, ojo, mejilla, nariz, boca, con menor alteración de la forma de la cabeza) y `bs_sym_split.npz` (52 blendshapes de ARKit, 42 no nulos, ajuste simétrico especular con separación izquierda/derecha por lado del keypoint).
+Cada fichero contiene una matriz lineal `W` de forma `(filas, 21, 3)` que define el desplazamiento anadido a los 21 keypoints implicitos de LivePortrait por unidad de control de cada fila. Las filas corresponden a 20 AUs de py-feat (escala de deslizador de py-feat; la sesion divide los valores del mapa de AUs por 3) o a 52 blendshapes de ARKit (42 con fila no nula, valores 0-1). Los cuatro ficheros disponibles son `au_ridge_cal_region.npz` (mapa de AUs por defecto, con cada AU restringida a los keypoints de su region facial), `bs_sym_region.npz` (mapa de blendshapes por defecto, simetrico y restringido por region), `bs_sym_split.npz` (simetrico con division izquierda/derecha por lado del keypoint, sin restriccion por region) y `au_ridge_cal_proj.npz` (AUs con el componente que mueve pose de cabeza y mirada eliminado).
 
-El ajuste se realizó sobre fotogramas de vídeo de CelebV-HQ (aproximadamente 150.000 para AUs y 77.000 para blendshapes). El extractor de movimiento de LivePortrait proporciona el vector de expresión y el Detectorv2 de py-feat proporciona AUs y blendshapes; una regresión ridge intra-clip con la pose de cabeza como covariable genera el mapa inicial, que después se calibra en bucle cerrado renderizando ediciones y volviendo a detectarlas. Los mapas son independientes del backend de cómputo: los mismos ficheros sirven para Core ML, MPS y CUDA. Los valores de AU se expresan en la escala de slider de py-feat (la sesión divide por 3 los valores de AU del mapa) y los de blendshape en rango 0–1.
+El ajuste se realizo sobre fotogramas de video de CelebV-HQ (aproximadamente 150.000 para AUs y 77.000 para blendshapes). El extractor de movimiento de LivePortrait proporciona el vector de expresion y el Detectorv2 de py-feat proporciona AUs y blendshapes. Se entrena una regresion ridge dentro de cada clip usando la pose de cabeza como covariable para obtener el mapa inicial, que despues se calibra en bucle cerrado renderizando ediciones y volviendo a detectarlas.
 
 ## Capacidades
 
-- Traducción de 20 unidades de acción facial (AUs) de py-feat a desplazamientos de keypoints de LivePortrait.
-- Traducción de hasta 42 blendshapes de ARKit no nulos (de 52 declarados) al mismo espacio de keypoints.
-- Control interpretable de la edición facial mediante sliders de AU o de blendshape en la interfaz de pyfeat-live.
-- Tres modos de mapa: proyección global con pose y mirada eliminadas, versión restringida por región facial y versión de blendshapes con separación izquierda/derecha.
-- Independencia del backend de cómputo (Core ML, MPS, CUDA) sin reentrenamiento.
-- Integración directa vía variables de entorno `LIVEPORTRAIT_AU_MAP` y `LIVEPORTRAIT_BS_MAP`.
-- No soporta generación de texto, código, matemáticas, visión general, tool calling ni razonamiento multi-paso.
+- Traduccion lineal de 20 AUs de py-feat a desplazamientos de keypoints de LivePortrait.
+- Traduccion lineal de 52 blendshapes de ARKit (42 con fila no nula) a desplazamientos de keypoints.
+- Restriccion por region facial (ceja, ojo, mejilla, nariz, boca) en los mapas por defecto para reducir cambios en la forma de la cabeza.
+- Independencia del backend de computo: los mismos ficheros sirven para Core ML, MPS y CUDA.
+- Integracion directa con `LivePortraitSession` de `pyfeat-generator` y con la pestana Generate de `pyfeat-live`.
+- Seleccion de mapa alternativo mediante la variable de entorno `LIVEPORTRAIT_AU_MAP`.
+- No es un modelo generativo de texto ni de imagen: no hay generacion de lenguaje, codigo, matematicas, vision general, tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Edición facial interactiva en investigación: un investigador ajusta AUs con sliders y observa el resultado renderizado en tiempo real, usando `au_ridge_cal_region.npz` para limitar el cambio a la región facial deseada y preservar la forma de la cabeza.
-- Estímulos controlados para estudios de percepción de emociones: se generan caras con activaciones graduadas de AU06 o AU12 para experimentos psicofísicos, sabiendo que la entrega real es aproximadamente un tercio de la solicitada.
-- Animación de avatares con vocabulario ARKit: integración en pipelines de captura facial que ya emiten blendshapes, usando `bs_sym_split.npz` para mapearlos a un renderizador LivePortrait.
-- Docencia y demostraciones de codificación facial: la pestaña Generate de pyfeat-live permite mostrar la relación entre AUs y movimiento facial sin escribir código.
-- Prototipado de interfaces de accesibilidad: control de un avatar mediante señales de expresión detectadas y mapeadas a AUs, con la advertencia de que las ediciones son en bucle abierto.
-- Comparación de sistemas de codificación: contrastar la respuesta de LivePortrait a AUs frente a blendshapes usando los tres mapas sobre el mismo clip de entrada.
-- Previsualización de datos anotados: renderizar una secuencia de AUs detectadas por py-feat sobre un rostro para validar anotaciones antes de un análisis estadístico.
+- Edicion interactiva de expresiones faciales en interfaces: los deslizadores de AUs o blendshapes del usuario se traducen directamente a offsets sobre los keypoints de LivePortrait, permitiendo animar un rostro en tiempo real sin exponer vectores latentes.
+- Animacion de avatares en aplicaciones de videollamada o videojuegos: los mapas por defecto restringen cada unidad a su region facial, lo que reduce la deformacion de la forma de la cabeza y preserva mejor la identidad del hablante.
+- Investigacion conductual con py-feat: al usar la misma escala de AUs que el detector, se pueden generar estimulos faciales controlados en estudios de percepcion y re-detectar la expresion resultante para validar el estimulo.
+- Pipelines de doblaje o reenactment facial: los offsets lineales se aplican sobre el renderizador de LivePortrait para transferir expresiones de un actor a un rostro objetivo, manteniendo la independencia del backend (Core ML en Apple Silicon, CUDA en GPU NVIDIA).
+- Generacion de datasets sinteticos de expresiones: combinando filas de la matriz `W` se pueden producir variaciones controladas de AUs o blendshapes para aumentar datos de entrenamiento de clasificadores faciales.
+- Control por blendshapes en motores de captura facial: el mapa `bs_sym_region.npz` acepta valores 0-1 compatibles con salidas de ARKit, lo que permite conectar una fuente de captura facial a LivePortrait con una transformacion lineal.
+- Prototipado de interfaces de accesibilidad: la API basada en sliders de AUs permite construir controles faciales para personas con movilidad reducida sin necesidad de un modelo de captura completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente aporta una métrica de fidelidad en bucle abierto: sobre clips reservados, un cambio de AU solicitado de +0,5 se detecta de media en torno a un tercio de su magnitud, y menos aún para solicitudes mayores. El mapa de blendshapes no dispone todavía de puntuación en bucle cerrado.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card reporta metricas de fidelidad de la edicion en clips reservados, que se recogen como datos de rendimiento cualitativo:
+
+| Metrica | Valor reportado |
+|---|---|
+| Cambio de AU solicitado de +0.5, detectado | Aproximadamente un tercio del tamano solicitado de media |
+| Edicion de blendshape a deslizador completo, detectada | Aproximadamente 22 % del nivel objetivo (`bs_sym_region.npz`, clips reservados) |
+| Desplazamiento de mirada al solicitar AU05 y AU07 juntas | Aproximadamente 10 grados |
+| Cambio en contorno facial con `bs_sym_region.npz` frente a `bs_sym_split.npz` | Aproximadamente un tercio |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los mapas en sí ocupan del orden de kilobytes (repositorio de 0.0 GB); el consumo real lo determina el modelo LivePortrait sobre el que se aplican.
-- GPU recomendadas: no disponible para los mapas; para LivePortrait, cualquier GPU compatible con CUDA, MPS (Apple Silicon) o Core ML según el backend elegido.
-- Cabe en GPU de consumo: sí, los mapas son triviales; la viabilidad depende de LivePortrait, que está diseñado para inferencia ligera.
-- Opciones de despliegue: `pyfeat-generator` (sesión `LivePortraitSession`), `pyfeat-live` (pestaña Generate) y el repositorio upstream de LivePortrait.
-- Latencia y throughput: no disponibles para los mapas; dependen íntegramente del renderizador.
+- VRAM: no aplica a los mapas en si (ficheros `.npz` de tamano reducido); el consumo depende del renderizador LivePortrait y del backend elegido.
+- GPU recomendadas: cualquiera compatible con el backend de LivePortrait (CUDA en GPU NVIDIA, MPS en Apple Silicon, Core ML en dispositivos Apple).
+- GPU de consumo: los mapas no imponen requisitos; la viabilidad en GPU de consumo depende exclusivamente de LivePortrait.
+- Opciones de despliegue: `pyfeat-generator` (`LivePortraitSession`), `pyfeat-live`, y carga directa de los `.npz` con NumPy para integrarlos en otros pipelines.
+- Latencia y throughput: no disponibles; dependen del renderizador LivePortrait, no de los mapas lineales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Control interpretable | Backend | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| pyfeat-generator-liveportrait-maps | Mapas lineales AU/blendshape a keypoints | Sí (20 AUs, 42 blendshapes) | Core ML, MPS, CUDA | MIT (mapas) | Hugging Face |
-| LivePortrait (upstream) | Red de reenactment por keypoints implícitos | No (espacio latente) | PyTorch, Core ML | Licencia propia del repositorio upstream | GitHub KwaiVGI |
-| py-feat Detectorv2 | Detección de AUs y blendshapes | No aplica (es detector) | PyTorch | No disponible en la información | Repositorio cosanlab |
-
-No se dispone de información sobre otros conjuntos de mapas de control interpretable para LivePortrait con los que comparar directamente.
+No disponible. No se han identificado en la informacion proporcionada alternativas equivalentes de mapas lineales de AUs o blendshapes a keypoints de LivePortrait. Como referencia de categoria, el propio LivePortrait (KwaiVGI) es el renderizador subyacente, pero no es un sustituto de estos mapas sino su consumidor.
 
 ## Limitaciones y advertencias
 
-- Las ediciones son en bucle abierto y solo se entregan parcialmente: una solicitud de +0,5 en una AU se detecta de media en torno a un tercio de esa magnitud, y menos para solicitudes mayores.
-- Las AUs AU06, AU09, AU11, AU14, AU17 y AU24 responden débilmente o nada.
-- Diez blendshapes carecen de fila utilizable porque el detector nunca los reporta en los datos de ajuste: cheekPuff, cheekSquint (izquierda/derecha), noseSneer (izquierda/derecha), jawForward, jawLeft, jawRight, mouthClose y tongueOut.
-- Los blendshapes de boca son prácticamente bilaterales, ya que los keypoints de boca de LivePortrait se sitúan en la línea media.
-- `au_ridge_cal_region.npz` y `bs_sym_split.npz` se validaron sobre caras renderizadas, pero el mapa de blendshapes no tiene aún puntuación en bucle cerrado.
-- Las ediciones grandes alteran la forma de la cara y reducen la similitud de identidad.
-- No se incluyen los pesos de LivePortrait; su uso comercial queda sujeto a la licencia del repositorio upstream, distinta de la MIT de los mapas.
-- No apto para generación de texto, razonamiento, código ni tareas multimodales generales.
+- Las ediciones son en bucle abierto y solo se entregan parcialmente: una solicitud de +0.5 en una AU se detecta aproximadamente a un tercio de su tamano de media, y menos aun en solicitudes mayores.
+- Las AUs AU06, AU09, AU11, AU14, AU17 y AU24 responden debilmente o no responden.
+- AU05 (elevacion de parpado) y AU07 (tension de parpado) mueven los mismos keypoints oculares en direcciones opuestas; solicitadas juntas desplazan la mirada unos 10 grados.
+- Diez blendshapes no tienen fila utilizable porque el detector nunca los reporta en los datos de ajuste: cheekPuff, cheekSquint (izquierda/derecha), noseSneer (izquierda/derecha), jawForward, jawLeft, jawRight, mouthClose y tongueOut.
+- Los blendshapes de boca son casi bilaterales porque los keypoints de boca de LivePortrait estan sobre la linea media.
+- Las ediciones de blendshape a deslizador completo se detectan aproximadamente al 22 % del nivel objetivo; eyeWide, eyeLookUp, mouthFunnel, mouthShrugUpper y mouthLeft/Right apenas responden, y los pares izquierda/derecha son desiguales (por ejemplo, mouthSmileLeft responde mucho mas que mouthSmileRight).
+- Las ediciones grandes cambian la forma de la cara y reducen la similitud de identidad.
+- Los pesos de LivePortrait no estan incluidos en el repositorio; deben obtenerse del repositorio upstream y estan sujetos a su propia licencia.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia publica de uso en produccion.
+- Licencia MIT para los mapas, sin restricciones conocidas para uso comercial de los propios ficheros; la licencia del renderizador LivePortrait es independiente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/py-feat/pyfeat-generator-liveportrait-maps
-- Repositorio pyfeat-generator: https://github.com/cosanlab/pyfeat-generator
-- Repositorio pyfeat-live: https://github.com/cosanlab/pyfeat-live
-- LivePortrait upstream: https://github.com/KwaiVGI/LivePortrait
+- Repositorio en Hugging Face: https://huggingface.co/py-feat/pyfeat-generator-liveportrait-maps
+- LivePortrait (upstream): https://github.com/KwaiVGI/LivePortrait
+- pyfeat-generator: https://github.com/cosanlab/pyfeat-generator
+- pyfeat-live: https://github.com/cosanlab/pyfeat-live

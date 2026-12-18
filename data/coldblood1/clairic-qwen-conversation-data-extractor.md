@@ -2,56 +2,55 @@
 
 ## Resumen
 
-Clairic-Qwen-Conversation-Data-Extractor es un modelo derivado de Qwen/Qwen4-35B-A3B, un Mixture-of-Experts de 35B parámetros totales con aproximadamente 3B activos por token, ajustado mediante LoRA por el autor coldblood1 para extraer datos estructurados de conversaciones de contact center y call center en inglés, hindi, hinglish y español. El modelo aplica la filosofía "System One" de Cloudflare Clairic: cero prosa conversacional, cero razonamiento encadenado y decodificación paralela de slots con salidas tipadas restringidas por gramática GBNF.
+Clairic-Qwen-Conversation-Data-Extractor es un ajuste fino del modelo MoE Qwen4-35B-A3B de Alibaba, desarrollado por el usuario coldblood1, orientado a la extraccion estructurada de informacion en conversaciones de atencion al cliente y centros de llamadas. El modelo aplica la filosofia "System One" de Cloudflare Clairic: elimina la prosa conversacional y el coste de la cadena de razonamiento para volcar directamente campos tipados (intencion primaria, sub-intencion jerarquica, motivos de retencion y escalado anclados a turnos, estado de resolucion, resumen, idioma detectado y trayectoria de sentimiento).
 
-El objetivo es transformar transcripciones ruidosas (incluidas las procedentes de ASR) en campos estructurados: intención primaria y subintención jerárquica, motivos de retención y escalado anclados a turnos (`@Txx`), estado de resolución, resumen conciso en inglés, idioma detectado y trayectoria de sentimiento del cliente. Además, incorpora telemetría calibrada de `p_null` y `confidence` para distinguir eventos reales de muletillas conversacionales.
+El backbone es un MoE disperso de 35B parametros con 256 expertos enrutados (8 enrutados + 1 compartido, unos 3B activos por token) y 40 capas, de las cuales 30 usan estados recurrentes lineales Gated DeltaNet intercalados 3:1 con Qwen Sparse Attention. Ademas, Qwen4-35B-A3B incorpora una tabla N-gram por capa de 20B parametros que puede descargarse a RAM del host, lo que permite ejecutar el backbone en GPUs de 16 GB (T4) y 24 GB (L4, RTX 4090).
 
-Su relevancia radica en que demuestra una arquitectura de despliegue eficiente: el modelo base incluye una tabla N-gram "Engram" de 20B parámetros que puede descargarse a RAM de host mediante `mmap`, permitiendo ejecutar el backbone MoE de 35B en GPUs de 16 GB (T4) o 24 GB (L4, RTX 4090). El repositorio ocupa 2,6 GB y se distribuye en formato GGUF para llama.cpp, con licencia Apache 2.0.
+El modelo cubre ingles, hindi en devanagari, hinglish, espanol y conversaciones con cambio de codigo, y se distribuye en formato GGUF con licencia Apache 2.0. Su relevancia actual radica en que ofrece extraccion estructurada con restricciones gramaticales GBNF, telemetria calibrada de `p_null` y `confidence`, y anclaje de eventos por turno resistente a errores de ASR, todo ello sin sobrecoste de razonamiento en tiempo de ejecucion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) con 40 capas; 30 de ellas usan Gated DeltaNet (recurrente lineal) intercalado 3:1 con Qwen Sparse Attention; incluye tabla N-gram Engram de 20B parámetros |
-| Parametros totales | 35B en el backbone MoE más 20B en la tabla N-gram Engram (per_layer_token_embd) |
+| Arquitectura | Transformer MoE disperso con 40 capas (30 Gated DeltaNet + 10 Qwen Sparse Attention, intercalado 3:1) y tabla N-gram por capa (Engram) |
+| Parametros totales | 35B en el backbone MoE + 20B en la tabla N-gram por capa (Engram) |
 | Parametros activos | Aproximadamente 3B por token (8 expertos enrutados + 1 compartido de 256 expertos enrutados) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q3_K_S (3-bit), Q4_K_M (4-bit), Q8_0 (8-bit), LoRA en F16; Shard 2 en IQ4_NL o Q8_0 |
-| Idiomas soportados | Inglés (en), hindi en devanagari (hi), hinglish (hi_latn), español (es) y conversaciones bilingües code-switched (mixed) |
+| Tipos de cuantizacion | GGUF: Q3_K_S, Q4_K_M, Q8_0, adaptador LoRA en F16 |
+| Idiomas soportados | Ingles (en), hindi devanagari (hi), hinglish (hi_latn), espanol (es), conversaciones bilingues con cambio de codigo (mixed) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (dos shards: 00001-of-00002 para el MoE y 00002-of-00002 para la tabla Engram); adaptador LoRA en F16 |
+| Formato de pesos | GGUF (llama.cpp), safetensors (modelo base y adaptador LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen4-35B-A3B, un transformer MoE con 40 capas donde 30 emplean Gated DeltaNet (estado recurrente lineal) intercaladas en proporción 3:1 con capas de Qwen Sparse Attention. El backbone contiene 256 expertos enrutados, de los cuales se activan 8 más 1 compartido por token, resultando en unos 3B parámetros activos. Adicionalmente, el modelo base incluye una tabla de búsqueda N-gram por capa de 20B parámetros (`per_layer_token_embd.weight`) almacenada en el segundo shard GGUF, que puede mantenerse en RAM de host o NVMe mediante `mmap` con la opción `-ot "per_layer_token_embd=CPU"` de llama-server.
+El modelo parte de Qwen4-35B-A3B, un MoE disperso con 256 expertos enrutados del que se activan 8 mas 1 compartido por token, lo que da unos 3B parametros activos. De las 40 capas, 30 emplean estados recurrentes lineales Gated DeltaNet y 10 usan Qwen Sparse Attention, intercaladas en proporcion 3:1. El backbone incluye ademas una tabla N-gram por capa (Engram) de 20B parametros (`per_layer_token_embd.weight`), que en la variante con descarga a host se mantiene en RAM o NVMe via `mmap`, permitiendo que el backbone MoE se ejecute integramente en GPU.
 
-El ajuste se realizó mediante LoRA de época completa, fusionada directamente en el shard 1 de cada cuantización (eliminando la sobrecarga de `--lora` en tiempo de ejecución, con una mejora reportada de 1,92x frente a LoRA sin fusionar). Los datos de entrenamiento provienen de seis datasets públicos de conversaciones de soporte al cliente: NebulaByte/E-Commerce_Customer_Support_Conversations, strova-ai/customer_support_conversations_dataset, Faramir/Bitext-customer-support-llm-chatbot-training-dataset-spanish, datadhara/call-centre-transcripts-sample, ankitdhiman/colloquial-hinglish-conversations y FreedomIntelligence/alpaca-gpt4-hindi. No se especifica el número total de tokens de entrenamiento ni si hubo RLHF o DPO.
+El ajuste fino se realizo sobre seis datasets de conversaciones de soporte al cliente y centros de llamadas en ingles, hindi, hinglish y espanol (NebulaByte, strova-ai, Faramir/Bitext-spanish, datadhara, ankitdhiman y FreedomIntelligence/alpaca-gpt4-hindi). Se ofrecen dos lineups entrenados y calibrados de forma independiente: uno sobre `wolledotai/Qwen4-35B-A3B-TableFree` (tabla N-gram destilada en el backbone, archivo unico) y otro sobre `unsloth/Qwen4-35B-A3B-GGUF` (tabla N-gram descargada a RAM). En ambos casos el LoRA entrenado esta integrado en los pesos, sin sobrecoste en tiempo de ejecucion.
 
-Las innovaciones técnicas destacadas incluyen: supresión del bloque de razonamiento mediante etiquetas think precerradas en el tokenizador; decodificación paralela de slots en dos fases compatible con estados recurrentes Gated DeltaNet (se calienta el prefijo compartido una vez y se despliegan 5 slots concurrentes con `--parallel 6`); compuerta binaria `NULL`/`VAL` en el token 0 restringida por GBNF con calibración de temperatura para obtener probabilidades `p_null` exactas; y anclaje de eventos a turnos `[T01]..[TNN]` en lugar de offsets de caracteres, resistente a transcripciones ASR ruidosas.
+Innovaciones tecnicas destacadas: supresion de la cadena de razonamiento cerrando el bloque de razonamiento en el tokenizador (`reasoning_effort=off`); decodificacion paralela de slots en dos fases compatible con Gated DeltaNet (calentamiento del prefijo compartido y fan-out de los 5 slots restantes con `--parallel 6`); puerta binaria nula en el paso 0 con restriccion GBNF (`NULL` vs `VAL`) y calibracion por Temperature Scaling para obtener `p_null` exacto; y anclaje de eventos por turno `[T01]..[TNN]` con referencias `@Txx` que hidratan etiquetas de hablante y citas textuales.
 
 ## Capacidades
 
-- Extracción estructurada de intención primaria y subintención jerárquica mediante árbol GBNF acoplado (28 pares finos que evitan inconsistencias entre ramas de taxonomía).
-- Extracción multi-etiqueta de motivos de escalado anclados a turnos (`@Txx`), distinguiendo transferencias reales de amenazas desescaladas.
-- Extracción de motivos de retención (hold reasons) anclados a turnos, filtrando muletillas conversacionales como "ek second bhai", "dame un segundito" o "give me a sec".
-- Determinación de estado de resolución y generación de resúmenes concisos en inglés.
-- Detección de idioma y trayectoria de sentimiento del cliente.
-- Telemetría calibrada de `p_null` y `confidence` mediante Temperature Scaling post-entrenamiento.
-- Soporte multilingüe con code-switching: inglés, hindi devanagari, hinglish y español.
-- Ejecución sin razonamiento encadenado (modo System One) para maximizar el cómputo dedicado a valores tipados.
-- Decodificación paralela de 6 slots con reutilización de caché (`--cache-reuse 64`).
-- No se menciona soporte explícito de tool calling, function calling ni capacidades de visión o audio.
+- Extraccion estructurada de intencion primaria y sub-intencion jerarquica en conversaciones de soporte.
+- Deteccion de motivos de retencion y escalado anclados a turnos concretos (`@Txx`).
+- Clasificacion de estado de resolucion y generacion de resumen conciso en ingles.
+- Deteccion de idioma y trayectoria de sentimiento del cliente.
+- Soporte multilingue: ingles, hindi devanagari, hinglish, espanol y conversaciones con cambio de codigo.
+- Salidas tipadas con restricciones gramaticales GBNF y telemetria calibrada de `p_null` y `confidence`.
+- Ejecucion sin cadena de razonamiento (modo System One) para maximizar el rendimiento en extraccion.
+- Anclaje de eventos por turno resistente a transcripciones ASR ruidosas.
+- No se documenta soporte de tool calling, agentes, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Análisis de calidad en contact centers: procesar transcripciones de llamadas y chats para extraer automáticamente intención, motivos de escalado y estado de resolución, permitiendo auditar miles de interacciones sin revisión manual.
-- Enrutamiento inteligente de tickets: usar `intent_hierarchy` para clasificar cada conversación en una taxonomía de 28 pares intención/subintención y dirigirla al equipo adecuado.
-- Detección de escalados reales frente a amenazas verbales: la compuerta `NULL`/`VAL` con `p_null` calibrado permite distinguir transferencias efectivas de expresiones de frustración sin acción posterior.
-- Monitorización de sentimiento del cliente: seguir la trayectoria de sentimiento a lo largo de la conversación para identificar puntos de deterioro y activar alertas en tiempo real.
-- Procesamiento de transcripciones ASR ruidosas: el anclaje por turnos `[T01]..[TNN]` evita la fragilidad de offsets de caracteres cuando el texto proviene de reconocimiento automático de voz.
-- Soporte multilingüe en mercados hispanohablantes y de la India: extraer datos estructurados de conversaciones en español, hindi, hinglish o bilingües code-switched con un único modelo.
-- Generación de resúmenes de resolución en inglés: producir resúmenes concisos y consistentes para informes operativos independientemente del idioma original de la conversación.
-- Despliegue en infraestructura modesta: ejecutar el modelo en GPUs T4 (16 GB) o L4 (24 GB) descargando la tabla Engram a RAM de host, adecuado para entornos de producción con presupuesto limitado.
+- Enrutamiento de tickets en centros de contacto: el modelo clasifica intencion primaria y sub-intencion de cada conversacion y permite dirigir el ticket al equipo adecuado con la telemetria de confianza como criterio de derivacion.
+- Deteccion de retenciones y escalados en llamadas: los slots `hold_reasons` y `escalation_reasons` anclados a turnos `@Txx` permiten auditar donde se produjo la retencion o el escalado y con que evidencia textual.
+- Analitica de sentimiento del cliente: la trayectoria de sentimiento extraida por conversacion alimenta paneles de calidad y alertas tempranas de insatisfaccion.
+- Procesamiento de transcripciones ASR: el anclaje por turno `[T01]..[TNN]` evita depender de offsets de caracteres, por lo que es adecuado para transcripciones con ruido de reconocimiento de voz.
+- Soporte multilingue en mercados hispanohablantes y de la India: cubre espanol, hindi, hinglish y conversaciones con cambio de codigo en un mismo pipeline.
+- Generacion de resumenes de resolucion para agentes humanos: el slot `resolution_summary` produce un resumen conciso en ingles que puede mostrarse en el CRM.
+- Calibracion de umbrales de automatizacion: la probabilidad `p_null` calibrada permite rechazar rellenos conversacionales y decidir cuando un campo debe marcarse como ausente.
+- Despliegue en infraestructura modesta: las variantes TableFree Q3_K_S y Q4_K_M caben en GPUs de 16 GB y 24 GB, lo que facilita su uso en contenedores con poca RAM de host.
 
 ## Benchmarks y rendimiento
 
@@ -59,51 +58,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia según cuantización (shard 1 MoE en GPU; shard 2 Engram en RAM de host):
-  - Q3_K_S (3-bit): 14,76 GB en GPU, 10,73 GB en RAM de host (IQ4_NL); uso aproximado de 15,8 GiB de VRAM.
-  - Q4_K_M (4-bit): aproximadamente 21,5 GB en GPU, 10,73 GB en RAM de host (IQ4_NL).
-  - Q8_0 (8-bit): aproximadamente 35,6 GB en GPU, 20,27 GB en RAM de host (Q8_0).
-  - LoRA standalone (F16): 2,36 GB de adaptador, se adjunta con `--lora` a cualquier cuantización base de unsloth/Qwen4-35B-A3B-GGUF.
-- GPU recomendadas por variante:
-  - Q3_K_S: NVIDIA T4 (16 GB), L4 (24 GB).
-  - Q4_K_M: NVIDIA L4 (24 GB), RTX 3090/4090 (24 GB), A10G.
-  - Q8_0: A100 (40 GB/80 GB), L40S (48 GB), RTX PRO 6000 G4 (96 GB), H100.
-- Cabe en GPU de consumo: sí, con Q3_K_S o Q4_K_M en RTX 3090/4090 (24 GB), siempre que se descargue la tabla Engram a RAM de host.
-- Opciones de despliegue: llama.cpp / llama-server (con `-ot "per_layer_token_embd=CPU" --load-mode mmap --lazy-mode on`, `--cache-reuse 64`, `--parallel 6`). No se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput: no se proporcionan cifras absolutas; se indica que la fusión del LoRA elimina la sobrecarga de `--lora` en tiempo de ejecución y es 1,92x más rápida que el LoRA sin fusionar.
+- VRAM estimada para inferencia (lineup TableFree, archivo unico):
+  - Q3_K_S (14,76 GiB): GPU de 16 GB (NVIDIA T4), L4 de 24 GB, RTX 4080/4090, Mac de 24 GB o mas.
+  - Q4_K_M (20,41 GiB): NVIDIA L4 de 24 GB, RTX 3090/4090 de 24 GB, A10G.
+  - Q8_0 (35,59 GiB): A100 de 40/80 GB, L40S de 48 GB, G4 de 96 GB, H100.
+- Lineup con Engram descargado a host: el shard 2 con la tabla N-gram de 20B se mantiene en RAM del host o NVMe via `mmap` con `-ot "per_layer_token_embd=CPU" --load-mode mmap --lazy-mode on`, dejando el backbone MoE en GPU (16 GB T4 o 24 GB L4/RTX 4090).
+- Adaptador LoRA independiente de 2,36 GiB en F16 para acoplar a cualquier cuantizacion de `wolledotai/Qwen4-35B-A3B-TableFree-GGUF`.
+- Opciones de despliegue: llama.cpp / `llama-server` con `--parallel 6` y `--cache-reuse 64` para la decodificacion paralela de slots; el modelo se distribuye en formato GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Clairic-Qwen-Conversation-Data-Extractor | 35B MoE (aprox. 3B activos) + 20B Engram | No disponible | Apache 2.0 | GGUF | Especializado en extracción estructurada de conversaciones de contact center |
-| Qwen/Qwen4-35B-A3B (base) | 35B MoE (aprox. 3B activos) + 20B Engram | No disponible | No disponible en la información | No disponible | Modelo base sin ajuste para extracción estructurada |
-| unsloth/Qwen4-35B-A3B-GGUF | 35B MoE (aprox. 3B activos) | No disponible | No disponible en la información | GGUF | Cuantizaciones base sobre las que se puede aplicar el LoRA standalone |
+| Clairic-Qwen-Conversation-Data-Extractor | 35B MoE (unos 3B activos) + 20B Engram | No disponible | Apache 2.0 | GGUF, LoRA F16 | Especializado en extraccion estructurada de conversaciones de soporte en en/hi/es |
+| Qwen/Qwen4-35B-A3B (base) | 35B MoE (unos 3B activos) + 20B Engram | No disponible | No disponible en la informacion | Safetensors, GGUF | Modelo base generalista sin ajuste para extraccion estructurada |
+| wolledotai/Qwen4-35B-A3B-TableFree | 35B MoE (unos 3B activos) | No disponible | No disponible en la informacion | GGUF | Variante base con tabla N-gram destilada en el backbone; sin ajuste de extraccion |
 
-No se dispone de datos de benchmarks ni de otros modelos comparables especializados en extracción estructurada de conversaciones de contact center en la información proporcionada.
+No se dispone de datos de benchmarks ni de contexto para establecer comparativas de rendimiento con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado en extracción estructurada de conversaciones de contact center; no está diseñado para generación de texto abierta ni para tareas generales.
-- La supresión del razonamiento encadenado (modo System One) puede degradar el rendimiento en casos que requieran inferencia compleja o multi-paso.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no hay validación comunitaria ni informes independientes de calidad.
-- No se han publicado benchmarks que respalden las afirmaciones de rendimiento del autor.
-- La longitud de contexto no está especificada, lo que dificulta planificar conversaciones muy largas.
-- El despliegue requiere configuración específica de llama-server (`-ot "per_layer_token_embd=CPU"`, descarga de ambos shards, `--cache-reuse 64`, `--parallel 6`); una configuración incorrecta puede cargar la tabla Engram en GPU y agotar la VRAM.
-- La decodificación paralela de slots está condicionada por la arquitectura Gated DeltaNet; no es trasladable a otros modelos sin adaptación.
-- El soporte multilingüe se limita a inglés, hindi, hinglish y español; no se garantiza cobertura de otros idiomas.
-- Riesgo de alucinación en campos extraídos cuando las transcripciones son muy ruidosas o ambiguas, aunque la telemetría `p_null` y `confidence` mitiga parcialmente este riesgo.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen4-35B-A3B tiene su propia licencia que debe verificarse por separado.
-- Los datos de entrenamiento provienen de datasets públicos de conversaciones de soporte; pueden existir sesgos heredados de dichos datasets no documentados por el autor.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al entrenarse sobre datasets de soporte al cliente en ingles, hindi y espanol, el comportamiento fuera de esos dominios e idiomas no esta validado.
+- Riesgo de alucinacion: el modelo esta disenado para extraccion con restricciones GBNF y telemetria `p_null`, pero no se han publicado evaluaciones de fidelidad de las citas textuales ni de los resumenes generados.
+- Limitaciones de contexto e idioma: la longitud de contexto no esta documentada; el soporte se limita a en, hi, hi_latn, es y conversaciones con cambio de codigo.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero deben respetarse las condiciones de los datasets de entrenamiento y del modelo base.
+- Caveats de produccion: la decodificacion paralela de slots requiere configuracion especifica de `llama-server` (`--parallel 6`, `--cache-reuse 64`) y la variante con Engram exige descargar la tabla N-gram a RAM del host; el uso de `reasoning_effort=off` implica que el modelo no produce trazas de razonamiento, lo que puede afectar a la depuracion.
+- El recuento de parametros del repositorio no esta verificado; el tamano del repo es de 194,1 GB y las cifras de VRAM deben tomarse como orientativas segun la documentacion del autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/coldblood1/Clairic-Qwen-Conversation-Data-Extractor
+- Modelo en Hugging Face: https://huggingface.co/coldblood1/Clairic-Qwen-Conversation-Data-Extractor
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantizaciones base GGUF: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Dataset NebulaByte/E-Commerce_Customer_Support_Conversations: https://huggingface.co/datasets/NebulaByte/E-Commerce_Customer_Support_Conversations
-- Dataset strova-ai/customer_support_conversations_dataset: https://huggingface.co/datasets/strova-ai/customer_support_conversations_dataset
-- Dataset Faramir/Bitext-customer-support-llm-chatbot-training-dataset-spanish: https://huggingface.co/datasets/Faramir/Bitext-customer-support-llm-chatbot-training-dataset-spanish
-- Dataset datadhara/call-centre-transcripts-sample: https://huggingface.co/datasets/datadhara/call-centre-transcripts-sample
-- Dataset ankitdhiman/colloquial-hinglish-conversations: https://huggingface.co/datasets/ankitdhiman/colloquial-hinglish-conversations
-- Dataset FreedomIntelligence/alpaca-gpt4-hindi: https://huggingface.co/datasets/FreedomIntelligence/alpaca-gpt4-hindi
+- GGUF del modelo base: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Variante TableFree: https://huggingface.co/wolledotai/Qwen4-35B-A3B-TableFree
+- GGUF TableFree: https://huggingface.co/wolledotai/Qwen4-35B-A3B-TableFree-GGUF

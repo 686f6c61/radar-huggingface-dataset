@@ -2,98 +2,101 @@
 
 ## Resumen
 
-Qwen3-ASR-1.7B-zh-TW-W4 es una version cuantizada a 4 bits del modelo de reconocimiento automatico del habla Maxkuo/Qwen3-ASR-1.7B-zh-TW, un fine-tuning de Qwen3-ASR-1.7B orientado a mandarin de Taiwan y a code-switching mandarin-ingles. Lo publica el usuario Maxkuo en Hugging Face y su proposito es reducir el peso de los pesos de 4,7 GB a 2,7 GB para su despliegue en vLLM, manteniendo una precision cercana a la del modelo sin cuantizar.
+Qwen3-ASR-1.7B-zh-TW-W4 es una version cuantizada a 4 bits del modelo de reconocimiento automatico del habla Maxkuo/Qwen3-ASR-1.7B-zh-TW, un fine-tune de Qwen3-ASR-1.7B orientado a mandarin de Taiwan y a code-switching mandarin-ingles. Lo publica el usuario Maxkuo en Hugging Face y esta pensado especificamente para servirse con vLLM, que detecta la configuracion de cuantizacion directamente desde `config.json`.
 
-La cuantizacion es mixta: las capas lineales del decodificador de texto se cuantizan con GPTQ a 4 bits, salvo el 10 % de grupos de capas mas sensibles, que se conservan a 8 bits, todo ello en formato compressed-tensors. El codificador de audio, los embeddings y la cabeza de salida permanecen en BF16. La relevancia actual reside en que permite ejecutar un ASR especializado en mandarin de Taiwan en GPUs de consumo con un coste de memoria mucho menor y sin una perdida medible en las tareas principales de transcripcion.
+La cuantizacion reduce el archivo de pesos de 4,7 GB a 2,8 GB. Segun el autor, la tasa de error media en mandarin de Taiwan, code-switching y reuniones es identica a la del modelo sin cuantizar (0,00 puntos de diferencia, IC 95% de -0,10 a +0,10), mientras que en ingles empeora 0,21 puntos (IC 95% de -0,01 a +0,42). El modelo tiene 1.700 millones de parametros nominales, soporta chino e ingles y se distribuye bajo licencia CC BY-SA 4.0.
+
+Es relevante porque demuestra que una cuantizacion GPTQ mixta (4 bits con un 30% de grupos de capas mas sensibles mantenidos a 8 bits) permite desplegar ASR de calidad cercana a fp8 en GPU de gama consumer como una RTX 3060 Ti, liberando memoria de pesos para la cache KV.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3-ASR (codificador de audio + decodificador de texto transformer); cuantizacion GPTQ mixta en el decodificador |
-| Parametros totales | 1,7 B (denominacion del modelo base; recuento no verificado) |
-| Parametros activos | no disponible (no es un modelo MoE) |
+| Arquitectura | Qwen3-ASR (decodificador de texto con proyecciones lineales cuantizadas; arquitectura base no detallada en la informacion disponible) |
+| Parametros totales | 1,7 mil millones (segun el nombre del modelo; recuento no verificado) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GPTQ 4 bits y 8 bits (mixta), formato compressed-tensors; resto en BF16 |
-| Idiomas soportados | zh (mandarin de Taiwan y mandarin continental), en |
-| Licencia | cc-by-sa-4.0 |
-| Formato de pesos | safetensors (model.safetensors, 2.682.160.664 bytes) |
+| Tipos de cuantizacion | GPTQ 4 bits mixto (30% de grupos de capas a 8 bits), formato compressed-tensors |
+| Idiomas soportados | zh (mandarin de Taiwan), en |
+| Licencia | CC BY-SA 4.0 |
+| Formato de pesos | safetensors (compressed-tensors); existe version GGUF para transcribe.cpp |
+| Tamano del repo | 10,8 GB (archivo de pesos de 2,8 GB) |
+| Modelo base | Maxkuo/Qwen3-ASR-1.7B-zh-TW (revision 6098be8) |
+| Pipeline | automatic-speech-recognition |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un sistema de reconocimiento automatico del habla compuesto por un codificador de audio y un decodificador de texto basado en la familia Qwen3. La cuantizacion se aplico exclusivamente a las proyecciones lineales q/k/v/o y gate/up/down de las 28 capas del decodificador de texto (196 capas lineales agrupadas en 112 grupos). El codificador de audio, los embeddings y el lm_head se mantienen en BF16, ya que vLLM no cuantiza el codificador de audio de Qwen3-ASR.
+El modelo es una cuantizacion del fine-tune Maxkuo/Qwen3-ASR-1.7B-zh-TW, que a su vez parte de Qwen3-ASR-1.7B. La cuantizacion se aplica a las proyecciones q/k/v/o y gate/up/down de las 28 capas del decodificador de texto, usando GPTQ en modo mixto: la mayoria de grupos de capas a 4 bits y un 30% de los grupos mas sensibles a 8 bits (34 de 112 grupos). Los pesos se almacenan en formato compressed-tensors, que vLLM interpreta automaticamente sin necesidad de pasar un flag de cuantizacion.
 
-El proceso de cuantizacion empleo GPTQ simetrico con una escala por cada 128 canales de entrada, damping de 0,01 y sin reordenacion de activaciones. La calibracion utilizo 512 clips: 256 de mandarin de Taiwan de corpus comercialmente utilizables, 128 de mandarin continental y 128 de ingles (Common Voice English, con hablantes separados del conjunto de test en ingles). El modelo transcribe primero cada clip y despues ejecuta el prompt junto con su propia transcripcion por el decodificador para recoger las entradas de cada capa. La precision mixta se determino con una pasada GPTQ independiente sobre los 128 clips en ingles, que ordeno los grupos de capas por error de cuantizacion y mantuvo a 8 bits el 10 % mas sensible (12 grupos).
+La revision actual (actualizada el 2026-12-15) se recuantizo desde la revision `6098be8` del modelo base, que corrige la invencion de frases sobre silencios, ruido de sala y toses. El autor indica que probo cinco recetas de cuantizacion y que esta fue la unica limpia en todas las grabaciones de prueba. No se detallan en la informacion disponible los datos de entrenamiento del fine-tune original (numero de tokens, composicion del dataset, uso de RLHF/DPO); se remite a la model card del modelo sin cuantizar.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en mandarin de Taiwan y mandarin continental.
-- Reconocimiento de code-switching mandarin-ingles dentro de una misma frase.
-- Transcripcion de ingles.
-- Manejo de audio de reuniones y grabaciones largas (evaluado en sesiones de reunion).
-- Robustez frente a silencios y ruido: en la revision del 15 de diciembre de 2026, el modelo no inventa frases en 0 de 153 silencios reales de Common Voice, 0 de 300 ruidos modulados sinteticos y 3 de 100 toses.
-- Integracion con vLLM mediante la deteccion automatica de la configuracion de cuantizacion en config.json.
-- No se documentan capacidades de tool calling, agentes, vision ni audio generativo.
+- Reconocimiento automatico del habla en mandarin de Taiwan y en ingles.
+- Code-switching mandarin-ingles dentro de una misma locucion.
+- Transcripcion de reuniones y grabaciones largas (evaluado en sesiones de reunion).
+- Transcripcion de contenido parlamentario (Legislative Yuan IVOD) con sustituciones y eliminaciones.
+- Transcripcion de clases universitarias (NTUML2021) y dominios diversos (GigaSpeechBench, 12 dominios).
+- Manejo de silencios y ruido de sala sin generar texto espurio en la revision actual (0 de 153 silencios reales, 0 de 300 ruidos sinteticos, 3 de 100 toses).
+- Servido en vLLM con kernel de 4 bits; no se documenta soporte de tool calling, agentes ni otras modalidades.
 
 ## Casos de uso
 
-- Transcripcion de reuniones en mandarin de Taiwan: el modelo mantiene un CER medio de 23,38 en cuatro sesiones de reunion, el mejor resultado de la comparativa presentada, lo que lo hace adecuado para actas automaticas de reuniones con varios hablantes.
-- Subtitulado de clases y conferencias: en el conjunto NTUML2021 de 2.000 intervenciones obtiene un 5,40 % de error, por debajo de la mayoria de alternativas, por lo que sirve para generar transcripciones de material docente en mandarin.
-- Transcripcion de sesiones parlamentarias: en el conjunto Legislative Yuan IVOD (947 intervenciones, sustituciones y eliminaciones) obtiene un 5,90 %, adecuado para sistemas de archivo y busqueda de actas.
-- Atendimiento de code-switching en atencion al cliente: con un 8,65 % de error en ASCEND (439 intervenciones), puede transcribir conversaciones donde el hablante alterna mandarin e ingles, comun en entornos profesionales taiwaneses.
-- Despliegue en GPU de consumo: al ocupar 2,7 GB de pesos en lugar de 4,7 GB, cabe en tarjetas como la RTX 3060 Ti, donde se midio una mediana de 0,103 s por intervencion de 3 a 10 s a traves de vLLM, lo que permite transcripcion casi en tiempo real en equipos modestos.
-- Procesado por lotes de corpus en ingles y mandarin: en GigaSpeechBench (5.222 intervenciones, 12 dominios) obtiene un 4,04 % de error y en ingles un 14,75 % de media en tres conjuntos, util para pipelines de generacion de datos de entrenamiento o indexacion de audio.
-- Integracion en servidores de inferencia con vLLM: la configuracion de cuantizacion se lee automaticamente de config.json y la memoria ahorrada en pesos se destina a la cache KV, lo que permite mayor concurrencia con la misma GPU.
+- Transcripcion de reuniones corporativas: el modelo esta evaluado especificamente en sesiones de reunion (CER medio de 23,55% en 4 sesiones) y maneja code-switching, lo que lo hace adecuado para equipos que mezclan mandarin e ingles en la misma conversacion.
+- Subtitulado de contenido en mandarin de Taiwan: la tasa de error en Common Voice 19 zh-TW (3,23%) y en GigaSpeechBench (4,00%) lo situa como opcion para generar subtitulos de video y audio en variedad taiwanesa.
+- Actas de sesiones parlamentarias o institucionales: el modelo esta evaluado en el corpus Legislative Yuan IVOD con sustituciones y eliminaciones (5,83%), un escenario realista de transcripcion de actas oficiales.
+- Transcripcion de clases y conferencias: evaluado en NTUML2021 (5,50%) y en 12 dominios de GigaSpeechBench, util para generar apuntes automaticos de docencia universitaria.
+- Despliegue en GPU consumer para prototipos: con 2,8 GB de pesos y 0,103 s por locucion en una RTX 3060 Ti via vLLM, es viable para demos y servicios de baja concurrencia en hardware asequible.
+- Pipelines de ASR en produccion con vLLM: al detectarse la cuantizacion desde `config.json` y liberar memoria de pesos, el espacio ahorrado se destina a cache KV, lo que permite servir mas peticiones concurrentes en la misma GPU.
+- Transcripcion de audio con ruido o silencios: la revision actual no inventa frases sobre silencios reales ni ruidos sinteticos, lo que reduce el riesgo de alucinaciones en grabaciones con pausas largas.
 
 ## Benchmarks y rendimiento
 
-Tasas de error en porcentaje; la precision de ejecucion de cada modelo se indica en la cabecera de columna.
+Tasas de error en porcentaje sobre los mismos conjuntos de prueba, servidor y puntuacion que la model card del modelo a precision completa. La precision de cada modelo aparece en la cabecera de la columna.
 
-| Conjunto de test | Intervenciones | TEA-ASR-1.1 (BF16) | Breeze-ASR-25 (BF16) | Qwen3-ASR-1.7B (fp8) | Qwen3-ASR-1.7B-zh-TW (fp8) | Este modelo (4-bit) | Build 4-bit anterior (2026-12-13) |
-|---|---|---|---|---|---|---|---|
-| Common Voice 19 zh-TW test | 5.013 | 3,62 | 7,09 | 3,75 | 3,17 | 3,34 | 3,37 |
-| NTUML2021 lectures | 2.000 | 6,42 | 8,66 | 8,87 | 5,46 | 5,40 | 5,40 |
-| Legislative Yuan IVOD, sustituciones + eliminaciones | 947 | 6,69 | 5,50 | 5,85 | 5,80 | 5,90 | 6,02 |
-| ASCEND test (code-switching) | 439 | 9,57 | 17,17 | 10,13 | 8,44 | 8,65 | 8,72 |
-| GigaSpeechBench Mandarin, 12 dominios | 5.222 | 4,97 | 10,72 | 3,93 | 3,94 | 4,04 | 4,00 |
-| Reuniones, 4 sesiones, CER medio | — | 30,29 | 30,80 | 23,63 | 23,51 | 23,38 | 23,46 |
-| Frases en ingles, media de 3 conjuntos | 2.513 | 26,27 | 21,65 | 16,16 | 14,48 | 14,75 | 15,24 |
+| Conjunto de prueba | Locuciones | TEA-ASR-1.1 (BF16) | Breeze-ASR-25 (BF16) | Qwen3-ASR-1.7B (fp8) | Qwen3-ASR-1.7B-zh-TW (fp8) | Este modelo (4-bit) |
+|---|---|---|---|---|---|---|
+| Common Voice 19 zh-TW test | 5.013 | 3,62 | 7,09 | 3,75 | 3,17 | 3,23 |
+| NTUML2021 lectures | 2.000 | 6,42 | 8,66 | 8,87 | 5,46 | 5,50 |
+| Legislative Yuan IVOD (sustituciones + eliminaciones) | 947 | 6,69 | 5,50 | 5,85 | 5,80 | 5,83 |
+| ASCEND test (code-switching) | 439 | 9,57 | 17,17 | 10,13 | 8,44 | 8,34 |
+| GigaSpeechBench Mandarin, 12 dominios | 5.222 | 4,97 | 10,72 | 3,93 | 3,94 | 4,00 |
+| Reuniones, 4 sesiones, CER medio | no disponible | 30,29 | 30,80 | 23,63 | 23,51 | 23,55 |
+| Frases en ingles, media de 3 conjuntos | 2.513 | 26,27 | 21,65 | 16,16 | 14,48 | 14,69 |
 
-Frente al Qwen3-ASR-1.7B base, la media en mandarin de Taiwan, code-switching y reuniones es 1,47 puntos menor (IC 95 %: 1,27 a 1,67), frente a 1,44 del fine-tuning sin cuantizar, por lo que la cuantizacion no supone una perdida medible en esas tareas. En ingles la mejora es de 1,41 puntos (IC 95 %: 0,65 a 2,30), frente a 1,67 del fine-tuning sin cuantizar.
-
-Velocidad: una build de precision mixta con la misma estructura (12 de 112 grupos a 8 bits) midio una mediana de 0,103 s por intervencion en una RTX 3060 Ti a traves de vLLM (100 intervenciones de ASCEND de 3 a 10 s, una peticion a la vez, dos rondas intercaladas), frente a 0,121-0,123 s del modelo base en fp8; esta build concreta no se volvio a medir.
+Frente a Qwen3-ASR-1.7B base, la media en mandarin de Taiwan, code-switching y reuniones mejora 1,44 puntos (IC 95% 1,24 a 1,65), igual que el fine-tune sin cuantizar, y el ingles mejora 1,46 puntos (IC 95% 0,73 a 2,31), frente a 1,67 del fine-tune sin cuantizar. Comparado locucion a locucion con el fine-tune sin cuantizar, la media de las tres tareas es 0,00 (IC 95% -0,10 a +0,10) y el ingles empeora 0,21 (IC 95% -0,01 a +0,42). No se observaron bucles de repeticion en ningun conjunto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: pesos de 2,7 GB en 4 bits mixtos; con cache KV y overhead de vLLM, cabe comodamente en GPUs de 8 GB o mas.
-- GPU recomendadas: RTX 3060 Ti (medida en la model card), RTX 4090, A100, H100; cualquier GPU con al menos 8 GB de VRAM.
-- Cabe en GPU de consumo: si, en tarjetas de 8 GB o superiores como la RTX 3060 Ti.
-- Opciones de despliegue: vLLM (soporte nativo de compressed-tensors y deteccion automatica desde config.json). No se documentan otros motores como llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: 0,103 s por intervencion de 3 a 10 s en RTX 3060 Ti con vLLM (una peticion a la vez) en una build de estructura identica.
+- VRAM estimada para inferencia: el archivo de pesos ocupa 2,8 GB; a ello hay que sumar la cache KV y el resto de memoria del servidor vLLM (la fraccion preasignada de GPU es configurable).
+- GPU probada: RTX 3060 Ti (Ampere), con kernel de 4 bits de vLLM. Otras generaciones de GPU no fueron probadas segun el autor.
+- Cabe en GPU consumer: si, al menos en RTX 3060 Ti (8 GB de VRAM); el ahorro de 1,9 GB respecto a fp8 se destina a cache KV.
+- Opciones de despliegue: vLLM (`vllm serve Maxkuo/Qwen3-ASR-1.7B-zh-TW-W4`, sin flag de cuantizacion, requiere una build de vLLM con soporte Qwen3-ASR). Existe version GGUF para transcribe.cpp.
+- Latencia y throughput: una build mixta anterior (12 de 112 grupos a 8 bits; esta tiene 34) midio una mediana de 0,103 s por locucion en RTX 3060 Ti via vLLM (100 locuciones ASCEND de 3 a 10 s, una peticion a la vez, dos rondas intercaladas), frente a 0,121-0,123 s del modelo base en fp8. Esta build exacta no se volvio a medir. El throughput con muchas peticiones concurrentes no se midio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Precision | Licencia | Error medio relevante |
-|---|---|---|---|---|
-| Este modelo (Qwen3-ASR-1.7B-zh-TW-W4) | 1,7 B | 4 bits mixtos (GPTQ) | cc-by-sa-4.0 | 3,34 en CV19 zh-TW; 5,40 en NTUML2021; 14,75 en ingles |
-| Qwen3-ASR-1.7B-zh-TW (fp8) | 1,7 B | fp8 | no disponible | 3,17 en CV19 zh-TW; 5,46 en NTUML2021; 14,48 en ingles |
-| Qwen3-ASR-1.7B (fp8) | 1,7 B | fp8 | no disponible | 3,75 en CV19 zh-TW; 8,87 en NTUML2021; 16,16 en ingles |
-| TEA-ASR-1.1 (BF16) | no disponible | BF16 | no disponible | 3,62 en CV19 zh-TW; 6,42 en NTUML2021; 26,27 en ingles |
-| Breeze-ASR-25 (BF16) | no disponible | BF16 | no disponible | 7,09 en CV19 zh-TW; 8,66 en NTUML2021; 21,65 en ingles |
+| Modelo | Parametros | Precision | Licencia | Common Voice 19 zh-TW | ASCEND (code-switching) | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen3-ASR-1.7B-zh-TW-W4 (este) | 1,7B | 4-bit mixto (GPTQ) | CC BY-SA 4.0 | 3,23 | 8,34 | Hugging Face, vLLM |
+| Qwen3-ASR-1.7B-zh-TW | 1,7B | fp8 | no disponible | 3,17 | 8,44 | Hugging Face |
+| Qwen3-ASR-1.7B | 1,7B | fp8 | no disponible | 3,75 | 10,13 | Hugging Face |
+| TEA-ASR-1.1 | no disponible | BF16 | no disponible | 3,62 | 9,57 | no disponible |
+| Breeze-ASR-25 | no disponible | BF16 | no disponible | 7,09 | 17,17 | no disponible |
 
 ## Limitaciones y advertencias
 
-- Alucinacion en ruido: en la grabacion de 5 s de ruido de sala que origino el problema, y en 5 de 7 copias escaladas en volumen, esta build sigue inventando una frase donde el modelo sin cuantizar no produce nada; el autor esta probando otras recetas de cuantizacion.
-- Regresion en ingles: la cuantizacion reduce parte de la mejora en ingles del fine-tuning (1,41 frente a 1,67 puntos de mejora sobre el base); si el ingles es prioritario, el autor recomienda usar el modelo sin cuantizar en fp8.
-- Restricciones de licencia: cc-by-sa-4.0 exige atribucion y compartir igual; puede ser restrictiva para uso comercial propietario.
-- Sesgos y dominio: el modelo esta especializado en mandarin de Taiwan y code-switching; su rendimiento en otros idiomas o variantes no esta documentado.
-- Longitud de contexto: no disponible; no se especifica la duracion maxima de audio soportada.
-- Soporte de motores: la cuantizacion esta pensada para vLLM; no se garantiza su funcionamiento en otros motores de inferencia.
-- Recuento de parametros no verificado y repo de 8,0 GB, mayor que el archivo de pesos individual por la presencia de otros ficheros.
-- Solo 64 descargas y 1 like en el momento de la consulta: modelo con adopcion muy limitada.
+- La cuantizacion a 4 bits renuncia a una parte de la mejora del fine-tune en ingles (0,21 puntos peor que el modelo sin cuantizar).
+- La cuantizacion puede reintroducir frases inventadas en ruido de sala limite; esta build es limpia en las grabaciones probadas (ver actualizacion del 2026-12-15), pero otras grabaciones podrian desencadenar el problema.
+- El throughput con muchas peticiones concurrentes no se ha medido.
+- El kernel de 4 bits solo se probo en GPU Ampere (RTX 3060 Ti); otras generaciones no se han validado.
+- La licencia CC BY-SA 4.0 impone atribucion y compartir igual para obras derivadas; revisar implicaciones para uso comercial.
+- El recuento de parametros no esta verificado; no se debe inferir tamano de pesos ni VRAM a partir de el.
+- Los datos de entrenamiento, contexto y limitaciones del fine-tune original se remiten a la model card del modelo sin cuantizar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-W4
+- Modelo en Hugging Face: https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-W4
 - Modelo base (sin cuantizar): https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW
-- Repositorio de Qwen3-ASR-1.7B (referencia de la familia): no disponible en la informacion proporcionada
+- Version GGUF para transcribe.cpp: https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-GGUF
+- Todas las versiones del modelo: https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW#which-version-to-use--選哪個版本

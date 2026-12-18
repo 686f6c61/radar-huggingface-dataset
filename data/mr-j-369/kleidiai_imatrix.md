@@ -2,84 +2,83 @@
 
 ## Resumen
 
-KleidiAi_imatrix es una coleccion de conversiones GGUF en cuantizacion iQ4_0 generadas por el usuario Mr-J-369 a partir de un modelo base tipo Llama, con el objetivo de aprovechar las aceleraciones de KleidiAI en NPU y CPU. El repositorio no contiene pesos originales en precision completa ni una model card descriptiva del modelo subyacente: es un artefacto de cuantizacion orientado al despliegue en dispositivos, no un modelo entrenado desde cero por el autor. El conteo de parametros reportado en safetensors es de 7.463.013.674, lo que situa el modelo en la clase de 7-8B.
+KleidiAi_imatrix es una coleccion de conversiones GGUF cuantizadas en Q4_0 generadas con imatrix (matriz de importancia) y optimizadas para el soporte de KleidiAI, una biblioteca de kernels de bajo nivel de Arm disenada para acelerar la inferencia de modelos en CPU y NPU. El repositorio lo publica el usuario Mr-J-369 y se presenta como el conjunto de cuantizaciones recomendado por FancyAI, una aplicacion Android de inferencia offline centrada en ejecucion en NPU y CPU.
 
-La relevancia actual del artefacto reside en su enfoque de despliegue: KleidiAI es el conjunto de microkernels optimizados de Arm para inferencia en CPU Arm y NPU, y el autor afirma que estas conversiones estan afinadas con imatrix (matriz de importancia) para mejorar la calidad de la cuantizacion de 4 bits. Ademas, se declara compatible con endpoints y se recomienda su uso dentro de FancyAI, una aplicacion Android de inferencia on-device del mismo autor.
+El modelo base no se identifica explicitamente en la model card; los metadatos del Hub indican 7.463.013.674 parametros totales (aproximadamente 7,5 mil millones), lo que situa el modelo dentro de la familia de LLM de ~7B con arquitectura tipo llama. El repositorio ocupa 32,7 GB y contiene multiples ficheros GGUF, lo que sugiere que se distribuyen varias variantes de cuantizacion o de modelos base bajo la misma tarjeta.
 
-El repositorio tiene 24 GB de tamano total y 2.449 descargas, pero carece de licencia declarada, idiomas soportados e informacion sobre el modelo base o el proceso de entrenamiento. Cualquier evaluacion de capacidades debe hacerse, por tanto, sobre el modelo original subyacente, que no se identifica en la informacion disponible.
+Su relevancia radica en el enfoque de despliegue en dispositivo: al ser ficheros GGUF estandar, son compatibles con llama.cpp, Ollama y LM Studio, pero incorporan calibracion con imatrix y kernels KleidiAI para maximizar el rendimiento en hardware Arm con NPU, un nicho poco cubierto por las cuantizaciones genericas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Llama (inferido de los tags; no confirmado en la model card) |
-| Parametros totales | 7.463.013.674 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | tipo llama (inferida de los tags; no detallada en la model card) |
+| Parametros totales | 7.463.013.674 (~7,5B) |
+| Parametros activos | no disponible (no es MoE segun los datos) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | iQ4_0 con imatrix (GGUF); tag q4_0 |
+| Tipos de cuantizacion | Q4_0 (iQ4_0) con imatrix |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (safetensors solo como referencia del conteo de parametros) |
-| Tamano del repositorio | 24,0 GB |
-| Compatibilidad | llama.cpp, Ollama, LM Studio, endpoints compatibles, FancyAI |
-| Aceleracion | KleidiAI (NPU y CPU Arm) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion en la model card sobre la arquitectura del modelo base, los datos de entrenamiento, el numero de tokens procesados ni si hubo fases de RLHF, DPO o ajuste instructivo. Los tags indican "llama" y "conversational", lo que sugiere un modelo de la familia Llama con algun ajuste para dialogo, pero el autor no lo confirma ni identifica la version concreta.
+La model card no documenta la arquitectura del modelo base, los datos de entrenamiento ni el proceso de ajuste (RLHF, DPO, etc.). Los tags apuntan a una arquitectura tipo llama, coherente con el recuento de parametros de ~7,5B. Lo que si se describe es el proceso de cuantizacion: conversiones GGUF en Q4_0 calibradas con imatrix (matriz de importancia) para preservar la calidad de los pesos mas sensibles durante la cuantizacion a 4 bits.
 
-El unico elemento tecnico documentado es el proceso de cuantizacion: conversion a GGUF en formato iQ4_0 utilizando una matriz de importancia (imatrix) para ponderar los pesos durante la cuantizacion, y compilacion contra KleidiAI para aprovechar microkernels optimizados en Arm. KleidiAI proporciona rutas de ejecucion vectorizadas y especificas para arquitecturas Arm (incluida la aceleracion NPU en algunos SoC), lo que explica la afirmacion de "rendimiento muy rapido en NPU y aun mejor en CPU". No se documentan innovaciones de decodificacion, atencion lineal ni tecnicas de inferencia especulativa.
+La innovacion tecnica destacada es el soporte de KleidiAI, una biblioteca de microkernels de Arm que acelera operaciones de cuantizacion y matmul en CPU y NPU. Segun el autor, estas conversiones ofrecen un rendimiento especialmente alto en NPU y aun mejor en CPU, y estan optimizadas para la aplicacion Android FancyAI. No se proporcionan detalles sobre el dataset de calibracion de imatrix ni sobre el modelo base exacto.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el tag "conversational" sugiere uso en dialogos multi-turno, aunque no se detalla el formato de plantilla de chat.
-- Razonamiento y codigo: no confirmado para este artefacto; dependera del modelo base, que no se identifica.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se declaran idiomas).
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
-- Inferencia on-device: disenado para ejecutarse en Android mediante FancyAI, con rutas KleidiAI para NPU y CPU.
-- Compatibilidad con endpoints: tag "endpoints_compatible", lo que permite servirlo mediante APIs compatibles con OpenAI.
+- Generacion de texto conversacional (tag "conversational").
+- Inferencia en dispositivo en CPU y NPU mediante kernels KleidiAI.
+- Compatibilidad con el ecosistema GGUF: llama.cpp, Ollama, LM Studio y cualquier runtime que cargue GGUF.
+- Integracion con la aplicacion FancyAI para Android (inferencia offline).
+- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento extendido.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Inferencia local en Android: integracion en la aplicacion FancyAI para ejecutar el modelo en el NPU o CPU de un telefono o tablet Arm, aprovechando los microkernels KleidiAI y la cuantizacion iQ4_0 para reducir el uso de memoria.
-- Asistentes conversacionales offline: al ser un GGUF de ~7B en 4 bits, puede desplegarse en portatiles y dispositivos sin conexion para dialogos multi-turno, siempre que se valide la calidad del modelo base.
-- Prototipado rapido con llama.cpp u Ollama: cargar el GGUF directamente para probar pipelines de generacion de texto sin necesidad de infraestructura GPU.
-- Servicio self-hosted compatible con OpenAI: usar el tag endpoints_compatible para exponer el modelo como API en un servidor con CPU Arm y sustituir llamadas a APIs externas en entornos con requisitos de privacidad.
-- Evaluacion de cuantizacion: comparar la calidad de iQ4_0 con imatrix frente a otras cuantizaciones del mismo modelo base para decidir el formato de despliegue en produccion.
-- Edge computing en dispositivos Arm: desplegar en Raspberry Pi, servidores Graviton o portatiles Snapdragon donde KleidiAI aporta aceleracion sin GPU dedicada.
+- Asistentes conversacionales offline en Android: el modelo puede ejecutarse en el propio dispositivo mediante FancyAI, sin conexion a red, aprovechando la aceleracion NPU/CPU de KleidiAI para respuestas de baja latencia en movil.
+- Inferencia en dispositivos Arm de bajo consumo: en placas con CPU Arm y NPU (por ejemplo, portatiles o SBC con arquitectura Arm), los kernels KleidiAI permiten servir un LLM de ~7B en Q4_0 sin GPU dedicada.
+- Prototipado rapido con llama.cpp: al ser GGUF estandar, se puede cargar directamente en llama.cpp para pruebas locales de generacion de texto sin necesidad de infraestructura adicional.
+- Despliegue en entornos con memoria limitada: la cuantizacion Q4_0 reduce el peso del modelo a aproximadamente 4 bits por parametro, lo que facilita ejecutarlo en equipos con 4-8 GB de RAM.
+- Integracion en aplicaciones moviles mediante Ollama o LM Studio: util para desarrolladores que quieran incrustar un chatbot local en una app de escritorio o movil con un runtime ya soportado.
+- Evaluacion de cuantizaciones imatrix: investigadores interesados en medir el impacto de la calibracion imatrix frente a cuantizaciones Q4_0 genericas pueden usar estos ficheros como referencia comparativa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo afirma mejoras de velocidad cualitativas ("blazing fast on NPU, with even better performance on CPU") sin cifras de latencia, throughput ni evaluaciones de calidad (perplejidad, MMLU, HumanEval, GSM8K).
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: un modelo de ~7,5B en iQ4_0 ocupa aproximadamente 4-4,5 GB de pesos; con overhead de contexto y runtime, se recomienda al menos 6-8 GB de memoria disponible.
-- GPU: no se documenta soporte GPU especifico; el foco es NPU y CPU Arm. En GPU NVIDIA seria ejecutable via llama.cpp con backend CUDA, pero sin las optimizaciones KleidiAI.
-- Consumer GPU: cabe en GPUs con 8 GB o mas (RTX 3060, RTX 4060, RTX 4070), aunque el objetivo del artefacto es la inferencia en Arm.
-- Despliegue: llama.cpp, Ollama, LM Studio, FancyAI y servidores compatibles con endpoints OpenAI.
-- Latencia y throughput: no disponibles; el autor no publica mediciones.
+- VRAM/RAM estimada para inferencia en Q4_0: aproximadamente 4-5 GB para un modelo de ~7,5B (4 bits por parametro mas overhead de contexto y KV cache).
+- GPU recomendadas: no disponible; el enfoque del repositorio es CPU/NPU Arm, no GPU.
+- Cabe en GPU de consumo: si, en tarjetas con 6-8 GB de VRAM (por ejemplo, RTX 3060 6 GB o superiores) mediante llama.cpp con backend CUDA, aunque el optimizado principal es CPU/NPU.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, FancyAI (Android).
+- Latencia y throughput estimados: no disponibles; el autor afirma rendimiento "especialmente alto en NPU" y "aun mejor en CPU" con KleidiAI, sin cifras concretas.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no identifica el modelo base ni ofrece datos de rendimiento que permitan una comparacion rigurosa con alternativas de la misma categoria (por ejemplo, otras cuantizaciones iQ4_0 de modelos Llama de 7-8B). Cualquier comparacion requeriria conocer primero el modelo original.
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| KleidiAi_imatrix | ~7,5B | no disponible | GGUF Q4_0 | no disponible | Optimizado para KleidiAI (CPU/NPU Arm) |
+| Cuantizaciones GGUF Q4_0 genericas de modelos ~7B | ~7B | depende del base | GGUF Q4_0 | depende del base | Sin calibracion imatrix ni kernels KleidiAI |
+| Modelos ~7B en formato GGUF Q4_K_M | ~7B | depende del base | GGUF Q4_K_M | depende del base | Mayor calidad tipica que Q4_0, sin optimizacion NPU |
+
+No se dispone de datos de rendimiento comparativos publicados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede confirmar si el uso comercial esta permitido; es un riesgo legal relevante para produccion.
-- Modelo base no identificado: sin saber que modelo se cuantizo, no es posible evaluar sesgos, calidad o idiomas soportados.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje de ~7B; sin datos de evaluacion no se puede acotar.
-- Cuantizacion de 4 bits: iQ4_0 con imatrix reduce la huella de memoria pero puede degradar la calidad frente a precision completa, especialmente en tareas de razonamiento y codigo.
-- Dependencia de KleidiAI: el rendimiento prometido requiere hardware Arm compatible; en otras plataformas se pierde la ventaja.
-- Sin informacion sobre contexto: se desconoce la ventana maxima, lo que limita el diseno de aplicaciones con documentos largos.
-- Repositorio de terceros: es una conversion no oficial; no hay garantia de mantenimiento ni de exactitud respecto al modelo original.
-- Sin likes ni validacion de la comunidad: 2.449 descargas pero 0 likes, lo que sugiere poca verificacion independiente.
+- La model card no identifica el modelo base, por lo que se desconocen sesgos, idiomas y comportamiento especifico.
+- La licencia no esta declarada; no se puede asumir uso comercial sin verificar con el autor o el modelo base.
+- La cuantizacion Q4_0 es agresiva y puede degradar la calidad frente a cuantizaciones superiores (Q4_K_M, Q5_K_M, Q8_0); la calibracion imatrix mitiga pero no elimina esta perdida.
+- El rendimiento optimizado depende de hardware Arm con soporte KleidiAI; en otras plataformas el beneficio desaparece.
+- Riesgo de alucinacion inherente a modelos de ~7B, no cuantificado en la informacion disponible.
+- Longitud de contexto desconocida; no apto para tareas que requieran ventanas largas sin verificacion previa.
+- El repositorio ocupa 32,7 GB, lo que indica multiples variantes; conviene revisar los ficheros antes de descargar.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Mr-J-369/KleidiAi_imatrix
-- Aplicacion FancyAI (GitHub): https://github.com/Mr-J-369/Fancy-Ai
-- KleidiAI (repositorio oficial de Arm): no disponible en la informacion proporcionada
-- Paper o blog del modelo base: no disponible
+- Hugging Face: https://huggingface.co/Mr-J-369/KleidiAi_imatrix
+- FancyAI (Google Play): https://play.google.com/store/apps/details?id=com.fancyai
+- Apoyo al autor: https://ko-fi.com/mrj369

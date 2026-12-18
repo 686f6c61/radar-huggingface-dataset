@@ -2,17 +2,17 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-abliterated es una variante modificada del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, publicada por el usuario audnai en Hugging Face. Se trata de un modelo de generacion de texto de tipo conversacional, distribuido en formato safetensors con cuantizacion de 8 bits y fp8, y con la arquitectura declarada como deepseek_v41. La modificacion principal es la aplicacion de una tecnica de "abliteration" (eliminacion de la direccion de rechazo, o refusal-direction), orientada a reducir las negativas del modelo ante solicitudes que el modelo base rechazaria.
+DeepSeek-V4.1-Flash-1214-abliterated es una variante modificada del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, publicada por el usuario audnai en Hugging Face. Se trata de una version "abliterated", es decir, con la direccion de rechazo (refusal direction) suprimida en los pesos para reducir las negativas del modelo ante solicitudes sensibles, una tecnica habitual en la comunidad para obtener modelos menos restrictivos sin reentrenar desde cero.
 
-El modelo se publica bajo licencia MIT, con acceso restringido (gated), lo que exige aceptar condiciones en Hugging Face antes de la descarga. El repositorio ocupa 510,3 GB, un tamano coherente con un modelo de gran escala cuantizado en 8 bits/fp8. No se dispone de informacion sobre el numero de parametros, la longitud de contexto ni los idiomas soportados en la informacion proporcionada.
+El modelo se distribuye en formato safetensors con cuantizacion de 8 bits (fp8) y un tamano de repositorio de 510,3 GB, lo que indica un modelo de gran escala. La arquitectura declarada en los metadatos es deepseek_v41, correspondiente a la familia DeepSeek V4.1. La licencia es MIT, lo que facilita el uso comercial, aunque el acceso al repositorio esta restringido (gated) y requiere aceptar condiciones en Hugging Face.
 
-Su relevancia actual radica en el interes de la comunidad por variantes sin censura de modelos frontera para investigacion sobre alineacion, robustez y comportamiento de rechazo, asi como para casos de uso donde las negativas del modelo base resultan limitantes. No obstante, la ausencia de documentacion tecnica detallada y de resultados de benchmarks limita su evaluacion rigurosa.
+Su relevancia radica en ofrecer una alternativa sin filtros de rechazo sobre un modelo base reciente de la familia DeepSeek, orientada a investigacion sobre alineacion, evaluacion de sesgos y aplicaciones donde las negativas del modelo resultan un obstaculo. No obstante, la informacion publicada es muy escasa y no incluye datos de entrenamiento, benchmarks ni especificaciones detalladas del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | deepseek_v41 (transformer, segun tag de modelo) |
+| Arquitectura | deepseek_v41 (familia DeepSeek V4.1) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
@@ -23,28 +23,28 @@ Su relevancia actual radica en el interes de la comunidad por variantes sin cens
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que el modelo deriva de deepseek-ai/DeepSeek-V4.1-Flash-1214 y que emplea la arquitectura identificada como deepseek_v41. No se proporcionan detalles sobre el numero de capas, dimensiones ocultas, mecanismo de atencion ni si se trata de un modelo denso o de mezcla de expertos (MoE). Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base utilizo RLHF o DPO.
+La arquitectura declarada en los metadatos es deepseek_v41, correspondiente a la familia DeepSeek V4.1. No se dispone de informacion detallada sobre el numero de parametros, la composicion de capas, el uso de mezcla de expertos (MoE) ni la longitud de contexto del modelo base en la informacion proporcionada.
 
-La innovacion tecnica destacable de esta publicacion es la aplicacion de abliteration, una tecnica que identifica y elimina la direccion de rechazo en el espacio de activaciones del modelo, reduciendo la probabilidad de respuestas negativas. Los tags incluyen "abliterated", "uncensored" y "refusal-direction", lo que confirma este proceso. No se detalla la metodologia exacta, el conjunto de datos utilizado para calcular la direccion de rechazo ni el impacto sobre las capacidades del modelo base.
+El proceso de "abliteration" consiste en identificar la direccion de rechazo en el espacio de activaciones del modelo y proyectarla fuera de los pesos, de modo que el modelo pierda la tendencia a negarse a responder ante ciertas solicitudes. No se especifica en la informacion disponible que metodo concreto de abliteration se aplico, ni si hubo ajuste fino posterior, ni datos sobre el entrenamiento original del modelo base (tokens, composicion del dataset, RLHF o DPO).
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato multi-turno.
-- Razonamiento y generacion de codigo: capacidades heredadas del modelo base, aunque no documentadas explicitamente en la informacion disponible.
-- Reduccion de rechazos ante solicitudes sensibles gracias a la abliteration.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Generacion de texto y conversacion multi-turno (pipeline text-generation, tag conversational).
+- Reduccion de negativas ante solicitudes sensibles gracias a la supresion de la direccion de rechazo.
+- Capacidades de razonamiento y codigo heredadas del modelo base DeepSeek V4.1 (no verificadas en la informacion disponible).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, modo thinking): no disponible.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: el modelo permite estudiar como la eliminacion de la direccion de rechazo afecta al comportamiento del modelo base, comparando respuestas con y sin abliteration en conjuntos de prompts controlados.
-- Evaluacion de robustez frente a jailbreaks: sirve como referencia de un modelo con rechazo reducido para medir la eficacia de mecanismos de seguridad en pipelines de moderacion.
-- Generacion de contenido creativo sin restricciones: util para escritura de ficcion, guiones o narrativa donde las negativas del modelo base interrumpen el flujo creativo.
-- Analisis de sesgos y comportamiento: al disponer de la variante abliterada y del modelo base, se pueden comparar sesgos y patrones de respuesta entre ambos.
-- Prototipado de asistentes conversacionales en entornos de investigacion cerrados, donde se requiere un modelo con menor tasa de rechazo.
-- Experimentos de destilacion o fine-tuning: el modelo puede servir como punto de partida para ajustes especificos en dominios donde el modelo base rechaza solicitudes legitimas.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el efecto de la supresion de la direccion de rechazo en el comportamiento del modelo, comparando respuestas frente al modelo base original en tareas de evaluacion de sesgos y negativas.
+- Evaluacion de robustez de filtros: util para probar hasta que punto los sistemas de moderacion externos (guardrails) son necesarios cuando el modelo subyacente no rechaza solicitudes por si mismo.
+- Generacion de contenido creativo sin restricciones: escritura de ficcion, guiones o narrativa con tematicas adultas o sensibles donde las negativas del modelo base resultan un obstaculo, siempre bajo responsabilidad del operador.
+- Red teaming y pruebas de penetracion de sistemas de IA: el modelo puede emplearse como generador de prompts adversarios para evaluar la resiliencia de otros sistemas desplegados.
+- Analisis de datos sensibles en entornos controlados: en pipelines internos donde el operador ya aplica sus propias politicas de moderacion, el modelo evita negativas innecesarias en tareas de clasificacion o resumen de contenido delicado.
+- Experimentacion academica con tecnicas de abliteration: comparar el rendimiento del modelo modificado frente al base en benchmarks estandar para medir el coste de la supresion de la direccion de rechazo.
 
 ## Benchmarks y rendimiento
 
@@ -52,33 +52,28 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 510,3 GB en cuantizacion 8-bit/fp8, lo que sugiere requisitos de memoria muy elevados, pero no se confirma el numero de parametros.
-- GPU recomendadas: no disponible en la informacion proporcionada. Por el tamano del repositorio, es previsible que requiera GPUs de clase数据中心 (A100, H100) o configuraciones multi-GPU, aunque no se confirma.
-- Cabe en consumer GPU: no disponible; el tamano del repositorio hace improbable que quepa en GPUs de consumo sin cuantizacion adicional.
-- Opciones de despliegue: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible. El tamano del repositorio es de 510,3 GB en fp8, lo que sugiere requisitos de memoria muy elevados, pero no se dispone de datos verificados sobre parametros ni sobre el modelo base.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no disponible; el tamano del repositorio (510,3 GB) hace improbable su despliegue en GPU de consumo sin cuantizacion adicional.
+- Opciones de despliegue: no disponible en la informacion proporcionada (no se confirma compatibilidad con vLLM, llama.cpp, Ollama ni TGI).
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Acceso | Notas |
-|---|---|---|---|---|---|
-| audnai/DeepSeek-V4.1-Flash-1214-abliterated | no disponible | no disponible | MIT | Restringido (gated) | Variante abliterada del modelo base |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 | no disponible | no disponible | no disponible | no disponible | Modelo base del que deriva |
-| Otras variantes abliteradas de modelos DeepSeek | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion proporcionada |
-
-No se dispone de informacion suficiente para establecer una comparativa detallada con alternativas de la misma categoria.
+No disponible. La informacion proporcionada no incluye datos suficientes sobre el modelo base ni sobre alternativas comparables (parametros, contexto, rendimiento o licencia) para establecer una comparativa rigurosa.
 
 ## Limitaciones y advertencias
 
-- La abliteration reduce los rechazos del modelo, lo que puede aumentar el riesgo de generar contenido danino, sesgado o inapropiado; no se recomienda su uso en produccion sin capas de moderacion adicionales.
-- Riesgo de alucinacion: no documentado, pero inherente a los modelos de lenguaje de gran escala.
-- Limitaciones de contexto e idioma: no disponibles en la informacion proporcionada.
-- Licencia MIT: permite uso comercial, pero el acceso esta restringido (gated) y requiere aceptar condiciones en Hugging Face.
-- La ausencia de documentacion tecnica (parametros, contexto, datos de entrenamiento, benchmarks) impide una evaluacion rigurosa de su rendimiento y de los efectos de la abliteration sobre las capacidades del modelo base.
-- El modelo base puede tener sus propias restricciones de licencia o uso que se hereden en esta variante; no se detalla en la informacion disponible.
-- El repositorio ocupa 510,3 GB, lo que implica requisitos de almacenamiento y hardware muy elevados.
+- La supresion de la direccion de rechazo elimina una capa de seguridad del modelo: puede generar contenido danino, ilegal o eticamente problematico sin advertir, por lo que requiere moderacion externa en produccion.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; los modelos abliterated pueden degradar su calidad de respuesta en tareas generales al alterar los pesos.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Limitaciones de contexto o idioma: no disponible en la informacion proporcionada.
+- Licencia MIT: permite uso comercial, pero el acceso al repositorio esta restringido (gated) y requiere aceptar condiciones en Hugging Face.
+- El repositorio tiene muy pocas descargas (45) y likes (7), y fue creado y actualizado en diciembre de 2026, lo que indica una publicacion reciente y poco validada por la comunidad.
+- El alcance del recuento de parametros no esta verificado; no deben inferirse tamano de pesos ni requisitos de VRAM a partir de el.
+- El modelo base (deepseek-ai/DeepSeek-V4.1-Flash-1214) tambien es gated, lo que condiciona la trazabilidad y reproducibilidad del proceso de abliteration.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/audnai/DeepSeek-V4.1-Flash-1214-abliterated
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- [Hugging Face: audnai/DeepSeek-V4.1-Flash-1214-abliterated](https://huggingface.co/audnai/DeepSeek-V4.1-Flash-1214-abliterated)
+- Modelo base: deepseek-ai/DeepSeek-V4.1-Flash-1214 (referenciado en los metadatos; URL no proporcionada en la informacion disponible)

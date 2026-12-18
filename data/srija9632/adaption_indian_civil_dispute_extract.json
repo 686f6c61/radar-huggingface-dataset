@@ -5,7 +5,7 @@
   "author": "Srija9632",
   "url": "https://huggingface.co/Srija9632/adaption_indian_civil_dispute_extract",
   "created_at": "2026-12-12T06:34:36.000Z",
-  "updated_at": "2026-12-16T19:21:46.000Z",
+  "updated_at": "2026-12-17T15:56:17.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -43,7 +43,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 93,
+  "downloads_30d": 103,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -62,6 +62,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Limitation deadline: exact last day via the Reckoner",
+      "dataset": "PARISIMA-Bench, 299 held-out synthetic accounts",
+      "metric": "Exact last day",
+      "value": 99.7
+    },
+    {
+      "task": "Limitation verdict on real judgments",
+      "dataset": "PARISIMA-Bench, 23 accounts from real judgments",
+      "metric": "Verdict agrees with the court",
+      "value": 34.8
+    },
+    {
+      "task": "Limitation verdict on real judgments",
+      "dataset": "PARISIMA-Bench, 23 accounts from real judgments",
+      "metric": "Exact last day",
+      "value": 17.4
+    }
+  ],
   "sources": []
 }

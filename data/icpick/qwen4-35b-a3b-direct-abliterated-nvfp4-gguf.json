@@ -47,7 +47,7 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 7885,
+  "downloads_30d": 7965,
   "trending_score": 0,
   "parameters": 56376752001,
   "parameters_human": "56.38B",
@@ -67,11 +67,5 @@
   "renamed_to": "IcPick/Qwen4-35B-A3B-Direct-Thinking-NVFP4-GGUF",
   "renamed_at": "2026-12-12T03:49:21.044Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google Maps",
-      "url": "https://maps.google.fr/mapfiles/home3.html",
-      "snippet": "Explore and navigate the world with Google Maps, offering directions, local business information, and street views."
-    }
-  ]
+  "sources": []
 }

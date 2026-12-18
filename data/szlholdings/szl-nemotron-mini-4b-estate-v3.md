@@ -2,83 +2,86 @@
 
 ## Resumen
 
-SZL-Nemotron-Mini-4B-Estate-v3 es un adaptador (fine-tune) publicado por SZLHOLDINGS sobre el modelo base Nemotron-3-Nano-4B en precisión BF16. Según la model card, se trata de un ajuste de tipo SFT más DPO con un entrenamiento de 500 pasos ejecutado en una sola tirada el 2026-12-08, con código de salida 0 y una banda de pérdida de aproximadamente 20-21 sin valores NaN ni Inf. El autor lo presenta como el tercer escalón ("RUNG3") de una línea de evolución interna denominada Estate.
+SZL-Nemotron-Mini-4B-Estate-v3 es un ajuste fino (fine-tune) del modelo base NVIDIA-Nemotron-3-Nano-4B-BF16, publicado por SZLHOLDINGS bajo la licencia NVIDIA Nemotron Open Model License. Se trata de un modelo de aproximadamente 4.000 millones de parametros orientado a tareas de la vertical "estate" (gestion de propiedades, segun los tags del repositorio), generado mediante una pila de SFT y DPO sobre el modelo base de NVIDIA.
 
-La información pública es muy limitada: el repositorio no incluye pipeline declarado, licencia, idiomas ni pesos visibles. La model card indica explícitamente que los binarios del adaptador residen en una máquina Blackwell privada del autor y no se distribuyen en Hugging Face por una política interna de coste cero ("zero-spend doctrine"), de modo que el artefacto publicado actúa más como registro de linaje y de recibos de entrenamiento que como modelo descargable.
+Segun la model card, el ajuste consistio en un entrenamiento de 500 pasos ("RUNG3 500-STEP EVOLVE") ejecutado el 8 de diciembre de 2026, con una duracion aproximada de 8,5 minutos y una banda de perdida de 20-21 sin valores NaN ni Inf. El adaptador resultante tiene un hash SHA-256 registrado (b7e567a31146de8d34b067245bffe698f9e5b541084a2189ec679d681f7f7dcf), aunque los binarios del adaptador no se alojan en Hugging Face por restricciones de cuota de almacenamiento de la organizacion.
 
-Por tanto, esta ficha describe lo que el autor declara sobre el proceso de entrenamiento y el linaje, pero no puede verificar capacidades, calidad ni rendimiento del adaptador resultante, ya que no se han publicado evaluaciones ni los pesos del adaptador.
+El modelo es relevante como ejemplo de derivado especializado de la familia Nemotron 3 Nano de NVIDIA, pero la informacion publica disponible es muy limitada: la model card esta dominada por referencias a gobernanza interna y trazabilidad de recibos, sin datos tecnicos detallados sobre el ajuste, los datos de entrenamiento o los resultados obtenidos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (hereda del modelo base Nemotron-3-Nano-4B, no detallada en la informacion) |
-| Parametros totales | no disponible (el nombre sugiere ~4B en el modelo base; no confirmado en la model card) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | adaptador de fine-tune; sha256 del adaptador evolucionado b7e567a31146de8d34b067245bffe698f9e5b541084a2189ec679d681f7f7dcf (binarios no publicados en el repositorio) |
+| Arquitectura | No disponible (heredada del base NVIDIA-Nemotron-3-Nano-4B-BF16; no se detalla en la model card) |
+| Parametros totales | ~4B (segun el nombre del modelo y el base Nemotron-3-Nano-4B) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | nvidia-nemotron-open-model-license (etiquetada como "other") |
+| Formato de pesos | No disponible (los binarios del adaptador residen en almacenamiento interno, no en HF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye como un adaptador sobre el modelo base Nemotron-3-Nano-4B-BF16, con procedencia verificada según el autor (referencia interna LAP137). El entrenamiento combina una pila de SFT y DPO ("Estate SFT + DPO stack") con una precisión de recompensa declarada de 1.0. La ejecución se realizó con el script train_nemotron.py en una única pasada de 500 pasos, iniciada a las 12:01:31Z y completada a las 12:09:58Z del 2026-12-08, con un tiempo total de aproximadamente 8,5 minutos, pérdida en la banda 20-21 y sin NaN ni Inf.
+La model card no describe la arquitectura del modelo base. Se sabe que parte de NVIDIA-Nemotron-3-Nano-4B-BF16, un modelo de ~4B parametros de NVIDIA en precision BF16, pero no se detallan detalles de arquitectura (transformer, MoE, hibrido, atencion lineal, etc.) en la informacion proporcionada.
 
-El proceso se ejecutó bajo un esquema de control denominado "evolve schema v2.1" con disciplina FIRE_LOCK y una prueba previa de humo de 20 pasos en la que la pérdida pasó de 25,66 a 22,39. Los recibos de ejecución se almacenan en el dataset SZLHOLDINGS/wave-logs (rutas mesh/2026-12-08/ouroboros/*) y en ficheros JSON de recibo en la máquina del autor. No se detallan la composición del dataset de entrenamiento, el número de tokens, ni innovaciones arquitectónicas propias; todo lo relativo a atención, decodificación o técnicas de optimización depende del modelo base, que no se describe en la información disponible.
+El entrenamiento del ajuste consistio en una pila de SFT + DPO ("Estate SFT + DPO stack", con reward_acc 1.0) ejecutada en un unico disparo de 500 pasos mediante el script `train_nemotron.py`, con un entrenador cuyo hash SHA-256 parcial es 24624ccd. El esquema de ejecucion ("lap141 evolve schema v2.1") incluyo una prueba de humo previa de 20 pasos con perdida descendente de 25,66 a 22,39. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas adicionales como RLHF o decodificacion especulativa.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas del adaptador en la model card.
-- El modelo base Nemotron-3-Nano-4B sugiere generación de texto y razonamiento general, pero no se confirma en la información proporcionada.
-- Soporte de tool calling / function calling: no disponible.
+- Generacion de texto y razonamiento: capacidades heredadas del base Nemotron-3-Nano-4B, no verificadas especificamente para este ajuste.
+- Especializacion vertical "estate": los tags `szl-estate` sugieren orientacion a tareas del sector inmobiliario o de gestion de propiedades, aunque no se documentan capacidades concretas.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Capacidades multilingues: no disponible (idiomas no especificados).
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Reproducción de linaje de fine-tune: el repositorio sirve para auditar la cadena de entrenamiento (base, adaptador, hashes y recibos) en un entorno de investigación interno, ya que documenta pasos, tiempos y sha256 verificables.
-- Evaluación comparativa de adaptadores SFT+DPO: un equipo puede usar la receta declarada (500 pasos, banda de pérdida 20-21) como referencia para diseñar sus propios experimentos de ajuste sobre Nemotron-3-Nano-4B.
-- Trazabilidad de artefactos en MLOps: los recibos sha256 y los ficheros JSON de ejecución pueden integrarse en un pipeline de auditoría que verifique que un adaptador desplegado coincide con el entrenado.
-- Investigación sobre políticas de distribución restringida: el caso ilustra un modelo con pesos retenidos por política de coste cero, útil para estudiar licenciamiento y gobernanza de artefactos.
-- Formación y docencia: como ejemplo de model card centrada en recibos de ejecución más que en métricas de calidad, sirve para enseñar qué información falta en una ficha de modelo.
-- No se recomienda su uso en producción para tareas de NLP, ya que no hay pesos descargables ni evaluaciones publicadas que permitan validar su comportamiento.
+- Clasificacion y extraccion de datos de propiedades: dado el tag `szl-estate`, el modelo podria usarse para extraer campos estructurados (precio, superficie, ubicacion) de anuncios inmobiliarios, aunque no hay evaluacion publicada que lo respalde.
+- Generacion de descripciones de inmuebles: redaccion automatizada de fichas y textos comerciales para listados, aprovechando el ajuste SFT sobre el dominio.
+- Asistencia en consultas de atencion al cliente inmobiliaria: conversaciones multi-turno sobre disponibilidad, precios o condiciones, siempre que el contexto del base Nemotron-3-Nano-4B lo permita (longitud de contexto no disponible).
+- Puntuacion y ranking de leads: uso del ajuste DPO para ordenar candidatos o propiedades segun preferencias, aunque no hay datos que confirmen su eficacia.
+- Prototipado de agentes internos de SZL: el modelo forma parte del ecosistema de gobernanza de SZLHOLDINGS y podria emplearse en pipelines internos de la organizacion.
+- Investigacion sobre ajuste eficiente: como caso de estudio de SFT+DPO de 500 pasos sobre un modelo de 4B, util para reproducir metodologias de ajuste rapido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta métricas de entrenamiento: pérdida en banda 20-21 durante 500 pasos, prueba de humo de 20 pasos con pérdida 25,66 a 22,39, y reward_acc 1.0 en la pila DPO. No hay datos de MMLU, HumanEval, GSM8K ni de evaluaciones comparativas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas de entrenamiento (banda de perdida 20-21, reward_acc 1.0 en DPO, perdida de la prueba de humo 25,66 -> 22,39), sin evaluaciones estandar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; dependería del modelo base Nemotron-3-Nano-4B y del formato de cuantización, que no se especifican.
-- GPU recomendadas: no disponible. El autor menciona una "Blackwell box" como máquina de entrenamiento, pero no detalla el modelo concreto ni la configuración.
-- Compatibilidad con GPU de consumo: no confirmada.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; los binarios del adaptador no se distribuyen en el repositorio.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia general para un modelo de ~4B parametros en BF16, se requeririan aproximadamente 8-10 GB de VRAM, y en cuantizacion de 4 bits alrededor de 3-4 GB, pero estos valores son estimaciones genericas no confirmadas por el autor.
+- GPU recomendadas: no disponible.
+- Cabe en GPU de consumo: no confirmado; por tamano (~4B) seria plausible en GPUs con 8 GB o mas en cuantizacion, pero no hay datos del autor.
+- Opciones de despliegue: no disponible. Los binarios del adaptador no estan alojados en Hugging Face (residen en el "Blackwell box" de la organizacion), por lo que no se puede descargar ni desplegar directamente desde el repositorio.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad de pesos | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SZL-Nemotron-Mini-4B-Estate-v3 | no disponible (~4B por el nombre del base) | no disponible | no disponible | No (binarios retenidos por el autor) | Adaptador SFT+DPO sobre Nemotron-3-Nano-4B |
-| Nemotron-3-Nano-4B (base) | ~4B (segun nombre) | no disponible en esta ficha | no disponible | Depende del repositorio oficial de NVIDIA | Modelo base del que parte el adaptador |
-| Alternativas de ~4B open source (p. ej. familias Llama, Qwen, Phi) | ~3-4B | variable | variable | Sí, habitualmente en Hugging Face | No se dispone de comparación de rendimiento con este adaptador |
+| SZL-Nemotron-Mini-4B-Estate-v3 | ~4B | No disponible | No disponible | NVIDIA Nemotron Open Model License | Solo metadatos en HF; binarios no publicos |
+| NVIDIA-Nemotron-3-Nano-4B-BF16 (base) | ~4B | No disponible en esta ficha | No disponible en esta ficha | NVIDIA Nemotron Open Model License | Disponible en HF |
+| Otros modelos de ~4B (p. ej. familia Qwen/Llama de 3-4B) | ~3-4B | Variable | No comparable sin datos | Variable | Disponible en HF |
 
-No se dispone de datos de rendimiento del adaptador que permitan una comparación cuantitativa con alternativas de la misma categoría.
+La comparativa se limita al modelo base, ya que no se dispone de datos de rendimiento ni de especificaciones detalladas de alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los pesos del adaptador no están publicados en Hugging Face; la model card indica que los binarios residen en una máquina privada del autor, por lo que el modelo no es utilizable por terceros tal como se distribuye.
-- No se declara licencia, lo que impide determinar si el uso comercial está permitido.
-- No se especifican idiomas soportados ni longitud de contexto.
-- No hay evaluaciones de calidad, sesgos ni tasas de alucinación publicadas; las únicas métricas son de entrenamiento (pérdida y reward_acc).
-- La información procede de una model card con terminología interna (RUNG3, FIRE_LOCK, zero-spend doctrine, LAP137) que no es verificable de forma independiente.
-- El entrenamiento de 500 pasos con pérdida en banda 20-21 no permite inferir convergencia ni calidad final del adaptador.
-- Cualquier uso en producción requeriría obtener los pesos, verificar el sha256 declarado y realizar una evaluación propia.
+- Sesgos conocidos: no documentados; al ser un ajuste sobre un base de NVIDIA, hereda los sesgos del modelo original, no evaluados aqui.
+- Riesgo de alucinacion: no evaluado; no hay benchmarks que midan la fidelidad factual del ajuste.
+- Limitaciones de contexto o idioma: no disponibles; no se especifican idiomas ni longitud de contexto.
+- Restricciones de licencia: la NVIDIA Nemotron Open Model License es una licencia "other" con terminos especificos de NVIDIA; es necesario revisar el enlace de licencia antes de cualquier uso comercial.
+- Disponibilidad de pesos: los binarios del adaptador no estan publicados en Hugging Face por restricciones de cuota de almacenamiento de la organizacion, lo que impide su descarga y reproduccion directa.
+- Documentacion insuficiente: la model card esta centrada en gobernanza interna y trazabilidad de recibos, sin datos tecnicos utiles para evaluacion (dataset, hiperparametros, evaluaciones).
+- Estado del repositorio: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso o validacion por terceros.
+- Fecha de creacion inusual (2026-12-08): conviene verificar la autenticidad y procedencia del repositorio antes de considerarlo en produccion.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/SZLHOLDINGS/SZL-Nemotron-Mini-4B-Estate-v3
-- Dataset de recibos citado en la model card: SZLHOLDINGS/wave-logs (ruta mesh/2026-12-08/ouroboros/*), sin URL directa proporcionada en la información disponible.
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.
+- Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16
+- Licencia NVIDIA Nemotron Open Model License: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-nemotron-open-model-license/
+- Dataset de gobernanza (commander-bridge): https://huggingface.co/datasets/SZLHOLDINGS/commander-bridge
+- Organizacion en GitHub: https://github.com/szl-holdings

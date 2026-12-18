@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 112,
+  "downloads_30d": 114,
   "trending_score": 0,
   "parameters": 5064914083,
   "parameters_human": "5.06B",
@@ -45,8 +45,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Profundal/Qwen4-5B-Dense",
+  "renamed_at": "2026-12-18T06:09:37.982Z",
   "benchmarks": [],
   "sources": []
 }

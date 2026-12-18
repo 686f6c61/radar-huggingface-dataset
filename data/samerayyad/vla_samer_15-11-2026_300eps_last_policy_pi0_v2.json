@@ -1,0 +1,58 @@
+{
+  "schema": 2,
+  "id": "SamerAyyad/VLA_Samer_15.11.2026_300eps_Last_policy_Pi0_v2",
+  "slug": "samerayyad-vla_samer_15-11-2026_300eps_last_policy_pi0_v2",
+  "author": "SamerAyyad",
+  "url": "https://huggingface.co/SamerAyyad/VLA_Samer_15.11.2026_300eps_Last_policy_Pi0_v2",
+  "created_at": "2026-12-18T08:30:45.000Z",
+  "updated_at": "2026-12-18T08:32:16.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "robotics",
+  "library": "lerobot",
+  "languages": [],
+  "tags": [
+    "lerobot",
+    "safetensors",
+    "pi0",
+    "robotics",
+    "dataset:SamerAyyad/VLA_Samer_15.11.2026_300eps_Last",
+    "base_model:lerobot/pi0_base",
+    "base_model:finetune:lerobot/pi0_base",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4028019472,
+  "parameters_human": "4.03B",
+  "storage_bytes": 8926903654,
+  "storage_human": "8.9 GB",
+  "context_length": null,
+  "base_model": "lerobot/pi0_base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Le Figaro - eurotopics.net",
+      "url": "https://www.eurotopics.net/en/148679/le-figaro",
+      "snippet": "Jan 12, 2026 · Le Figaro was originally founded as a satire newspaper in 1826 and is France's oldest newspaper still in print."
+    },
+    {
+      "title": "France: is friendship as important as family? | eurotopics.net",
+      "url": "https://www.eurotopics.net/en/363621/france-is-friendship-as-important-as-family",
+      "snippet": "Sep 7, 2026 · The LFI is distracting from more important matters, economist Thibault Prébay criticises in Le Figaro: “France is …Read more"
+    }
+  ]
+}

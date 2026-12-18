@@ -2,98 +2,105 @@
 
 ## Resumen
 
-Sangam es un modelo de reconocimiento automático del habla (ASR) especializado en hindi y hinglish, es decir, en el cambio de código (code-switching) entre hindi e inglés que caracteriza el habla cotidiana en la India. Lo desarrolla TalkXO y su rasgo distintivo es que transcribe las palabras hindi en caracteres devanagari y mantiene las palabras inglesas en alfabeto latino, imitando la forma en que los hablantes bilingües escriben realmente. Esta página concreta aloja la compilación ONNX de 8 bits, pensada para ejecutarse íntegramente en el dispositivo en Windows, Android, Linux y Mac mediante ONNX Runtime.
+Sangam (संगम) es un modelo de reconocimiento automático del habla (ASR) especializado en hindi y hinglish, es decir, en habla con conmutación de código (code-switching) entre hindi e inglés. Lo desarrolla TalkXO y esta ficha corresponde a su build ONNX cuantizado a 8 bits, empaquetado para ejecutarse en Windows, Android, Linux y macOS mediante sherpa-onnx. El modelo se basa en una arquitectura transducer (Conformer) y deriva del build Core ML original `talkxo/sangam-coreml`, del que hereda los mismos pesos (`n3-slang1`) ahora en formato ONNX de 8 bits.
 
-El modelo es una variante cuantizada del build Core ML de Sangam, con los mismos pesos (identificados como `n3-slang1`) pero convertidos a enteros de 8 bits y empaquetados en el formato de transductor NeMo que consume sherpa-onnx. Ocupa aproximadamente 201 MB repartidos en tres ficheros (encoder, decoder y joiner) más el vocabulario de 641 tokens. Su relevancia actual reside en que ofrece ASR bilingüe de calidad razonable sin conexión, sin enviar audio a la nube, lo que lo hace atractivo para aplicaciones de dictado y accesibilidad en mercados con conectividad limitada.
+El problema que resuelve es concreto: transcribir conversaciones reales de hablantes de hindi que intercalan palabras en inglés, manteniendo las palabras hindi en escritura devanagari y las inglesas en alfabeto latino, tal como la gente escribe habitualmente. Todo el procesamiento es on-device, sin salida de datos a la nube. El repositorio ocupa unos 0,2 GB y el conjunto de archivos de inferencia suma aproximadamente 201 MB, lo que lo hace apto para dispositivos con recursos limitados.
 
-La arquitectura subyacente es un transductor Conformer, derivado del modelo IndicConformer Hindi de AI4Bharat y afinado con datos de IndicVoices, Vaani y material específico de jerga. La licencia no está declarada en esta página, lo que supone una limitación importante para uso comercial.
+Es relevante ahora porque la mayoría de los ASR multilingües tratan el code-switching como un caso marginal y suelen normalizar la salida a una sola escritura. Sangam está entrenado específicamente sobre corpus de habla india (IndicVoices y Vaani) y añade una ronda de datos de jerga (slang), orientado a un caso de uso muy extendido en el sur de Asia: dictado y transcripción en aplicaciones móviles y de escritorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transductor Conformer (encoder + prediction network + joiner), formato NeMo transducer |
-| Parametros totales | no disponible (pesos int8 de ~201 MB en total) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (audio de entrada; validado hasta 15 s según el autor) |
-| Tipos de cuantizacion | int8 (8 bits) en los tres componentes |
-| Idiomas soportados | hindi (hi) e inglés (en), con code-switching hinglish |
-| Licencia | no disponible |
-| Formato de pesos | ONNX (encoder.int8.onnx, decoder.int8.onnx, joiner.int8.onnx) + tokens.txt |
+| Arquitectura | Transducer (Conformer) con encoder, prediction network y joiner |
+| Parametros totales | No disponible (tamaño en disco: encoder 185.416.597 bytes, decoder 14.770.360 bytes, joiner 1.160.007 bytes; total ~201 MB en int8) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (la model card indica que no se ha probado audio de más de 15 s) |
+| Tipos de cuantizacion | 8 bits (int8) en todos los componentes ONNX |
+| Idiomas soportados | Hindi (hi) e inglés (en), con soporte de hinglish / code-switching |
+| Licencia | No disponible |
+| Formato de pesos | ONNX (int8), compatible con sherpa-onnx; layout de transducers NeMo |
+| Vocabulario | 641 tokens (`tokens.txt`) |
+| Entrada de audio | 16 kHz mono |
+| Decodificacion | Greedy search, sin modelo de lenguaje |
+| Tamano del repo | 0,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transductor (RNN-T) con encoder de tipo Conformer, la misma familia que IndicConformer Hindi de AI4Bharat, del que deriva. Se compone de tres redes: el encoder procesa las características acústicas, la prediction network modela la secuencia de tokens previa y el joiner combina ambas para producir la distribución sobre el vocabulario de 641 piezas. La decodificación es greedy search sin modelo de lenguaje externo, y el front-end de audio (16 kHz mono) se configura automáticamente a partir de metadatos embebidos en los ficheros ONNX.
+El modelo es un transducer de tipo Conformer, con la misma estructura de tres componentes que usan los transducers de NeMo: un encoder de 185 MB, una prediction network (decoder) de 14,7 MB y un joiner de 1,16 MB. El layout de los archivos es el que emplea sherpa-onnx para transducers NeMo, y el front end de audio se configura automáticamente a partir de los ajustes almacenados en los propios archivos. La decodificación es greedy, sin LM externo.
 
-Los datos de entrenamiento proceden de IndicVoices (AI4Bharat), Vaani (ARTPARK e IISc), HiACC y Maya 2 Native para el habla con jerga. No se detalla en esta página el número de horas ni la composición exacta del dataset, ni si hubo etapas de ajuste fino supervisado o preferencias; esa información se remite a la página principal del build Core ML. La innovación principal no es arquitectónica sino de producto: el vocabulario y el post-procesado están diseñados para preservar la mezcla hindi-inglés tal como se escribe, y la compilación a int8 mantiene el modelo por debajo de 200 MB para despliegue móvil.
+Los datos de entrenamiento declarados son `ai4bharat/IndicVoices` y `ARTPARK-IISc/Vaani`, ambos corpus de habla india publicados bajo CC BY 4.0, además de datos de habla con jerga procedentes de Maya 2 Native (Apache-2.0). El modelo se apoya en IndicConformer Hindi de AI4Bharat (MIT) como trabajo base. La model card indica que los pesos `n3-slang1` corresponden a una ronda de entrenamiento con jerga posterior a Sangam 3. No se detalla el número exacto de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO; esos datos no están disponibles en la información proporcionada.
 
 ## Capacidades
 
-- Transcripción de voz a texto en hindi y en inglés, con manejo nativo de code-switching hinglish.
-- Salida en escritura mixta: palabras hindi en devanagari y palabras inglesas en alfabeto latino.
-- Ejecución totalmente local y offline mediante sherpa-onnx, sin dependencia de servicios en la nube.
-- Decodificación greedy sin modelo de lenguaje, lo que reduce latencia y tamaño.
-- Compatibilidad con el pipeline `nemo_transducer` de sherpa-onnx para despliegue multiplataforma.
-- Post-procesado opcional (no incluido en estos ficheros) para convertir números hablados a dígitos y transliterar la línea completa a caracteres latinos.
-- No soporta tool calling, agentes, visión ni audio más allá de la transcripción.
+- Reconocimiento automático del habla en hindi y en inglés, con soporte específico de conmutación de código (hinglish).
+- Salida en escritura mixta: palabras hindi en devanagari y palabras inglesas en alfabeto latino, según el comportamiento descrito en la model card.
+- Transcripción on-device mediante sherpa-onnx, sin dependencia de servicios en la nube.
+- Decodificación greedy integrada, sin necesidad de modelo de lenguaje adicional.
+- Procesamiento de audio de 16 kHz mono.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio generativo ni modo de pensamiento, al tratarse de un modelo puramente ASR.
 
 ## Casos de uso
 
-- Dictado por voz en aplicaciones móviles Android: el modelo cabe en ~200 MB y se ejecuta en el dispositivo, por lo que permite escribir mensajes en hinglish sin conexión y sin enviar audio a servidores.
-- Accesibilidad para hablantes bilingües: subtitulado en tiempo casi real de conversaciones informales donde se alternan hindi e inglés, preservando la ortografía natural de cada idioma.
-- Asistentes de voz para mercados indios con conectividad intermitente: la inferencia local evita fallos por red y cumple requisitos de privacidad al no salir el audio del terminal.
-- Transcripción de notas de voz y reuniones cortas: adecuado para clips de hasta 15 segundos, útil para mensajería y notas rápidas.
-- Aplicaciones de aprendizaje de idiomas: permite mostrar al estudiante cómo se escribe lo que ha dicho, diferenciando las palabras inglesas de las hindi.
-- Digitalización de encuestas y formularios de campo: grabaciones breves en zonas rurales donde el habla mezcla hindi e inglés pueden transcribirse en un portátil Windows con sherpa-onnx.
-- Integración en pipelines de subtitulado para creadores de contenido hinglish que necesitan texto editable sin depender de APIs externas.
+- Dictado en aplicaciones móviles y de escritorio: el modelo transcribe voz en hindi e inglés intercalados en tiempo real o por lotes, con un tamaño de ~201 MB que cabe en dispositivos de gama media y sin enviar audio a servidores.
+- Subtitulado de vídeos y pódcasts en hinglish: al mantener las palabras inglesas en alfabeto latino y las hindi en devanagari, la transcripción resulta legible para hablantes bilingües sin postprocesado pesado.
+- Atención al cliente en el sur de Asia: permite transcribir conversaciones de soporte donde el usuario mezcla hindi e inglés, facilitando el análisis posterior y el cumplimiento de requisitos de privacidad al procesarse on-device.
+- Notas de reuniones y actas: integrado en herramientas de productividad que graban reuniones de equipos bilingües; el modelo transcribe en local y un paso posterior (fuera de estos archivos) puede convertir números hablados a dígitos y romanizar la línea completa.
+- Aplicaciones de accesibilidad: transcripción en vivo para personas con discapacidad auditiva en contextos donde se habla hinglish, con latencia baja y sin conexión.
+- Procesamiento por lotes de archivos de audio en servidores Linux: el build ONNX se ejecuta con sherpa-onnx en pipelines de transcripción masiva, con verificación de integridad mediante los SHA-256 publicados.
+- Integración en apps Android y Windows: el formato ONNX y la librería sherpa-onnx permiten empaquetar el modelo en aplicaciones nativas sin depender de frameworks de nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks completos para esta compilación concreta en la información disponible. El autor indica que el 8,85 % de WER de la página principal corresponde al build Core ML, y que una compilación ONNX int8 anterior (Sangam 3, antes de la ronda de jerga) obtuvo 8,91 % sobre el mismo conjunto de 753 clips. Esta compilación no ha sido evaluada.
+La model card no publica una puntuación de word error rate (WER) para este build ONNX exacto. Los datos disponibles son:
 
-| Metrica | Valor | Notas |
+| Metrica | Valor | Contexto |
 |---|---|---|
-| WER (build Core ML) | 8,85 % | Medido sobre 753 clips; no aplica a este build |
-| WER (ONNX int8 anterior) | 8,91 % | Sangam 3, antes de la ronda de jerga |
-| WER (este build ONNX int8) | no disponible | No evaluado por el autor |
-| Velocidad | ~260 ms para 21,6 s de audio | Mac M4 Max, sherpa-onnx 2.0.3, CPU, 4 hilos |
+| WER (build Core ML) | 8,85 % | Medido sobre 753 clips; corresponde al build Core ML, no a este ONNX |
+| WER (build ONNX 8-bit anterior, Sangam 3) | 8,91 % | Medido sobre los mismos 753 clips; versión previa a la ronda de jerga |
+| WER (este build ONNX `n3-slang1`) | No disponible | No se ha evaluado |
+| Velocidad | ~260 ms para 5 clips (21,6 s de audio) | Mac M4 Max, sherpa-onnx 2.0.3, CPU, 4 hilos |
+
+No se han publicado resultados de benchmarks adicionales (como MMLU, HumanEval o GSM8K, que no aplican a un modelo ASR) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: al ser un modelo int8 de ~201 MB, requiere del orden de 300-500 MB de memoria en ejecución, aunque el autor no publica cifras exactas.
-- GPU recomendadas: no requiere GPU; está diseñado para CPU. Funciona en Apple Silicon (validado en M4 Max), x86 y ARM.
-- Cabe en cualquier dispositivo de consumo: móviles Android, Raspberry Pi y portátiles modestos, siempre que haya CPU suficiente para inferencia en tiempo real.
-- Opciones de despliegue: sherpa-onnx (CLI `sherpa-onnx-offline` y bindings para Android, iOS, Windows, Linux y Mac), ONNX Runtime directamente.
-- Latencia y throughput: ~260 ms para 21,6 s de audio en CPU de M4 Max con 4 hilos (medido por el autor); no hay datos para Windows ni móviles.
+- VRAM/RAM estimada para inferencia: no disponible de forma explícita; el conjunto de pesos int8 ocupa ~201 MB, por lo que la huella de memoria es reducida y apta para dispositivos con poca RAM.
+- GPU recomendadas: no se especifican; el modelo está pensado para ejecución en CPU (la medición de velocidad se hizo en CPU con 4 hilos).
+- Cabe en GPU de consumo: sí, por tamaño, aunque no se documenta soporte GPU específico en la model card.
+- Opciones de despliegue: sherpa-onnx (CLI `sherpa-onnx-offline` y librerías para Windows, Android, Linux y macOS), con `--model-type=nemo_transducer` y `--decoding-method=greedy_search`.
+- Latencia y throughput: ~260 ms para 21,6 s de audio en Mac M4 Max con 4 hilos (CPU). No se han medido velocidad ni memoria en PC Windows ni en teléfono.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/audio | Idiomas | Licencia | Formato |
+| Modelo | Parametros / tamano | Contexto / audio | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sangam ONNX int8 (este) | ~201 MB int8 | clips cortos (~15 s validados) | hi, en, hinglish | no disponible | ONNX |
-| IndicConformer Hindi (AI4Bharat) | no disponible | no disponible | hi | MIT | varios |
-| Whisper (OpenAI, small/medium) | 244M / 769M | 30 s | multilingüe | MIT | safetensors, GGUF, ONNX |
-| Maya 2 Native | no disponible | no disponible | multilingüe | Apache-2.0 | varios |
+| Sangam ONNX (este) | ~201 MB int8 | No probado >15 s | Hindi, inglés, hinglish | No disponible | Hugging Face (talkxo/sangam-onnx) |
+| IndicConformer Hindi (AI4Bharat) | No disponible | No disponible | Hindi (híbrido CTC/RNNT) | MIT | Hugging Face (ai4bharat/indicconformer_stt_hi_hybrid_ctc_rnnt_large) |
+| Maya 2 Native | No disponible | No disponible | No disponible | Apache-2.0 | Hugging Face (maya-research/maya2-native) |
+| Sangam Core ML (build hermano) | 16 bits, mismo modelo | Igual que este | Hindi, inglés, hinglish | No disponible | Hugging Face (talkxo/sangam-coreml) |
 
-Frente a IndicConformer, Sangam añade el manejo explícito del code-switching y el empaquetado int8 para móvil. Frente a Whisper, sacrifica cobertura multilingüe y contexto de 30 s a cambio de menor tamaño, salida en escritura mixta y especialización en hinglish. No se dispone de comparativas de WER entre estos modelos en la información proporcionada.
+La comparativa se limita a los modelos citados en la model card; no se dispone de datos de benchmarks comparativos entre ellos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia no está declarada en esta página, lo que impide confirmar si el uso comercial está permitido; es un bloqueo potencial para producción.
-- El WER de esta compilación int8 concreta no ha sido medido; solo se conoce el de builds anteriores y el del build Core ML.
-- No se han validado el rendimiento ni el consumo de memoria en Windows ni en teléfonos.
-- El autor solo ha probado audio de hasta 15 segundos, sin ruido y de un único hablante; no hay garantías para grabaciones largas, ruidosas o con varios locutores.
-- La salida puede escribir palabras inglesas en devanagari (por ejemplo, मीटिंग); el post-procesado que las devuelve a latino no forma parte de estos ficheros.
-- Decodificación greedy sin modelo de lenguaje: mayor tasa de error en nombres propios y términos poco frecuentes.
-- Riesgo de alucinación inherente a los sistemas ASR en audio ambiguo o con acento marcado.
-- Sesgos potenciales derivados de los corpus de entrenamiento (IndicVoices, Vaani), que pueden infrarepresentar determinados dialectos o registros.
+- El WER de este build ONNX concreto no se ha medido; el 8,85 % corresponde al build Core ML y el 8,91 % a una versión ONNX anterior, por lo que el rendimiento real de estos archivos es incierto.
+- No se ha probado audio de más de 15 s, grabaciones con ruido ni otros conjuntos de test; el comportamiento fuera de esas condiciones es desconocido.
+- No se han medido velocidad ni memoria en Windows ni en teléfonos.
+- El modelo puede escribir palabras inglesas en caracteres devanagari (por ejemplo, मीटिंग); la corrección a alfabeto latino, la conversión de números hablados a dígitos y la romanización completa son un paso de texto posterior que no forma parte de estos archivos.
+- La licencia no está disponible en la información proporcionada, por lo que no se puede confirmar si el uso comercial está permitido; conviene verificarla antes de producción.
+- Al ser un modelo ASR puro, no ofrece razonamiento, generación de texto ni tool calling; cualquier funcionalidad de ese tipo debe añadirse externamente.
+- Riesgo de sesgo hacia el hindi estándar y el hinglish de los corpus de entrenamiento (IndicVoices, Vaani); dialectos o acentos poco representados pueden degradar la transcripción.
+- La decodificación es greedy y sin modelo de lenguaje, lo que limita la corrección contextual en audio ambiguo.
 
 ## Enlaces
 
-- Página del modelo: https://huggingface.co/talkxo/sangam-onnx
-- Build Core ML (página principal con detalles de entrenamiento y créditos): https://huggingface.co/talkxo/sangam-coreml
+- Hugging Face (este build ONNX): https://huggingface.co/talkxo/sangam-onnx
+- Página principal de Sangam (build Core ML): https://huggingface.co/talkxo/sangam-coreml
 - Demo en el navegador: https://huggingface.co/spaces/talkxo/sangam
-- Organización TalkXO: https://huggingface.co/talkxo
+- Perfil del autor: https://huggingface.co/talkxo
+- sherpa-onnx (repositorio): https://github.com/k2-fsa/sherpa-onnx
 - IndicConformer Hindi (AI4Bharat): https://huggingface.co/ai4bharat/indicconformer_stt_hi_hybrid_ctc_rnnt_large
-- sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
 - Maya 2 Native: https://huggingface.co/maya-research/maya2-native
+- Dataset IndicVoices: ai4bharat/IndicVoices (Hugging Face)
+- Dataset Vaani: ARTPARK-IISc/Vaani (Hugging Face)

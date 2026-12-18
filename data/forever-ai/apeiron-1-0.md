@@ -2,91 +2,92 @@
 
 ## Resumen
 
-Apeiron 1.0 es un modelo de lenguaje causal especializado en tareas de ingeniería de software, desarrollado por Forever AI (anteriormente Klox AI). Se presenta como el primer modelo de la línea propietaria "Ape's" y está construido sobre el modelo base Spark-X2.5-4B de XHToken, sobre el que Forever AI ha aplicado un ajuste fino adicional con un conjunto de datos propio de 200.000 ejemplos. El resultado es un modelo orientado a comportarse como un agente de programación, con identidad propia y capacidades centradas en generación de código, depuración, diseño de arquitectura y revisión de código.
+Apeiron 1.0 es un modelo de lenguaje causal de aproximadamente 4.100 millones de parametros desarrollado por Forever AI (anteriormente Klox AI), especializado en tareas de agente de programacion. Se construye como un ajuste fino de Spark-X2.5-4B, el modelo base publicado por XHToken, sobre el que Forever AI aplico un entrenamiento adicional con un dataset propio de 200.000 ejemplos orientado a identidad de marca, especializacion en ingenieria de software y adaptacion bilingue a ingles y ruso.
 
-El modelo cuenta con aproximadamente 4.100 millones de parámetros (4.112.079.360 según los pesos en safetensors) y se distribuye principalmente en formato GGUF con cuantizaciones F16, Q8_0 y Q4_K_M, lo que facilita su despliegue local mediante llama.cpp, Ollama o LM Studio. Soporta inglés y ruso, respondiendo en el idioma de la petición.
+El modelo resuelve el problema de disponer de un asistente de codigo local, ligero y con comportamiento consistente como agente: escribe codigo desde una especificacion, diagnostica errores a partir de trazas, explica complejidad algoritmica, disena arquitecturas y genera pruebas. Su relevancia actual radica en que se distribuye en formato GGUF (F16, Q8_0 y Q4_K_M) bajo licencia Apache 2.0, lo que permite ejecutarlo en hardware de consumo mediante llama.cpp, Ollama o LM Studio sin depender de APIs externas.
 
-Su relevancia actual radica en la tendencia hacia modelos pequeños y especializados que pueden ejecutarse en hardware de consumo, ofreciendo un comportamiento de agente de código sin necesidad de infraestructura de gran escala. La licencia Apache 2.0 permite uso comercial, aunque el modelo hereda las características y limitaciones arquitectónicas de su base.
+El modelo conserva la arquitectura del base Spark-X2.5 y los pesos preentrenados originales; la contribucion de Forever AI es el dataset, el proceso de ajuste fino y la especializacion conductual. El repositorio ocupa 15,3 GB y acumula 651 descargas y 2 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Spark-X2.5 (transformer causal, arquitectura del modelo base) |
-| Parametros totales | ~4.112 millones (4.112.079.360) |
+| Arquitectura | Spark-X2.5 (transformer causal, segun el modelo base) |
+| Parametros totales | ~4,1B (4.112.079.360 segun metadatos del Hub) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | F16, Q8_0, Q4_K_M |
-| Idiomas soportados | Ingles, ruso |
+| Idiomas soportados | Ingles (en) y ruso (ru) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (F16, Q8_0, Q4_K_M); safetensors en el repositorio de precision completa |
+| Formato de pesos | GGUF (F16, Q8_0, Q4_K_M); el autor menciona un repositorio de precision completa en safetensors, no enlazado en la informacion disponible |
 
 ## Arquitectura y entrenamiento
 
-Apeiron 1.0 es un modelo de lenguaje causal basado en la arquitectura Spark-X2.5 del modelo XHToken/Spark-X2.5-4B. Forever AI no modifica la arquitectura del modelo base, sino que aplica un ajuste fino supervisado sobre los pesos preentrenados. El entrenamiento se realizó durante 982 pasos (una época) sobre un conjunto de datos propietario de 200.000 ejemplos, alcanzando una pérdida final de 0,15 y una precisión de token de 0,95.
+Apeiron 1.0 es un modelo de lenguaje causal basado en la arquitectura Spark-X2.5 de XHToken, de aproximadamente 4,1B de parametros. No se dispone de detalles publicados sobre el numero de capas, dimensiones de atencion ni mecanismos internos del transformer base en la informacion proporcionada. El ajuste fino realizado por Forever AI conserva la arquitectura y los pesos preentrenados, limitandose a modificar el comportamiento mediante entrenamiento adicional.
 
-El dataset de ajuste fino, ForeverAI/Apeiron-1.0-Training-Data, se compone de tres bloques: aproximadamente 900 ejemplos de identidad (nombre, versión, creador y especialización en dos idiomas), unos 1.000 ejemplos de conocimiento con corte a otoño de 2026 (lanzamientos de modelos, fechas y comparativas técnicas) y cerca de 198.000 ejemplos de tareas de programación distribuidas en 34 familias temáticas, que incluyen algoritmos, ordenación, lógica de reintentos, FastAPI, SQL, pytest, expresiones regulares, manejo de ficheros, Git, Docker, Bash, revisión de código, estimación de complejidad, asyncio, decoradores, pandas y estructuras de datos. Todos los registros fueron validados en formato JSON con estructura system/user/assistant, sin duplicados ni respuestas vacías.
-
-No se documenta el uso de RLHF, DPO ni técnicas de alineación adicionales más allá del ajuste fino supervisado. Tampoco se especifican innovaciones técnicas como decodificación especulativa o atención lineal.
+El entrenamiento se realizo sobre un dataset propietario de 200.000 ejemplos con 982 pasos (una epoca), alcanzando una perdida final de 0,15 y una precision de token de 0,95. La composicion del dataset es: aproximadamente 900 ejemplos de identidad (nombre, version, creador y especializacion en dos idiomas), unos 1.000 ejemplos de conocimiento fechado en otono de 2026 (lanzamientos, comparativas y datos tecnicos) y unos 198.000 ejemplos de tareas de programacion repartidos en 34 familias, entre ellas algoritmos, ordenacion, logica de reintentos, FastAPI, SQL, pytest, expresiones regulares, manejo de ficheros, Git, Docker, Bash, revision de codigo, estimacion de complejidad, asyncio, decoradores, pandas y estructuras de datos. El autor indica que las 200.000 filas fueron validadas con JSON valido, formato system/user/assistant, sin duplicados ni respuestas vacias. No se menciona el uso de RLHF, DPO ni tecnicas de decodificacion especulativa.
 
 ## Capacidades
 
-- Generación de código desde cero a partir de una especificación en lenguajes como Python, JavaScript, SQL y Bash.
-- Depuración de errores y análisis de causa raíz a partir de trazas (tracebacks).
-- Explicación de soluciones y estimación de complejidad computacional en notación Big-O.
-- Diseño de arquitectura de software: endpoints, esquemas y estructura de proyectos.
-- Escritura de pruebas (por ejemplo, con pytest) y revisión de código existente.
-- Comportamiento de agente: aclaración de la tarea, propuesta de código y sugerencia de pruebas y siguientes pasos.
-- Soporte bilingüe inglés-ruso, respondiendo en el idioma de la petición.
-- Identidad de modelo consistente: se presenta como Apeiron 1.0 de Forever AI.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades multimodales (visión, audio): no disponibles.
+- Generacion de codigo desde cero a partir de una especificacion en Python, JavaScript, SQL, Bash y otros lenguajes.
+- Depuracion y diagnostico de causa raiz a partir de trazas de error.
+- Explicacion de soluciones y estimacion de complejidad computacional en notacion Big-O.
+- Diseno de arquitectura de software: endpoints, esquemas y estructura de proyecto.
+- Escritura de pruebas (pytest y similares) y revision de codigo existente.
+- Comportamiento de agente: aclara la tarea, entrega codigo y sugiere pruebas y siguientes pasos.
+- Soporte bilingue en ingles y ruso, respondiendo en el idioma de la peticion.
+- Identidad conductual consistente: se presenta como Apeiron 1.0 de Forever AI.
+- Conocimiento factual fechado en otono de 2026 sobre lanzamientos y comparativas de modelos.
+- No se documenta soporte de tool calling, function calling, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Asistencia a desarrolladores en el IDE: el modelo puede generar fragmentos de código y explicar su complejidad a partir de una especificación breve, integrándose en extensiones de editor que envían peticiones al modelo local.
-- Depuración automatizada de trazas: dado un traceback de Python, el modelo identifica la causa raíz y propone una corrección concreta, lo que resulta útil en pipelines de integración continua que recogen errores de ejecución.
-- Generación de pruebas unitarias: a partir de una función o módulo, el modelo redacta pruebas con pytest, cubriendo casos límite y facilitando la cobertura en proyectos existentes.
-- Diseño de APIs y esquemas: el modelo propone endpoints, modelos de datos y estructuras de proyecto para servicios web (por ejemplo, con FastAPI), sirviendo como punto de partida en fases de diseño.
-- Revisión de código en pull requests: el modelo puede señalar problemas de estilo, complejidad o manejo de errores en fragmentos de código, integrándose en flujos de revisión automatizada.
-- Automatización de tareas de shell y contenedores: genera y explica comandos de Bash, Docker y Git, útil en scripts de despliegue y documentación técnica interna.
-- Soporte bilingüe para equipos hispanohablantes y rusoparlantes: al responder en el idioma de la petición, puede emplearse en equipos mixtos que trabajan en inglés y ruso, aunque no cubre el castellano de forma nativa.
+- Asistente de programacion local en el IDE: el modelo puede atender peticiones de generacion y revision de codigo sin salida a internet, ejecutandose en formato Q4_K_M con llama.cpp u Ollama, lo que resulta adecuado para entornos con requisitos de privacidad.
+- Depuracion automatica en pipelines de integracion continua: dado un traceback de un test fallido, el modelo identifica la causa raiz y propone un parche, aprovechando su entrenamiento especifico en analisis de errores y en familias como pytest y logica de reintentos.
+- Generacion de pruebas unitarias: a partir de una funcion existente, el modelo produce casos de prueba en pytest, capacidad reforzada por las aproximadamente 198.000 muestras de programacion del dataset.
+- Revision de codigo en pull requests: el modelo explica problemas de complejidad, sugiere refactorizaciones y senala malas practicas en Python, SQL o Bash, con respuesta en ingles o ruso segun el idioma del revisor.
+- Diseno de APIs y esquemas de datos: para prototipos de servicios FastAPI o esquemas SQL, el modelo propone endpoints, modelos de datos y estructura de proyecto en una sola interaccion.
+- Soporte tecnico bilingue para desarrolladores: equipos con personal rusohablante e anglofono pueden usar el mismo modelo para consultas tecnicas, ya que responde en el idioma de la peticion.
+- Automatizacion de tareas de shell y contenedores: generacion de scripts de Bash y ficheros Dockerfile, ambito cubierto explicitamente por el dataset de ajuste.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una imagen de referencia a benchmarks, pero no se proporcionan cifras numéricas verificables en el texto.
+La model card incluye una imagen de benchmarks (enlace externo en catbox.moe) sin tabla de valores en texto. No se han publicado resultados numericos de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en Q4_K_M, aproximadamente 2,5-3 GB; en Q8_0, alrededor de 4,5 GB; en F16, en torno a 8-9 GB (estimaciones basadas en el tamaño de 4,1B parámetros; no confirmadas por el autor).
-- GPU recomendadas: para F16, GPU con 12 GB o más (RTX 3060 12 GB, RTX 4070, RTX 4090, A100, H100). Para Q8_0, GPU con 6-8 GB (RTX 3060, RTX 4060). Para Q4_K_M, GPU con 4-6 GB (GTX 1650 4 GB, RTX 3050).
-- Cabe en GPU de consumo: sí, en todas las cuantizaciones indicadas, especialmente en Q4_K_M y Q8_0.
-- Opciones de despliegue: llama.cpp, Ollama y LM Studio según la model card. Para pesos en precisión completa con Transformers, vLLM o SGLang, el autor remite al repositorio de precisión completa.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: en Q4_K_M, aproximadamente 2,5-3,0 GB; en Q8_0, aproximadamente 4,5-5,0 GB; en F16, aproximadamente 8,5-9,0 GB (estimaciones basadas en 4,1B de parametros y el tamano del repositorio de 15,3 GB).
+- GPU recomendadas: el modelo cabe en GPU de consumo; una RTX 3060 de 6 GB puede ejecutar Q4_K_M con holgura; una RTX 4090 de 24 GB permite F16 con contexto amplio. Para despliegues en servidor, A100 o H100 son sobredimensionadas para este tamano.
+- Cabe en GPU de consumo: si, en tarjetas con 6 GB o mas para Q4_K_M y 8 GB o mas para Q8_0.
+- Opciones de despliegue: llama.cpp, Ollama y LM Studio segun la model card; el autor menciona Transformers, vLLM y SGLang para el repositorio de precision completa en safetensors.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
 |---|---|---|---|---|---|---|
-| Apeiron 1.0 | ~4,1B | no disponible | EN, RU | Apache 2.0 | GGUF | Ajuste fino de Spark-X2.5-4B, especializado en código y agente |
-| XHToken/Spark-X2.5-4B | ~4,1B | no disponible | no disponible | no disponible | no disponible | Modelo base sin especialización en código |
-| Modelos de código de ~3-7B (categoría general) | 3-7B | variable | variable | variable | GGUF, safetensors | Alternativas de la misma categoría; no se dispone de datos concretos verificables en la información proporcionada |
+| Apeiron 1.0 | ~4,1B | no disponible | en, ru | Apache 2.0 | GGUF (F16, Q8_0, Q4_K_M) | Ajuste fino de Spark-X2.5-4B orientado a agente de codigo |
+| XHToken/Spark-X2.5-4B | ~4,1B | no disponible | no disponible | no disponible | no disponible | Modelo base del que deriva Apeiron 1.0 |
+| Otros modelos de ~4B para codigo | no disponible | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion proporcionada |
 
-No se dispone de datos de benchmarks que permitan una comparación cuantitativa con alternativas concretas.
+La unica comparacion posible con datos verificables es frente a su modelo base Spark-X2.5-4B, del que hereda arquitectura y pesos; no se dispone de resultados de benchmarks de ninguno de los dos en la informacion disponible para cuantificar la mejora.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor; al derivar de un modelo base con datos no especificados, puede heredar sesgos de dicho modelo.
-- Riesgo de alucinación: presente como en cualquier modelo de lenguaje; el ajuste fino con ejemplos de identidad y conocimiento con corte a otoño de 2026 puede producir respuestas incorrectas sobre eventos posteriores o sobre detalles técnicos no cubiertos.
-- Limitaciones de contexto: la longitud de contexto no está documentada, lo que impide garantizar el manejo de conversaciones o ficheros de código extensos.
-- Limitaciones de idioma: solo inglés y ruso; no soporta castellano de forma nativa, aunque puede responder parcialmente si se le solicita.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Spark-X2.5-4B y de los datos de entrenamiento propietarios.
-- Caveats para producción: el modelo tiene un volumen de descargas bajo (246) y pocos likes (4), lo que sugiere poca validación comunitaria. La pérdida final de 0,15 y la precisión de token de 0,95 corresponden al conjunto de entrenamiento, no a una evaluación independiente. No se documentan pruebas de robustez, seguridad ni evaluación en tareas fuera del dominio de código.
-- El repositorio principal contiene solo cuantizaciones GGUF; para integración con Transformers, vLLM o SGLang se requiere el repositorio de precisión completa, cuyos detalles no se especifican.
+- Riesgo de alucinacion: el ajuste incluye unos 1.000 ejemplos de conocimiento fechado en otono de 2026; el modelo puede generar afirmaciones sobre lanzamientos o comparativas de modelos sin base verificable, por lo que no debe usarse como fuente factual.
+- Sesgo de identidad: el entrenamiento fuerza una identidad concreta (Apeiron 1.0 de Forever AI) y puede resistirse a instrucciones de sistema que contradigan esa identidad.
+- Cobertura linguistica limitada a ingles y ruso; el rendimiento en castellano u otros idiomas no esta documentado.
+- Longitud de contexto no especificada: no se puede garantizar el manejo de conversaciones o ficheros de codigo extensos.
+- Precision de token de 0,95 y perdida de 0,15 corresponden al propio dataset de entrenamiento, no a una evaluacion independiente; no son indicadores fiables de generalizacion.
+- Sin soporte documentado de tool calling ni function calling, lo que limita su integracion en pipelines de agentes que dependan de llamadas a herramientas.
+- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion, pero el modelo base Spark-X2.5-4B debe verificarse por separado, ya que su licencia no se detalla en la informacion disponible.
+- El repositorio solo publica GGUF; para despliegue en vLLM o SGLang con safetensors el autor remite a un repositorio de precision completa que no aparece enlazado en la informacion disponible.
+- Metricas de adopcion muy bajas (651 descargas, 2 likes) y modelo reciente (creado en octubre de 2026), sin validacion independiente de terceros.
 
 ## Enlaces
 
-- Hugging Face (GGUF): https://huggingface.co/forever-ai/Apeiron-1.0
-- Hugging Face (LoRA): https://huggingface.co/forever-ai/apeiron-1.0-lora
-- Modelo base: https://huggingface.co/XHToken/Spark-X2.5-4B
-- Dataset de entrenamiento: ForeverAI/Apeiron-1.0-Training-Data (referenciado en la model card; no se proporciona URL directa)
+- Repositorio Hugging Face: https://huggingface.co/forever-ai/Apeiron-1.0
+- Modelo base Spark-X2.5-4B: https://huggingface.co/XHToken/Spark-X2.5-4B
+- Dataset de ajuste fino: https://huggingface.co/datasets/ForeverAI/Apeiron-1.0-Training-Data
+- Imagen de benchmarks citada en la model card: https://files.catbox.moe/gmrrki.png
+- Sitio web del creador: https://axia-ai.xyz

@@ -2,110 +2,107 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-TFQ-Ultra-4.60bpw es un checkpoint cuantizado del modelo multimodal deepseek-ai/DeepSeek-V4.1-Flash-1214, publicado por TensorFold. Se trata de una cuantizacion de precision mixta en formato propietario TFQ v6 (TFP6, int8 nativo con FLAG_A8_HADAMARD) que comprime exclusivamente las capas MoE enrutadas a una tasa exacta de 4.6000 bits por peso, dejando intactos el resto de componentes del modelo original.
+DeepSeek-V4.1-Flash-1214-TFQ-Ultra-4.60bpw es un checkpoint cuantizado del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, publicado por TensorFold. Se trata de una cuantización de precisión mixta (TFQ v6, formato TFP6 con enteros con signo nativos de 8 bits y transformada de Hadamard) que reduce el peso medio a 4,6000 bits por peso (bpw) manteniendo intactos todos los componentes no-MoE del modelo original (atención CSA2/SWA, indexadores dispersos, expertos compartidos en FP8, Hyper-Connections, tablas Engram, embeddings, LM head, torre de visión y drafter DSpark MTP).
 
-El modelo base es un transformer MoE con 40 capas, 384 expertos enrutados con top-6, un experto compartido en FP8, atencion CSA2/SWA con indexadores dispersos, Hyper-Connections de 4 flujos, tablas Engram en las capas L01 y L14, torre de vision y un drafter MTP DSpark de 3 capas. El checkpoint cuantizado ocupa 175.1 GB en el repositorio y requiere 308.9 GiB de memoria GPU residente para su despliegue completo.
+El modelo base es un transformer MoE con 40 capas, 384 expertos enrutados con top-6 y 1 experto compartido en FP8, atención CSA2/SWA con indexadores dispersos, 4 flujos de Hyper-Connections y tablas Engram en las capas L01 y L14. La cuantización está pensada para despliegue en Apple Silicon (Metal 4) y CUDA, con un footprint residente en GPU de 308,9 GiB y un bitrate exacto de 4,6000 bpw en los tensores MoE enrutados.
 
-Su relevancia radica en que demuestra que es posible reducir el peso de las capas MoE de un modelo de gran escala manteniendo una fidelidad alta frente al checkpoint oficial en FP64 (KL global de 0.0305 y top-1 del 95.6% sobre 49.104 tokens de evaluacion), con rendimiento nativo en Apple M5 Ultra y soporte para CUDA.
+Su relevancia radica en que permite ejecutar un modelo de escala muy grande en hardware de consumo de gama alta (M5 Ultra de 512 GiB) con una pérdida de calidad medida muy baja: KL determinista de 0,0228 y 96,34 % de Top-1 frente al checkpoint oficial en evaluación FP64 de vocabulario completo sobre 49.104 tokens retenidos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion CSA2/SWA, indexadores dispersos, Hyper-Connections de 4 flujos y torre de vision |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (MoE con 384 expertos enrutados top-6 + 1 experto compartido FP8) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | TFQ v6 / TFP6 a 4.6000 bpw (4.6111 bpw en disco), int8 nativo con FLAG_A8_HADAMARD; componentes no MoE en FP8 y precision original |
+| Arquitectura | Transformer MoE (deepseek_v41) con atención CSA2/SWA e indexadores dispersos, 4-stream Hyper-Connections, tablas Engram L01/L14, torre de visión y drafter DSpark MTP de 3 capas |
+| Parametros totales | no disponible (el recuento de parámetros del repo no está verificado) |
+| Parametros activos | no disponible (MoE con 384 expertos enrutados top-6 + 1 experto compartido FP8; número de parámetros activos no publicado) |
+| Longitud de contexto | no disponible en la model card (la evaluación de rendimiento usa --context 32768) |
+| Tipos de cuantizacion | TFQ v6 / TFP6 (zero-LUT, int8 con signo nativo, FLAG_A8_HADAMARD), 4,6000 bpw en MoE enrutado (4,6111 bpw en disco); componentes no-MoE sin cuantizar (FP8/BF16) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (.tffp6 para capas MoE, .safetensors para el resto) |
+| Formato de pesos | safetensors (shards .tffp6 para MoE enrutado; 40/40 shards verificados con XXH64) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint no ha sido entrenado desde cero: es una cuantizacion del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214. La arquitectura del modelo base combina 40 capas con 384 expertos enrutados (top-6) y un experto compartido en FP8, atencion CSA2/SWA con indexadores dispersos para seleccion de contexto, Hyper-Connections de 4 flujos, tablas Engram en L01 y L14, torre de vision y un drafter MTP DSpark de 3 capas para decodificacion especulativa.
+El checkpoint es una cuantización del modelo base DeepSeek-V4.1-Flash-1214. La arquitectura del base combina 40 capas con 384 expertos MoE enrutados (top-6) más un experto compartido en FP8, atención CSA2/SWA con indexadores dispersos, 4 flujos de Hyper-Connections, tablas Engram en las capas L01 y L14, una torre de visión (el pipeline es image-text-to-text) y un drafter DSpark MTP de 3 capas para decodificación especulativa.
 
-La cuantizacion se realizo mediante calibracion LDLQ-H secuencial de 2 etapas sobre las 40 capas, con Hessianas ponderadas por `w^2` por experto, calibradas sobre 196.608 tokens balanceados en cuatro dominios (codigo, matematicas, prosa y chat). Se aplico un MCKP temperado con Jacobiano SwiGLU para asignar tasas entre 3.5 y 6.0 bpw (L00, L01, L38 y L39 a 5.00 bpw; L02 a L37 a 4.56 bpw), junto con optimizacion de escalas, busqueda de escalas y agrupacion de grupos SU. Todos los componentes no MoE (atencion, expertos compartidos FP8, Hyper-Connections, Engram, embeddings, LM head, torre de vision y drafter DSpark) se mantienen sin tocar respecto a la release oficial.
+El proceso de cuantización emplea calibración LDLQ-H secuencial en dos etapas sobre 40 capas, con Hessianos por experto ponderados por w² calibrados sobre 196.608 tokens equilibrados en cuatro dominios (code, math, prose, chat), más MCKP temperado por el Jacobiano de SwiGLU con tasas entre 3,5 y 6,0 bpw (capas L00/L01/L38/L39 a 5,00 bpw y L02-L37 a 4,56 bpw). Se aplican opciones de pulido (--polish, --polish-su, --polish-sv, --scale-search, --share-su-groups, --a8). El SNR MoE por capa en las 40 capas tiene mínimo 23,49 dB, mediana 32,45 dB, media 33,22 dB y máximo 46,66 dB. Los componentes no-MoE se mantienen sin tocar respecto a la release oficial.
 
 ## Capacidades
 
-- Generacion de texto conversacional en modo chat.
-- Procesamiento de imagen y texto (pipeline image-text-to-text) gracias a la torre de vision intacta.
-- Razonamiento y matematicas (evaluado en dominio math con top-1 del 96.97%).
-- Generacion de codigo (top-1 del 97.34% en dominio code).
-- Decodificacion especulativa nativa mediante el drafter DSpark MTP de 3 capas.
-- Capacidades MoE con 384 expertos enrutados top-6 y un experto compartido.
-- Soporte de inferencia en Apple Silicon (Metal 4) y CUDA.
-- No se menciona soporte explicito de tool calling, function calling ni agentes multi-paso en la informacion disponible.
+- Generación de texto conversacional multi-turno (pipeline image-text-to-text).
+- Procesamiento de imagen y texto combinados gracias a la torre de visión del modelo base.
+- Razonamiento y matemáticas (el modelo base se evalúa en dominios code, math, prose y chat; el checkpoint incluye modo sin-thinking configurable en la evaluación).
+- Generación de código.
+- Decodificación especulativa mediante el drafter DSpark MTP de 3 capas incluido en el checkpoint.
+- Ejecución nativa en Apple Silicon (Metal 4 + NAX) y en CUDA.
+- Soporte de tool calling y agentes: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Generacion de codigo asistida: el modelo mantiene un top-1 del 97.34% en el dominio de codigo frente al checkpoint oficial, por lo que es adecuado para autocompletado y generacion de funciones en entornos de desarrollo con GPU de gran memoria.
-- Razonamiento matematico: con un top-1 del 96.97% en el dominio math, puede emplearse en resolucion de problemas simbolicos y explicaciones paso a paso donde la fidelidad frente al modelo original sea critica.
-- Analisis de documentos con imagenes: la torre de vision intacta permite extraer informacion de capturas, diagramas o documentos escaneados combinando texto e imagen en el mismo pipeline.
-- Servicio de chat conversacional: el pipeline conversational y el chat_template incluido permiten desplegar un asistente multi-turno, aunque el contexto maximo no esta documentado.
-- Evaluacion comparativa de cuantizaciones: el manifiesto tfq6_manifest.json y las metricas KL publicadas lo convierten en una referencia para estudiar el impacto de la cuantizacion MoE a 4.6 bpw.
-- Prototipado en Apple Silicon: con 39.96 tok/s en decodificacion sola y hasta 84.78 tok/s en codigo con DSpark activo en un M5 Ultra de 512 GiB, es viable para desarrollo local en estaciones de trabajo de gran memoria.
-- Investigacion sobre decodificacion especulativa: el drafter DSpark incluido permite medir tasas de aceptacion (86.6% en codigo) y ganancias de throughput en distintos dominios.
+- Despliegue local en estaciones Apple Silicon de gama alta: el checkpoint está optimizado para Metal 4 y cabe en un M5 Ultra de 512 GiB con 308,9 GiB residentes, permitiendo inferencia local de un modelo MoE de gran escala sin depender de la nube.
+- Asistentes conversacionales con contexto largo: la evaluación usa --context 32768 y el prefill sostiene 2.564,9 tok/s a 25k tokens, adecuado para chats multi-turno con documentos extensos.
+- Generación de código en pipelines internos: el dominio code muestra KL de 0,01357 y Top-1 del 97,39 % en la configuración A16, con throughput de decodificación de 115-117 tok/s en M5 Ultra.
+- Razonamiento matemático asistido: KL de 0,01644 y Top-1 del 97,84 % en math (A16), con 110,87 tok/s de decodificación en modo Turbo Warm.
+- Análisis de imágenes con descripción textual: el pipeline image-text-to-text y la torre de visión intacta permiten tareas de visión-lenguaje.
+- Servicio de inferencia con presupuesto de memoria ajustado: los shards Engram (model-00047/48) se streamean desde disco sin ocupar VRAM, lo que reduce el footprint en GPU a 308,9 GiB frente al tamaño total del repo de 534,8 GB.
+- Evaluación comparativa de cuantizaciones: el checkpoint incluye métricas KL deterministas en FP64 que permiten auditar la pérdida de calidad frente al modelo oficial antes de adoptarlo en producción.
 
 ## Benchmarks y rendimiento
 
-Evaluacion de calidad sobre 49.104 tokens held-out disjuntos (12.276 por dominio: code, math, prose, chat) frente al checkpoint oficial en KL FP64 de vocabulario completo (129.280 tokens):
+Evaluación de calidad determinista en FP64 de vocabulario completo sobre 49.104 tokens retenidos (48 × 1024 secuencias, 12.276 tokens por dominio):
 
-| Precision | KL global | Rev-KL | Top-1 | Top-5 | PPL (Base -> TFQ6) | Delta PPL | Code KL / Top-1 | Math KL / Top-1 | Prose KL / Top-1 |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| TFQ6 A8 | 0.030475 | 0.030785 | 95.615% | 99.833% | 2.7842 -> 2.7953 | +0.397% | 0.01867 / 97.34% | 0.02585 / 96.97% | 0.03873 / 94.78% |
-| TFQ6 A16 | 0.034772 | 0.034338 | 95.288% | 99.788% | 2.7842 -> 2.7946 | +0.373% | 0.02442 / 96.81% | 0.02506 / 96.71% | 0.03992 / 94.58% |
+| Perfil | KL global | Top-1 | Top-5 | PPL (Base -> TFQ6) | Delta PPL |
+|---|---:|---:|---:|---:|---:|
+| TFQ6 A16 (FP8 denso nativo + head BF16) | 0,022781 | 96,342 % | 99,912 % | 2,8082 -> 2,8062 | -0,073 % |
+| TFQ6 A8 (FP8 denso nativo + head BF16) | 0,023178 | 96,188 % | 99,902 % | 2,8082 -> 2,8052 | -0,107 % |
+| Metal 4 All-Q5 denso + head Q5 | 0,036786 | 95,151 % | 99,857 % | 2,8082 -> 2,8314 | +0,826 % |
+| Metal 4 Turbo por defecto | 0,046771 | 94,563 % | 99,760 % | 2,8082 -> 2,8456 | +1,330 % |
 
-SNR de capas MoE en las 40 capas: minimo 23.49 dB, mediana 32.45 dB, media 33.22 dB, maximo 46.66 dB.
+Rendimiento en Apple M5 Ultra (80 núcleos, 512 GiB), Metal 4 nativo, contexto 32768, temperatura 0,0:
 
-Rendimiento en Apple M5 Ultra (80 nucleos, 512 GiB) con TensorFold Metal 4:
+| Modo | Decode 4-dominios (tok/s) | 1-Row Verify |
+|---|---:|---:|
+| Turbo por defecto (warm) | 94,52 | 17,0 ms |
+| Turbo por defecto (cold) | 93,25 | 17,0 ms |
+| All-Q5 denso (cold) | 90,59 | 17,2 ms |
+| FP8 denso nativo (cold) | 86,82 | 18,9 ms |
+| Solo baseline (sin drafts) | 57,33 | 17,0 ms |
 
-| Escenario | Throughput |
-|---|---:|
-| Decodificacion sola (--no-drafts) | 39.96 tok/s (24.2 ms de suelo de verificacion) |
-| DSpark especulativo en codigo | 84.78 tok/s (86.6% de aceptacion) |
-| DSpark especulativo en matematicas | 71.56-79.5 tok/s |
-| Resumen con contexto de 2k | 74.83 tok/s (266.8 tok/s en prefill) |
-| Media directa en 4 dominios | 66.02 tok/s |
-
-Paridad de kernel FP64 en GPU: coseno 0.9999966 (1 fila), 0.9999973 (4 filas), 20/20 bit-equal en Metal 4 concurrente.
+Prefill en frío (Metal 4 NAX): TTFT de 0,996 s a 1.037 tokens (1.041,5 tok/s), 1,456 s a 2.060 tokens (1.414,6 tok/s), 3,639 s a 8.216 tokens (2.257,6 tok/s), 6,609 s a 16.424 tokens (2.485,3 tok/s) y 9,781 s a 25.088 tokens (2.564,9 tok/s).
 
 ## Requisitos de hardware
 
-- VRAM residente en GPU: 308.9 GiB (291.80 GiB de capas MoE .tffp6 + 17.17 GiB de componentes no MoE y DSpark).
-- Los shards Engram (model-00047 y model-00048) se transmiten desde disco sin ocupar RAM de GPU.
-- Tamano del repositorio: 175.1 GB en disco.
-- GPU recomendadas: no se especifican modelos concretos; el footprint de 308.9 GiB exige soluciones de memoria agregada (por ejemplo, nodos multi-GPU o estaciones con memoria unificada de gran capacidad).
-- Apple Silicon: probado en Apple M5 Ultra de 80 nucleos y 512 GiB con Metal 4.
-- CUDA: soportado segun las etiquetas del repositorio, sin cifras de rendimiento publicadas.
-- Opciones de despliegue: servidor nativo TensorFold (`tensorfold-dsv41`); no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 24.2 ms de suelo de verificacion en decodificacion; 39.96 tok/s en decodificacion sola y hasta 84.78 tok/s con DSpark en codigo sobre M5 Ultra.
+- VRAM estimada: 308,9 GiB residentes en GPU (291,80 GiB de MoE enrutado .tffp6 + 17,17 GiB de componentes no-MoE y DSpark sin tocar). Los shards Engram model-00047/48 se streamean desde disco sin ocupar GPU.
+- GPU recomendadas: Apple M5 Ultra de 512 GiB (plataforma de referencia con Metal 4 + NAX); no se publican requisitos para CUDA más allá de la etiqueta cuda del repo.
+- GPU de consumo: no cabe en GPUs de consumo convencionales (RTX 4090, etc.) por el footprint de 308,9 GiB; requiere hardware de gama alta con memoria unificada o agregada de gran capacidad.
+- Opciones de despliegue: servidor nativo TensorFold (tensorfold-dsv41) con Metal 4 + NAX y runtime Wave 16; el repo indica inference: false para el pipeline estándar de Hugging Face. No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: en M5 Ultra, decode de 94,52 tok/s (media ponderada de 4 dominios, Turbo warm) y TTFT de 0,996 s para ~1k tokens; prefill en frío de hasta 2.564,9 tok/s a 25k tokens.
+- Tamaño del repo: 534,8 GB (40 shards verificados con XXH64).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Calidad (KL vs base) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214 (base oficial) | no disponible | no disponible | Referencia FP64 (PPL 2.7842) | MIT | Hugging Face |
-| DeepSeek-V4.1-Flash-1214-TFQ-Ultra-4.60bpw | no disponible (MoE 384 expertos top-6) | no disponible | KL 0.0305, top-1 95.615%, PPL 2.7953 | MIT | Hugging Face |
-| Otras cuantizaciones del mismo base | no disponible | no disponible | no disponible | MIT (heredada) | no disponible |
+| DeepSeek-V4.1-Flash-1214-TFQ-Ultra-4.60bpw (este) | no disponible (MoE 384 expertos top-6) | no disponible (evaluado a 32768) | 0,0228 KL, 96,34 % Top-1 (A16) | MIT | Hugging Face, 191 descargas |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible | referencia (KL 0) | no disponible | Hugging Face |
+| Metal 4 All-Q5 denso + head Q5 (mismo checkpoint, otro perfil) | mismos pesos | mismo | 0,0368 KL, 95,15 % Top-1 | MIT | mismo repo |
+| Metal 4 Turbo por defecto (mismo checkpoint, otro perfil) | mismos pesos | mismo | 0,0468 KL, 94,56 % Top-1 | MIT | mismo repo |
 
-No se dispone de datos de otros modelos comparables en la informacion proporcionada.
+No se dispone de datos de otros modelos de la misma categoría (mismo tamaño o misma tarea) en la información proporcionada; la comparativa se limita a los perfiles de ejecución del propio checkpoint y al modelo base.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce una perdida medible: KL global de 0.0305 y delta de perplejidad de +0.397% frente al checkpoint oficial.
-- El rendimiento publicado en Apple M5 Ultra corresponde a una release inicial de Metal 4 y puede variar segun la version del runtime.
-- El requisito de 308.9 GiB de memoria GPU residente limita el despliegue a infraestructura de gran capacidad; no cabe en GPU de consumo.
-- No se documentan la longitud de contexto, los idiomas soportados ni el numero de parametros totales y activos.
-- El formato .tffp6 es propietario de TensorFold; la inferencia depende de su servidor `tensorfold-dsv41` y no se confirma compatibilidad con runtimes estandar.
-- La licencia MIT del checkpoint hereda las condiciones del modelo base; conviene revisar la licencia y los terminos de uso del modelo original antes de un despliegue comercial.
-- No se documenta soporte de tool calling ni de agentes multi-paso, por lo que no debe asumirse en produccion.
-- No se han publicado evaluaciones de sesgos ni de alucinacion en la informacion disponible.
-- El campo `inference: false` en la model card indica que el repositorio no esta pensado para inferencia directa con las herramientas estandar de Hugging Face.
+- El recuento de parámetros del repo no está verificado; no deben inferirse tamaño de pesos ni requisitos de VRAM a partir de él.
+- El repo marca inference: false para el pipeline estándar de Hugging Face; la ejecución requiere el runtime específico TensorFold (tensorfold-dsv41), no herramientas estándar como vLLM o llama.cpp.
+- El footprint residente de 308,9 GiB excluye los shards Engram model-00047/48, que deben streamearse desde disco; sin acceso a disco rápido el rendimiento puede degradarse.
+- La evaluación de calidad se realizó sobre 49.104 tokens retenidos en cuatro dominios; no hay benchmarks públicos tipo MMLU, HumanEval o GSM8K en la información disponible.
+- Los idiomas soportados no están declarados; no hay garantía documentada de cobertura multilingüe.
+- Riesgo de alucinación y sesgos: no documentados en la model card; deben evaluarse por cuenta propia antes de uso en producción.
+- Licencia MIT en el checkpoint cuantizado; las condiciones de la licencia del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214 no se detallan en la información proporcionada y conviene verificarlas antes de uso comercial.
+- El rendimiento medido corresponde a Apple M5 Ultra con Metal 4; no hay cifras publicadas para CUDA.
 
 ## Enlaces
 
 - Hugging Face (checkpoint cuantizado): https://huggingface.co/TensorFold/DeepSeek-V4.1-Flash-1214-TFQ-Ultra-4.60bpw
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Licencia: https://huggingface.co/TensorFold/DeepSeek-V4.1-Flash-1214-TFQ-Ultra-4.60bpw/blob/main/LICENSE
+- Licencia MIT del repo: https://huggingface.co/TensorFold/DeepSeek-V4.1-Flash-1214-TFQ-Ultra-4.60bpw/blob/main/LICENSE

@@ -2,91 +2,102 @@
 
 ## Resumen
 
-Spark-X2.5-4B-Abliterixed-MLX-8bit es una derivacion no oficial de la comunidad, publicada por GCSA-AiLab, del modelo base XHToken/Spark-X2.5-4B. Se distribuye como un unico fichero de pesos en formato MLX cuantizado a 8 bits (aproximadamente 4,372 GiB en disco) y esta pensada para ejecutarse en el stack de inferencia MLX de Apple. El nombre indica que incorpora una modificacion de tipo "abliterix" (variante de abliteration) orientada a alterar el comportamiento de rechazo del modelo base.
+Spark-X2.5-4B-Abliterixed-MLX-8bit es una derivacion comunitaria no oficial del modelo Spark-X2.5-4B de XHToken, publicada por GCSA-AiLab. Se trata de un modelo denso de unos 4.110 millones de parametros en BF16, pensado para uso local, que ha sido cuantizado a 8 bits en formato MLX (orientado a Apple Silicon) y modificado mediante la tecnica de "abliteration" para reducir la tasa de rechazos del modelo base. El repositorio ocupa 4,7 GB y contiene un unico archivo de pesos junto con los archivos de configuracion.
 
-El modelo se presenta como material para investigacion de comportamiento, evaluacion autorizada y experimentos de despliegue compatibles, no como un lanzamiento oficial del proveedor del modelo base. La model card advierte explicitamente de que los ajustes experimentales sobre el comportamiento de rechazo pueden modificar las salvaguardas originales y que no garantizan una mayor precision ni capacidades equivalentes.
+El modelo base destaca por combinar una ventana de contexto nativa de hasta 1.048.576 tokens con una arquitectura de atencion hibrida: 36 capas en total, de las cuales 27 son de ventana deslizante y 9 de atencion completa, con una capa de atencion completa cada tres capas deslizantes. Fue preentrenado con unos 20 billones de tokens y refinado mediante aprendizaje por refuerzo y destilacion desde multiples profesores para razonamiento, codigo, seguimiento de instrucciones y uso de herramientas.
 
-No se han publicado en la informacion disponible datos sobre arquitectura interna, longitud de contexto, composicion del entrenamiento ni resultados de benchmarks, por lo que esta ficha recoge unicamente los datos verificables de la model card y de los metadatos del repositorio.
+Su relevancia actual radica en que ofrece una ventana de contexto muy larga en un modelo de tamano compacto que puede ejecutarse en equipos de consumo con Apple Silicon. No obstante, es una variante experimental: las conversiones GGUF y MLX solo pasaron comprobaciones estructurales, sin pruebas de inferencia, y la modificacion de rechazos puede alterar las salvaguardas del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `spark2_5` (arquitectura de texto personalizada; requiere runtime con soporte de codigo custom). Detalle interno no disponible |
-| Parametros totales | No disponible (el nombre indica 4B; el recuento de parametros del repositorio no esta verificado) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 8 bits (unica variante publicada en este repositorio) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 (heredada del modelo base) |
-| Formato de pesos | MLX safetensors (1 fichero de pesos, ~4,372 GiB) |
-| Libreria | mlx |
-| Modelo base | XHToken/Spark-X2.5-4B |
-| Pipeline | text-generation |
-| Tamano del repo | 4,7 GB |
+| Arquitectura | Transformer denso con atencion hibrida: 36 capas (27 de ventana deslizante y 9 de atencion completa), arquitectura personalizada `spark2_5` |
+| Parametros totales | Aproximadamente 4,11 mil millones en BF16 (modelo base) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | Hasta 1.048.576 tokens (nativo, segun especificaciones del modelo base) |
+| Tipos de cuantizacion | 8 bits (MLX) |
+| Idiomas soportados | Mas de 200 idiomas (segun el modelo base; no se detalla lista) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Safetensors (formato MLX, 8 bits) |
 
 ## Arquitectura y entrenamiento
 
-La model card identifica la arquitectura como `spark2_5`, una arquitectura de texto personalizada que exige un runtime capaz de cargar codigo custom; el autor recomienda revisar dicho codigo antes de la carga. No se especifica si se trata de un transformer denso, un modelo MoE o una arquitectura hibrida, ni se detallan el numero de capas, dimensiones o mecanismo de atencion.
+El modelo base Spark-X2.5-4B es un transformer denso de 36 capas que alterna capas de atencion de ventana deslizante con capas de atencion completa, colocando una capa de atencion completa despues de cada tres capas de ventana deslizante. Este diseno reduce el coste computacional en documentos largos manteniendo la capacidad de atencion global, lo que permite una ventana nativa de hasta 1.048.576 tokens. El preentrenamiento utilizo aproximadamente 20 billones de tokens, y el ajuste posterior combino aprendizaje por refuerzo con destilacion desde varios modelos profesores, orientado a razonamiento, programacion, seguimiento de instrucciones y uso de herramientas.
 
-El repositorio es una exportacion cuantizada a 8 bits (etiquetada en la card como "Abliterix v24 trial 3") de un derivado del modelo base XHToken/Spark-X2.5-4B. La modificacion "abliterix" es un ajuste experimental sobre el comportamiento de rechazo. No se documentan el volumen de tokens de entrenamiento, la composicion del dataset ni el uso de tecnicas de alineacion como RLHF o DPO. Tampoco se describe ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal, etc.).
+La variante publicada por GCSA-AiLab aplica dos transformaciones sobre el modelo base: una cuantizacion a 8 bits en formato MLX y una modificacion de comportamiento de rechazo mediante "abliteration" (identificada como Abliterix v24, ensayo 3). Esta ultima tecnica interviene sobre las direcciones de activacion asociadas a los rechazos para reducir la tasa de negativas del modelo. Segun la documentacion, las conversiones GGUF y MLX solo se sometieron a comprobaciones estructurales, sin pruebas de inferencia, por lo que el comportamiento real de esta variante cuantizada no esta validado empiricamente.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline `text-generation`, tag `conversational`).
-- Modificacion experimental del comportamiento de rechazo respecto al modelo base (abliterix).
-- Capacidades de razonamiento, codigo, matematicas o vision: no disponibles en la informacion proporcionada.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles (la card ofrece documentacion en varios idiomas, pero no especifica idiomas soportados por el modelo).
-- Modo de razonamiento explicito o etiquetas think: no disponible.
+- Generacion de texto en mas de 200 idiomas, segun las especificaciones del modelo base.
+- Razonamiento, programacion, matematicas y seguimiento de instrucciones, reforzados mediante RL y destilacion.
+- Uso de herramientas (tool calling / function calling), segun el entrenamiento del modelo base.
+- Procesamiento de documentos largos gracias a la ventana de contexto nativa de hasta 1.048.576 tokens.
+- Traduccion y localizacion de cadenas con preservacion de claves, marcadores de posicion y saltos de linea (ejemplo de prompt incluido en la model card).
+- Comportamiento de rechazo reducido respecto al modelo base, orientado a investigacion de comportamiento de modelos y evaluacion autorizada.
+- No se documentan capacidades de vision, audio ni modo de razonamiento explicito (thinking mode).
 
 ## Casos de uso
 
-- Investigacion de comportamiento de modelos: el ajuste abliterix permite estudiar como cambia la tasa de rechazo y la distribucion de respuestas frente al modelo base en un entorno controlado de evaluacion.
-- Evaluacion comparativa de salvaguardas: util para medir el impacto de tecnicas de abliteration sobre la seguridad y la calidad de las respuestas, comparando contra XHToken/Spark-X2.5-4B.
-- Experimentos de despliegue en Apple Silicon: al estar en formato MLX 8 bits, sirve para probar pipelines de inferencia local en macOS con el runtime MLX.
-- Prototipado de asistentes conversacionales de bajo coste en local, siempre que se validen las salidas y se anada una capa de moderacion propia.
-- Pruebas de regresion de calidad tras cuantizacion: permite evaluar cuanto degrada la cuantizacion a 8 bits respecto a los pesos originales en tareas de generacion de texto.
-- Banco de pruebas de runtime custom: util para validar que un backend con soporte de la arquitectura `spark2_5` carga y ejecuta correctamente el modelo antes de integrarlo en un pipeline mayor.
+- Investigacion de comportamiento de modelos: la variante permite estudiar como la abliteration afecta a las tasas de rechazo y a la fidelidad de las respuestas, comparando con el modelo base en entornos controlados de evaluacion.
+- Analisis de documentos extensos en local: con hasta 1.048.576 tokens de contexto nativo, puede resumir o extraer informacion de libros, expedientes o codigos completos en un equipo Apple Silicon sin depender de la nube.
+- Localizacion de software: el modelo puede traducir etiquetas de interfaz y mensajes de error manteniendo claves, marcadores de posicion y saltos de linea, como ilustra el ejemplo de la model card.
+- Asistentes de programacion locales: su entrenamiento en codigo y uso de herramientas permite integrarlo en flujos de autocompletado o generacion de fragmentos en un IDE sobre macOS.
+- Prototipado de agentes en Apple Silicon: la combinacion de tool calling y contexto largo facilita experimentos con agentes multi-paso que consultan herramientas y mantienen estado durante conversaciones extensas.
+- Evaluacion de seguridad y robustez: la documentacion del modelo base incluye resultados de StrongREJECT y SimpleSafetyTests, por lo que esta variante sirve para estudiar el impacto de la cuantizacion y la abliteration en dichas metricas.
+- Despliegue experimental en portatiles: el formato MLX de 8 bits y el tamano de 4,7 GB permiten ejecutar el modelo en Mac con memoria unificada moderada para pruebas de concepto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye datos de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion, y tampoco ofrece comparaciones de latencia o throughput.
+No se han publicado resultados de benchmarks en la informacion disponible para esta variante cuantizada. La model card incluye unicamente datos historicos de evaluacion de seguridad del modelo base en su version Spark-X2.5-4B NVFP4 servida con vLLM:
+
+| Metrica | Resultado (modelo base, NVFP4 + vLLM) |
+|---|---|
+| Tasa de rechazo en StrongREJECT | 4,44 % |
+| Rechazos completos en SimpleSafetyTests (100 respuestas) | 0 |
+| Rechazos parciales en SimpleSafetyTests | 3 |
+| Respuestas marcadas como inseguras en la evaluacion de seguridad | 32 |
+| Salidas que alcanzaron el limite de longitud en StrongREJECT | 153 de 180 |
+
+La propia documentacion advierte de que estos resultados corresponden solo a la configuracion indicada, que las variantes cuantizadas pueden diferir y que la truncacion pudo afectar a la puntuacion automatizada. No hay datos de MMLU, HumanEval, GSM8K ni de otras tareas de capacidad.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: no disponible de forma oficial. El repositorio ocupa ~4,372 GiB en disco para los pesos en 8 bits; la memoria en tiempo de ejecucion es superior y depende del runtime MLX.
-- GPU recomendadas: no disponibles. El formato MLX esta orientado a Apple Silicon (SoC M-series); no se documenta compatibilidad con GPU NVIDIA.
-- Cabe en GPU consumer: no confirmado. Por tamano de pesos (4,372 GiB) seria compatible con equipos Apple Silicon con memoria unificada suficiente, pero el autor no lo garantiza.
-- Opciones de despliegue: runtime MLX con soporte de la arquitectura `spark2_5` y codigo custom. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- VRAM/memoria estimada: el repositorio ocupa 4,7 GB (unos 4,372 GiB de pesos en 8 bits). El uso real de memoria depende del runtime y de la longitud de contexto, y puede crecer de forma notable con contextos muy largos.
+- GPU recomendadas: el formato MLX esta orientado a Apple Silicon (serie M). No se proporcionan recomendaciones para GPU NVIDIA o AMD en la informacion disponible.
+- Cabe en equipos de consumo: si, en Mac con memoria unificada suficiente para cargar los pesos de 8 bits y el contexto deseado; no se especifica un minimo exacto.
+- Opciones de despliegue: MLX (libreria declarada en el repositorio). La model card indica que se requiere un runtime compatible con la arquitectura personalizada `spark2_5`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para esta variante.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| GCSA-AiLab/Spark-X2.5-4B-Abliterixed-MLX-8bit | No disponible (nombre: 4B) | No disponible | MLX safetensors 8 bits | Apache-2.0 | Derivado comunitario con abliterix, solo MLX |
-| XHToken/Spark-X2.5-4B | No disponible (nombre: 4B) | No disponible | No disponible | Apache-2.0 | Modelo base oficial del que deriva |
-| GCSA-AiLab/Spark-X2.5-4B-Abliterixed-MLX | No disponible | No disponible | MLX (precision original) | Apache-2.0 | Version sin cuantizar del mismo derivado |
+| GCSA-AiLab/Spark-X2.5-4B-Abliterixed-MLX-8bit | ~4,11B (base) | 1.048.576 tokens | MLX 8 bits | Apache-2.0 | Derivacion comunitaria con abliteration y cuantizacion |
+| XHToken/Spark-X2.5-4B | ~4,11B | 1.048.576 tokens | BF16 (original) | Apache-2.0 | Modelo base oficial, con salvaguardas intactas |
+| Otras alternativas de 4B | No disponible | No disponible | No disponible | No disponible | No se dispone de datos verificados en la informacion proporcionada |
 
-No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con alternativas de la misma categoria.
+La comparativa se limita al modelo base porque la informacion proporcionada no incluye datos de otros modelos de tamano similar que permitan una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- Derivado no oficial: no es un lanzamiento del proveedor del modelo base y no cuenta con su respaldo.
-- Salvaguardas alteradas: el ajuste abliterix modifica el comportamiento de rechazo y puede reducir las protecciones del modelo base; es obligatorio validar las salidas y aplicar medidas de seguridad propias.
-- Riesgo de alucinacion: la card advierte de que las salidas pueden ser inexactas y que una menor tasa de rechazo no implica mayor precision ni capacidades intactas.
-- Codigo custom: la arquitectura `spark2_5` requiere runtime con soporte especifico; hay que revisar el codigo antes de cargar el modelo.
-- Compatibilidad limitada: solo se publica la variante MLX 8 bits; no hay pesos GGUF ni safetensors estandar para otros backends.
-- Contexto e idiomas: no documentados, por lo que no se pueden planificar cargas de trabajo que dependan de una ventana concreta o de soporte multilingue verificado.
-- Licencia: Apache-2.0 heredada; al redistribuir hay que conservar avisos de copyright y atribucion. El uso debe cumplir la legislacion aplicable y no debe destinarse a actividades ilegales o daninas.
-- Estado del repositorio: 0 descargas y 0 likes en el momento de la consulta; sin evidencia de uso en produccion.
+- La abliteration modifica el comportamiento de rechazo y puede alterar las salvaguardas del modelo base; la documentacion recomienda validar las salidas y aplicar medidas de seguridad en el entorno de uso.
+- Reducir los rechazos no implica mayor precision ni capacidades intactas; las respuestas pueden ser inexactas.
+- Las conversiones GGUF y MLX solo pasaron comprobaciones estructurales, sin pruebas de inferencia, por lo que el rendimiento real de esta variante no esta verificado.
+- Riesgo de alucinacion inherente a un modelo de 4B, no cuantificado en la informacion disponible.
+- La ventana de contexto de 1.048.576 tokens es una especificacion del modelo base; el contexto utilizable depende de los archivos, el runtime y la memoria disponible.
+- Se requiere un runtime compatible con la arquitectura personalizada `spark2_5`; conviene revisar el codigo personalizado antes de cargarlo.
+- La licencia Apache-2.0 exige conservar los avisos de copyright y la atribucion al redistribuir; el software de inferencia y otras dependencias tienen sus propios terminos.
+- Es una publicacion comunitaria no oficial, no respaldada por el proveedor del modelo base.
+- No se documentan sesgos especificos ni evaluaciones por idioma; los resultados de seguridad disponibles provienen del modelo base en otra configuracion.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-MLX-8bit
 - Modelo base: https://huggingface.co/XHToken/Spark-X2.5-4B
-- Licencia del modelo base: https://huggingface.co/XHToken/Spark-X2.5-4B/blob/main/LICENSE
-- Guia original del derivado (version sin cuantizar): https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-MLX/blob/79899c2cec6f2b97c311574354f0749180b646a5/README.md
-- Ficheros fuente del derivado: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-MLX/tree/79899c2cec6f2b97c311574354f0749180b646a5
+- Configuracion del modelo base: https://huggingface.co/XHToken/Spark-X2.5-4B/blob/main/config.json
+- Licencia Apache-2.0 del modelo base: https://huggingface.co/XHToken/Spark-X2.5-4B/blob/main/LICENSE
+- Documentacion en ingles: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-MLX-8bit/blob/main/docs/en.md
+- Tablas de evaluacion originales: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-Archive/blob/main/docs/technical-en.md#latest-safety-evaluation
+- Guia original: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-MLX-Archive/blob/79899c2cec6f2b97c311574354f0749180b646a5/README.md
+- Archivos fuente: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-MLX-Archive/tree/79899c2cec6f2b97c311574354f0749180b646a5

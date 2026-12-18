@@ -2,50 +2,51 @@
 
 ## Resumen
 
-KBayoud/gemma-4-26B-A4B-it-know-your-limits-sft es un ajuste fino supervisado (SFT) mediante LoRA sobre el modelo multimodal google/gemma-4-26B-A4B-it. Lo desarrolla el usuario KBayoud en el contexto de la competición Halo (tags `halo`, `halo-competition`, `white-circle`) y su objetivo declarado es la "abstención": enseñar al modelo a reconocer cuándo no sabe la respuesta y a declinar contestar en lugar de alucinar. Se apoya en un conjunto de datos propio (know-your-limits-sft, know-your-limits-raw, know-your-limits-eval) complementado con SQuAD v2, un dataset sintético de matemáticas no respondibles y When2Call de NVIDIA.
+`KBayoud/gemma-4-26B-A4B-it-know-your-limits-sft` es un ajuste fino mediante LoRA del modelo multimodal `google/gemma-4-26B-A4B-it`, publicado por el usuario KBayoud en Hugging Face. El nombre del repositorio y las etiquetas asociadas (`abstention`, `know-your-limits-sft`) indican que el objetivo del ajuste es dotar al modelo de capacidad de abstención: reconocer cuándo no dispone de información suficiente para responder y declinar hacerlo en lugar de alucinar. El pipeline declarado es `image-text-to-text`, por lo que el modelo mantiene la entrada de imagen y texto del modelo base.
 
-El modelo base es un Gemma 4 de 26B con arquitectura Mixture of Experts (el sufijo A4B indica aproximadamente 4B de parámetros activos), entrada image-text-to-text, y se distribuye con licencia Apache 2.0. El repositorio pesa 51,6 GB y contiene 25.805.936.206 parámetros totales según los safetensors. Es relevante porque aborda uno de los problemas prácticos más serios en producción: la calibración de la confianza y la capacidad de abstención fiable en asistentes conversacionales multimodales.
+El entrenamiento se apoya en un conjunto de datasets específicos orientados a la abstención: `KBayoud/know-your-limits-sft`, `KBayoud/know-your-limits-raw` y `KBayoud/know-your-limits-eval`, junto con `rajpurkar/squad_v2` (que incluye preguntas sin respuesta), `lime-nlp/Synthetic_Unanswerable_Math` y `nvidia/When2Call`. Las etiquetas `halo` y `halo-competition` sugieren que el ajuste se enmarca en una competición o benchmark de evaluación de abstención.
 
-El acceso está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
+El modelo es relevante para desarrolladores que necesitan reducir alucinaciones en sistemas de preguntas y respuestas o en asistentes multimodales, donde una respuesta errónea con alta confianza es más costosa que una abstención explícita. La licencia declarada es Apache 2.0, aunque el acceso al repositorio está restringido (gated) y requiere aceptar condiciones en Hugging Face.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (Gemma 4), multimodal image-text-to-text |
-| Parámetros totales | 25.805.936.206 (~25,8B) |
-| Parámetros activos | ~4B (según el sufijo A4B del modelo base) |
+| Arquitectura | no disponible (modelo base: google/gemma-4-26B-A4B-it; ajuste LoRA) |
+| Parametros totales | no disponible (el recuento no está verificado; no se infiere del tamaño del repo) |
+| Parametros activos | no disponible (el nombre del modelo base sugiere una arquitectura MoE con ~4B activos, pero no está confirmado en la información proporcionada) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no publicadas en la información disponible) |
-| Idiomas soportados | no disponibles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base google/gemma-4-26B-A4B-it es un transformer Mixture of Experts multimodal que procesa entradas de imagen y texto y genera texto, con aproximadamente 25,8B de parámetros totales y unos 4B activos por token. Sobre esta base, KBayoud aplica un ajuste fino supervisado mediante LoRA (tag `lora`) orientado a la abstención: el modelo aprende a identificar preguntas fuera de su conocimiento o sin respuesta verificable y a responder con una declinación explícita en lugar de fabricar contenido.
+La información disponible no detalla la arquitectura interna del modelo base `google/gemma-4-26B-A4B-it` más allá de su naturaleza multimodal (`image-text-to-text`) y de la nomenclatura del nombre, que sugiere un modelo de mezcla de expertos con aproximadamente 26B parámetros totales y 4B activos. El ajuste publicado es un adaptador LoRA sobre ese modelo base, según las etiquetas `lora` y `base_model:adapter:google/gemma-4-26B-A4B-it`.
 
-Los datos de entrenamiento combinan el dataset propio know-your-limits-sft con SQuAD v2 (preguntas sin respuesta), lime-nlp/Synthetic_Unanswerable_Math (problemas matemáticos no resolubles) y nvidia/When2Call (cuándo invocar herramientas). No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO adicionales.
+El entrenamiento se centró en la abstención ("know your limits") y utilizó datasets específicos: `KBayoud/know-your-limits-sft`, `KBayoud/know-your-limits-raw` y `KBayoud/know-your-limits-eval`, además de `rajpurkar/squad_v2`, `lime-nlp/Synthetic_Unanswerable_Math` y `nvidia/When2Call`. No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset, hiperparámetros del LoRA ni si se aplicaron técnicas como RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Procesamiento de imagen y texto (pipeline image-text-to-text): descripción de imágenes y respuesta a preguntas sobre ellas.
-- Abstención calibrada: declinar responder cuando la pregunta es no respondible o queda fuera del conocimiento del modelo.
-- Razonamiento matemático con detección de problemas no resolubles (entrenado con datos sintéticos de matemáticas no respondibles).
-- Decisión de invocación de herramientas (tool calling) guiada por When2Call: reconocer cuándo es necesario llamar a una función externa.
-- Manejo de preguntas sin respuesta en contextos de lectura (SQuAD v2).
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generación de texto y respuesta a preguntas en formato conversacional (`conversational`).
+- Procesamiento de entrada multimodal imagen-texto (`image-text-to-text`), heredado del modelo base.
+- Abstención: capacidad ajustada para declinar responder cuando la información es insuficiente, entrenada con datasets de preguntas sin respuesta y de "cuándo llamar" (`When2Call`).
+- Razonamiento matemático con casos no respondibles (`Synthetic_Unanswerable_Math`).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible (idiomas no especificados).
+- Capacidades especiales (modo thinking, visión, audio): visión sí (pipeline image-text-to-text); modo thinking y audio no disponibles.
 
 ## Casos de uso
 
-- Asistentes de atención al cliente con política de abstención: el modelo puede declinar responder cuando la consulta excede su ámbito o la información disponible, reduciendo respuestas inventadas y derivando a un humano.
-- Sistemas RAG con control de confianza: al recibir contexto recuperado, el modelo puede indicar que el contexto no contiene la respuesta en lugar de extrapolar, lo que mejora la trazabilidad.
-- Agentes con tool calling selectivo: entrenado con When2Call, puede decidir cuándo invocar una API o función externa y cuándo responder directamente, útil en pipelines de automatización.
-- Revisión documental con imágenes: al ser image-text-to-text, puede procesar capturas, formularios o diagramas y señalar cuándo la imagen no aporta información suficiente para responder.
-- Tutoría educativa responsable: en ejercicios de matemáticas, detecta enunciados incompletos o no resolubles y lo comunica en lugar de generar una solución falsa.
-- Evaluación de calidad de datos: puede usarse como clasificador de preguntas no respondibles en la curación de datasets de instrucciones.
-- Moderación y triaje: en flujos de soporte, identifica consultas fuera de alcance antes de enrutarlas, ahorrando coste computacional en modelos mayores.
+- Sistemas de preguntas y respuestas sobre documentación corporativa: el ajuste de abstención permite que el modelo indique que no tiene información suficiente cuando la respuesta no está en el contexto recuperado, reduciendo respuestas inventadas en pipelines RAG.
+- Atención al cliente automatizada: en conversaciones donde el usuario pregunta por datos que el asistente no posee (pedidos, políticas internas), el modelo puede abstenerse y derivar a un agente humano en lugar de improvisar una respuesta.
+- Asistentes multimodales con verificación de evidencia: al recibir una imagen y una pregunta, el modelo puede señalar que la imagen no contiene la información necesaria para responder, algo útil en inspección visual o análisis documental.
+- Evaluación de fiabilidad de modelos: el repositorio incluye un dataset de evaluación (`know-your-limits-eval`) que permite medir la tasa de abstención correcta frente a respuestas erróneas en entornos de benchmark.
+- Educación y tutoría: ante preguntas fuera del ámbito cubierto o con datos insuficientes, el modelo puede reconocer sus límites en lugar de dar una explicación incorrecta, lo que es crítico en contextos formativos.
+- Filtrado de consultas en pipelines de datos: el modelo puede clasificar preguntas como respondibles o no respondibles antes de enviarlas a un modelo mayor, ahorrando cómputo y reduciendo errores aguas abajo.
+- Integración en competiciones o benchmarks de abstención: las etiquetas `halo` y `halo-competition` indican que el modelo está pensado para evaluarse en tareas de "saber cuándo no responder", por lo que puede usarse como baseline en ese tipo de evaluación.
 
 ## Benchmarks y rendimiento
 
@@ -53,41 +54,38 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16/FP16: en torno a 52 GB solo para pesos, más overhead de activaciones y KV cache; se recomienda un mínimo de 80 GB.
-- GPU recomendadas: A100 80 GB, H100 80 GB, H200 o configuraciones multi-GPU (2×RTX 4090 24 GB con tensor parallelism, aunque ajustado).
-- En consumer GPU: no cabe en una sola RTX 4090 en precisión completa; requeriría cuantización agresiva (4 bits) para intentar encajar en 24 GB, con pérdida de calidad y sin cuantizaciones oficiales publicadas.
-- Opciones de despliegue: transformers (librería declarada), vLLM y TGI para serving en GPU; llama.cpp/Ollama solo si se generan cuantizaciones GGUF, no disponibles en la información.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El tamaño del repositorio es de 51,6 GB, pero el recuento de parámetros no está verificado y no se debe inferir VRAM a partir de él.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: el modelo es compatible con `transformers` y con endpoints (`endpoints_compatible`). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información proporcionada.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| gemma-4-26B-A4B-it-know-your-limits-sft | ~25,8B totales / ~4B activos | no disponible | Multimodal + abstención (LoRA SFT) | Apache 2.0 | Gated en HF |
-| google/gemma-4-26B-A4B-it (base) | ~25,8B totales / ~4B activos | no disponible | Multimodal generalista | Apache 2.0 (según base) | HF |
-| Modelos de abstención tipo "I don't know" | no disponible | no disponible | Calibración de confianza | variable | variable |
+No se dispone de información suficiente para establecer una comparativa con alternativas concretas. El modelo es un ajuste LoRA de `google/gemma-4-26B-A4B-it`; la comparación natural sería con ese modelo base (sin el ajuste de abstención), pero no se han proporcionado datos de rendimiento de ninguno de los dos. Otras alternativas de la misma categoría (modelos multimodales con capacidad de abstención) no están documentadas en la información disponible.
 
-No se dispone de datos de rendimiento comparativo en la información proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| KBayoud/gemma-4-26B-A4B-it-know-your-limits-sft | no disponible | no disponible | no disponible | apache-2.0 | gated en Hugging Face |
+| google/gemma-4-26B-A4B-it (base) | no disponible | no disponible | no disponible | no disponible en la información | no disponible en la información |
+| Alternativas de abstención multimodal | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo gated: requiere aceptar condiciones en Hugging Face; no es descarga directa.
-- Ajuste LoRA sobre un base de 2026; puede heredar sesgos y alucinaciones del modelo base pese al entrenamiento en abstención.
-- El entrenamiento en abstención puede provocar sobre-abstención: rechazar preguntas que sí sabe responder, degradando la utilidad en producción.
-- Idiomas soportados no documentados; el comportamiento multilingüe es incierto.
-- Longitud de contexto no especificada; no se puede garantizar el rendimiento en contextos largos.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de mejora frente al base.
-- Repositorio de 51,6 GB: coste de almacenamiento y transferencia elevado.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base google/gemma-4-26B-A4B-it, que pueden imponer términos adicionales.
-- Proyecto de competición (Halo): madurez y mantenimiento no garantizados.
+- Sesgos conocidos: no disponible en la información proporcionada; al heredar el modelo base de Google, es previsible que comparta sus sesgos, pero no hay datos específicos.
+- Riesgo de alucinación: el ajuste está orientado precisamente a reducirlo, pero no se han publicado métricas que cuantifiquen la mejora ni la tasa residual de alucinación.
+- Limitaciones de contexto o idioma: no se especifican ni la longitud de contexto ni los idiomas soportados.
+- Restricciones de licencia: la licencia declarada es Apache 2.0, pero el acceso al repositorio está restringido (gated) y requiere aceptar condiciones en Hugging Face; conviene verificar las condiciones del modelo base `google/gemma-4-26B-A4B-it`, que pueden imponer restricciones adicionales.
+- Caveat para producción: el modelo tiene 0 descargas y 0 likes en el momento de la consulta, y el recuento de parámetros no está verificado; se recomienda validar su comportamiento en el dominio de aplicación antes de desplegarlo.
+- El ajuste es un adaptador LoRA: para usarlo es necesario cargar el modelo base correspondiente, lo que implica requisitos de hardware y acceso al modelo base.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/KBayoud/gemma-4-26B-A4B-it-know-your-limits-sft
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Dataset SFT: https://huggingface.co/datasets/KBayoud/know-your-limits-sft
+- Dataset de entrenamiento SFT: https://huggingface.co/datasets/KBayoud/know-your-limits-sft
 - Dataset raw: https://huggingface.co/datasets/KBayoud/know-your-limits-raw
 - Dataset de evaluación: https://huggingface.co/datasets/KBayoud/know-your-limits-eval
-- SQuAD v2: https://huggingface.co/datasets/rajpurkar/squad_v2
-- Synthetic Unanswerable Math: https://huggingface.co/datasets/lime-nlp/Synthetic_Unanswerable_Math
-- When2Call: https://huggingface.co/datasets/nvidia/When2Call
+- Dataset SQuAD v2: https://huggingface.co/datasets/rajpurkar/squad_v2
+- Dataset Synthetic Unanswerable Math: https://huggingface.co/datasets/lime-nlp/Synthetic_Unanswerable_Math
+- Dataset When2Call: https://huggingface.co/datasets/nvidia/When2Call

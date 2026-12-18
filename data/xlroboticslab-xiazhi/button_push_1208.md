@@ -2,78 +2,96 @@
 
 ## Resumen
 
-`XLRoboticsLab-XiaZhi/button_push_1208` es un repositorio publicado en Hugging Face por el usuario XLRoboticsLab-XiaZhi. Por su identificador, por la nomenclatura del nombre (`button_push_1208`) y por el contexto del emisor (un laboratorio de robótica), todo apunta a un artefacto relacionado con aprendizaje por refuerzo o imitación para una tarea robótica concreta: empujar o pulsar un botón en un entorno de simulación o en un banco de pruebas físico. No se trata de un modelo de lenguaje generativo al uso, sino presumiblemente de pesos de política (policy) o de un checkpoint asociado a una tarea de manipulación.
+`XLRoboticsLab-XiaZhi/button_push_1208` es un conjunto de checkpoints de inferencia para robotica basados en OpenPI (pi0.5), obtenidos mediante ajuste fino con LoRA sobre el modelo base `pi05_base`. El modelo resuelve una tarea concreta de manipulacion: pulsar el boton de la cisterna de un inodoro a partir de tres vistas RGB (frontal, muneca y superior) y un estado TCP9 absoluto. Lo desarrolla el usuario XLRoboticsLab-XiaZhi y se publica como derivado de pi05_base/PaliGemma/Gemma bajo licencia Gemma.
 
-La información pública disponible es extremadamente escasa. La model card únicamente declara la licencia `gemma` y no incluye descripción, arquitectura, datos de entrenamiento, benchmarks ni instrucciones de uso. El repositorio registra cero descargas y cero likes en el momento de la consulta, y no tiene pipeline declarado ni idiomas especificados.
+El repositorio incluye los tres mejores checkpoints de una ejecucion de 24.000 actualizaciones LoRA entrenada con 139 demostraciones (130 de entrenamiento y 9 de validacion). El checkpoint recomendado por el criterio de MSE de validacion predefinido es el paso 3000, seguido de los pasos 24000 y 21000. El tamano del repositorio es de 16,3 GB y la salida del modelo son 30 objetivos TCP9 absolutos.
 
-Por tanto, esta ficha se limita a documentar lo que consta de forma verificable y marca explícitamente como "no disponible" todo aquello que el autor no ha publicado. Cualquier uso en producción requeriría contactar con el autor o inspeccionar directamente los archivos del repositorio.
+Es relevante porque muestra un flujo completo de ajuste fino de un modelo de politica visual-lenguaje-accion (VLA) con JAX/Flax sobre un modelo fundacional de robotica, incluyendo exportacion de checkpoints de inferencia, contrato de camaras y metricas de validacion offline reproducibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | VLA pi0.5 (OpenPI): columna vertebral Gemma 2B con experto de accion de 300M, adaptada con LoRA |
+| Parametros totales | no disponible (base pi05_base; LoRA sobre Gemma 2B y experto de 300M) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | gemma |
-| Formato de pesos | no disponible |
+| Tipos de cuantizacion | no disponible (exportacion JAX en punto flotante; no se documenta cuantizacion) |
+| Idiomas soportados | no disponible (prompt fijo en ingles: "Press the toilet flush button.") |
+| Licencia | Gemma (LICENSE_GEMMA.txt, incluida la seccion 3.2 y la Gemma Prohibited Use Policy); codigo OpenPI bajo Apache 2.0 |
+| Formato de pesos | exportacion de inferencia OpenPI JAX (`checkpoints/<step>/params` y `assets`); no es un adaptador Transformers/PEFT |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo. El nombre del repositorio sugiere una política entrenada para una tarea de manipulación robótica ("button_push"), probablemente mediante aprendizaje por refuerzo o imitación, pero no consta ni la familia de algoritmos, ni el simulador empleado, ni el número de pasos de entrenamiento, ni la composición del dataset.
+El modelo parte de los pesos base `gs://openpi-assets/checkpoints/pi05_base/params` en el commit de OpenPI `215abfb217dbac7d5f1273282331b9b1866c0479`. El ajuste fino aplica LoRA sobre la columna vertebral Gemma 2B y sobre el experto de accion de 300M, manteniendo congelado el codificador de imagen. El entrenamiento se ejecuto con JAX 0.5.3 y Flax 0.10.2, con tamano de lote 32, horizonte de accion 30 y semilla 42, durante 24.000 actualizaciones.
 
-Tampoco hay datos sobre procesos de ajuste fino, RLHF, DPO ni ninguna innovación técnica destacable. La única metainformación declarada es la licencia `gemma`, lo que podría indicar que el artefacto deriva de un modelo de la familia Gemma de Google, pero esta inferencia no está confirmada por el autor y debe tratarse con cautela.
+El conjunto de datos es `XLRoboticsLab-XiaZhi/button_261203` (revision `b4631cb62ffd55950c1121933e7d6b304dbea28f`), con 139 demostraciones divididas en 130 episodios de entrenamiento y 9 de validacion, sin conjunto de test independiente. Las entradas son tres imagenes RGB de 640x480 (`cam_front`, `cam_wrist`, `cam_top`) y un estado TCP9 no normalizado; las salidas son 30 objetivos TCP9 absolutos. El preprocesado recorta a 480x480 y redimensiona bilateralmente a 224x224, con recortes distintos para muneca (x=[80,560)) y frontal/superior (x=[0,480)). Durante el entrenamiento se aplica un dropout independiente del 20% en las vistas frontal y superior, manteniendo siempre la de muneca. Los objetivos son poses TCP observadas posteriores, no acciones comandadas grabadas.
 
 ## Capacidades
 
-- No se han documentado capacidades en la información disponible.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni de razonamiento multi-paso.
-- No consta información sobre capacidades multilingües.
-- No consta ningún modo especial (thinking, visión, audio, etc.).
-- Por el identificador, es plausible que el artefacto implemente una política para una tarea de pulsación o empuje de botón, pero no hay evidencia publicada que lo confirme.
+- Generacion de trayectorias de accion: produce 30 objetivos TCP9 absolutos (xyz en metros mas columnas 0 y 1 de la matriz de rotacion) a partir de observaciones visuales y de estado.
+- Politica visual-lenguaje-accion condicionada por prompt: el prompt fijo es "Press the toilet flush button.".
+- Procesamiento multimodal de tres camaras RGB simultaneas con geometria y recortes especificos.
+- Inferencia en JAX/Flax mediante `serve_policy.py` con 10 pasos de inferencia por defecto.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision general, audio ni modo thinking.
 
 ## Casos de uso
 
-- Evaluación de políticas robóticas en simulación: si el repositorio contiene pesos de una política para la tarea `button_push`, podría cargarse en un entorno de simulación compatible para reproducir experimentos, siempre que se identifique primero el framework y el formato de los archivos.
-- Reproducción de experimentos académicos: útil para investigadores que quieran verificar resultados de un laboratorio de robótica concreto, previa inspección del contenido del repositorio.
-- Punto de partida para ajuste fino en tareas de manipulación similares: solo si se confirma que los pesos son compatibles con un pipeline estándar de aprendizaje por refuerzo.
-- Integración en bancos de pruebas de laboratorio: como referencia de comportamiento para comparar con políticas propias en la misma tarea.
-- Docencia en robótica: como ejemplo de artefacto publicado en Hugging Face para ilustrar el flujo de publicación de políticas entrenadas.
-- Auditoría de licencias: el repositorio sirve para estudiar cómo se aplica la licencia `gemma` a artefactos derivados, dado que el autor la declara sin más metadatos.
-
-En todos los casos, la viabilidad práctica depende de información que el autor no ha publicado; estos escenarios son hipótesis basadas en el nombre del repositorio y deben validarse inspeccionando los archivos.
+- Automatizacion de tarea de pulsacion de boton en entorno controlado: el modelo recibe las tres vistas RGB y el estado TCP9 y devuelve 30 objetivos absolutos, adecuado para un bucle de control de frecuencia fija en un banco de pruebas con geometria de camaras identica a la de entrenamiento.
+- Investigacion en imitacion visual-motora: sirve como referencia reproducible para comparar estrategias de ajuste fino LoRA sobre pi0.5 con el mismo dataset y metrica de validacion.
+- Evaluacion de checkpoints intermedios: los tres checkpoints (3000, 24000, 21000) permiten estudiar el compromiso entre sobreajuste y error de traslacion/rotacion en validacion offline.
+- Prototipado de politicas de horizonte corto: el horizonte de 30 acciones encaja en tareas de manipulacion de un solo gesto como pulsar un boton.
+- Integracion en pipelines de robotica con OpenPI: el contrato de camaras y el servicio HTTP permiten desplegar el checkpoint en un entorno JAX fijado.
+- Estudio de robustez a oclusion de camaras: el dropout de vistas frontal/superior durante el entrenamiento permite analizar el comportamiento con vistas parcialmente ausentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Metricas de validacion offline (MSE TCP9 normalizado sobre las nueve dimensiones reales, promedio por episodio y luego entre episodios; traslacion en mm y rotacion en grados; 10 pasos de inferencia):
+
+| Rank | Step | MSE | Translation mm | Rotation degrees |
+|---:|---:|---:|---:|---:|
+| 1 | 3000 | 0.268112 | 35.764 | 2.656 |
+| 2 | 24000 | 0.271568 | 32.127 | 2.612 |
+| 3 | 21000 | 0.273583 | 32.654 | 2.643 |
+| 4 | 15000 | 0.274738 | 32.472 | 2.627 |
+| 5 | 18000 | 0.280496 | 32.985 | 2.670 |
+| 6 | 6000 | 0.281157 | 32.451 | 2.660 |
+| 7 | 12000 | 0.286637 | 32.360 | 2.695 |
+| 8 | 9000 | 0.288634 | 32.734 | 2.685 |
+
+Solo se incluyen los tres mejores checkpoints; `scores.json` contiene la evaluacion de los ocho. Estas metricas son de imitacion offline y no tasas de exito medidas en robot real. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el repositorio ocupa 16,3 GB en disco.
+- GPU recomendadas: no disponible; el entorno es JAX 0.5.3 y Flax 0.10.2, sin requisitos de GPU documentados.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; al no constar que sea un modelo de lenguaje, estas herramientas podrían no ser aplicables.
-- Latencia y throughput estimados: no disponible.
+- Opciones de despliegue: servicio OpenPI mediante `python serve_policy.py --bundle <ruta> --step 3000 --port 8000`, con el entorno JAX fijado y los scripts de preprocesado incluidos; no se documenta vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables porque no se ha publicado información suficiente sobre la naturaleza, el tamaño ni la tarea exacta del artefacto.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| button_push_1208 (este) | LoRA sobre Gemma 2B + experto 300M | no disponible | MSE 0.268112 en validacion offline (step 3000) | Gemma | Hugging Face, repo de 16,3 GB |
+| pi05_base (upstream) | no disponible | no disponible | no disponible | Gemma | OpenPI assets (gs://openpi-assets) |
+| Otros checkpoints OpenPI pi0.5 | no disponible | no disponible | no disponible | Gemma | no disponible |
+
+No se dispone de datos comparativos de rendimiento frente a alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card descriptiva: no hay información sobre entrenamiento, datos, evaluación ni uso previsto.
-- Cero descargas y cero likes: no hay evidencia de uso o validación por parte de la comunidad.
-- La licencia `gemma` impone condiciones específicas de uso; es responsabilidad del usuario revisar los términos de la licencia de Gemma antes de cualquier uso comercial o derivado.
-- Riesgo de alucinación: no aplicable si el artefacto no es un modelo de lenguaje; en caso de serlo, no hay datos para evaluarlo.
-- Posible ambigüedad sobre el contenido real del repositorio (pesos de política, checkpoint de simulación u otro artefacto): debe verificarse antes de cualquier integración.
-- No se debe asumir que el artefacto funciona con frameworks estándar sin inspeccionar los archivos y el formato.
-- Fecha de creación y actualización registradas en 2026: conviene confirmar la vigencia y el estado del repositorio antes de depender de él.
+- El modelo esta especializado en una unica tarea (pulsar el boton de la cisterna) con un prompt fijo; no es un modelo generalista.
+- Requiere geometria de camaras, convenciones TCP y marco de referencia identicos a los de entrenamiento; el contrato incluido registra el alcance de la confirmacion de marco historica.
+- Las metricas son de imitacion offline; no hay tasas de exito en robot real ni conjunto de test independiente.
+- Los objetivos son poses TCP observadas posteriores, no acciones comandadas, lo que puede introducir sesgos respecto al comportamiento real del controlador.
+- Riesgo de alucinacion y sesgos: no evaluados en la informacion disponible.
+- Licencia Gemma: uso y redistribucion sujetos a `LICENSE_GEMMA.txt`, incluida la seccion 3.2 y la Gemma Prohibited Use Policy; el codigo OpenPI mantiene Apache 2.0.
+- No se incluye el estado del optimizador; el bundle es solo de inferencia.
+- No es un adaptador Transformers/PEFT; no puede cargarse con herramientas estandar de PEFT.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/XLRoboticsLab-XiaZhi/button_push_1208
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.
+- Hugging Face: https://huggingface.co/XLRoboticsLab-XiaZhi/button_push_1208
+- Dataset: https://huggingface.co/datasets/XLRoboticsLab-XiaZhi/button_261203
+- Gemma Prohibited Use Policy: https://ai.google.dev/gemma/prohibited_use_policy

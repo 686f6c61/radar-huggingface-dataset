@@ -1,0 +1,72 @@
+{
+  "schema": 2,
+  "id": "mouthful/wav2vec2-large-lv60-greek-phone-onnx-fp16",
+  "slug": "mouthful-wav2vec2-large-lv60-greek-phone-onnx-fp16",
+  "author": "mouthful",
+  "url": "https://huggingface.co/mouthful/wav2vec2-large-lv60-greek-phone-onnx-fp16",
+  "created_at": "2026-12-18T11:29:39.000Z",
+  "updated_at": "2026-12-18T11:30:39.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "wav2vec2",
+    "speech",
+    "phoneme-recognition",
+    "base_model:mouthful/wav2vec2-large-lv60-greek-phone",
+    "base_model:quantized:mouthful/wav2vec2-large-lv60-greek-phone",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 632294658,
+  "storage_human": "632 MB",
+  "context_length": null,
+  "base_model": "mouthful/wav2vec2-large-lv60-greek-phone",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "mouthful - English-French Dictionary WordReference.com",
+      "url": "https://www.wordreference.com/enfr/mouthful",
+      "snippet": "mouthful - traduction anglais-français. Forums pour discuter de mouthful, voir ses formes composées, des exemples et poser vos …Read more"
+    },
+    {
+      "title": "mouthful - Traduction française – Linguee",
+      "url": "https://www.linguee.fr/anglais-francais/traduction/mouthful.html",
+      "snippet": "De très nombreux exemples de phrases traduites contenant \"mouthful\" – Dictionnaire français-anglais et moteur de recherche de …Read more"
+    },
+    {
+      "title": "it is a mouthful - Traduction française – Linguee",
+      "url": "https://www.linguee.fr/anglais-francais/traduction/it+is+a+mouthful.html",
+      "snippet": "De très nombreux exemples de phrases traduites contenant \"it is a mouthful\" – Dictionnaire français-anglais et moteur de recherche …Read more"
+    },
+    {
+      "title": "MOUTHFUL | English meaning - Cambridge Dictionary",
+      "url": "https://dictionary.cambridge.org/dictionary/english/mouthful",
+      "snippet": "MOUTHFUL definition: 1. an amount of food or drink that fills your mouth, or that you put into your mouth at one time…. Learn more."
+    },
+    {
+      "title": "Traduction MOUTHFUL en français | Dictionnaire anglais-français",
+      "url": "https://dictionnaire.reverso.net/anglais-francais/mouthful",
+      "snippet": "Traduction de \"mouthful\" en français : gorgée, casse-tête, savon. Nom, signification, prononciation, expressions idiomatiques en …Read more"
+    }
+  ]
+}

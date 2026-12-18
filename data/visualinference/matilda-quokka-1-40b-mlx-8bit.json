@@ -5,7 +5,7 @@
   "author": "VisualInference",
   "url": "https://huggingface.co/VisualInference/Matilda-Quokka-1-40B-MLX-8bit",
   "created_at": "2026-12-17T17:16:16.000Z",
-  "updated_at": "2026-12-17T17:36:44.000Z",
+  "updated_at": "2026-12-17T19:00:38.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

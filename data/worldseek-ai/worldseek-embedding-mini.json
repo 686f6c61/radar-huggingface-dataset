@@ -5,7 +5,7 @@
   "author": "WorldSeek-AI",
   "url": "https://huggingface.co/WorldSeek-AI/WorldSeek-Embedding-Mini",
   "created_at": "2026-12-09T08:53:02.000Z",
-  "updated_at": "2026-12-16T08:22:52.000Z",
+  "updated_at": "2026-12-18T03:22:37.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "feature-extraction",
@@ -24,6 +24,7 @@
     "vllm",
     "feature-extraction",
     "multilingual",
+    "arxiv:2612.28382",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us"

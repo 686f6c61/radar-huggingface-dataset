@@ -2,96 +2,96 @@
 
 ## Resumen
 
-Mahjong NNUE (experimental) es un conjunto de evaluadores de estilo NNUE (efficiently updatable neural network) para mahjong riichi a cuatro jugadores, desarrollado por el usuario muse4suzuki. El proyecto se plantea como una alternativa pequena y rapida a las redes ResNet profundas de tipo policy/value que dominan la literatura de agentes de mahjong, concretamente frente al framework Mortal y su modelo Mortal-S42. La idea central es sustituir una red profunda por una red lineal con capas ocultas pequenas que puntua pares (estado, accion) a partir de caracteristicas dispersas binarias.
+Mahjong NNUE es un evaluador experimental de estilo NNUE (Efficiently Updatable Neural Network) para mahjong riichi a cuatro jugadores, desarrollado por el usuario muse4suzuki. Su objetivo es ofrecer una alternativa pequena y rapida a una red profunda de tipo ResNet policy/value, aplicando la idea de las redes NNUE —populares en motores de ajedrez— al dominio del mahjong. El modelo puntua pares (estado, accion) para decisiones de descarte.
 
-El repositorio explora dos rutas de entrenamiento: destilacion de valores Q desde el profesor Mortal-S42 (para decisiones de descarte) y clonacion de conducta (behavior cloning) sobre descartes de jugadores humanos de elite de la sala Tenhou Houou. Se publican cinco versiones destiladas (v1 a v5) con metricas de validacion, y se anuncia un modelo de clonacion de conducta de accion completa en preparacion. La version mas reciente, v5, alcanza un 61,6 % de acuerdo top-1 con el profesor sobre un conjunto de validacion de 52.080 descartes.
+El proyecto explora dos rutas de entrenamiento: destilacion de Q-values desde un modelo profesor (Mortal-S42) y clonacion de comportamiento a partir de registros de jugadores humanos de elite. La arquitectura es un MLP ligero sobre caracteristicas dispersas binarias derivadas del tensor de observacion de Mortal, con agregacion por EmbeddingBag en media. La version mas grande (v5) alcanza un 61,6 % de acuerdo top-1 con el profesor y un 58,0 % con humanos en un conjunto de validacion de 52.080 descartes.
 
-El modelo es relevante por su enfoque de eficiencia: demuestra que una arquitectura NNUE con agregacion por media y expansion de capacidad preservadora de funcion puede aproximarse razonablemente a un profesor ResNet de 192 canales y 40 bloques, con un coste computacional muy inferior. No obstante, se trata de un proyecto experimental, sin pipeline declarado, sin licencia propia mas alla de la heredada AGPL-3.0 de Mortal y con pesos parcialmente no disponibles en el repositorio.
+Es relevante como ejemplo de destilacion eficiente en un dominio de juego de informacion imperfecta, y porque publica datos etiquetados y scripts de entrenamiento, aunque el modelo es experimental y no una libreria lista para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | NNUE: EmbeddingBag (media) -> ReLU recortada -> Linear -> ReLU recortada -> Linear -> puntuacion escalar por par (estado, accion) |
-| Parametros totales | no disponible (FT 1024, hidden 512 en v5; FT 256-512 y hidden 128-256 en v1-v4) |
+| Arquitectura | MLP NNUE: EmbeddingBag (media) -> ReLU recortada -> Linear -> ReLU recortada -> Linear; salida escalar por par (estado, accion) |
+| Parametros totales | no disponible (v5: FT 1024, hidden 512; tamano de fichero 143.227.289 bytes) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; entrada de 1012 x 34 caracteristicas binarias dispersas) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo linguistico) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; opera sobre observaciones de una jugada) |
+| Tipos de cuantizacion | no disponible (pesos PyTorch en punto flotante) |
+| Idiomas soportados | no aplica (modelo de evaluacion de mahjong, no de texto) |
 | Licencia | AGPL-3.0 (heredada de Mortal) |
-| Formato de pesos | PyTorch (.pt) |
+| Formato de pesos | PyTorch `.pt` (v5 dividido en dos partes `.part00` y `.part01`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una red NNUE que toma planos binarios dispersos del tensor de observacion de Mortal (1012 x 34, binarizado) mas una caracteristica de accion por cada accion candidata. La entrada pasa por una capa EmbeddingBag con agregacion por media, seguida de dos capas lineales con activacion ReLU recortada, que producen una puntuacion escalar para cada par (estado, accion). Las versiones v1-v4 usan entre 256 y 512 caracteristicas de entrada y 128-256 unidades ocultas; v5 escala a 1024 caracteristicas y 512 unidades ocultas mediante una expansion de capacidad preservadora de funcion (script `check_expand_v5.py`).
+La red toma como entrada planos binarios dispersos del tensor de observacion de Mortal (1012 x 34, binarizado), mas una caracteristica de accion por cada accion candidata. La agregacion se hace con EmbeddingBag en modo media, seguida de dos capas lineales con ReLU recortada y una salida escalar. Las versiones v1 a v4 usan FT de 256 a 512 y hidden de 128 a 256; v5 usa FT 1024 y hidden 512. La v1 fallo porque la agregacion `sum` saturaba la ReLU recortada con unos 1.800 caracteristicas activas por posicion; la agregacion `mean` lo corrigio en v2.
 
-El entrenamiento se realizo sobre 6.897 partidas hanchan de la sala Tenhou Houou del ano 2009, procedentes del dataset `nikketryhard/tenhou-houou-mjai`. La ruta principal es destilacion de valores Q desde el profesor Mortal-S42 (Mortal v4, 192 canales x 40 bloques), generando los valores Q con libriichi. La ruta alternativa es clonacion de conducta sobre descartes humanos. La model card documenta un hallazgo tecnico relevante: la agregacion `sum` en EmbeddingBag saturaba la ReLU recortada con ~1.800 caracteristicas activas por posicion y hacia fallar v1; el cambio a `mean` lo corrigio en v2.
+El entrenamiento se hizo con datos de Tenhou Houou (sala de mayor nivel) del ano 2009: 6.897 partidas hanchan procedentes del dataset `nikketryhard/tenhou-houou-mjai`, convertidas con `NikkeTryHard/tenhou-to-mjai`. El profesor es `banxiaweiliang/Mortal-S42` (Mortal v4, 192 canales x 40 bloques), con Q-values generados mediante libriichi. La ruta de destilacion de Q usa hasta 3,51 millones de posiciones etiquetadas; la de clonacion de comportamiento usa 2,27 millones para descartes y 4,44 millones para todas las decisiones. La v5 incorpora una expansion de capacidad que preserva la funcion (`check_expand_v5.py`). No se menciona RLHF ni DPO.
 
 ## Capacidades
 
-- Evaluacion de decisiones de descarte en mahjong riichi a cuatro jugadores: puntua pares (estado, accion) para seleccionar el descarte.
-- Destilacion de valores Q: las versiones v1-v5 aproximan las Q values del profesor Mortal-S42, con correlacion de Pearson de hasta 0,796 en v5.
-- Clonacion de conducta de descartes humanos: el modelo BC de descartes alcanza un 56,5 % de acuerdo con jugadores humanos de elite.
-- Expansion de capacidad preservadora de funcion: permite escalar la red sin perder el comportamiento aprendido.
-- No soporta tool calling, function calling, agentes multi-paso, vision, audio ni capacidades multilingues: no es un modelo de lenguaje.
-- Modelo de accion completa (llamadas, riichi, victorias) en preparacion, no disponible en el repositorio.
+- Evaluacion de descartes en mahjong riichi a cuatro jugadores: puntua pares (estado, accion) y permite seleccionar el descarte con mayor puntuacion.
+- Destilacion de Q-values de un profesor (Mortal-S42): las versiones v1 a v5 aprenden a reproducir los valores Q del profesor.
+- Clonacion de comportamiento: aprende los descartes jugados por humanos de elite (Tenhou Houou).
+- Inferencia rapida y ligera: el diseno NNUE busca baja latencia frente a una ResNet profunda.
+- No soporta generacion de texto, codigo, vision, tool calling, agentes ni capacidades multilingues; no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Analisis de partidas de mahjong riichi: el modelo puede puntuar cada descarte alternativo de una posicion dada y generar informes de errores para jugadores que quieran revisar sus decisiones.
-- Entrenamiento de jugadores: al comparar el descarte elegido por el humano con el descarte de mayor puntuacion del modelo, se puede senalar donde se desvia de la politica del profesor Mortal-S42.
-- Motor de apoyo en bots de mahjong: integrado como evaluador rapido de descartes en un bot que combine el NNUE con una busqueda ligera, gracias a su bajo coste computacional frente a un ResNet de 40 bloques.
-- Investigacion en destilacion de redes: sirve como caso de estudio reproducible de destilacion de un profesor ResNet profundo a una red NNUE pequena, con scripts de construccion de dataset y entrenamiento incluidos.
-- Investigacion en clonacion de conducta: el modelo BC de descartes permite estudiar cuanto se aproxima la imitacion de humanos de elite a la politica de un profesor fuerte y donde divergen.
-- Benchmarking de arquitecturas eficientes: util para comparar el compromiso entre capacidad, datos y acuerdo top-1 en un dominio de juego de informacion imperfecta.
-- Prototipado educativo: el repositorio incluye scripts de dataset y entrenadores que facilitan reproducir el pipeline en entornos de investigacion.
+- Motor de descarte en un bot de mahjong: el modelo evalua cada accion legal y elige la de mayor puntuacion, sustituyendo a una ResNet profunda cuando se prioriza velocidad.
+- Destilacion de un profesor fuerte: usar los Q-values de Mortal-S42 como objetivo para entrenar evaluadores NNUE mas pequenos y desplegables en hardware limitado.
+- Analisis de partidas: puntuar las decisiones de un jugador humano comparando su descarte con el del modelo para detectar errores.
+- Investigacion sobre destilacion en juegos de informacion imperfecta: la publicacion de metricas por version y de los scripts permite reproducir y comparar rutas de destilacion frente a clonacion de comportamiento.
+- Entrenamiento de agentes de refuerzo: usar el evaluador NNUE como funcion de valor ligera en busquedas o en politicas guiadas.
+- Benchmarking de arquitecturas NNUE en dominios no-ajedrez: el proyecto sirve de referencia para adaptar EmbeddingBag y caracteristicas binarias a otros juegos.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre partidas de validacion 400-499 de Tenhou Houou 2009 (52.080 descartes). El techo de referencia (acuerdo profesor-humano top-1) es del 76,3 %.
+Resultados en partidas de validacion 400-499 de Tenhou Houou 2009 (52.080 descartes). El techo de referencia (acuerdo profesor-humano top-1) es del 76,3 %.
 
-| Modelo | Entrenamiento | Posiciones de entrenamiento | Acuerdo con profesor | Acuerdo con humano | Pearson Q | MAE Q |
+| Modelo | Entrenamiento | Posiciones | Acuerdo profesor | Acuerdo humano | Pearson Q | MAE Q |
 |---|---|---|---|---|---|---|
 | v1 | Destilacion Q, FT sum | 206k | 17,1 % | no disponible | -0,007 | 3,06 |
 | v2 | Destilacion Q, FT mean | 206k | 37,0 % | 35,2 % | 0,526 | 2,47 |
 | v3 | Destilacion Q, mayor | 731k | 47,3 % | 45,3 % | 0,650 | 2,14 |
 | v4 | Destilacion Q, mayor | 2,27M | 54,7 % | 52,1 % | 0,732 | 1,90 |
 | v5 | Destilacion Q, FT 1024 | 3,51M | 61,6 % | 58,0 % | 0,796 | 1,63 |
-| BC (descartes) | Clonacion de conducta | 2,27M | 59,5 % | 56,5 % | no disponible | no disponible |
+| BC (descartes) | Clonacion de comportamiento | 2,27M | 59,5 % | 56,5 % | no disponible | no disponible |
+
+Notas del autor: la BC supero a la destilacion Q a escala de 2,27M posiciones (v4), pero v5 recupero la delantera con mas datos y capacidad. El acuerdo top-1 no equivale a fuerza de juego: la BC hereda los errores humanos y no produce Q-values.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio completo ocupa 0,2 GB, por lo que los pesos individuales son muy ligeros y caben holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con soporte PyTorch; el modelo es lo bastante pequeno para ejecutarse en CPU en escenarios de evaluacion por lotes.
-- Cabe en GPU consumer: si, practicamente en cualquier modelo (GTX 1060 o superior, RTX 3060, RTX 4090, etc.).
-- Opciones de despliegue: PyTorch nativo (pesos `.pt`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles en la informacion proporcionada; la model card solo afirma que es una alternativa "pequena y rapida" al ResNet profundo, sin cifras.
+- VRAM estimada: no disponible de forma explicita; el fichero de pesos de v5 ocupa 143.227.289 bytes, por lo que la inferencia cabe con holgura en cualquier GPU consumer.
+- GPU recomendadas: no se especifican; por tamano, cualquier GPU con al menos unos pocos GB de VRAM es suficiente.
+- Cabe en GPU consumer: si, previsiblemente en cualquier GPU moderna (incluso integradas), dado el tamano reducido de la red.
+- Opciones de despliegue: inferencia en PyTorch (los pesos son `.pt`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Mahjong NNUE v5 | NNUE (destilacion Q) | no disponible (FT 1024, hidden 512) | no aplica | 61,6 % acuerdo con profesor | AGPL-3.0 | Pesos `.pt` en el repo |
-| Mortal-S42 | ResNet policy/value (192ch x 40 bloques) | no disponible | no aplica | Profesor de referencia; techo humano 76,3 % | AGPL-3.0 | Hugging Face (`banxiaweiliang/Mortal-S42`) |
-| Mortal (framework) | ResNet policy/value | no disponible | no aplica | Framework base del profesor | AGPL-3.0 | GitHub (Equim-chan/Mortal) |
+| Mahjong NNUE (v5) | MLP NNUE sobre caracteristicas de Mortal | no disponible (143 MB en disco) | no aplica | 61,6 % acuerdo profesor; 58,0 % acuerdo humano | AGPL-3.0 | Hugging Face (muse4suzuki/mahjong-nnue) |
+| Mortal-S42 (profesor) | ResNet policy/value (192ch x 40 bloques) | no disponible | no aplica | Techo de referencia en el conjunto de validacion | no disponible | banxiaweiliang/Mortal-S42 |
+| Mortal (Equim-chan) | Framework de agente de mahjong | no disponible | no aplica | no disponible | AGPL-3.0 | Equim-chan/Mortal |
 
-No se dispone de datos de otros modelos comparables de mahjong en la informacion proporcionada.
+No se dispone de otros modelos NNUE de mahjong comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Proyecto experimental: la propia model card lo etiqueta como "experimental"; no hay pipeline declarado ni garantias de estabilidad.
-- Pesos incompletos: los pesos de clonacion de conducta de descartes (`nnue_bc.pt`) estan almacenados en otra maquina y no estan disponibles en el repositorio; solo se publican sus metricas.
-- Modelo de accion completa en preparacion: las llamadas, riichi y victorias no estan cubiertas por los pesos publicados.
-- El acuerdo top-1 no equivale a fuerza de juego: la model card advierte explicitamente que la clonacion de conducta hereda errores humanos y carece de valores Q.
-- Dependencia de datos de 2009: el entrenamiento usa solo partidas de Tenhou Houou de 2009, lo que puede limitar la generalizacion a estilos de juego mas recientes.
-- Licencia AGPL-3.0: cualquier uso comercial o distribucion derivada debe cumplir las obligaciones de copyleft de la AGPL, heredadas de Mortal.
-- Sin datos de sesgos, alucinacion o limitaciones de idioma aplicables, al no ser un modelo de lenguaje.
-- No se documentan tasas de error fuera del conjunto de validacion ni evaluacion en partidas completas.
+- Modelo experimental: el propio autor lo etiqueta como experimental; no es una libreria de produccion.
+- El acuerdo top-1 con el profesor o con humanos no mide fuerza de juego real; la clonacion de comportamiento hereda errores humanos y no produce valores Q.
+- Solo cubre decisiones de descarte en las versiones publicadas; el modelo de clonacion de comportamiento para todas las decisiones (llamadas, riichi, victorias) esta en preparacion y sus pesos no estan en el repositorio.
+- Los pesos de la BC de descartes (`nnue_bc.pt`) no estan disponibles en el repositorio en el momento de la ficha.
+- Depende del ecosistema Mortal/libriichi para la generacion de caracteristicas y la inferencia; no es autocontenido.
+- Licencia AGPL-3.0: impone obligaciones de copyleft en caso de distribucion o servicio en red; revisar implicaciones antes de uso comercial.
+- Sesgos: entrenado unicamente con partidas de Tenhou Houou 2009, lo que puede limitar su generalizacion a otros estilos de juego o reglas.
+- Riesgo de sobreajuste al profesor: la destilacion de Q reproduce los sesgos del modelo Mortal-S42.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/muse4suzuki/mahjong-nnue
-- Profesor Mortal-S42: https://huggingface.co/banxiaweiliang/Mortal-S42
-- Framework Mortal (Equim-chan): https://github.com/Equim-chan/Mortal
+- Hugging Face: https://huggingface.co/muse4suzuki/mahjong-nnue
+- Mortal (Equim-chan): https://github.com/Equim-chan/Mortal
+- Mortal-S42: https://huggingface.co/banxiaweiliang/Mortal-S42
 - Dataset Tenhou Houou: https://huggingface.co/datasets/nikketryhard/tenhou-houou-mjai
 - Conversor Tenhou a mjai: https://github.com/NikkeTryHard/tenhou-to-mjai

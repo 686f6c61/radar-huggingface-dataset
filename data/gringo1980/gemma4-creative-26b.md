@@ -1,109 +1,86 @@
 # gringo1980/gemma4-creative-26b
 
 ## Resumen
+Gemma4 Creative 26B es una configuración para Ollama construida sobre el modelo abliterado derivado de `google/gemma-4-26B-A4B-it`, publicado por el usuario `gringo1980` el 7 de diciembre de 2026. No es un modelo entrenado ni un conjunto de pesos: el repositorio contiene únicamente un Modelfile verificado, un system prompt creativo persistente, documentación y ejemplos de prompts, y delega la descarga de los pesos reales en los publicadores originales (Google DeepMind para la base y Huihui para la variante abliterada).
 
-Gemma4 Creative 26B es un paquete de configuracion para Ollama publicado por el usuario gringo1980, no un modelo con pesos propios. Se construye sobre `google/gemma-4-26B-A4B-it` (un modelo instruct de Google DeepMind con arquitectura MoE, 26B parametros totales y aproximadamente 4B activos, segun el sufijo A4B del identificador) y sobre su version abliterated empaquetada por Huihui AI. El paquete aporta un Modelfile verificado, un system prompt creativo persistente de 5.271 caracteres y documentacion de instalacion y uso.
+Su propósito es especializar el modelo base en la generación y refinado de prompts para herramientas externas de generación de imagen y vídeo (ComfyUI, pipelines text-to-image, text-to-video, image-to-video), con reconocimiento automático de intención sin selección manual de modo. El modelo base es un MoE de 26B de parámetros totales con 4B activos según la nomenclatura `26B-A4B`, y la ficha del autor declara licencia Apache-2.0, idioma inglés y capacidad de visión para análisis de imagen de referencia.
 
-El proposito del modelo es actuar como especialista en generacion de prompts para herramientas externas de imagen y video: convierte una idea breve en un prompt de 200-350 palabras en tres parrafos (sujeto, entorno, luz y camara), en un prompt cinematografico de text-to-video o image-to-video, en un prompt reconstruido a partir de una imagen de referencia (vision de un solo fotograma) o en un bloque de etiquetas y negative prompt para ComfyUI. No renderiza imagenes ni videos por si mismo.
-
-Es relevante porque demuestra un patron de distribucion limpio (configuracion sin pesos, atribucion completa en tres capas y verificacion de equivalencia del Modelfile) y porque documenta mediciones de hardware reales sobre una RTX 3090 Ti. Su principal advertencia es que hereda sin cambios la abliteracion del modelo intermedio, es decir, la eliminacion deliberada del alineamiento de seguridad.
+La relevancia actual radica en que ofrece una capa de configuración reproducible y verificada campo a campo (template, system, renderer, parser, license) para un caso de uso muy concreto de prompt engineering, sin redistribuir pesos ni reclamar métricas de calidad propias.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer (heredada de Gemma 4; el paquete no la modifica) |
-| Parametros totales | 26B (heredados del modelo base) |
-| Parametros activos | ~4B (inferido del sufijo A4B del modelo base; no confirmado en la informacion disponible) |
-| Longitud de contexto | Configurable via `num_ctx`; valor recomendado y medido: 8192 |
-| Tipos de cuantizacion | No disponible (los GGUF los aporta el paquete upstream de Huihui AI; el pack no cuantiza nada) |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | Apache-2.0 (verificada en metadatos upstream y en la capa de licencia del modelo Ollama) |
-| Formato de pesos | Manifiesto Ollama con referencia por digest a los pesos upstream; el pack en Hugging Face no contiene pesos |
+| Arquitectura | no disponible (modelo base: familia Gemma 4, nomenclatura MoE `26B-A4B`) |
+| Parametros totales | 26B (según nombre del modelo base `gemma-4-26B-A4B-it`) |
+| Parametros activos | 4B (según nomenclatura `A4B` del modelo base) |
+| Longitud de contexto | no disponible en la información proporcionada (los ejemplos usan `num_ctx 8192` como override) |
+| Tipos de cuantizacion | no disponible (el pack no incluye pesos ni cuantizaciones; depende de los pesos upstream) |
+| Idiomas soportados | inglés (`en`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | no aplica: el repositorio es configuration-only (Modelfile de Ollama, sin pesos); el repo ocupa 0.0 GB |
 
 ## Arquitectura y entrenamiento
+El repositorio no entrena, afina ni cuantiza nada: es un paquete de configuración de tamaño KiB que define un Modelfile de Ollama con system prompt persistente, parámetros de muestreo (temperatura por defecto 1, con overrides de ejemplo `num_ctx 8192` y `temperature 0.85`, etiquetas think desactivadas) y documentación. La arquitectura subyacente corresponde al modelo base `google/gemma-4-26B-A4B-it` de Google DeepMind, sobre el que se aplicó una variante abliterada de Huihui (`huihui_ai/gemma-4-abliterated` en Ollama / colección huihui-ai en Hugging Face) antes de la capa de configuración.
 
-El paquete no entrena, no hace fine-tuning ni cuantiza: solo configura prompt y parametros sobre el modelo abliterated de Huihui AI, que a su vez deriva del instruct de Google DeepMind. La cadena de procedencia es de tres capas: Gemma 4 26B-A4B-it de Google (Apache-2.0), abliteracion y empaquetado GGUF de Huihui AI, y la capa de configuracion de este repositorio. La arquitectura subyacente es un transformer con mezcla de expertos (MoE), con 26B parametros totales y aproximadamente 4B activos por token, aunque la model card no detalla el numero de expertos ni la composicion del dataset de entrenamiento original.
-
-La innovacion tecnica del pack es la verificacion de equivalencia: el Modelfile empaquetado se reconstruyo en servidor y se resolvio campo por campo (template, system, renderer, parser, licencia) contra la instalacion de referencia, con coincidencia exacta. El system prompt persistente define el reconocimiento automatico de intencion sin seleccion manual de modo y exige preservar literalmente cada requisito explicito del usuario. No se documentan datos de RLHF, DPO ni el volumen de tokens de entrenamiento del modelo base.
+La innovación destacable no es arquitectónica sino de reproducibilidad: el Modelfile empaquetado se reconstruyó en servidor y se resolvió campo a campo (template, system, renderer, parser, licencia) para verificar coincidencia exacta con la instalación de referencia. No se declaran métricas de calidad ni resultados de entrenamiento (el campo `metrics` está vacío).
 
 ## Capacidades
-
-- Generacion de prompts de imagen: produce prompts de 200-350 palabras en tres parrafos con detalle de sujeto, entorno y luz/camara, listos para pegar en herramientas externas.
-- Generacion de prompts de video: prompts cinematograficos de text-to-video e image-to-video con movimiento de camara y ritmo de planos.
-- Reconstruccion de prompts desde imagen de referencia: analiza una imagen adjunta (vision de un solo fotograma) y reconstruye un prompt que la describa.
-- Edicion y refinado de prompts existentes: modifica un prompt preservando los elementos visuales que el usuario no quiere cambiar.
-- Bloques para ComfyUI: genera tag blocks y negative prompts con la sintaxis esperada por ese entorno.
-- Reconocimiento automatico de intencion: unifica los modos (imagen, video, referencia, edicion, ComfyUI) sin seleccion manual.
-- Preservacion literal de requisitos: mantiene verbatim cada restriccion explicita del usuario.
-- Soporte multimodal de entrada: vision de un unico fotograma; no hay comprension de movimiento en video.
-- Idiomas: solo ingles.
-- No dispone de tool calling, function calling ni modo de razonamiento extendido documentados en la informacion disponible.
+- Generación de prompts de imagen listos para pegar, de 200-350 palabras en tres párrafos (detalle del sujeto, entorno, luz y cámara).
+- Generación de prompts cinematográficos de text-to-video e image-to-video con movimiento de cámara y ritmo de planos.
+- Reconstrucción de prompts de referencia a partir de una imagen analizada (visión de fotograma único, no comprensión de movimiento).
+- Refinado y edición de prompts existentes preservando los elementos visuales no modificados.
+- Producción de bloques de etiquetas y prompts negativos específicos para ComfyUI.
+- Reconocimiento automático de intención sin selección manual de modo.
+- Preservación literal de todos los requisitos explícitos del usuario.
+- Soporte multilingüe: limitado a inglés según la metadata.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo thinking: etiquetas think desactivadas en los ejemplos publicados.
 
 ## Casos de uso
-
-- Generacion de prompts para Stable Diffusion o Flux: el modelo recibe una idea corta y devuelve un prompt estructurado en tres parrafos que se pega directamente en la interfaz de generacion, con detalle suficiente para reducir iteraciones de prueba y error.
-- Produccion de video con IA: a partir de una descripcion de escena, genera un prompt con movimiento de camara y ritmo de planos adecuado para herramientas de text-to-video o image-to-video, manteniendo las restricciones de duracion o estilo que indique el usuario.
-- Flujos de trabajo en ComfyUI: genera bloques de etiquetas y negative prompts compatibles con la sintaxis de ComfyUI, lo que permite integrar el modelo como nodo previo de generacion en pipelines automatizados.
-- Reconstruccion de estilo a partir de referencias: dado un fotograma adjunto, el modelo produce un prompt que reproduce su composicion, iluminacion y paleta, util para mantener coherencia visual entre entregas de un mismo proyecto.
-- Refinado iterativo de prompts en produccion: el modelo edita prompts existentes preservando los elementos que el usuario marca como intocables, lo que encaja en equipos que versionan prompts como artefactos y necesitan cambios controlados.
-- Asistencia creativa en estudio de diseno: un disenador describe un concepto en una frase y obtiene variantes de prompt para explorar direcciones visuales antes de encargar renders, con respuestas de 200-300 palabras en 2-3 segundos segun las mediciones del autor.
-- Despliegue local en estacion de trabajo: con una RTX 3090 Ti de 24 GiB se ejecuta con offload completo a GPU y residencia de unos 16,3 GiB a contexto 8192, lo que permite uso interactivo sin depender de APIs externas.
+- Generación de prompts para text-to-image: el modelo convierte un concepto corto (por ejemplo, "a dog driving a red convertible in space") en un prompt de 200-350 palabras con sujeto, entorno y cámara, listo para pegar en el generador externo.
+- Producción de prompts de texto a vídeo: a partir de una idea breve devuelve un prompt cinematográfico con movimiento de cámara y ritmo de planos, adecuado para workflows de vídeo generativo.
+- Image-to-video: genera prompts que describen movimiento y encuadre a partir de una imagen de referencia, útil para animar stills en pipelines de vídeo.
+- Reconstrucción de prompts desde imagen (visión): analiza una imagen adjunta y devuelve un prompt de generación que reproduce su composición, iluminación y materiales, útil para ingeniería inversa de estilos.
+- Edición y refinado de prompts: reescribe un prompt existente cambiando solo los elementos solicitados y conservando el resto, útil en iteraciones de diseño.
+- Optimización para ComfyUI: produce bloques de etiquetas y prompts negativos ajustados a un modelo de generación concreto, reduciendo el trabajo manual de ajuste de workflows.
+- Prototipado de conceptos creativos: convierte ideas de una línea en especificaciones visuales detalladas para equipos de arte o previsualización.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card declara explicitamente `metrics: []` y no reclama metricas de calidad. Los unicos datos medidos son de rendimiento de inferencia en la maquina de referencia:
-
-| Metrica | Valor medido |
-|---|---|
-| GPU de referencia | NVIDIA RTX 3090 Ti (24 GiB) |
-| Offload | 100% a GPU |
-| VRAM en residencia (contexto 8192) | ~16,3 GiB |
-| VRAM total durante generacion con imagen adjunta | 18,6-18,8 GiB |
-| Throughput | ~130-152 tokens/s |
-| Tiempo por respuesta tipica (200-300 palabras) | ~2-3 s |
-| VRAM tras descarga (`keep_alive: 0`) | ~0,6-0,7 GiB |
-| Espacio en disco de pesos upstream | ~18 GiB |
-| Tamano del pack de configuracion | < 200 KiB |
-
-Las cifras proceden de 35 ejecuciones de aceptacion instrumentadas por el autor; no hay verificacion independiente.
+No se han publicado resultados de benchmarks en la información disponible. El autor declara explícitamente que no reclama métricas de calidad (`metrics: []`). Los únicos datos de rendimiento publicados son tiempos de generación de los ejemplos: 8,2 s en la primera ejecución tras la carga del modelo y entre 2,0 y 2,9 s en las once restantes, con `num_ctx 8192`, `temperature 0.85` y etiquetas think desactivadas.
 
 ## Requisitos de hardware
-
-- VRAM estimada: unos 16,3 GiB en residencia a contexto 8192 con offload completo; 18,6-18,8 GiB durante generacion con imagen adjunta.
-- GPU recomendadas: RTX 3090 Ti (maquina de referencia medida), y por capacidad de memoria comparable, RTX 4090 (24 GiB) o A100/H100 de 40-80 GiB.
-- GPU de consumo: cabe en tarjetas de 24 GiB con offload completo; en GPUs mas pequenas funciona con offload parcial pero "mucho mas lento" segun la documentacion del autor. El requisito minimo indicado es una GPU NVIDIA con al menos 18 GiB de VRAM.
-- Contexto: el recomendado es 8192; contextos mayores aumentan la cache KV de forma aproximadamente lineal y pueden exceder la VRAM de tarjetas de 24 GiB con offload completo.
-- Despliegue: Ollama 0.4 o superior; integracion automatica con Open WebUI; uso por CLI y API documentado.
-- Latencia y throughput: ~130-152 tokens/s y 2-3 s por respuesta tipica en la configuracion de referencia.
-- Instalacion: `ollama pull huihui_ai/gemma-4-abliterated:26b`, `ollama create gemma4-creative-unified:26b -f Modelfile`, o directamente `ollama pull gringo1980/gemma4-creative:26b`.
+- VRAM estimada para inferencia: no disponible en la información proporcionada (depende de la cuantización de los pesos upstream del modelo base de 26B totales / 4B activos).
+- GPU recomendadas: no disponible en la información proporcionada.
+- Compatibilidad con GPU de consumo: no disponible en la información proporcionada; al ser un MoE con 4B activos es plausible en GPUs de consumo con cuantización adecuada, pero no hay datos confirmados en la ficha.
+- Opciones de despliegue: Ollama (librería declarada `ollama` y Modelfile incluido). Otras opciones (vLLM, llama.cpp, TGI) no están documentadas en la información disponible.
+- Latencia y throughput: tiempos de generación de 2,0-2,9 s por prompt de 200-300 palabras en las ejecuciones instrumentadas del showcase (primera ejecución 8,2 s incluyendo carga). Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gemma4 Creative 26B (este pack) | 26B totales / ~4B activos | 8192 recomendado, configurable | Prompts creativos para imagen y video sobre Ollama | Apache-2.0 | Hugging Face (config) y Ollama (manifiesto) |
-| google/gemma-4-26B-A4B-it | 26B totales / ~4B activos | No disponible en la informacion | Modelo instruct generalista | Apache-2.0 | Hugging Face |
-| huihui_ai/gemma-4-abliterated | 26B totales / ~4B activos | No disponible en la informacion | Version sin alineamiento de seguridad, empaquetada en GGUF | Apache-2.0 (heredada) | Ollama y coleccion en Hugging Face |
+| Gemma4 Creative 26B (este) | 26B totales / 4B activos (base) | no disponible | Configuración de prompt engineering para imagen/vídeo sobre base abliterada | Apache-2.0 | Hugging Face (config only) + Ollama |
+| `google/gemma-4-26B-A4B-it` | 26B totales / 4B activos | no disponible | Modelo base instruction-tuned multimodal | Apache-2.0 | Hugging Face |
+| `huihui_ai/gemma-4-abliterated` | 26B totales / 4B activos (base) | no disponible | Variante abliterada sin capa creativa | no disponible | Ollama / Hugging Face |
 
-No se dispone de datos de benchmarks que permitan comparar rendimiento entre estas variantes ni con alternativas de otros fabricantes; la informacion proporcionada no incluye esas mediciones.
+No se dispone de datos de benchmarks comparativos en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- Sesgos: no documentados en la informacion disponible; al heredar el modelo base de Google y la abliteracion de Huihui AI, los sesgos del modelo original persisten sin mitigacion adicional.
-- Alucinacion: el modelo puede inventar detalles visuales no presentes en la idea del usuario o en la imagen de referencia; no hay metricas de calidad que acoten este riesgo.
-- Seguridad reducida: el modelo upstream esta abliterated, es decir, con el alineamiento de seguridad eliminado deliberadamente. Puede producir contenido objetable y no ofrece garantias al respecto; la model card remite a `docs/RESPONSIBLE_USE.md` antes de instalar o redistribuir.
-- Idioma: solo ingles; no hay soporte documentado de castellano ni de otros idiomas.
-- Vision limitada: la comprension de video se reduce al analisis de un unico fotograma de referencia; no hay comprension de movimiento.
-- Ambito funcional acotado: escribe prompts para herramientas externas, no genera imagenes ni videos.
-- Contexto: el valor medido y recomendado es 8192; contextos mayores pueden agotar la VRAM en tarjetas de 24 GiB con offload completo.
-- Licencia: Apache-2.0 permite uso comercial, pero la responsabilidad sobre el contenido generado con un modelo sin alineamiento recae en el desplegador.
-- Madurez: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y las mediciones de rendimiento no han sido verificadas de forma independiente.
+- El repositorio no contiene pesos: su uso requiere descargar los pesos upstream desde sus publicadores originales.
+- No se ha entrenado ni afinado nada; las capacidades creativas provienen del system prompt y los parámetros, no de un ajuste de pesos.
+- El modelo escribe prompts para herramientas externas; no genera imágenes ni vídeos por sí mismo.
+- La "comprensión de vídeo" se limita a análisis de imagen de referencia de fotograma único, no a comprensión de movimiento.
+- El modelo base es una variante abliterada, lo que puede degradar la calidad y aumentar la probabilidad de respuestas inapropiadas o inconsistentes; conviene evaluarlo antes de uso en producción.
+- Idioma limitado a inglés según la metadata; el rendimiento en castellano no está documentado.
+- Riesgo de alucinación en la reconstrucción de prompts desde imagen: el modelo describe lo que infiere, no necesariamente lo que hay.
+- No hay métricas de calidad publicadas ni evidencia de que prompts más largos produzcan mejores imágenes generadas.
+- La licencia Apache-2.0 se declara para el pack de configuración; las condiciones de los pesos upstream deben verificarse en sus repositorios originales.
+- Repositorio con 0 descargas y 1 like en el momento de la consulta: ecosistema de validación muy limitado.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/gringo1980/gemma4-creative-26b
-- Modelo en Ollama: https://ollama.com/gringo1980/gemma4-creative:26b
+- Hugging Face: https://huggingface.co/gringo1980/gemma4-creative-26b
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Coleccion abliterated de Huihui AI: https://huggingface.co/collections/huihui-ai/gemma-4-abliterated
-- Modelo abliterated en Ollama: https://ollama.com/huihui_ai/gemma-4-abliterated
+- Variante abliterada (Ollama): `huihui_ai/gemma-4-abliterated`
+- Showcase de prompts: `showcase-prompts/SHOWCASE.md` dentro del repositorio de Hugging Face

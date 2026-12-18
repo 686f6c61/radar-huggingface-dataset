@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 267,
+  "downloads_30d": 274,
   "trending_score": 0,
   "parameters": 183754752,
   "parameters_human": "183.8M",
@@ -56,12 +56,12 @@
     {
       "title": "Sefaria: a Living Library of Jewish Texts Online",
       "url": "https://www.sefaria.org/",
-      "snippet": "Dear Friend, Sefaria is free to use, but it’s not free to operate. Each year, we invest thousands of hours to maintain the texts, apps, …"
+      "snippet": "Every donation helps Sefaria add more texts and new features, and keeps the library running 24/7, for free. Make your tax-deductible …Read more"
     },
     {
       "title": "Textes juifs en français - Sefaria",
       "url": "https://www.sefaria.org/translations/fr",
-      "snippet": "La plus grande bibliothèque gratuite de textes juifs disponibles à lire en ligne en hébreu, français et anglais, y compris Torah, …"
+      "snippet": "La plus grande bibliothèque gratuite de textes juifs disponibles à lire en ligne en hébreu, français et anglais, y compris Torah, …Read more"
     },
     {
       "title": "Sefaria",
@@ -69,14 +69,14 @@
       "snippet": "Sefaria ... Sefaria"
     },
     {
-      "title": "Sefaria - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Sefaria",
-      "snippet": "Sefaria is an online open source, [1] free content, digital library of Jewish scriptural, theological, philosophical, legal, mystical, …"
+      "title": "Voices on Sefaria",
+      "url": "https://voices.sefaria.org/",
+      "snippet": "Mix and match sources from Sefaria's library of Jewish texts, and add your comments, images and videos."
     },
     {
-      "title": "Log in to Sefaria",
-      "url": "https://voices.sefaria.org/login",
-      "snippet": "Log in to your Sefaria account to make source sheets, write notes, and follow other Sefaria users."
+      "title": "Sefaria",
+      "url": "https://developers.sefaria.org/",
+      "snippet": "Download Sefaria Data We want you to build the best experience possible for your users. Utilize Sefaria's free Jewish text database …Read more"
     }
   ]
 }

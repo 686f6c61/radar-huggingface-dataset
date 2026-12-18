@@ -2,104 +2,108 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-Heretic-v3-MTPLX-Optimized-Speed-FP16 es una cuantización mixta en FP16 nativo para Apple Silicon (M1/M2) del modelo OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3, a su vez derivado de Qwen/Qwen4-35B-A3B (Apache-2.0). Lo publica gastonmorixe y está empaquetado para el motor MTPLX, con soporte de decodificación especulativa mediante la cabeza MTP nativa y el borrador externo DFlash2.
+Qwen4-35B-A3B-Uncensored-Heretic-v3-MTPLX-Optimized-Speed-FP16 es un paquete de pesos cuantizados y optimizados para Apple Silicon (M1 y M2) derivado de `OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3`, a su vez basado en `Qwen/Qwen4-35B-A3B` (Apache-2.0). Lo publica Gaston Morixe (`gastonmorixe`) y esta pensado para ejecutarse con MTPLX, un motor de inferencia nativo para macOS que aprovecha decodificacion especulativa mediante multi-token prediction (MTP) y block drafting.
 
-El modelo es un MoE de 35B parámetros totales con aproximadamente 3B activos por token, orientado a tareas de imagen-texto-a-texto (pipeline `image-text-to-text`) y conversación. La receta de cuantización `qwen4-optimized-speed` combina pesos de expertos MoE en 4 bits (g32), pesos densos de atención y proyección en 8 bits (g64) y parámetros no cuantizados en FP16, sin ningún tensor BF16, para aprovechar el hardware FP16 de los Mac M1/M2.
+El modelo es un Mixture-of-Experts (MoE) de 35B parametros totales con aproximadamente 3B activos por token, con torre de vision (pipeline `image-text-to-text`), cabeza MTP nativa de una capa y una receta de cuantizacion mixta: 4-bit (g32) en los expertos MoE, 8-bit (g64) en atencion y proyecciones densas, y FP16 en el resto de tensores. La variante "Heretic" elimina los rechazos de contenido del modelo base, lo que la hace relevante para casos de uso sin filtros editoriales, aunque con implicaciones legales y de seguridad importantes.
 
-Su relevancia radica en ofrecer una variante "uncensored/heretic" (sin las capas de rechazo habituales) ejecutable localmente en Macs con Apple Silicon, con decodificación especulativa que multiplica el throughput respecto a la decodificación autorregresiva (AR) y mantiene el tower de visión y la tabla n-gram para contexto largo.
+Su interes practico ahora es que permite ejecutar un MoE multimodal de 35B en Macs con memoria unificada de 64 GB, con rendimiento medido de 79-81 tok/s en decodificacion especulativa sobre un M1 Ultra, algo inalcanzable con inferencia autoregresiva convencional en ese hardware.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer (qwen4_moe) con cabeza MTP de 1 capa y tower de visión |
-| Parametros totales | 35B (según el nombre del modelo; recuento no verificado) |
-| Parametros activos | ~3B (según el sufijo A3B del nombre; no verificado) |
-| Longitud de contexto | no disponible (se han medido prompts de hasta 46.127 tokens en sesión real) |
-| Tipos de cuantizacion | Mixta: 4-bit (g32) expertos MoE, 8-bit (g64) pesos densos, FP16 nativo; sin BF16 |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) con cabeza MTP de 1 capa y torre de vision |
+| Parametros totales | 35B (segun nombre del modelo; recuento no verificado) |
+| Parametros activos | ~3B (segun nombre del modelo; recuento no verificado) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Mixta: 4-bit g32 (expertos MoE), 8-bit g64 (atencion y proyecciones densas), FP16 (parametros no cuantizados) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (FP16/U32/I64), más `mtp.safetensors` y tabla n-gram SSD-streamed |
+| Formato de pesos | safetensors (FP16 nativo, cero tensores BF16), libreria `mtplx` |
+| Tamano del repo | 37.4 GB (paquete desplegado: 34.9 GiB) |
+| Tensores | 1.913 F16, 536 U32, 3 I64, 0 BF16 |
+| Cabeza MTP | 1 capa nativa en FP16 (`mtp.safetensors`, 553 MiB) |
+| Torre de vision | 333 tensores |
+| Tabla n-gram | 11.9 GiB, con streaming desde SSD |
+| Edicion Heretic | 44/44 tensores densos modificados verificados en 8-bit/g64 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos (MoE) de Qwen, con 35B parámetros totales y aproximadamente 3B activos. Esta variante añade una cabeza de predicción multi-token (MTP) de 1 capa en FP16 (`mtp.safetensors`, 553 MiB) que habilita decodificación especulativa nativa, y conserva el tower de visión de 333 tensores para el pipeline image-text-to-text. La receta de cuantización `qwen4-optimized-speed` aplica modo affine con dtype FP16: los 44/44 tensores densos modificados por la edición Heretic-v3 se conservan a 8 bits/g64 y verificados en `config.json` y cabeceras safetensors.
+El modelo base es un transformer MoE con atencion densa y capas de expertos dispersos. Esta variante no reentrena el modelo: aplica una receta de cuantizacion mixta (`qwen4-optimized-speed`, `--body-mode affine`, `--dtype fp16`) sobre el checkpoint de `OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3` (revision `f007c8c8`). Los expertos MoE se almacenan en 4 bits con grupo de 32, las capas densas de atencion y proyeccion en 8 bits con grupo de 64, y el resto en FP16 nativo, evitando BF16 porque los chips M1 y M2 no tienen soporte hardware para ese formato.
 
-El pack completo ocupa 34,9 GiB, con una tabla n-gram de 11,9 GiB transmitida desde SSD. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO en el modelo base. La edición "Heretic" elimina las capas de rechazo del modelo original, y la variante es compatible tanto con MTP nativo como con el borrador de bloques externo DFlash2.
+La innovacion tecnica principal es la conservacion de la cabeza MTP nativa de una capa en FP16, que permite decodificacion especulativa multi-token, junto con una tabla n-gram de 11.9 GiB con streaming desde SSD. El paquete es compatible con dos modos de especulacion: MTP nativo (profundidad 3 con el fork `gastonmorixe/MTPLX`) y DFlash2 block drafting (con `RadixArk/Qwen4-35B-A3B-Dflash2` sobre MTPLX upstream v3.0.1). La edicion "Heretic-v3" se preserva integramente: los 44 tensores densos modificados se verifican a 8-bit/g64 en `config.json` y en las cabeceras de safetensors. No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con contexto largo (se han observado prompts de hasta 46.127 tokens).
-- Comprensión de imagen y texto (pipeline image-text-to-text) gracias al tower de visión preservado.
-- Razonamiento y generación de código, verificado en sesiones agénticas de coding.
-- Soporte de tool calling / function calling (se reporta `tool_ok=True` en los benchmarks; existe un modo estricto `MTPLX_TOOL_CALL_STRICT`).
-- Razonamiento multi-paso y uso como agente en tareas de coding interactivo.
-- Decodificación especulativa: MTP nativo (profundidad 3) y borrador externo DFlash2.
-- Modo de razonamiento configurable (`--reasoning-mode off` en las pruebas).
-- Capacidades multilingües: no disponibles.
+- Generacion de texto conversacional multi-turno.
+- Razonamiento y matematicas (heredados del modelo base Qwen4; sin datos especificos de rendimiento).
+- Generacion de codigo.
+- Vision: entrada de imagen y texto (`image-text-to-text`) mediante torre de vision de 333 tensores.
+- Tool calling / function calling: el benchmark `tool_ok=True` confirma soporte funcional; el fork `gastonmorixe/MTPLX` incluye la rama `exp/qwen4-xml-strict-tools` para `tool_choice="required"`.
+- Decodificacion especulativa con MTP nativo (profundidad 3) o DFlash2 block drafting.
+- Sin filtros de contenido ("uncensored" / "heretic"): el modelo no aplica rechazos editoriales.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Coding agéntico local en Mac: el modelo mantiene 62 turnos interactivos consecutivos con contextos de hasta 46.127 tokens y una mediana de 76,7 tok/s en M1 Ultra, lo que lo hace adecuado para asistentes de código que necesitan contexto de repositorio completo sin salir a la nube.
-- Atención al cliente automatizada: la ventana de contexto larga y el soporte de tool calling permiten gestionar conversaciones multi-turno con historial extenso e integrar consultas a sistemas externos.
-- Análisis de documentos con imagen: el tower de visión permite procesar capturas, diagramas o documentos escaneados junto con texto en un único pipeline image-text-to-text.
-- Generación de código en pipelines de CI/CD: el tool calling verificado y el modo estricto de herramientas permiten integrarlo en flujos automatizados de revisión o generación de parches.
-- Asistente de investigación sin filtros: la edición "uncensored/heretic" es útil para investigadores que necesitan evaluar respuestas sin capas de rechazo en dominios sensibles (con las advertencias legales y éticas correspondientes).
-- Prototipado en Apple Silicon: la ausencia de tensores BF16 y el empaquetado FP16 nativo permiten ejecutar el modelo en Macs M1/M2 sin conversiones, con RSS de 11,86-13,17 GiB en M1 Ultra.
-- Inferencia de baja latencia con decodificación especulativa: el MTP nativo y DFlash2 elevan el throughput de ~42 tok/s (AR) a ~79-81 tok/s en Battery A, adecuado para aplicaciones interactivas.
+- Asistente local en Mac con vision: el modelo acepta imagen y texto y se ejecuta integramente en un M1/M2 con 64 GB de memoria unificada, lo que permite prototipar asistentes multimodales sin GPU dedicada ni conexion a la nube.
+- Generacion de codigo asistida en local: con tool calling verificado (`tool_ok=True`) y 71,97 tok/s en tareas de codigo en M1 Ultra, es viable como copiloto de edicion en un IDE local con privacidad total de codigo.
+- Agentes multi-paso con contexto largo: la ventana de contexto no esta documentada, pero el benchmark "Long" a 1.273,6 tokens de prompt sostiene 65,25 tok/s con MTP, lo que permite pipelines de agente con historial extenso.
+- Aplicaciones de investigacion sin censura editorial: el modelo elimina los rechazos de contenido, util para analisis de texto sensible, red teaming, evaluacion de seguridad de modelos o generacion de contenido creativo sin restricciones.
+- Servidor local compatible con API OpenAI: `mtplx serve` expone un endpoint HTTP local (`127.0.0.1:18470`) con `--no-auth` y modo `--speculation auto`, util para integrar el modelo en herramientas existentes que hablan ese protocolo.
+- Estudios de cuantizacion y decodificacion especulativa: el paquete publica recetas, hashes SHA-256 y benchmarks por celda, lo que lo convierte en una referencia reproducible para investigar el impacto de 4-bit/8-bit/FP16 en MoE sobre Apple Silicon.
 
 ## Benchmarks y rendimiento
 
-Datos medidos en Apple M1 Ultra 64 GB, macOS 26.7.3 (una ejecución por celda; SD entre lanzamientos de ~0,7% AR, ~4% DFlash2 y ~8% MTP):
+Resultados medidos en Apple M1 Ultra 64 GB, macOS 26.7.3. Cada celda corresponde a un lanzamiento de servidor; la desviacion estandar entre lanzamientos es de ~0,7% (AR), ~4% (DFlash2) y ~8% (MTP, bimodal). Battery A Mean (8 prompts greedy) es la metrica principal.
 
-| Celda | Runtime | Especulación | Battery A (tok/s) | Battery B (tok/s) | Coding (tok/s) | Long (tok/s) | Sensitive (tok/s) | Penalty (tok/s) | RSS (GiB) |
-|---|---|---|---:|---:|---:|---:|---:|---:|---:|
-| P4_heretic_fork_exp_ar | MTPLX-exp | AR (`--no-mtp`) | 42,16 | 41,08 | 41,45 | 40,73 | 41,06 | 42,15 | 11,86 |
-| P4_heretic_fork_exp_mtp3_opt | MTPLX-exp (R05/R09/R10) | MTP depth 3 | 81,13 | 63,98 | 71,97 | 65,25 | 54,73 | 69,87 | 13,17 |
-| P4_heretic_v3_dflash2 | MTPLX v3.0.1 | DFlash2 (`auto`) | 79,28 | 64,44 | 85,03 | 55,05 | 53,24 | 66,24 | 12,88 |
+| Celda | Runtime | Especulacion | Battery A (tok/s) | Battery B (tok/s) | Coding (tok/s) | Long (tok/s / pp) | Sensitive (tok/s) | Penalty (tok/s) | RSS (GiB) |
+|---|---|---|---:|---:|---:|---|---:|---:|---:|
+| `P4_heretic_fork_exp_ar` | MTPLX-exp | AR (`--no-mtp`) | 42,16 | 41,08 | 41,45 | 40,73 a 1.138,9 pp | 41,06 | 42,15 | 11,86 |
+| `P4_heretic_fork_exp_mtp3_opt` | MTPLX-exp (R05/R09/R10) | MTP depth 3 | 81,13 | 63,98 | 71,97 | 65,25 a 1.273,6 pp | 54,73 | 69,87 | 13,17 |
+| `P4_heretic_v3_dflash2` | MTPLX v3.0.1 | DFlash2 (`auto`) | 79,28 | 64,44 | 85,03 | 55,05 a 1.256,2 pp | 53,24 | 66,24 | 12,88 |
 
-Comparativa frente a otros stacks:
-
-| Stack | Battery A (tok/s) | Battery B (tok/s) | Coding (tok/s) | Long (tok/s) | Sensitive (tok/s) | RSS (GiB) |
-|---|---:|---:|---:|---:|---:|---:|
-| Heretic-v3 FP16 + MTPLX v3.0.1 DFlash2 | 79,28 | 64,44 | 85,03 | 55,05 | 53,24 | 12,88 |
-| Heretic-v3 FP16 + MTPLX-exp MTP3 (opt) | 81,13 | 63,98 | 71,97 | 65,25 | 54,73 | 13,17 |
-| `llama-server` Q4_K_M + Dec 7 MTP | N/A | 59,0 | 69,0 | 55,2 | 52,7 | 25,9 |
-| Stock Youssofal Hadamard FP16 (C5) | 65,85 | 48,21 | 57,20 | 43,35 | 44,09 | 14,63 |
-
-Sesión real de coding agéntico (M1 Ultra, 2 h 57 min, 62 turnos, 45.127 tokens generados, contextos de 65 a 46.127 tokens, mediana 23.152): decodificación mínima 56,6 tok/s, mediana 76,7 tok/s, media 78,1 tok/s y pico de 110,2 tok/s en un turno; 49 de 62 turnos con tool calling.
+Notas del autor: la fila DFlash2 alcanza un 98,62% de rondas nativas (`1291/1309`) con `tool_ok=True`. La comparativa contra baselines (`llama-server`, otro motor y otra cuantizacion) se menciona en la model card pero los valores no estan disponibles en la informacion proporcionada. No se han publicado resultados de benchmarks en la informacion disponible. sobre los tests estandar (MMLU, HumanEval, GSM8K, etc.).
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el pack ocupa 34,9 GiB en disco; el RSS medido en M1 Ultra es de 11,86-13,17 GiB durante inferencia, más la tabla n-gram de 11,9 GiB transmitida desde SSD.
-- GPU recomendadas: Apple Silicon M1/M2 (diseñado específicamente para M1 y M2, que carecen de BF16 nativo); las pruebas se hicieron en M1 Ultra de 64 GB.
-- Cabe en GPU de consumo: sí, en Macs con Apple Silicon y memoria unificada suficiente (M1 Ultra 64 GB verificado; no hay datos para M1/M2 base).
-- Opciones de despliegue: `mtplx serve` (fork `gastonmorixe/MTPLX` con MTPLX-exp, o upstream `youssofal/MTPLX` v3.0.1 con DFlash2); no es compatible con vLLM, llama.cpp u Ollama por el formato específico MLX/MTPLX.
-- Latencia y throughput: 42,16 tok/s en AR, 79,28 tok/s con DFlash2 y 81,13 tok/s con MTP depth 3 (Battery A, M1 Ultra); en sesión real, mediana 76,7 tok/s.
+- VRAM/memoria unificada: el paquete ocupa 34,9 GiB en disco; el RSS medido en M1 Ultra durante inferencia es de 11,86-13,17 GiB, mas la tabla n-gram de 11,9 GiB con streaming desde SSD. Se recomienda un Mac con 64 GB de memoria unificada para el conjunto completo.
+- GPU recomendadas: Apple M1 Ultra y M2 (arquitectura Apple Silicon). El paquete esta etiquetado para M1 y M2; no hay datos para M3/M4.
+- Cabe en GPU consumer: si, en Macs con memoria unificada suficiente (64 GB en las pruebas publicadas); no esta pensado para GPUs NVIDIA/AMD.
+- Opciones de despliegue: MTPLX (fork `gastonmorixe/MTPLX` en la rama `exp/qwen4-xml-strict-tools`, commit `4a868c66`, o upstream `youssofal/MTPLX` v3.0.1, commit `3657ab9c`). Requiere Xcode command line tools y cmake para el motor nativo; si la compilacion falla, el servidor arranca sin motor nativo y es mas lento. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 42,16 tok/s en autoregresivo basico; 81,13 tok/s con MTP depth 3; 79,28 tok/s con DFlash2; hasta 85,03 tok/s en tareas de codigo con DFlash2. Procesamiento de prompt de ~1.250-1.274 tokens en las pruebas "Long".
+- Requisitos de software: macOS 26.7.3 en las pruebas; variables de entorno `MLX_MAX_OPS_PER_BUFFER=400`, `MLX_MAX_MB_PER_BUFFER=400`, `MTPLX_R05_ATTN_SPLIT=1`, `MTPLX_R09_HC=1`, `MTPLX_R10_VERIFY=1` para el fork experimental.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (M1 Ultra) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (FP16 MTPLX) | 35B totales / ~3B activos | no disponible | 79-81 tok/s Battery A en M1 Ultra | Apache-2.0 | Hugging Face, requiere MTPLX |
-| `llama-server` Q4_K_M + Dec 7 MTP | 35B / ~3B | no disponible | 59,0 tok/s Battery B; 69,0 Coding | Apache-2.0 (base) | llama.cpp |
-| Stock Youssofal Hadamard FP16 | 35B / ~3B | no disponible | 65,85 tok/s Battery A | Apache-2.0 (base) | MTPLX upstream |
-| Qwen/Qwen4-35B-A3B (original) | 35B / ~3B | no disponible | no disponible | Apache-2.0 | Hugging Face |
+| Qwen4-35B-A3B-Uncensored-Heretic-v3-MTPLX-Optimized-Speed-FP16 (este) | 35B totales / ~3B activos | no disponible | 42,16 tok/s AR; 81,13 tok/s MTP; 79,28 tok/s DFlash2 | Apache-2.0 | Hugging Face, 612 descargas |
+| `gastonmorixe/Qwen4-35B-A3B-MTPLX-Optimized-Speed-FP16` (stock pack) | 35B totales / ~3B activos | no disponible | Battery A 49,3-50,0 tok/s (AR), 75,3-83,5 (DFlash2), 64,1-75,8 (MTP) | Apache-2.0 | Hugging Face |
+| `OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3` (modelo base) | 35B totales / ~3B activos | no disponible | no disponible | Apache-2.0 | Hugging Face |
+| `Qwen/Qwen4-35B-A3B` (modelo original) | 35B totales / ~3B activos | no disponible | no disponible | Apache-2.0 | Hugging Face |
 
-La ventaja de esta variante es el mayor throughput en Apple Silicon gracias a FP16 nativo y decodificación especulativa, con menor RSS que la versión Q4_K_M en llama.cpp.
+La comparativa con `llama-server` aparece en la model card del autor, pero los valores concretos no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; al ser una edición "uncensored/heretic" se eliminan las capas de rechazo, lo que puede aumentar la probabilidad de respuestas inapropiadas o dañinas.
-- Riesgo de alucinación: no cuantificado en la información disponible; como todo LLM, puede generar contenido incorrecto, especialmente en contexto largo.
-- Limitaciones de contexto o idioma: los idiomas soportados no están documentados; la longitud máxima de contexto no se especifica, aunque se han probado prompts de 46.127 tokens.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero la edición "uncensored" puede incumplir políticas de uso aceptable de plataformas o proveedores; el usuario debe evaluar el cumplimiento legal en su jurisdicción.
-- Caveats para producción: requiere el fork `gastonmorixe/MTPLX` para las optimizaciones R05/R09/R10 (el upstream v3.0.1 usa DFlash2); los benchmarks son de un único lanzamiento por celda con ruido entre lanzamientos de hasta 8% en MTP; el rendimiento está medido solo en M1 Ultra, no en M1/M2 base; la tabla n-gram de 11,9 GiB depende de SSD y puede afectar la latencia en discos lentos; el recuento de parámetros no está verificado.
+- Modelo "uncensored" / "heretic": elimina los rechazos de contenido del modelo base, por lo que puede generar contenido sensible, ofensivo o inseguro sin filtros. No es apto para productos orientados al publico general sin una capa de moderacion adicional.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad factual para esta variante cuantizada; la cuantizacion mixta 4-bit/8-bit puede degradar la precision respecto al modelo original.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; hereda los del modelo base Qwen4-35B-A3B.
+- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no estan documentados en la ficha; no asumir capacidades multilingues sin verificacion.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero la edicion "uncensored" puede entrar en conflicto con politicas de uso de plataformas, legislacion local sobre contenido generado o terminos de proveedores de servicios.
+- Caveat de produccion: el despliegue depende de un fork experimental (`gastonmorixe/MTPLX`, rama `exp/qwen4-xml-strict-tools`) con variables de entorno no estandar; la version upstream v3.0.1 no ha sido probada con v3.1.0 o posteriores. El rendimiento MTP es bimodal (desviacion estandar del 8% entre lanzamientos).
+- Solo Apple Silicon: el paquete esta disenado para M1/M2 con FP16 nativo; no es portable a GPUs NVIDIA/AMD sin reconversion.
+- El recuento de parametros (35B totales, ~3B activos) proviene del nombre del modelo y no ha sido verificado; no inferir VRAM a partir de el.
+- La tabla n-gram de 11,9 GiB con streaming desde SSD introduce dependencia de la velocidad del almacenamiento y puede afectar la latencia en discos lentos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/gastonmorixe/Qwen4-35B-A3B-Uncensored-Heretic-v3-MTPLX-Optimized-Speed-FP16
+- Hugging Face (este modelo): https://huggingface.co/gastonmorixe/Qwen4-35B-A3B-Uncensored-Heretic-v3-MTPLX-Optimized-Speed-FP16
 - Modelo base: https://huggingface.co/OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3
-- Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- MTPLX upstream: https://github.com/youssofal/MTPLX
-- Fork MTPLX: https://github.com/gastonmorixe/MTPLX
+- Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Stock pack MTPLX: https://huggingface.co/gastonmorixe/Qwen4-35B-A3B-MTPLX-Optimized-Speed-FP16
+- Block drafter DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- MTPLX (proyecto): https://github.com/youssofal/MTPLX
+- Fork MTPLX de gastonmorixe: https://github.com/gastonmorixe/MTPLX
+- Resultados medidos en M1 Ultra (gist): https://gist.github.com/gastonmorixe/f47406a1222738156745f4d71f6ec980

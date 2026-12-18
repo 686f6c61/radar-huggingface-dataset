@@ -40,6 +40,13 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Terminal Bench 2.1",
+      "metric": "Mean pass@1 (%, 2 runs)",
+      "value": 75.28
+    }
+  ],
   "sources": []
 }

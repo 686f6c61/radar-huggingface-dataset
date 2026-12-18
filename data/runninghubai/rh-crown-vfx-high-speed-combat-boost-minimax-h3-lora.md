@@ -2,88 +2,94 @@
 
 ## Resumen
 
-rh-crown-vfx-high-speed-combat-boost-minimax-h3-lora es un adaptador LoRA de vídeo publicado por RunningHubAI en nombre del autor NineCrowns (identificado como [CROWN]). No es un modelo de lenguaje, sino un ajuste fino de bajo rango diseñado para el modelo generativo de vídeo MiniMax H3, en sus variantes Ref2VA, I2VA y T2VA, que combina generación de vídeo con audio estéreo nativo. Su propósito es intensificar la coreografía de combate cuerpo a cuerpo y con armas a alta velocidad, el movimiento de cámara dinámico en el eje Z, los efectos de fluido plasmático y las ondas de choque con partículas.
+`rh-crown-vfx-high-speed-combat-boost-minimax-h3-lora` es un LoRA de alto rango (Rank 64 / Alpha 64) entrenado por el usuario NineCrowns y publicado por RunningHubAI para el modelo de generacion de video y audio MiniMax H3, en sus variantes Ref2VA, I2VA y T2VA. Su proposito es intensificar la coreografia de combate cuerpo a cuerpo y con armas a alta velocidad, el movimiento de camara en el eje Z, los efectos de fluidos plasmaticos, los anillos de onda de choque y las particulas de escombros y chispas.
 
-El adaptador se entrenó sobre un clúster de 8 GPU NVIDIA B200 con rango 64 y alpha 64, aplicando la actualización únicamente a los bloques de vídeo 10 a 49 del transformer subyacente. Esta separación por capas busca preservar la identidad facial de los personajes de referencia y no contaminar la pista de audio estéreo nativa del modelo base. El repositorio ocupa 1,2 GB y contiene un único archivo de pesos en formato safetensors de 1138 MiB.
+La pieza clave del diseno es que el LoRA se entrena de forma aislada con `video_only: True`, aplicandose unicamente a los bloques 10-49 del modulo de video. Segun la model card, esto permite reforzar los efectos visuales sin alterar la identidad facial de los personajes de la imagen de referencia y sin contaminar el canal de audio estereo nativo del modelo base. El repositorio ocupa 1,2 GB y contiene un unico fichero de pesos de 1138 MiB.
 
-Su relevancia es acotada pero concreta: cubre un nicho de producción de vídeo generativo orientado a escenas de acción y efectos visuales, donde los modelos base suelen producir movimientos lentos o poco creíbles. La ficha se limita a los datos publicados en la model card; no hay información sobre benchmarks, licencia explícita ni idiomas soportados.
+Es relevante ahora porque los flujos de produccion de video generativo con audio sincronizado (Ref2VA) estan empezando a usarse en pipelines reales, y este tipo de LoRA especializado permite controlar el estilo de accion sin reentrenar el modelo completo ni degradar el audio.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo de vídeo MiniMax H3; actualización restringida a bloques de vídeo 10–49 |
-| Parámetros totales | no disponible (rango 64, alpha 64; tamaño del archivo 1138 MiB) |
-| Parámetros activos | no aplica (no es MoE) |
+| Arquitectura | LoRA sobre MiniMax H3 (Ref2VA / I2VA / T2VA), bloques de video 10-49 |
+| Parametros totales | no disponible (LoRA de rango 64, fichero de 1138 MiB) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos distribuidos en safetensors; el modelo base se referencia en bf16) |
+| Tipos de cuantizacion | no disponible (pesos en bf16 segun los ficheros base citados) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible (la model card indica que el copyright permanece con el autor y remite a la licencia del proyecto original) |
+| Licencia | no disponible (derechos del autor; seguir la licencia del proyecto original) |
 | Formato de pesos | safetensors (`CROWN_H3_VFX_Combat_Boost_V2_r64.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 64 con alpha 64 entrenado por NineCrowns sobre un clúster de 8 GPU NVIDIA B200. La innovación técnica declarada es el aislamiento de capas: la actualización se aplica exclusivamente a los bloques de vídeo 10 a 49 del modelo MiniMax H3, sin tocar las capas asociadas a la identidad facial de referencia ni a la generación de audio. Según el autor, esto permite reforzar el movimiento y los efectos sin degradar el parecido del personaje ni la pista estéreo nativa.
+El LoRA se aplica sobre MiniMax H3, un modelo multimodal de generacion de video con audio que admite las modalidades Ref2VA (referencia a video y audio), I2VA (imagen a video y audio) y T2VA (texto a video y audio). El adaptador tiene rango 64 y alpha 64, y se ha restringido a los bloques 10-49 del modulo de video mediante entrenamiento aislado con `video_only: True`. No se especifica el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
-El modelo base es `minimax_h3_ref2va_bf16.safetensors`, que se ejecuta con 24 pasos, sampler `euler` y `ManualSigmas`, con `shift_video: 12.0` y `shift_audio: 3.0`. La model card no detalla el volumen de datos de entrenamiento, la composición del dataset ni si se emplearon técnicas de alineación como RLHF o DPO. El peso recomendado del LoRA en inferencia es alto, entre 1,20 y 1,50, y requiere la palabra de activación `crown_vfx_combat`.
+La configuracion de produccion indicada por el autor incluye el modelo base `minimax_h3_ref2va_bf16.safetensors`, el encoder `qwen3vl_32b_minimax_h3_bf16.safetensors`, el VAE de video `minimax_h3_video_vae_fp32.safetensors` y el VAE de audio `minimax_h3_audio_vae_fp32.safetensors`. La inferencia recomendada usa 24 pasos, sampler `euler` con `ManualSigmas`, `MiniMaxH3SigmaShift` con `shift_video=12.0` y `shift_audio=3.0`, y un peso de LoRA entre 1,35 y 1,50 (el flujo de trabajo por defecto fija 1,50). La palabra de activacion es `sd25_vfx_combat`.
 
 ## Capacidades
 
-- Generación de vídeo con efectos visuales de combate: refuerza coreografías de artes marciales y manejo de armas a alta velocidad.
-- Movimiento de cámara dinámico, con seguimiento en el eje Z y travellings agresivos.
-- Efectos de fluido plasmático y estelas de energía en los golpes.
-- Ondas de choque y partículas de escombros en tres clases declaradas por el autor.
-- Preservación de la identidad facial de los personajes de referencia (Ref2VA, I2VA).
-- Conservación de la pista de audio estéreo nativa del modelo base.
-- Compatible con los modos Ref2VA (referencia a vídeo y audio), I2VA (imagen a vídeo y audio) y T2VA (texto a vídeo y audio) de MiniMax H3.
-- No dispone de tool calling, razonamiento multi-paso ni capacidades de agente: es un adaptador puramente generativo de vídeo.
+- Generacion de video con coreografia de combate a alta velocidad, cuerpo a cuerpo y con armas.
+- Movimiento de camara dinamico con desplazamiento y orbitacion en el eje Z.
+- Efectos visuales: cintas de plasma gaseoso, anillos de onda de choque y particulas de escombros y chispas en tres clases.
+- Preservacion de la identidad facial del personaje de referencia (segun la model card, 100 %).
+- Generacion de audio estereo nativo sin contaminacion del canal de audio.
+- Compatibilidad con las tres variantes de MiniMax H3: Ref2VA, I2VA y T2VA.
+- Integracion con ComfyUI, RunningHub y Hugging Face.
+- Soporte de API a traves de RunningHub.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingues en la informacion disponible.
 
 ## Casos de uso
 
-- Previsualización de escenas de acción en cine y animación: el LoRA acelera y hace más creíble la coreografía de peleas, útil para animáticas y previz antes del rodaje o de la producción final.
-- Generación de clips de artes marciales para videojuegos: permite producir tráilers y cinemáticas con combate cuerpo a cuerpo y con armas sin animación manual.
-- Efectos visuales de energía y plasma: los golpes con estelas fluidas y ondas de choque sirven para pruebas de concepto de VFX en publicidad y cortinillas.
-- Contenido para redes sociales y canales de acción: creación de clips verticales u horizontales con movimiento de cámara agresivo a partir de una imagen o un texto de referencia.
-- Producción con personaje fijo: al preservar la identidad facial en modos Ref2VA e I2VA, encaja en series o campañas donde el mismo personaje aparece en múltiples escenas de combate.
-- Doblaje y audio integrado: al no contaminar la pista estéreo, permite generar vídeo de acción manteniendo el audio nativo del modelo base para sincronización posterior.
-- Iteración rápida en ComfyUI: al ser un LoRA ligero (1,2 GB), se puede cargar y descargar en flujos de trabajo de ComfyUI para comparar variantes de intensidad con pesos entre 1,20 y 1,50.
+- Postproduccion de escenas de accion en cine y publicidad: el LoRA refuerza la coreografia de combate y los efectos de particulas sobre tomas generadas o con imagen de referencia, manteniendo el rostro del actor o personaje sin necesidad de reentrenar el modelo base.
+- Generacion de trailers y teasers para videojuegos: con la variante I2VA se parte de una ilustracion o render de un personaje y se produce una secuencia de combate con anillos de onda de choque y chispas coherentes con el estilo del juego.
+- Creacion de contenido para redes sociales con audio sincronizado: la variante T2VA permite generar clips de accion con sonido estereo nativo sin pasar por una etapa separada de doblaje o mezcla.
+- Prototipado rapido de storyboards de accion: los equipos de direccion pueden iterar sobre composiciones de camara en el eje Z y ritmo de combate antes de rodar, usando el LoRA con peso 1,35-1,50 en ComfyUI.
+- Pipelines automatizados de VFX mediante API: RunningHub expone el modelo por API, de modo que un estudio puede encadenar la generacion de clips con efectos de plasma y escombros dentro de un flujo de produccion por lotes.
+- Demos interactivas y experiencias web: el modelo se puede probar en linea en RunningHub.ai, lo que permite a estudios y creadores evaluar el estilo de combate antes de integrarlo en su propio entorno.
+- Conservacion de identidad en series con personaje recurrente: al no alterar la cara de la referencia, el LoRA es adecuado para generar multiples planos de accion de un mismo personaje sin deriva facial entre tomas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA ocupa 1138 MiB en disco; la VRAM necesaria la determina el modelo base MiniMax H3, no el LoRA.
-- El modelo base se referencia en bf16 (`minimax_h3_ref2va_bf16.safetensors`), lo que implica requisitos de memoria elevados; no se especifica la VRAM exacta en la información disponible.
-- El entrenamiento se realizó en 8 GPU NVIDIA B200, lo que da una idea del orden de magnitud del modelo base.
-- No hay datos publicados sobre si cabe en GPU de consumo (RTX 4090 u otras) ni sobre cuantizaciones disponibles.
-- Despliegue previsto en ComfyUI, RunningHub y Hugging Face; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que además no aplican a un modelo de vídeo.
-- Latencia y throughput no disponibles. La configuración recomendada es de 24 pasos con sampler `euler` y `ManualSigmas`.
+- El LoRA ocupa 1138 MiB en disco; la VRAM necesaria depende del modelo base MiniMax H3, no del adaptador.
+- El modelo base incluye un encoder Qwen3-VL de 32B en bf16, dos VAE en fp32 y el modelo de video en bf16; no se proporcionan cifras de VRAM total.
+- No se indican GPU recomendadas (A100, H100, RTX 4090 u otras) en la informacion disponible.
+- No se confirma si el modelo cabe en GPU de consumo; el encoder de 32B en bf16 sugiere requisitos elevados, pero no hay datos oficiales.
+- Opciones de despliegue documentadas: ComfyUI y RunningHub (plataforma y API). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La configuracion de referencia usa 24 pasos con sampler `euler`.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye otros LoRA de combate o efectos visuales para MiniMax H3 ni datos de rendimiento que permitan una comparación rigurosa.
+No se dispone de informacion sobre LoRAs comparables para MiniMax H3 ni sobre otros modelos de la misma categoria en la documentacion proporcionada.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| rh-crown-vfx-high-speed-combat-boost-minimax-h3-lora | LoRA r64 (1138 MiB) | no disponible | no disponible | no disponible | Hugging Face, ComfyUI, RunningHub |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La licencia no está especificada; la model card remite a la licencia del proyecto original y advierte de que el copyright permanece con el autor. Antes de un uso comercial hay que verificar la licencia de MiniMax H3 y la del adaptador.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria ni informes independientes de calidad.
-- No hay información sobre sesgos, tasas de alucinación visual ni evaluación cualitativa por terceros.
-- El adaptador está entrenado para un estilo muy concreto (combate rápido y VFX); fuera de ese dominio puede degradar la generación o introducir artefactos.
-- Requiere la palabra de activación `crown_vfx_combat` y pesos altos (1,20–1,50); con otros valores el efecto puede ser nulo o excesivo.
-- Depende de una configuración específica del modelo base (24 pasos, `euler`, `ManualSigmas`, shifts 12.0/3.0); desviarse de ella puede alterar el resultado.
-- No se documentan idiomas soportados ni límites de contexto; al ser un modelo de vídeo, estos parámetros no aplican del mismo modo que en un LLM.
-- El contenido generado de combate y violencia requiere revisión y políticas de uso en producción.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: no disponible; en generacion de video el riesgo se traduce en artefactos visuales o incoherencias de movimiento, pero no hay datos publicados.
+- La efectividad del LoRA depende de la palabra de activacion `sd25_vfx_combat` y de un peso alto (1,35-1,50); pesos fuera de ese rango no estan documentados.
+- El LoRA esta restringido a los bloques 10-49 del modulo de video; no afecta al audio ni a capas fuera de ese rango.
+- Licencia no disponible: la model card indica que los derechos permanecen con el autor y que debe seguirse la licencia del proyecto original o upstream, por lo que el uso comercial requiere verificacion previa.
+- El repositorio no incluye el modelo base ni los VAE; es necesario descargarlos por separado.
+- No se documentan idiomas soportados ni limitaciones de contexto.
+- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de uso en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/RunningHubAI/rh-crown-vfx-high-speed-combat-boost-minimax-h3-lora
-- Modelo original en RunningHub: https://www.runninghub.ai/model/public/2120441999441563649
-- Página del autor (NineCrowns): https://www.runninghub.ai/user-center/2120428923636236289
+- Proyecto original en RunningHub: https://www.runninghub.cn/model/public/2119393519600230401
+- Pagina del autor: https://www.runninghub.cn/user-center/2119333792648097794
 - RunningHub International: https://www.runninghub.ai
 - RunningHub China: https://www.runninghub.cn
-- Documentación de la API (inglés): https://www.runninghub.cn/runninghub-api-doc-en/
-- Documentación de la API (chino): https://www.runninghub.cn/runninghub-api-doc-cn/
+- Documentacion de la API (ingles): https://www.runninghub.cn/runninghub-api-doc-en/
+- Documentacion de la API (chino): https://www.runninghub.cn/runninghub-api-doc-cn/
 - Entrenamiento en RunningHub: https://www.runninghub.ai/page-model
-- README en chino: https://huggingface.co/RunningHubAI/rh-crown-vfx-high-speed-combat-boost-minimax-h3-lora/blob/main/README_cn.md
+- Laboratorio del autor: h3xron.xyz

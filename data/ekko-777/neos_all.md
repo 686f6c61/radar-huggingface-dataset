@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Neos_all es un modelo multimodal publicado en Hugging Face por el usuario Ekko-777 bajo el identificador `Ekko-777/Neos_all`. El repositorio esta etiquetado para la tarea de visual question answering (VQA), lo que indica que el modelo acepta imagenes y texto como entrada y genera respuestas en lenguaje natural. Los pesos se distribuyen en formato safetensors y el repositorio ocupa aproximadamente 164,3 GB, un tamano que sugiere un modelo de gran escala, probablemente en el rango de decenas de miles de millones de parametros o con multiples componentes (vision encoder y modelo de lenguaje).
+Neos_all es un modelo publicado en Hugging Face por el usuario Ekko-777, etiquetado para la tarea de visual question answering (VQA) y distribuido en formato safetensors. El repositorio ocupa 200,2 GB y el acceso está restringido (gated): es necesario aceptar las condiciones en la plataforma antes de descargar los pesos. Se trata de un modelo de reciente creacion (diciembre de 2026) sin descargas ni likes registrados en el momento de la consulta.
 
-La informacion publica disponible es muy limitada: no se especifican arquitectura, numero de parametros, longitud de contexto, idiomas soportados ni licencia. El acceso es restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de descargar los pesos. El modelo registra cero descargas y cero likes en el momento de la consulta, y las fechas de creacion y actualizacion (diciembre de 2026) indican un lanzamiento muy reciente y sin traccion comunitaria documentada.
+La informacion publica disponible es muy limitada: no se especifican arquitectura, numero de parametros, longitud de contexto, licencia ni idiomas soportados. El pipeline declarado (visual-question-answering) indica que el modelo esta orientado a responder preguntas sobre imagenes, pero no hay model card ni documentacion tecnica asociada en los datos proporcionados.
 
-Por tanto, esta ficha recoge unicamente los metadatos verificables del repositorio y marca explicitamente como "no disponible" cualquier dato tecnico que no haya sido publicado. Cualquier evaluacion de rendimiento, calidad o idoneidad para produccion requeriria acceso al modelo y a su model card completa, que no esta incluida en la informacion proporcionada.
+Por el tamano del repositorio (200,2 GB) y el formato safetensors, se trata presumiblemente de un modelo de gran escala, pero no es posible confirmar su arquitectura, parametros ni requisitos de hardware sin informacion adicional del autor.
 
 ## Especificaciones tecnicas
 
@@ -16,35 +16,33 @@ Por tanto, esta ficha recoge unicamente los metadatos verificables del repositor
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors sin variantes cuantizadas documentadas) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en los metadatos disponibles. La etiqueta `multimodal` y la pipeline `visual-question-answering` indican que el modelo combina un codificador visual con un modulo de lenguaje para responder preguntas sobre imagenes, pero se desconoce si emplea un transformer denso, una arquitectura Mixture of Experts, un esquema hibrido o cualquier otra variante. Tampoco se especifica el tipo de vision encoder ni como se alinean las representaciones visuales con el espacio de embeddings del lenguaje.
+No se ha publicado informacion sobre la arquitectura del modelo en los datos disponibles. El pipeline declarado es visual-question-answering, lo que sugiere un modelo multimodal con componente visual, pero no se detalla si emplea un transformer estandar, una arquitectura hibrida o un esquema MoE. Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens procesados, ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
 
-Respecto al entrenamiento, no hay datos sobre el numero de tokens procesados, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineacion, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. El tamano del repositorio (164,3 GB) es el unico indicador indirecto de la escala del modelo, pero no permite inferir la arquitectura ni el regimen de entrenamiento.
+El unico dato estructural verificable es el tamano del repositorio (200,2 GB) y el formato de pesos safetensors, lo que indica pesos en precision completa o semiprecision sin cuantizacion incluida en el repositorio.
 
 ## Capacidades
 
-- Respuesta a preguntas visuales (VQA): el modelo esta etiquetado para la pipeline `visual-question-answering`, por lo que su capacidad principal documentada es responder preguntas en lenguaje natural sobre el contenido de imagenes.
-- Procesamiento multimodal: acepta entradas de imagen y texto de forma conjunta, segun la etiqueta `multimodal`.
-- Generacion de texto: no confirmada de forma explicita, pero implicita en la tarea de VQA.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): vision confirmada por las etiquetas; audio y modo thinking no disponibles.
+- Responder preguntas sobre imagenes (visual question answering), segun el pipeline declarado.
+- Generacion de texto asociada a la tarea VQA.
+- No se dispone de informacion sobre soporte de tool calling, function calling, agentes o razonamiento multi-paso.
+- No se dispone de informacion sobre capacidades multilingues.
+- No se dispone de informacion sobre modos especiales (thinking mode, vision adicional, audio, etc.) mas alla del VQA declarado.
 
 ## Casos de uso
 
-- Descripcion automatica de imagenes en catalogos: el modelo podria recibir una imagen de producto y generar una descripcion textual para fichas de e-commerce, aprovechando su pipeline de VQA. La idoneidad real depende de la calidad no verificada del modelo.
-- Accesibilidad para personas con discapacidad visual: integrado en una aplicacion que envie capturas o fotografias y formule preguntas sobre su contenido, el modelo podria devolver respuestas descriptivas. Requiere validacion previa de precision.
-- Moderacion de contenido visual: clasificacion asistida de imagenes mediante preguntas dirigidas ("¿aparece contenido violento?"), siempre como capa de apoyo a un sistema de moderacion mas robusto.
-- Extraccion de informacion de documentos escaneados: formular preguntas sobre facturas, tickets o formularios para recuperar campos concretos, aunque la ausencia de datos sobre resolucion de imagen y contexto limita la planificacion.
-- Asistencia en investigacion de imagenes medicas o cientificas: uso exploratorio para anotacion asistida, con supervision humana obligatoria dada la falta de benchmarks y de documentacion sobre sesgos.
-- Prototipado de interfaces conversacionales sobre imagen: entornos de demo o pruebas de concepto donde se necesite un modelo VQA de acceso restringido para experimentar con flujos de pregunta-respuesta sobre imagenes.
+- Sistemas de descripcion automatica de imagenes en entornos internos: el modelo podria recibir una imagen y una pregunta en lenguaje natural y devolver una respuesta textual, util para catalogacion de activos visuales.
+- Asistencia en accesibilidad: generacion de respuestas sobre el contenido de imagenes para usuarios con discapacidad visual, siempre que se valide la calidad de las respuestas.
+- Revision de documentacion tecnica con imagenes: preguntas sobre diagramas, capturas de pantalla o esquemas en flujos de trabajo internos.
+- Analisis de imagenes medicas o industriales en entornos controlados, sujeto a validacion previa y a las condiciones de acceso del repositorio.
+- Prototipado de interfaces conversacionales multimodales: integracion en demos de VQA para evaluar la calidad del modelo antes de un despliegue.
+- Investigacion academica sobre modelos multimodales: uso como punto de partida para experimentos de evaluacion comparativa, dado que el acceso es restringido y requiere aceptar condiciones.
 
 ## Benchmarks y rendimiento
 
@@ -52,30 +50,26 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamano del repositorio (164,3 GB) sugiere que la carga en precision completa requeriria un nodo multi-GPU con al menos 160 GB de memoria agregada, pero no se puede confirmar sin conocer la arquitectura y el numero de parametros.
-- GPU recomendadas: no disponible. Por el volumen de pesos, es probable que se necesiten GPUs de centro de datos (A100 80 GB, H100 80 GB) en configuracion multiple, pero es una estimacion no verificada.
-- Compatibilidad con GPU de consumo: no confirmada. Con 164,3 GB de pesos, no cabria en una unica GPU de consumo (RTX 4090 con 24 GB) sin cuantizacion agresiva, y no se documentan variantes cuantizadas.
-- Opciones de despliegue: no disponible. No se confirma soporte para vLLM, llama.cpp, Ollama, TGI ni otros motores; el formato safetensors es compatible con frameworks como Transformers, pero la arquitectura concreta condiciona el soporte real.
+- VRAM estimada para inferencia: no disponible. El repositorio de 200,2 GB en safetensors sugiere requisitos muy elevados, pero no se puede calcular con precision sin conocer el numero de parametros y la precision de los pesos.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; por el tamano del repositorio es poco probable que quepa en GPU de consumo sin cuantizacion, pero no hay datos confirmados.
+- Opciones de despliegue: no disponible. No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion suficiente sobre parametros, contexto, rendimiento ni licencia de Neos_all para establecer una comparacion rigurosa con alternativas de la misma categoria (modelos multimodales de VQA). Cualquier comparacion seria especulativa.
+No disponible. No se dispone de informacion suficiente sobre Neos_all (parametros, contexto, rendimiento, licencia) para establecer una comparativa rigurosa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay documentacion sobre arquitectura, entrenamiento, datos ni evaluacion, lo que impide validar el comportamiento del modelo.
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos, y se desconoce el alcance de dichas condiciones.
-- Licencia no especificada: no se puede determinar si el uso comercial esta permitido, lo que desaconseja su integracion en productos sin aclaracion previa del autor.
-- Idiomas no declarados: no se puede garantizar soporte de castellano ni de ningun otro idioma concreto.
-- Riesgo de alucinacion: sin benchmarks ni evaluaciones publicadas, no hay evidencia sobre la fiabilidad de las respuestas, especialmente en VQA donde los errores sobre detalles visuales son frecuentes.
-- Sesgos desconocidos: al no documentarse la composicion del dataset de entrenamiento, no es posible evaluar sesgos demograficos, culturales o de otro tipo.
-- Sin traccion comunitaria: cero descargas y cero likes en el momento de la consulta, sin issues ni discusiones que permitan contrastar experiencias de uso.
-- Fechas de publicacion muy recientes (diciembre de 2026): el modelo puede estar en fase inicial y sujeto a cambios.
-- No apto para produccion sin evaluacion propia: la falta de datos tecnicos obliga a realizar una validacion exhaustiva antes de cualquier despliegue real.
+- Ausencia total de model card: no hay documentacion sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad.
+- Riesgo de alucinacion desconocido: sin benchmarks ni evaluaciones publicadas no se puede estimar la fiabilidad de las respuestas.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; es imprescindible revisar las condiciones de acceso antes de cualquier despliegue.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que anade una dependencia operativa para pipelines automatizados.
+- Idiomas no especificados: no se puede garantizar el rendimiento en castellano ni en otros idiomas.
+- Sin descargas ni likes registrados: no hay evidencia de uso comunitario ni de validacion externa del modelo.
+- Tamano del repositorio muy elevado (200,2 GB): implica costes significativos de almacenamiento y transferencia.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Ekko-777/Neos_all
-
-No se han encontrado otros enlaces (papers, blogs, repositorios de codigo o demos) en la informacion disponible.
+- Hugging Face: https://huggingface.co/Ekko-777/Neos_all

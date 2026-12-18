@@ -2,105 +2,108 @@
 
 ## Resumen
 
-Gemma 4 E4B IT Heretic es una variante "decensored" (abliterated) del modelo multimodal google/gemma-4-E4B-it, publicada por el usuario Mr-J-369. El modelo base lo desarrolla Google DeepMind dentro de la familia Gemma 4, una coleccion de modelos abiertos multimodales que procesan texto e imagen (y audio en las variantes E2B, E4B y 12B) y generan texto. Esta version concreta aplica una tecnica de ablacion de rangos arbitrarios (Arbitrary-Rank Ablation, ARA) mediante la herramienta Heretic v2.1.0 para reducir los rechazos del modelo original, manteniendo la mayor parte del comportamiento intacto.
+`Mr-J-369/gemma-4-E4B-it-heretic` es una variante "decensored" (abliterated) del modelo multimodal `google/gemma-4-E4B-it` de Google DeepMind, publicada por el usuario Mr-J-369 en Hugging Face. El proceso de ablacion se ha realizado con la herramienta Heretic v2.1.0, que aplica una tecnica de ablacion de rango arbitrario (Arbitrary-Rank Ablation, ARA) sobre las capas 20 a 26 del modelo base para reducir el comportamiento de rechazo (refusals) manteniendo el resto de capacidades lo mas intactas posible.
 
-El modelo base E4B tiene 4.500 millones de parametros efectivos (8.000 millones incluyendo embeddings, segun la model card de Google) y una ventana de contexto de 128.000 tokens. Incorpora embeddings por capa (Per-Layer Embeddings, PLE) para maximizar la eficiencia en despliegues on-device, y una atencion hibrida que intercala atencion local de ventana deslizante con atencion global. La variante aqui descrita pesa 7.941.100.832 parametros segun los safetensors del repositorio.
+El modelo base pertenece a la familia Gemma 4, que combina arquitecturas densas y Mixture-of-Experts, soporte multimodal (texto, imagen y audio en los modelos E2B, E4B y 12B), una ventana de contexto de 128K tokens en los modelos pequenos y soporte para mas de 140 idiomas. El E4B tiene 4.5B parametros efectivos (8B contando embeddings) gracias al uso de Per-Layer Embeddings (PLE), una tecnica disenada para despliegue en dispositivo.
 
-La relevancia de esta ficha radica en que combina dos tendencias actuales: por un lado, los modelos multimodales abiertos de tamano medio disenados para ejecutarse en portatiles y GPUs de consumo; por otro, las tecnicas de "abliteration" que eliminan el sesgo de rechazo sin reentrenar. El autor reporta una reduccion de rechazos de 100/100 a 5/100 con una divergencia KL de 0.0206 respecto al original.
+La relevancia de esta variante radica en que elimina casi por completo los rechazos del modelo original (5/100 frente a 100/100) con una divergencia KL de solo 0.0206, lo que sugiere que la distribucion de salidas se mantiene cercana a la del modelo base. Es un modelo reproducible, ya que el repositorio incluye los parametros exactos de ablacion y el material para repetir el proceso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal con atencion hibrida (sliding window local + atencion global), embeddings por capa (PLE) |
-| Parametros totales | 7.941.100.832 (segun safetensors); 4.5B efectivos / 8B con embeddings segun model card de Google |
-| Parametros activos | No aplica (variante densa; la familia incluye un MoE de 26B A4B aparte) |
-| Longitud de contexto | 128.000 tokens (modelo base E4B) |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos en safetensors; el ecosistema Gemma suele ofrecer GGUF, pero no se confirma aqui) |
-| Idiomas soportados | Mas de 140 idiomas segun la model card del modelo base; la ficha de este repo no especifica lista |
-| Licencia | Apache 2.0 (con license_link a la licencia de Gemma 4 de Google) |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer multimodal con atencion hibrida (sliding window local + atencion global), Per-Layer Embeddings (PLE) y Proportional RoPE (p-RoPE) en capas globales |
+| Parametros totales | 4.5B efectivos (8B incluyendo embeddings) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 128K tokens |
+| Tipos de cuantizacion | No disponible (el repo contiene safetensors; no se documentan cuantizaciones GGUF/AWQ/GPTQ) |
+| Idiomas soportados | Mas de 140 idiomas (segun la documentacion de la familia Gemma 4) |
+| Licencia | Apache 2.0 (con enlace a la licencia de Gemma 4 de Google) |
+| Formato de pesos | safetensors (libreria transformers) |
+| Modalidades | Texto, imagen y audio como entrada; texto como salida |
+| Tamano del repo | 15.9 GB |
+| Pipeline | any-to-any |
+| Ventana deslizante | 512 tokens |
+| Capas | 42 |
+| Vocabulario | 262K tokens |
+| Encoder de vision | ~150M parametros |
+| Encoder de audio | ~300M parametros |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Gemma 4 E4B emplea una arquitectura transformer densa de 42 capas con atencion hibrida: intercala capas de atencion local con ventana deslizante de 512 tokens y capas de atencion global, garantizando que la ultima capa sea siempre global. Las capas globales usan claves y valores unificados y aplican Proportional RoPE (p-RoPE) para optimizar la memoria en contextos largos. El vocabulario es de 262.000 tokens. La variante E4B incorpora Per-Layer Embeddings (PLE), que dan a cada capa decodificadora su propio embedding pequeno por token; estas tablas son grandes pero solo se usan para consultas rapidas, de ahi que el conteo efectivo (4.5B) sea muy inferior al total (8B). Incluye un codificador de vision de aproximadamente 150M de parametros y un codificador de audio de aproximadamente 300M.
+El modelo base Gemma 4 E4B emplea un transformer multimodal con un mecanismo de atencion hibrido que intercala atencion local de ventana deslizante (512 tokens) con atencion global completa, garantizando que la ultima capa sea siempre global. Las capas globales usan claves y valores unificados y Proportional RoPE (p-RoPE) para optimizar el uso de memoria en contextos largos. Los modelos E2B y E4B incorporan Per-Layer Embeddings (PLE): cada capa decodificadora tiene su propia tabla de embeddings pequena por token, lo que reduce el numero de parametros efectivos necesarios para el calculo sin anadir capas adicionales. El modelo incluye encoders dedicados para vision (~150M parametros) y audio (~300M parametros).
 
-Sobre el entrenamiento del modelo base no se detalla en la informacion proporcionada el numero de tokens, la composicion del dataset ni si hubo RLHF o DPO. La model card de Google indica que Gemma 4 se distribuye en variantes preentrenadas e instruction-tuned, con modos de razonamiento (thinking) configurables y soporte nativo del rol de sistema. La innovacion especifica de esta ficha es la ablacion ARA aplicada con Heretic v2.1.0 sobre las capas 20 a 26 (start_layer_index 20, end_layer_index 26), con pesos de preservacion de comportamiento correcto de 0.1946, de direccionamiento de comportamiento indeseado de 0.0002, de sobrecorreccion relativa de 0.9689 y un neighbor_count de 11. El proceso es reproducible y el autor incluye un directorio `reproduce` con instrucciones.
+La variante heretic se ha obtenido mediante Arbitrary-Rank Ablation (ARA) con Heretic v2.1.0, aplicada sobre las capas 20 a 26 con los siguientes parametros: `preserve_good_behavior_weight` = 0.1946, `steer_bad_behavior_weight` = 0.0002, `overcorrect_relative_weight` = 0.9689 y `neighbor_count` = 11. El proceso es reproducible y el repositorio incluye un directorio `reproduce` con instrucciones. No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base ni sobre el uso de RLHF o DPO en la variante heretic.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modos de pensamiento (thinking) configurables, heredados del modelo base.
-- Comprension de imagen con soporte de relacion de aspecto y resolucion variables.
-- Procesamiento de audio nativo en la variante E4B (codificador de audio de ~300M de parametros).
-- Capacidades de codigo y flujos agenticos mejoradas respecto a generaciones anteriores de Gemma.
-- Soporte nativo de function calling / tool calling para agentes autonomos.
-- Soporte nativo del rol `system` para conversaciones estructuradas y controlables.
-- Multilingue en mas de 140 idiomas.
-- Reduccion drastica de rechazos: 5/100 frente a 100/100 del modelo original, segun la model card del autor.
-- Capacidad de entrada any-to-any (texto, imagen, audio) con salida de texto.
+- Generacion de texto, razonamiento con modos de pensamiento configurables (etiquetas think), codigo y matematicas.
+- Comprension multimodal: entrada de texto, imagen (con soporte de relacion de aspecto y resolucion variables) y audio.
+- Soporte nativo de function calling / tool calling.
+- Capacidades agenticas y razonamiento multi-paso para flujos autonomos.
+- Soporte multilingue en mas de 140 idiomas.
+- Soporte nativo del rol `system` en las conversaciones, lo que permite un control mas estructurado.
+- Comportamiento "decensored": reduce drasticamente los rechazos (5/100 frente a 100/100 del original) manteniendo una divergencia KL baja (0.0206).
+- Disenado para despliegue en dispositivo (laptops, moviles) gracias a los parametros efectivos reducidos.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a sus 128.000 tokens de ventana, manteniendo el rol de sistema para definir politicas de respuesta y personalidad del asistente.
-- Generacion de codigo en produccion: soporta tool calling y puede integrarse en pipelines de CI/CD para autocompletar funciones, generar tests o revisar parches, con la ventaja de ejecutarse en hardware modesto.
-- Asistentes agenticos multi-paso: la combinacion de function calling nativo y contexto de 128K permite construir agentes que encadenan llamadas a herramientas y mantienen estado durante tareas largas.
-- Procesamiento de documentos con imagenes: al aceptar imagen y texto, sirve para extraer informacion de capturas, formularios escaneados o graficos combinados con instrucciones textuales.
-- Transcripcion y analisis de audio en local: la variante E4B incluye codificador de audio, lo que permite resumir reuniones o generar actas sin enviar datos a la nube.
-- Investigacion sobre alineacion y seguridad: al ser un modelo abliterated reproducible, es util para estudiar como la ablacion afecta al comportamiento, medir la divergencia KL y analizar que capacidades se preservan o degradan.
-- Despliegue en dispositivos de borde: con 4.5B efectivos y diseno on-device, cabe en portatiles y telefonos de gama alta para asistentes personales sin conexion.
-- Generacion de contenido sin filtros en entornos controlados: util para escritura creativa, roleplay o simulacion donde los rechazos del modelo original resultan obstructivos, siempre con las salvaguardas externas adecuadas.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con hasta 128K tokens de contexto, lo que permite mantener el historial completo de una interaccion larga sin truncar. El soporte nativo del rol `system` facilita definir la personalidad y las restricciones del asistente.
+- Generacion de codigo en produccion: con soporte de function calling y tool calling, puede integrarse en pipelines de CI/CD para generar pruebas, revisar diffs o invocar herramientas externas durante la resolucion de tareas.
+- Agentes autonomos multi-paso: la combinacion de razonamiento configurable, tool calling y contexto largo lo hace adecuado para agentes que deben planificar y ejecutar secuencias de acciones con retroalimentacion intermedia.
+- Procesamiento de documentos con imagenes: al aceptar entrada de imagen con resolucion y relacion de aspecto variables, puede extraer informacion de capturas, formularios o graficos dentro de un flujo de texto.
+- Transcripcion y analisis de audio: el encoder de audio (~300M parametros) permite tareas de comprension de audio en dispositivos locales, como resumen de reuniones o clasificacion de grabaciones.
+- Investigacion sobre seguridad y alineacion: al ser una variante abliterated reproducible con parametros documentados, sirve como caso de estudio para medir el efecto de la ablacion sobre los rechazos y la divergencia de distribucion.
+- Despliegue en edge: con 4.5B parametros efectivos y PLE, es viable en laptops y dispositivos moviles para asistentes locales sin conexion.
 
 ## Benchmarks y rendimiento
 
-La unica metrica publicada en la informacion disponible es la comparacion de rechazos y divergencia KL de la model card del autor:
-
 | Metrica | Este modelo | Modelo original (google/gemma-4-E4B-it) |
 |---|---|---|
-| Rechazos | 5/100 | 100/100 |
+| Rechazos (Refusals) | 5/100 | 100/100 |
 | Divergencia KL | 0.0206 | 0 (por definicion) |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible para esta variante. Los unicos datos de rendimiento proporcionados son los de rechazos y divergencia KL frente al modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con pesos en bfloat16 (aproximadamente 16 GB de safetensors) se necesitan del orden de 16-18 GB de VRAM; en cuantizacion de 8 bits, unos 8-9 GB; en 4 bits, unos 5-6 GB (estimaciones a partir del tamano del repo, no confirmadas por el autor).
-- GPU recomendadas: A100, H100 o L40S para precision completa y contextos largos; RTX 4090 (24 GB) para bfloat16; RTX 4080, 4070 Ti o similares para cuantizaciones de 8 y 4 bits.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas usando cuantizacion, y en 16 GB o mas en bfloat16. El modelo base esta disenado para ejecucion on-device en portatiles y moviles de gama alta.
-- Opciones de despliegue: transformers (libreria declarada), ademas de vLLM, TGI, llama.cpp u Ollama si se generan pesos GGUF (no confirmado en la informacion disponible).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita. El repo ocupa 15.9 GB en safetensors, lo que sugiere pesos en precision completa o bfloat16; con cuantizacion a 8 bits o 4 bits el requisito real de VRAM seria considerablemente menor, pero no se documentan cuantizaciones.
+- GPU recomendadas: no disponible en la informacion proporcionada. Por el tamano efectivo (4.5B) y el diseno para dispositivo, cabria esperar viabilidad en GPUs de consumo, pero no se confirma.
+- Cabe en consumer GPU: no confirmado en la documentacion; el modelo base esta disenado para laptops y moviles, lo que sugiere que si, pero sin datos de VRAM verificados.
+- Opciones de despliegue: transformers (libreria declarada). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidades | Licencia | Notas |
-|---|---|---|---|---|---|
-| Gemma 4 E4B IT Heretic (este) | 7.94B totales / 4.5B efectivos | 128K | Texto, imagen, audio | Apache 2.0 | Variante abliterated con 5/100 rechazos |
-| google/gemma-4-E4B-it | 8B totales / 4.5B efectivos | 128K | Texto, imagen, audio | Apache 2.0 | Modelo original, 100/100 rechazos |
-| Gemma 4 E2B | 5.1B totales / 2.3B efectivos | 128K | Texto, imagen, audio | Apache 2.0 | Version mas pequena de la familia, menor huella |
-| Gemma 4 12B Unified | 11.95B | 256K | Texto, imagen, audio | Apache 2.0 | Arquitectura sin codificador, contexto mayor |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Mr-J-369/gemma-4-E4B-it-heretic | 4.5B efectivos (8B con embeddings) | 128K | Apache 2.0 | Variante abliterated, 5/100 rechazos, KL 0.0206 |
+| google/gemma-4-E4B-it | 4.5B efectivos (8B con embeddings) | 128K | Apache 2.0 | Modelo base, 100/100 rechazos |
+| google/gemma-4-E2B-it | 2.3B efectivos (5.1B con embeddings) | 128K | Apache 2.0 | Version mas pequena de la misma familia |
+| google/gemma-4-12B | 11.95B | 256K | Apache 2.0 | Version mediana, sin encoder de audio dedicado |
 
-No se dispone de datos de benchmarks comparativos entre estos modelos en la informacion proporcionada, por lo que la comparativa se limita a especificaciones.
+No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoria (por ejemplo, variantes abliterated de Llama o Qwen) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La ablacion elimina el sesgo de rechazo pero no garantiza la eliminacion de sesgos sociales, culturales o de otro tipo; el modelo puede generar contenido sesgado o inapropiado con mayor facilidad que el original.
-- Riesgo elevado de alucinacion en tareas factuales, comun a los modelos de este tamano y acentuado por la reduccion de rechazos.
-- La divergencia KL de 0.0206 indica que el comportamiento se ha alterado respecto al original; pueden aparecer degradaciones en tareas que dependian de las capas ablacionadas (20 a 26).
-- La licencia declarada es Apache 2.0, pero enlaza a la licencia de Gemma 4 de Google; conviene revisar los terminos de uso del modelo base antes de un despliegue comercial.
-- El repositorio tiene solo 65 descargas y 0 likes, y fue creado en noviembre de 2026; no hay validacion independiente de la calidad ni de la reproducibilidad por parte de terceros.
-- No se especifican los idiomas soportados en esta ficha concreta; la cobertura multilingue se hereda del modelo base (mas de 140 idiomas) pero no esta verificada para la variante ablacionada.
-- El uso de un modelo sin filtros de rechazo en produccion requiere salvaguardas externas (moderacion, filtros de salida, supervision humana) para cumplir politicas de contenido.
-- No se han publicado benchmarks estandar ni datos de latencia/throughput, lo que dificulta evaluar su idoneidad frente al original en tareas especificas.
+- La ablacion elimina los rechazos, lo que implica que el modelo puede generar contenido que el modelo base rechazaria; esto conlleva riesgos de seguridad y de cumplimiento en entornos de produccion.
+- La divergencia KL de 0.0206 indica que la distribucion de salidas se mantiene cercana al original, pero no garantiza que no haya degradacion en tareas especificas; no se han publicado benchmarks estandar para verificarlo.
+- Riesgo de alucinacion: no se documenta una evaluacion especifica de alucinacion para esta variante.
+- Restricciones de licencia: la licencia es Apache 2.0, pero el enlace de licencia apunta a la licencia de Gemma 4 de Google; conviene revisar los terminos de uso de Gemma 4 antes de un uso comercial.
+- Idiomas: se declaran mas de 140 idiomas para la familia, pero no se especifica el rendimiento por idioma en esta variante.
+- No se documentan cuantizaciones ni formatos alternativos (GGUF, AWQ, GPTQ), lo que limita las opciones de despliegue eficiente.
+- El modelo tiene pocas descargas (97) y likes (2), por lo que no hay validacion comunitaria extensa.
+- La informacion de la model card se corta en el texto proporcionado; puede haber detalles adicionales no incluidos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Mr-J-369/gemma-4-E4B-it-heretic
+- Hugging Face: https://huggingface.co/Mr-J-369/gemma-4-E4B-it-heretic
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
+- Heretic: https://heretic-project.org
 - Coleccion Gemma 4 en Hugging Face: https://huggingface.co/collections/google/gemma-4
-- GitHub de Google Gemma: https://github.com/google-gemma
-- Blog de lanzamiento de Gemma 4: https://blog.google/innovation-and-ai/technology/developers-tools/gemma-4/
-- Documentacion de Gemma: https://ai.google.dev/gemma/docs/core
+- GitHub de Gemma: https://github.com/google-gemma
+- Blog de lanzamiento: https://blog.google/innovation-and-ai/technology/developers-tools/gemma-4/
+- Documentacion: https://ai.google.dev/gemma/docs/core
 - Informe tecnico (arXiv): https://arxiv.org/abs/2607.02770
-- Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Pagina de modelos Gemma de DeepMind: https://deepmind.google/models/gemma/
-- Proyecto Heretic: https://heretic-project.org
-- Instrucciones de reproduccion: https://huggingface.co/Mr-J-369/gemma-4-E4B-it-heretic/tree/main/reproduce
+- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Pagina de Gemma en Google DeepMind: https://deepmind.google/models/gemma/

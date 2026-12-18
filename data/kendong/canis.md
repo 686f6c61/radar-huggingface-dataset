@@ -2,50 +2,50 @@
 
 ## Resumen
 
-CANIS es un conjunto de pesos preentrenados para la canonicalizacion 3D, es decir, la tarea de llevar un objeto 3D (malla o nube de puntos) a una orientacion canonica y consistente. El modelo se presenta en el paper "CANIS: Generation-Assisted 3D Canonicalization via an Image-Semantic Bridge" y los pesos los publica el usuario Kendong en Hugging Face bajo licencia MIT. El repositorio ocupa 2,9 GB y contiene tanto los pesos entrenados especificamente para CANIS como pesos de terceros congelados.
+CANIS es un conjunto de pesos preentrenados para la tarea de canonicalizacion 3D, es decir, orientar correctamente objetos 3D (nubes de puntos y mallas) en un sistema de referencia canonico. El modelo se describe como "CANIS: Generation-Assisted 3D Canonicalization via an Image-Semantic Bridge" y lo desarrolla el autor Kendong, con pagina de proyecto y repositorio de codigo propios. El repositorio de Hugging Face contiene aproximadamente 2,5 GB de pesos repartidos en varios ficheros safetensors.
 
-La arquitectura no es un transformer de lenguaje, sino un sistema generativo 3D compuesto por varios modulos: un generador de estructura dispersa (sparse-structure), un selector de vistas con cabeceras de orientacion (up e informativeness) basado en LoRA y un transformer cross-view, y una cabecera opcional de correccion frontal. Se apoya en el backbone de vision DINOv2 ViT-L/14 y en el VAE y los decodificadores de malla de TRELLIS, ademas del descriptor local 3D FCGF. La innovacion central es el "image-semantic bridge": usar senales semanticas de imagenes renderizadas para guiar la canonicalizacion geometrica.
+La relevancia de CANIS radica en que combina generacion 3D asistida con un puente imagen-semantica: usa un backbone de vision (DINOv2 ViT-L/14) y un selector de vistas con cabezas de "up" e "informativeness" para inferir la orientacion canonica de un objeto. Ademas, reutiliza pesos congelados de terceros bajo licencia MIT (TRELLIS, TRELLIS-OA y FCGF), lo que facilita su reproduccion y despliegue.
 
-Es relevante para investigadores y desarrolladores de vision por computador 3D que necesiten normalizar la orientacion de assets 3D de forma automatica, un paso previo habitual en pipelines de generacion, reconstruccion y analisis de mallas. El modelo no procesa texto ni lenguaje natural; sus entradas son geometria 3D e imagenes.
+No es un modelo de lenguaje: es un sistema de vision por computador 3D. Por ello, los campos de idiomas, parametros activos o tool calling no aplican y se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sistema generativo 3D multi-modulo: generador de estructura dispersa (sparse-structure flow), VAE de estructura dispersa, generador de latentes estructurados (SLAT), decodificador de malla, selector de vistas (LoRA + transformer cross-view) y cabecera de correccion frontal |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo 3D, no de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo de vision 3D) |
-| Licencia | MIT |
-| Formato de pesos | safetensors (con ficheros JSON de configuracion asociados) |
+| Arquitectura | Pipeline 3D compuesto: generador de estructura dispersa (ss_flow, continuado de TRELLIS-OA), VAE de estructura dispersa (TRELLIS), generador de latentes estructurados (slat_flow, TRELLIS), selector de vistas con LoRA + Transformer cross-view, descriptor local 3D FCGF y backbone DINOv2 ViT-L/14 |
+| Parametros totales | no disponible (pesos ~2,5 GB; recuento exacto no publicado) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo 3D, no de texto) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan cuantizaciones) |
+| Idiomas soportados | no aplica (vision 3D; no es modelo linguistico) |
+| Licencia | MIT (pesos propios de CANIS y pesos de terceros redistribuidos con licencia MIT original) |
+| Formato de pesos | safetensors (+ ficheros JSON de configuracion asociados) |
 
 ## Arquitectura y entrenamiento
 
-CANIS combina varios componentes. El generador de estructura dispersa (`ss_flow`) parte de TRELLIS-OA y se entrena de forma continuada dentro de CANIS. El selector de vistas (`view_selector`) incorpora dos cabeceras, `up` e `informativeness`, implementadas con LoRA y un transformer cross-view que agrega informacion de multiples vistas renderizadas. La cabecera frontal (`front_head`) es opcional y se activa con `--front_correction`. El resto de piezas son pesos congelados de terceros: el VAE de estructura dispersa (`ss_encoder`, `ss_decoder`), el generador de latentes estructurados (`slat_flow`) y el decodificador de malla (`slat_decoder_mesh`) provienen de TRELLIS; el descriptor local 3D `fcgf` proviene de FCGF; y el backbone DINOv2 ViT-L/14 con registros (`dinov2_vitl14_reg`) se descarga automaticamente via `torch.hub` en la primera ejecucion.
+CANIS se organiza como un pipeline modular en lugar de un unico transformer. La parte entrenada por CANIS incluye un generador de estructura dispersa (`ss_flow`), continuado a partir de TRELLIS-OA, y un selector de vistas (`view_selector`) con dos cabezas, `up` e `informativeness`, implementado con LoRA y un Transformer cross-view. Existe ademas un modelo separado de correccion frontal (`view_selector_front`) con la misma arquitectura y una cabeza frontal de 72 bins, activado mediante `--front_correction`.
 
-La idea tecnica central es tender un puente entre la semantica de imagenes (mediante DINOv2) y la geometria 3D, de modo que el modelo pueda inferir la orientacion canonica de un objeto a partir de vistas renderizadas y de la estructura generada. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO; estos datos no aparecen en la model card.
+La parte congelada procede de terceros: el codificador y decodificador VAE de estructura dispersa y el generador de latentes estructurados `slat_flow` de TRELLIS, el descriptor local 3D FCGF, y el backbone DINOv2 ViT-L/14 (`dinov2_vitl14_reg`), que se descarga automaticamente via `torch.hub` en la primera ejecucion. La idea central es un "puente imagen-semantica": se seleccionan vistas informativas del objeto y se usan caracteristicas semanticas de imagen para guiar la canonicalizacion 3D. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF/DPO (no aplicables en este dominio).
 
 ## Capacidades
 
-- Canonicalizacion 3D de mallas y nubes de puntos: estima la orientacion canonica (direccion "up" y frente) de un objeto 3D.
-- Generacion de estructura dispersa 3D mediante flujo generativo (`ss_flow`).
-- Generacion de latentes estructurados y decodificacion a malla (`slat_flow`, `slat_decoder_mesh`).
-- Seleccion de vistas informativas para el puente imagen-semantica, con cabeceras de orientacion e informativeness.
-- Correccion frontal opcional mediante `front_head` y el flag `--front_correction`.
-- Extraccion de descriptores locales 3D con FCGF.
-- No soporta generacion de texto, codigo, matematicas, tool calling, agentes ni capacidades multilingues; es un modelo puramente de vision 3D.
+- Canonicalizacion 3D: estimacion de la orientacion canonica de objetos representados como nubes de puntos o mallas.
+- Seleccion de vistas: identificacion de vistas informativas y estimacion de la direccion "up" mediante cabezas dedicadas.
+- Correccion frontal opcional: modelo especifico con cabeza frontal de 72 bins.
+- Generacion 3D asistida: generador de estructura dispersa y generador de latentes estructurados heredados de TRELLIS.
+- Extraccion de descriptores locales 3D mediante FCGF.
+- Representacion semantica de imagen mediante DINOv2 ViT-L/14.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues (no es un modelo de lenguaje).
 
 ## Casos de uso
 
-- Normalizacion de assets 3D en pipelines de contenido: antes de renderizar o empaquetar modelos en un catalogo, CANIS puede llevar cada malla a una orientacion canonica para que todas se presenten de forma consistente.
-- Preprocesado para generacion 3D: en flujos que parten de una malla de entrada y necesitan una orientacion estandar antes de aplicar generadores o reconstrucciones, el modelo actua como paso previo.
-- Reconstruccion y escaneo 3D: tras un escaneo, la malla puede llegar con orientacion arbitraria; CANIS la canonicaliza usando vistas renderizadas y el puente semantico de DINOv2.
-- Dataset curation para investigacion: normalizar grandes colecciones de mallas (por ejemplo, de repositorios publicos) para que las comparaciones geometricas y los entrenamientos posteriores sean coherentes.
-- Anotacion automatica de orientacion: generar etiquetas de "up" y "front" para datasets 3D que carecen de ellas, aprovechando las cabeceras del selector de vistas.
-- Integracion en herramientas de autor 3D: como modulo de un plugin o servicio que, al importar un modelo, lo alinee automaticamente a un sistema de referencia canonico.
-- Evaluacion de robustez geometrica: usar el sistema para estudiar como la orientacion afecta a tareas posteriores de reconocimiento o generacion, dado que el modelo expone explicitamente la direccion "up".
+- Normalizacion de activos 3D en pipelines de produccion: alineacion automatica de mallas y nubes de puntos a una orientacion canonica antes de renderizado, impresion 3D o comparacion de modelos.
+- Preprocesado para reconstruccion y escaneo: correccion de orientacion de escaneos 3D capturados con sensores antes de alimentar etapas posteriores de reconstruccion o segmentacion.
+- Generacion 3D condicionada: uso del generador de estructura dispersa y del generador de latentes para producir geometria 3D a partir de entradas visuales.
+- Registro y emparejamiento de objetos: los descriptores FCGF permiten correspondencias locales utiles en registro de nubes de puntos y deteccion de similitudes entre activos.
+- Catalogos y comercio electronico 3D: canonicalizacion masiva de modelos de producto para que todos se muestren con la misma orientacion en visores web.
+- Investigacion en vision 3D: base reproducible (pesos MIT y codigo publico) para experimentar con canonicalizacion asistida por generacion y puentes imagen-semantica.
+- Automatizacion de control de calidad geometrico: deteccion de modelos mal orientados en lotes de activos antes de su publicacion.
 
 ## Benchmarks y rendimiento
 
@@ -53,39 +53,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el conjunto de pesos ocupa aproximadamente 2,7 GB, a lo que hay que sumar el backbone DINOv2 ViT-L/14 y el coste de renderizado de vistas y decodificacion de malla.
-- GPU recomendadas: no disponible en la model card; por el tamano del backbone ViT-L/14 y los decodificadores 3D, se requiere una GPU con memoria dedicada suficiente, aunque no se especifica un minimo.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa unos 2,9 GB y los pesos necesarios para ejecutar CANIS suman aproximadamente 2,5 GB, por lo que se requiere al menos esa huella de memoria mas la del backbone DINOv2 ViT-L/14 y los tensores intermedios.
+- GPU recomendadas: no disponible; por el tamano del pipeline (VAE, generadores de flujo, DINOv2 ViT-L/14) es razonable esperar GPU con al menos 8-16 GB de VRAM, aunque el autor no lo especifica.
 - Compatibilidad con GPU de consumo: no confirmada en la informacion disponible.
-- Opciones de despliegue: el modelo se ejecuta desde el repositorio CANIS; los pesos se descargan con `hf download` o `snapshot_download` en el directorio `checkpoints/`. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Opciones de despliegue: ejecucion mediante el repositorio oficial (`canis_official`) con los checkpoints descargados en `checkpoints/`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CANIS | Canonicalizacion 3D generativa | no disponible | no aplica | MIT | Hugging Face (Kendong/CANIS) |
-| TRELLIS | Generacion 3D (base de componentes) | no disponible | no aplica | MIT | GitHub (microsoft/TRELLIS) |
-| TRELLIS-OA | Generacion 3D con orientacion | no disponible | no aplica | MIT | GitHub (YichongLu/Orientation_Matters) |
-| FCGF | Descriptor local 3D | no disponible | no aplica | MIT | GitHub (chrischoy/FCGF) |
+| CANIS | Canonicalizacion 3D asistida por generacion | no disponible (~2,5 GB de pesos) | no aplica | MIT | Pesos en Hugging Face y codigo en GitHub |
+| TRELLIS | Generacion 3D (VAE y generador de latentes reutilizados por CANIS) | no disponible | no aplica | MIT | Codigo y pesos publicos |
+| TRELLIS-OA | Generacion 3D con orientacion (base del generador de CANIS) | no disponible | no aplica | MIT | Codigo y pesos publicos |
+| FCGF | Descriptor local 3D (reutilizado por CANIS) | no disponible | no aplica | MIT | Codigo y pesos publicos |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada. TRELLIS y TRELLIS-OA son componentes de los que CANIS reutiliza pesos, no alternativas directas de canonicalizacion.
+No se dispone de datos comparativos de rendimiento entre CANIS y alternativas de canonicalizacion 3D en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, codigo ni responde a prompts en lenguaje natural; cualquier uso en ese sentido es inadecuado.
-- No se documentan sesgos conocidos, pero al depender de DINOv2 y de datasets 3D no especificados, puede heredar sesgos de esos datos (por ejemplo, sobrerrepresentacion de ciertas categorias de objetos).
-- Riesgo de alucinacion geometrica: al ser un modelo generativo, la estructura 3D generada puede no corresponder fielmente al objeto de entrada en casos ambiguos u objetos poco comunes.
-- No se especifican limitaciones de contexto ni de idioma porque no aplican; sin embargo, el rendimiento puede degradarse con mallas muy ruidosas, incompletas o con topologias atipicas.
-- La licencia MIT permite uso comercial de los pesos entrenados por CANIS, pero los pesos de terceros redistribuidos conservan sus licencias MIT originales (TRELLIS, TRELLIS-OA, FCGF); conviene verificar cada una antes de un despliegue comercial.
-- El backbone DINOv2 se descarga en tiempo de ejecucion via `torch.hub`, lo que introduce una dependencia de red y de la disponibilidad del repositorio de Facebook Research.
-- No hay informacion sobre latencia, throughput ni requisitos minimos de hardware, lo que dificulta planificar un despliegue en produccion sin pruebas previas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso comunitario ni de validacion externa.
+- No es un modelo de lenguaje: no genera texto, no razona en lenguaje natural y no soporta tool calling ni agentes.
+- La model card no documenta sesgos, tasas de error ni evaluacion cuantitativa; el riesgo de fallo en orientaciones ambiguas (objetos simetricos o sin direccion frontal clara) no esta cuantificado.
+- Dependencia de pesos de terceros bajo licencia MIT (TRELLIS, TRELLIS-OA, FCGF) y de la descarga automatica de DINOv2 via `torch.hub`, lo que exige conectividad en la primera ejecucion.
+- El modelo de correccion frontal es opcional y separado (`--front_correction`); sin el, la correccion de la orientacion frontal puede ser menos precisa.
+- Requiere el repositorio de codigo oficial para ejecutarse; no se documentan formatos alternativos ni cuantizaciones.
+- La licencia MIT permite uso comercial, pero conviene conservar los avisos de licencia de los pesos de terceros redistribuidos.
+- No hay informacion sobre requisitos de hardware ni latencias, por lo que el dimensionamiento en produccion debe validarse empiricamente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Kendong/CANIS
-- Pagina del proyecto: https://kenkenzaii.github.io/canis_page
-- TRELLIS (GitHub): https://github.com/microsoft/TRELLIS
-- TRELLIS-OA (GitHub): https://github.com/YichongLu/Orientation_Matters
-- FCGF (GitHub): https://github.com/chrischoy/FCGF
-- DINOv2 (GitHub): https://github.com/facebookresearch/dinov2
+- Pagina de proyecto: https://kenkenzaii.github.io/canis_page
+- Codigo oficial: https://github.com/Kenkenzaii/canis_official
+- TRELLIS: https://github.com/microsoft/TRELLIS
+- TRELLIS-OA: https://github.com/YichongLu/Orientation_Matters
+- FCGF: https://github.com/chrischoy/FCGF
+- DINOv2: https://github.com/facebookresearch/dinov2

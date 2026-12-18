@@ -2,100 +2,85 @@
 
 ## Resumen
 
-memfof-fp16 es una conversión a float16 de los pesos del modelo MEMFOF (Memory-Efficient Multi-Frame Optical Flow), un estimador de flujo óptico de alta resolución desarrollado por el MSU Graphics & Media Lab y presentado en ICCV 2025. No es un modelo de lenguaje ni un transformer generativo: es una red neuronal especializada en estimación de flujo óptico denso entre fotogramas de vídeo, tarea fundamental en interpolación de frames, estabilización, análisis de movimiento y compresión de vídeo.
+`fastforks/memfof-fp16` es un checkpoint de inferencia en FP16 del modelo de flujo optico MEMFOF (Bargatin et al., MSU Graphics & Media Lab), derivado de SEA-RAFT y publicado originalmente por `egorchistov` como `optical-flow-MEMFOF-Tartan-T-TSKH`. No es un modelo de lenguaje ni un transformer generativo: es una red neuronal de vision por computador que estima el campo de movimiento denso (forward flow) entre un par de fotogramas.
 
-El repositorio lo publica el proyecto fastforks, que convierte pesos de modelos de visión a float16 sin reentrenamiento, con el objetivo de reducir el espacio en disco y el ancho de banda de memoria en inferencia. El modelo base es egorchistov/optical-flow-MEMFOF-Tartan-T-TSKH, entrenado sobre los conjuntos TartanAir y TSKH (Sintel, KITTI, HD1K, Spring). La conversión reduce el fichero de 303,2 MB a 188,6 MB.
+FastForks ha realizado una conversion sin reentrenamiento que pliega 58 capas BatchNorm en las convoluciones adyacentes y mantiene los vectores en FP32, reduciendo el fichero de pesos de 303,17 MB a 151,63 MB. El objetivo es acelerar la inferencia en GPU CUDA en precision FP16 sin perdida de fidelidad: segun la validacion del autor, cada modo CUDA reproduce bit a bit la ejecucion original en FP16 sobre una RTX 5060 Ti.
 
-La relevancia de esta ficha es acotada: se trata de un artefacto de pesos derivado, no de un modelo nuevo. Su interés práctico está en que demuestra una conversión selectiva (solo 20 de 339 tensores en float16) que preserva la precisión numérica del original, con verificación explícita contra la salida de referencia del modelo en float32.
+Su relevancia es practica: ofrece una version mas ligera y rapida de un estimador de flujo optico de referencia para pipelines de video (interpolacion de fotogramas, estabilizacion, analisis de movimiento), con licencia permisiva BSD-3-Clause y empaquetado listo para el runtime FastForks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal para estimación de flujo óptico multi-fotograma (MEMFOF), con encoders `cnet` y `fnet`; detalles internos no disponibles en la información proporcionada |
-| Parametros totales | no disponible (el fichero pesa 188,6 MB en float16 mixto) |
+| Arquitectura | Red neuronal convolucional para flujo optico basada en SEA-RAFT (MEMFOF) |
+| Parametros totales | no disponible (peso del checkpoint: 151,63 MB en FP16) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de texto) |
-| Tipos de cuantizacion | float16 mixto (20 de 339 tensores en float16; el resto permanece en float32) |
-| Idiomas soportados | no aplica (modelo de visión) |
-| Licencia | BSD-3-Clause |
-| Formato de pesos | safetensors (`MEMFOF-Tartan-T-TSKH-fp16.safetensors`) |
+| Longitud de contexto | no aplica (modelo de vision, entrada por par de fotogramas) |
+| Tipos de cuantizacion | FP16 (checkpoint convertido); el original esta en precision completa |
+| Idiomas soportados | no aplica (modelo de vision, sin capacidades linguisticas) |
+| Licencia | BSD-3-Clause (incluye aviso de torchvision para la implementacion ResNet) |
+| Formato de pesos | safetensors (requiere loader FastForks que lea los metadatos de plegado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base MEMFOF se describe en el artículo "MEMFOF: High-Resolution Training for Memory-Efficient Multi-Frame Optical Flow Estimation" (ICCV 2025), de Bargatin, Chistov, Yakovenko y Vatolin. La información disponible no detalla la arquitectura interna más allá de la existencia de dos encoders denominados `cnet` y `fnet`, y de que el modelo opera sobre múltiples fotogramas para estimar flujo óptico. No se dispone del número de parámetros, la composición exacta del dataset ni el proceso de entrenamiento (pérdidas, iteraciones, aumentos de datos).
+MEMFOF es un estimador de flujo optico denso construido sobre SEA-RAFT, una variante de RAFT que emplea un backbone convolucional tipo ResNet con modulos de correlacion y refinamiento iterativo del campo de flujo. La version publicada por FastForks no introduce cambios arquitectonicos: pliega 58 capas BatchNorm en las convoluciones previas y conserva los vectores en FP32, de modo que el grafo resultante es matematicamente equivalente al original en inferencia.
 
-El modelo base se entrenó con TartanAir, FlyingThings3D y los conjuntos agrupados como TSKH (Sintel, KITTI, HD1K, Spring), más fine-tunes específicos. La conversión de fastforks no reentrena: cada valor float16 es el redondeo del float32 original. Se mantienen en float32 los tensores de normalización y embeddings, 25 tensores 0-d/1-d (sesgos, afines de normalización, escalas), los 294 tensores de los encoders `cnet`/`fnet` (porque en modo kernels la versión float16 superaba el umbral de error: 0,00101 frente a 0,00099) y cualquier matriz que float16 alteraría de forma apreciable. Los nombres de claves, formas y tensores enteros no cambian. La conversión es determinista.
+No se ha realizado reentrenamiento ni se incluyen datos de entrenamiento en el paquete. El modelo base fue entrenado por el MSU Graphics & Media Lab (dataset Tartan, segun el nombre del checkpoint) y la conversion de FastForks se limita a la transformacion de pesos y a la validacion de equivalencia numerica. La validacion reportada cubre dos modos CUDA (portable con 165 tensores y 1 llamada de referencia; kernels con 171 tensores y 2 llamadas de referencia), ambos coincidentes bit a bit con la ejecucion original en FP16.
 
 ## Capacidades
 
-- Estimación de flujo óptico denso entre fotogramas de vídeo, orientada a alta resolución.
-- Procesamiento multi-fotograma (usa varios frames, no solo un par).
-- Diseño memory-efficient para secuencias de alta resolución.
-- Integración con la librería fastforks mediante `fastforks.flow.load("memfof", weights=...)`.
-- Compatible con el flujo de carga estándar de PyTorch: `load_state_dict` castea los tensores float16 al dtype del modelo original.
-- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo de lenguaje.
+- Estimacion de flujo optico denso (forward flow) entre dos fotogramas consecutivos o arbitrarios de una secuencia de video.
+- Salida de campo de movimiento vectorial por pixel, utilizable para warp de imagen, interpolacion y analisis de escena.
+- Ejecucion en GPU CUDA en FP16 con dos modos de kernel (portable y kernels optimizados).
+- Compatible con el runtime FastForks, que selecciona automaticamente este fichero en descargas CUDA FP16.
+- No soporta generacion de texto, razonamiento, codigo, tool calling, agentes ni capacidades multilingues: es exclusivamente un modelo de vision.
 
 ## Casos de uso
 
-- Interpolación de frames en postproducción: el flujo óptico estimado entre fotogramas permite sintetizar frames intermedios para aumentar la tasa de refresco o crear cámara lenta fluida; el modelo está entrenado para alta resolución, lo que encaja con material 4K.
-- Estabilización de vídeo: el campo de flujo entre frames consecutivos alimenta el cálculo de trayectorias de cámara y la compensación de movimiento en pipelines de estabilización.
-- Análisis de movimiento en visión por computador: extracción de vectores de movimiento para tareas downstream como seguimiento de objetos, detección de acciones o segmentación guiada por movimiento.
-- Compresión de vídeo: el flujo óptico se usa como predictor de movimiento en codificadores híbridos; un estimador preciso y de bajo coste de memoria reduce el coste computacional de la estimación de movimiento.
-- Restauración y eliminación de ruido temporal: alineación de fotogramas adyacentes mediante flujo para promediar ruido sin introducir ghosting, útil en vídeo de baja luminosidad.
-- Investigación en óptica de flujo: servir como referencia o baseline reproducible en float16 para comparar métodos en benchmarks como Sintel, KITTI o Spring, con la ventaja de un fichero un 38 % más pequeño.
-- Despliegue en GPUs con memoria limitada: la reducción de tamaño y el diseño memory-efficient facilitan ejecutar el modelo en tarjetas consumer para prototipado.
+- Interpolacion de fotogramas en video: el campo de flujo estimado entre dos fotogramas permite sintetizar fotogramas intermedios para aumentar la tasa de refresco o crear camara lenta, con un coste de 151,63 MB de pesos y ejecucion FP16 en GPU.
+- Estabilizacion de video: el flujo denso por par de fotogramas alimenta algoritmos de compensacion de movimiento para eliminar vibraciones en grabaciones de mano.
+- Analisis de movimiento en video vigilancia: cuantificar direccion y magnitud del movimiento por region para deteccion de eventos sin necesidad de modelos generativos.
+- Postproduccion y efectos visuales: generacion de mapas de flujo para retiming, morphing y composicion de capas.
+- Vision por robotica y vehiculos: estimacion de movimiento relativo entre fotogramas para odometria visual o seguimiento de objetos en tiempo real.
+- Pipelines de investigacion en vision: punto de partida reproducible (SHA-256 y scripts de conversion fijados) para comparar estimadores de flujo optico en entornos CUDA FP16.
 
 ## Benchmarks y rendimiento
 
-La model card no publica métricas de benchmarks de flujo óptico (EPE en Sintel, KITTI, etc.). Sí incluye una verificación numérica de la conversión frente al modelo original en float32, con el error medio y máximo del flujo (px) contra la salida de referencia almacenada:
-
-| Modo | Este fichero (media / máx) | Original float32 (media / máx) | Umbral | Resultado |
-|---|---|---|---|---|
-| portable | 0,000563 / 0,00271 | 0,000563 / 0,00271 | 0,00099 / 0,0068 | PASS |
-| kernels | 0,000852 / 0,00321 | 0,000852 / 0,00321 | 0,00099 / 0,0068 | PASS |
-
-La comparación "este fichero vs original" es idéntica en ambos modos. La verificación se ejecutó en una RTX 5060 Ti con torch 2.14.1+cu130 el 2026-12-07.
-
-No se han publicado resultados de benchmarks estándar de flujo óptico en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica validacion reportada es de equivalencia numerica: en una RTX 5060 Ti, los modos CUDA `portable` (165 tensores, 1 llamada de referencia) y `kernels` (171 tensores, 2 llamadas de referencia) coinciden bit a bit con la ejecucion original en FP16.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el fichero de pesos ocupa 188,6 MB, por lo que el modelo es ligero en comparación con modelos generativos. El pico de memoria depende de la resolución de entrada y del número de fotogramas, no especificados.
-- GPU recomendadas: la verificación se realizó en una RTX 5060 Ti, lo que indica que cabe en GPUs consumer de gama media-alta.
-- Cabe en GPU consumer: sí, según la verificación publicada.
-- Opciones de despliegue: librería fastforks (`fastforks.flow.load`) o PyTorch estándar con `load_state_dict`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- VRAM estimada para inferencia: no disponible de forma explicita; el checkpoint ocupa 151,63 MB en FP16, por lo que la huella de pesos es inferior a 0,2 GB y el consumo dominante sera el de las activaciones del par de fotogramas.
+- GPU recomendadas: cualquier GPU CUDA con soporte FP16; el autor valido en una RTX 5060 Ti.
+- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU consumer NVIDIA con CUDA y FP16 (la validacion se hizo en una RTX 5060 Ti).
+- Opciones de despliegue: runtime FastForks (libreria `fastforks`) con PyTorch 2.14.1+cu130 y kernels CUDA; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Pesos | Licencia | Contexto / entrada | Notas |
+| Modelo | Tipo | Parametros / peso | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| fastforks/memfof-fp16 | Flujo óptico (conversión float16) | 188,6 MB | BSD-3-Clause | Multi-fotograma, alta resolución | Conversión sin reentrenamiento del base |
-| egorchistov/optical-flow-MEMFOF-Tartan-T-TSKH | Flujo óptico (original) | 303,2 MB (float32) | BSD-3-Clause | Multi-fotograma, alta resolución | Modelo de referencia; misma precisión verificada |
-| Otros estimadores de flujo óptico (RAFT, etc.) | Flujo óptico | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
+| fastforks/memfof-fp16 | Flujo optico (CNN, SEA-RAFT) | 151,63 MB (FP16) | no aplica | BSD-3-Clause | Hugging Face, runtime FastForks |
+| egorchistov/optical-flow-MEMFOF-Tartan-T-TSKH | Flujo optico (CNN, SEA-RAFT) | 303,17 MB (precision completa) | no aplica | BSD-3-Clause | Hugging Face |
+| SEA-RAFT (referencia) | Flujo optico (CNN) | no disponible | no aplica | no disponible | Repositorio de investigacion |
 
-No se dispone de datos de benchmarks comunes que permitan una comparación cuantitativa con RAFT u otros estimadores.
+La comparativa se limita al modelo base y a su ancestro SEA-RAFT, ya que no se dispone de datos de otros estimadores de flujo optico en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un artefacto de conversión, no un modelo nuevo: no aporta capacidades adicionales sobre el modelo base.
-- fastforks no usa este repositorio por defecto; la model card de `memfof` sigue apuntando al fichero float32 original. Hay que pasar las pesas explícitamente y la librería emite un aviso de "user-supplied weights".
-- La conversión es mixta: solo 20 de 339 tensores están en float16. No debe interpretarse como un modelo completamente float16.
-- El modo kernels con copias float16 de los encoders superaba el umbral de error (0,00101 frente a 0,00099), por lo que esos tensores se mantienen en float32; alterar esa decisión degrada la precisión.
-- Sin fastforks, el fichero es un safetensors plano con las claves del autor; la carga requiere castear los tensores float16 al dtype esperado.
-- Licencia BSD-3-Clause: permite uso comercial con atribución; el copyright permanece con los autores (Princeton Vision & Learning Lab y MSU Graphics & Media Lab). La conversión es de los mantenedores de fastforks.
-- No hay información sobre sesgos, alucinación o limitaciones idiomáticas porque no es un modelo de lenguaje.
-- No se publican métricas de calidad de flujo en benchmarks estándar, solo la verificación de equivalencia numérica frente al original.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que sugiere escasa adopción y validación por terceros.
+- Modelo especializado en flujo optico: no genera texto, no razona y no tiene capacidades linguisticas ni de agentes.
+- Requiere un loader FastForks que interprete los metadatos de plegado de BatchNorm; no es un safetensors generico cargable por cualquier runtime.
+- Para precision completa debe usarse el checkpoint original; esta version esta pensada para CUDA FP16.
+- La validacion bit a bit se realizo en una RTX 5060 Ti con PyTorch 2.14.1+cu130; el comportamiento en otras GPU o versiones de CUDA no esta documentado.
+- Riesgo de alucinacion no aplica en el sentido generativo, pero la precision del flujo depende de la calidad del modelo base y de las condiciones del video (oclusiones, movimiento rapido, cambios de iluminacion).
+- Licencia BSD-3-Clause permisiva para uso comercial, con obligacion de conservar el aviso de copyright; el paquete incluye ademas el aviso de torchvision para la implementacion ResNet.
+- El autor no publica datos de sesgos, dominios de entrenamiento detallados ni metricas de error (EPE) en esta ficha.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/fastforks/memfof-fp16
+- Hugging Face: https://huggingface.co/fastforks/memfof-fp16
 - Modelo base: https://huggingface.co/egorchistov/optical-flow-MEMFOF-Tartan-T-TSKH
-- Revisión concreta del base: https://huggingface.co/egorchistov/optical-flow-MEMFOF-Tartan-T-TSKH/tree/6c6c9aa3ad64f93aee8efbc2f7a6e4535814ee96
-- Repositorio fastforks: https://github.com/kleinicke/fastforks
-- Script de conversión: https://github.com/kleinicke/fastforks/blob/f1afffdf1c2590a1c9bab0541e8f1ee54c69dda4/tools/convert_fp16.py
-- Script de verificación: https://github.com/kleinicke/fastforks/blob/f1afffdf1c2590a1c9bab0541e8f1ee54c69dda4/results/weights_16bit_survey/verify_batch1.py
-- Código del modelo MEMFOF: https://github.com/msu-video-group/memfof
-- Licencia upstream: https://github.com/msu-video-group/memfof/blob/dev/LICENSE
+- Checkpoint original (safetensors): https://huggingface.co/egorchistov/optical-flow-MEMFOF-Tartan-T-TSKH/resolve/6c6c9aa3ad64f93aee8efbc2f7a6e4535814ee96/model.safetensors
+- Repositorio FastForks: https://github.com/kleinicke/fastforks
+- Aviso de licencia MEMFOF: https://raw.githubusercontent.com/msu-video-group/memfof/a51de9fc59c6fe20ba08e079372c7b583d58a712/LICENSE
+- Configuracion del modelo: https://huggingface.co/fastforks/memfof-fp16/blob/main/config.json

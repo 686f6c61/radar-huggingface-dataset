@@ -5,7 +5,7 @@
   "author": "capyctl",
   "url": "https://huggingface.co/capyctl/gpt-oss-120b-MXFP4-FP8",
   "created_at": "2026-11-22T21:42:49.000Z",
-  "updated_at": "2026-11-23T03:52:07.000Z",
+  "updated_at": "2026-12-17T20:49:37.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 58,
+  "downloads_30d": 74,
   "trending_score": 0,
   "parameters": 59498263872,
   "parameters_human": "59.50B",
@@ -46,8 +46,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "shardiolabs/gpt-oss-120b-MXFP4-FP8",
+  "renamed_at": "2026-12-18T09:41:36.033Z",
   "benchmarks": [],
   "sources": []
 }

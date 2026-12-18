@@ -2,20 +2,20 @@
 
 ## Resumen
 
-MF180/ptcg-ai-battle-challenge es un repositorio de agente de IA para el juego de cartas coleccionables Pokémon (PTCG), desarrollado por el usuario MF180 para la competición "The Pokémon Company - PTCG AI Battle Challenge Playground" alojada en Kaggle. No se trata de un modelo de lenguaje con pesos entrenados, sino de un paquete de código (agente heurístico, parser de estado, arnés de evaluación local y empaquetador de envíos) que se ejecuta sobre el motor nativo `cabt` incluido en la librería `kaggle-environments`.
+`MF180/ptcg-ai-battle-challenge` es un repositorio de agente de IA para el juego de cartas coleccionables Pokémon (PTCG) desarrollado por el usuario MF180 para la competición de Kaggle "The Pokémon Company - PTCG AI Battle Challenge Playground". No es un modelo de lenguaje con pesos entrenados, sino un paquete de código que implementa un agente heurístico táctico, un parser de estado, un arnés de evaluación local Best-of-Three (Bo3) y un empaquetador de envíos para Kaggle.
 
-El agente implementa una política heurística táctica consciente del contexto que opera sobre todos los enums del motor `cabt` (`SelectType`, `SelectContext`, `OptionType`, `AreaType`), con protecciones contra bucles de habilidad por turno y seguimiento en línea del daño de ataque en partidas al mejor de tres (Bo3). El repositorio incluye además herramientas de ingeniería: un parser de observaciones tipadas, una arena local Bo1/Bo3, un empaquetador de `submission.tar.gz` y un resumidor de repeticiones.
+El agente opera sobre el motor nativo `cabt` incluido en `kaggle-environments`, en partidas Bo3 con observabilidad parcial (mano y cartas de premio del rival ocultas) y estocasticidad (robos, lanzamientos de moneda). La versión v0.2, denominada "card-aware heuristic", aplica reglas contextuales sobre los enums del motor (`SelectType`, `SelectContext`, `OptionType`, `AreaType`) para secuenciar entrenadores, ataques y cambios de estadio.
 
-Es relevante ahora porque la competición de Kaggle está activa y este repositorio ofrece una base modular limpia para iterar tanto en la competición como en la evaluación de ingeniería de agentes de IA. No hay pesos de red neuronal publicados: el "modelo" es el agente heurístico y el código que lo rodea.
+Su relevancia actual radica en que sirve como línea base reproducible y modular para iterar en la competición de Kaggle y como banco de pruebas de ingeniería de agentes multi-paso en entornos parcialmente observables. No se dispone de parámetros, contexto ni licencia declarada en la información proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Agente heurístico táctico (no red neuronal) sobre motor `cabt` de `kaggle-environments` |
-| Parametros totales | no disponible (no es un modelo con pesos entrenados) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
+| Arquitectura | Agente heurístico basado en reglas (no es una red neuronal; no hay pesos entrenados) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | en |
 | Licencia | no disponible |
@@ -23,72 +23,77 @@ Es relevante ahora porque la competición de Kaggle está activa y este reposito
 
 ## Arquitectura y entrenamiento
 
-El agente no emplea aprendizaje automático con pesos entrenados. Se trata de una política heurística determinista implementada en `ptcg_ai/heuristic_agent.py` que toma decisiones consultando el estado parseado del tablero (`ptcg_ai/state.py`) y los enums del motor `cabt`. El parser convierte `obs["current"]` en vistas tipadas `PlayerBoard` / `PokemonSnapshot`, gestionando huecos de preparación boca abajo, ratios de HP, energías y banderas de turno.
+El proyecto no entrena un modelo neuronal. La política de decisión reside en `ptcg_ai/heuristic_agent.py` (`TacticalHeuristicAgent`), que implementa reglas tácticas conscientes del contexto sobre todos los enums del motor `cabt`: `SelectType`, `SelectContext`, `OptionType` y `AreaType`. Incluye guardas contra bucles de habilidades por turno y seguimiento en línea del daño de ataque durante la serie Bo3.
 
-El repositorio incluye un arnés de evaluación local (`scripts/run_arena.py`) que alterna asientos primero/segundo contra baselines `random` y `first`, midiendo tasa de victoria, empates, errores/timeouts, número de turnos y latencia por paso. El empaquetador (`scripts/package_submission.py`) construye `submission.tar.gz` con `main.py`, `deck.csv` y `ptcg_ai/` en la raíz, y lo prueba con un smoke test dentro de `cabt`. La hoja de ruta menciona futuras incorporaciones de MCTS con conjuntos de información, clonación de comportamiento y ajuste fino por RL a partir de los datasets de repeticiones JSON diarios de Kaggle, pero no hay evidencia de que estén implementados. No se documenta ningún proceso de entrenamiento con tokens, RLHF ni DPO.
+El parser de estado (`ptcg_ai/state.py`) convierte `obs["current"]` en vistas tipadas `PlayerBoard` y `PokemonSnapshot`, gestionando huecos de preparación boca abajo, ratios de HP, energías y banderas de turno. El repositorio incluye además un arnés de evaluación local Bo1/Bo3 (`scripts/run_arena.py`) que alterna asientos primero/segundo contra los baselines `random` y `first`, y un empaquetador (`scripts/package_submission.py`) que genera `submission.tar.gz` con `main.py`, `deck.csv` y `ptcg_ai/` a nivel raíz y ejecuta una prueba de humo dentro de `cabt`.
+
+Según la hoja de ruta declarada, está previsto integrar el catálogo de cartas (`EN_Card_Data_R2_full.csv`), optimizar el mazo de 60 cartas y añadir búsqueda con MCTS sobre conjuntos de información y aprendizaje de política (clonación de comportamiento y ajuste fino con RL) a partir de los conjuntos de réplicas JSON diarios de Kaggle. Ninguno de estos elementos está implementado en la versión descrita.
 
 ## Capacidades
 
-- Juego autónomo del PTCG en partidas Bo3 bajo observabilidad parcial (mano y cartas premio del oponente ocultas) y estocasticidad (robos, lanzamientos de moneda).
-- Política heurística consciente del contexto sobre todos los enums del motor `cabt` (`SelectType`, `SelectContext`, `OptionType`, `AreaType`).
-- Protecciones contra bucles de habilidad por turno.
-- Seguimiento en línea del daño de ataque durante partidas Bo3.
-- Parser de observaciones tipadas con manejo de huecos de preparación boca abajo, ratios de HP, energías y banderas de turno.
-- Arena local Bo1/Bo3 con alternancia de asientos y métricas de tasa de victoria, empates, errores/timeouts, turnos y latencia por paso.
-- Empaquetado y smoke test de envíos a Kaggle.
-- Resumen de repeticiones y extracción de métricas de trazas de episodios de `kaggle-environments`.
-- No soporta tool calling, function calling, agentes multi-paso genéricos ni capacidades multilingües más allá del inglés.
+- Toma de decisiones autónoma en partidas de Pokémon TCG sobre el motor `cabt` con observabilidad parcial y estocasticidad.
+- Política heurística consciente de cartas: evita cambios innecesarios del estadio *Surfing Beach* cuando el atacante activo está listo, secuencia entrenadores de preparación/búsqueda antes de refrescos de mano con *Lillie's Determination* y elige entre *Frost Barrier* (200 de daño garantizado) y *Hammer-lanche* según el HP del rival y las cartas restantes del mazo.
+- Guardas contra bucles de habilidades por turno y seguimiento en línea del daño de ataque en series Bo3.
+- Parseo estructurado de observaciones en vistas tipadas de tablero, Pokémon, energías y banderas de turno.
+- Evaluación local Bo1/Bo3 con métricas de tasa de victoria, empates, errores/timeouts, número de turnos y latencia por paso.
+- Resumen de réplicas (`ptcg_ai/replay.py`) con resultados, estados y estadísticas de pasos de las trazas de episodios de `kaggle-environments`.
+- Empaquetado y prueba de humo automática del envío a Kaggle (`submission.tar.gz`).
+- No dispone de generación de texto, razonamiento general, código, matemáticas, visión, tool calling, capacidades de agente multi-paso fuera del juego ni multilingüismo más allá del inglés.
 
 ## Casos de uso
 
-- Competición en Kaggle: el repositorio está diseñado para enviar un agente funcional a la competición "The Pokémon Company - PTCG AI Battle Challenge Playground" mediante `submission.tar.gz`; el empaquetador verifica un combate BO1 completo desde el archivo extraído antes de enviar.
-- Evaluación de ingeniería de agentes: la arena local (`scripts/run_arena.py`) permite medir tasas de victoria, empates, errores y latencia por paso contra baselines `random` y `first`, útil como banco de pruebas reproducible para comparar políticas.
-- Desarrollo de políticas heurísticas: el agente base sirve como punto de partida para iterar sobre reglas tácticas (por ejemplo, ajustar la secuencia ATTACH → ABILITY → ATTACK) y medir el impacto en la tasa de victoria con la arena local.
-- Investigación en juegos con información imperfecta: la infraestructura de parseo de estado y repeticiones facilita experimentar con MCTS con conjuntos de información o evaluación por rollouts, tal como plantea la hoja de ruta.
-- Aprendizaje por imitación y RL: el resumidor de repeticiones y el formato de trazas de `kaggle-environments` permiten extraer datos para clonación de comportamiento o ajuste fino por RL a partir de los datasets de repeticiones de Kaggle.
-- Optimización de mazos: la arena Bo3 permite comparar mazos personalizados de 60 cartas frente al mazo inicial por defecto, midiendo diferencias de rendimiento de forma controlada.
-- Docencia y prototipado: el repositorio es un ejemplo compacto de agente para un entorno de juego con observabilidad parcial, útil para demostrar parseo de estado, guardas de bucle y empaquetado de envíos.
+- Línea base para la competición de Kaggle: el agente `main.py` puede enviarse directamente como `submission.tar.gz` y compararse contra otras políticas en el entorno oficial `cabt`, gracias a que el empaquetador valida una partida Bo1 completa desde el archivo extraído.
+- Evaluación reproducible de políticas de juego: `scripts/run_arena.py` permite medir tasa de victoria, turnos medios y latencia por paso contra los baselines `random` y `first` alternando asientos, lo que facilita comparar iteraciones de la heurística con métricas homogéneas.
+- Investigación en agentes en entornos parcialmente observables: el parser `state.py` expone vistas tipadas del tablero que sirven de punto de partida para implementar MCTS sobre conjuntos de información o clonación de comportamiento sobre las réplicas JSON diarias de Kaggle.
+- Ingeniería de agentes multi-paso: las guardas contra bucles de habilidades y el seguimiento de daño en Bo3 ofrecen un ejemplo concreto de control de estado a lo largo de turnos y partidas, reutilizable como patrón en otros entornos de `kaggle-environments`.
+- Análisis de réplicas y depuración: `ptcg_ai/replay.py` extrae resultados, estados y estadísticas de pasos de las trazas de episodios, útil para diagnosticar derrotas y errores/timeouts en series largas.
+- Optimización de mazos: el arnés local permite enfrentar mazos personalizados de 60 cartas (sustituyendo `deck.csv`) contra los baselines para medir el impacto de cambios en la lista antes de enviarlos a Kaggle.
+- Integración en pipelines de CI: los tests (`tests/test_agent.py` y `tests/test_cabt_integration.py`) cubren parseo de estado, guardas de bucle, límites de acción y partidas Bo1/Bo3 de extremo a extremo, lo que permite validar cambios de la heurística con `pytest` antes de empaquetar.
 
 ## Benchmarks y rendimiento
 
-Resultados del baseline medidos localmente en el motor `cabt` v2 (`bo=3`, 10 partidas por oponente alternando asientos, mazo inicial por defecto de 60 cartas):
+Resultados medidos localmente por el autor en el motor `cabt` v2 (`bo=3`, 10 partidas por oponente alternando asientos, mazo inicial por defecto de 60 cartas):
 
-| Oponente | Formato | Partidas | V-D-E | Tasa de victoria | Errores | Turnos medios | Latencia media (paso de entorno) |
-|---|---|---|---|---|---|---|---|
-| `random` | BO3 | 10 | 8-2-0 | 80,0% | 0 | 19,8 | 9,070 ms/paso |
-| `first` | BO3 | 10 | 5-5-0 | 50,0% | 0 | 18,0 | 9,819 ms/paso |
+| Version | Opponent | Format | Matches | W-L-D | Win Rate | Errors | Avg Turns | Mean Latency |
+|---|---|---|---|---|---|---|---|---|
+| v0.1 generic heuristic | `random` | BO3 | 10 | 8-2-0 | 80.0% | 0 | 19.8 | 9.070 ms/step |
+| v0.1 generic heuristic | `first` | BO3 | 10 | 5-5-0 | 50.0% | 0 | 18.0 | 9.819 ms/step |
+| v0.2 card-aware heuristic | `random` | BO3 | 10 | 10-0-0 | 100.0% | 0 | 8.1 | 4.522 ms/step |
+| v0.2 card-aware heuristic | `first` | BO3 | 10 | 9-1-0 | 90.0% | 0 | 12.6 | 5.714 ms/step |
 
-El autor señala que `first` juega la primera acción legal del menú preordenado de `cabt` (que secuencia de forma natural ATTACH → ABILITY → ATTACK en el mazo inicial), lo que lo convierte en un baseline codicioso sorprendentemente fuerte cuando ambos agentes usan el mismo mazo. No se han publicado resultados de benchmarks en la información disponible más allá de esta tabla.
+Las mejoras de v0.2 frente a v0.1 se atribuyen a la prevención de cambios innecesarios de *Surfing Beach*, la secuenciación de entrenadores de preparación/búsqueda antes de *Lillie's Determination* y la elección entre *Frost Barrier* y *Hammer-lanche* según el HP del rival y las cartas restantes del mazo. No hay otros benchmarks (MMLU, HumanEval, GSM8K u equivalentes) porque no es un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- No se requiere GPU: el agente es código Python heurístico ejecutado sobre el motor nativo `cabt` (binario `cg.dll` / `libcg.so` incluido en `kaggle-environments`).
-- Entorno de referencia: Python 3.12 con `uv`, `numpy`, `pytest`, `kaggle`, `six` y `kaggle-environments` instalado con `--no-deps` para mantener el entorno ligero.
-- VRAM estimada: no aplica (no hay inferencia de red neuronal).
-- GPU recomendadas: no aplica.
-- ¿Cabe en GPU de consumo? No aplica; se ejecuta en CPU.
-- Opciones de despliegue: ejecución local vía `python scripts/run_arena.py` y envío a Kaggle vía `submission.tar.gz`; no se contemplan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: aproximadamente 9,070 ms/paso contra `random` y 9,819 ms/paso contra `first` en el motor `cabt` v2, medidos localmente. Throughput no disponible.
+- VRAM estimada para inferencia: no aplica; el agente es código Python con reglas, sin pesos de red neuronal.
+- GPU recomendadas: no se requiere GPU; el motor `cabt` y el agente se ejecutan en CPU.
+- Cabe en cualquier equipo: el entorno se instala con Python 3.12 mediante `uv` (`numpy`, `pytest`, `kaggle`, `six` y `kaggle-environments --no-deps`), sin dependencias pesadas como `jax`, `gymnax` o `transformers`.
+- Opciones de despliegue: ejecución local con `python scripts/run_arena.py --games 10 --bo 3 --opponents random first` y envío a Kaggle mediante `submission.tar.gz` generado por `scripts/package_submission.py`.
+- Latencia y throughput: 4.522 ms/paso (v0.2 contra `random`) y 5.714 ms/paso (v0.2 contra `first`), con 8.1 y 12.6 turnos medios respectivamente en series Bo3 de 10 partidas.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye otros agentes o repositorios comparables para la misma competición, y este repositorio no es un modelo de lenguaje con el que comparar parámetros, contexto o licencia.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Los únicos puntos de referencia son los baselines internos del propio arnés (`random` y `first`), frente a los cuales el agente v0.2 obtiene un 100.0% y un 90.0% de victorias respectivamente en Bo3.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MF180/ptcg-ai-battle-challenge (v0.2) | no aplica (heurístico) | no disponible | 100.0% vs `random`, 90.0% vs `first` (Bo3, 10 partidas) | no disponible | Hugging Face |
+| Baseline `random` (cabt) | no aplica | no disponible | 0.0% vs v0.2 (Bo3, 10 partidas) | no disponible | incluido en `kaggle-environments` |
+| Baseline `first` (cabt) | no aplica | no disponible | 10.0% vs v0.2 (Bo3, 10 partidas) | no disponible | incluido en `kaggle-environments` |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje ni una red neuronal entrenada: es un agente heurístico con reglas codificadas manualmente; no generaliza por aprendizaje.
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; conviene contactar con el autor antes de reutilizarlo en producción.
-- Idiomas: solo inglés; la documentación y el código están en inglés.
-- El baseline se ha evaluado con solo 10 partidas por oponente, lo que da una muestra pequeña y una incertidumbre estadística alta en las tasas de victoria.
-- Depende del motor nativo `cabt` incluido en `kaggle-environments`; cambios de versión del motor o de los enums pueden romper el agente.
-- El mazo por defecto es el inicial de 60 cartas; el rendimiento con mazos personalizados no está caracterizado.
-- La hoja de ruta (MCTS, clonación de comportamiento, RL) no está implementada según la información disponible; no debe asumirse que exista aprendizaje por refuerzo real.
-- Riesgo de alucinación: no aplica al no ser un modelo generativo, pero el agente puede tomar decisiones subóptimas o quedar en bucles si las guardas no cubren todos los casos del motor.
-- Restricciones de la competición: los datos de cartas (`EN_Card_Data_R2_full.csv`) deben mantenerse locales y fuera de git según las reglas de Kaggle.
+- No es un modelo de lenguaje ni una red neuronal: no tiene parámetros, pesos, cuantizaciones ni ventana de contexto; cualquier expectativa de inferencia tipo LLM es inaplicable.
+- Licencia no declarada en la información disponible; no puede asumirse uso comercial sin consultar al autor.
+- El agente es una heurística basada en reglas, no una política aprendida; su rendimiento está acotado por las reglas codificadas y no generaliza automáticamente a mazos o reglas distintas.
+- Los benchmarks publicados son locales, con solo 10 partidas por oponente, mazo inicial por defecto y frente a baselines `random` y `first`; la varianza estadística es alta y no hay resultados contra oponentes más fuertes.
+- La integración del catálogo de cartas (`EN_Card_Data_R2_full.csv`) está en la hoja de ruta y no implementada, por lo que el agente no dispone de HP, costes de ataque, costes de retirada ni efectos de entrenadores mapeados por ID de carta.
+- La optimización de mazos y el aprendizaje de política (MCTS, clonación de comportamiento, RL) figuran como trabajo futuro, no como funcionalidad disponible.
+- El único idioma declarado es inglés; no hay soporte multilingüe.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de uso comunitario ni mantenimiento continuado.
+- Depende del motor nativo `cabt` (`cg.dll` / `libcg.so`) empaquetado en `kaggle-environments`; la instalación con `--no-deps` es necesaria para evitar dependencias pesadas, lo que puede requerir gestión manual de versiones.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MF180/ptcg-ai-battle-challenge
 - Competición de Kaggle: https://www.kaggle.com/competitions/the-pokemon-company-ptcg-ai-battle-challenge-playground
-- Librería `kaggle-environments`: no disponible en la información proporcionada (se menciona como dependencia, sin URL)
-- Paper, blog, repositorio o demo adicionales: no disponible

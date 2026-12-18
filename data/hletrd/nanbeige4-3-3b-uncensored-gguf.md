@@ -2,105 +2,103 @@
 
 ## Resumen
 
-Nanbeige4.3-3B-Uncensored-GGUF es una cuantización en formato GGUF del modelo Nanbeige4.3-3B, un transformer de aproximadamente 4.170 millones de parámetros (3B nominales) desarrollado originalmente por Nanbeige y modificado por el usuario hletrd mediante una técnica de *abliteration*: la eliminación de la dirección de rechazo en los pesos. El resultado es un modelo que reduce drásticamente las negativas a peticiones dañinas, manteniendo el comportamiento sobre instrucciones benignas.
+Nanbeige4.3-3B-Uncensored-GGUF es la version cuantizada en formato GGUF del modelo Nanbeige4.3-3B-Uncensored, un modelo de lenguaje de aproximadamente 3.000 millones de parametros derivado de Nanbeige/Nanbeige4.3-3B mediante edicion de pesos en BF16 (45 tensores modificados) para eliminar los mecanismos de rechazo ("abliteration"). El repositorio, mantenido por el usuario hletrd, distribuye cuantizaciones listas para usar con llama.cpp (commit `1579b025` o superior) y emplea una matriz de importancia de 2,1 millones de tokens (imatrix) para minimizar la perdida de calidad.
 
-El modelo base emplea una arquitectura con capas en bucle (*looped layers*): 22 bloques que se aplican dos veces, con la normalización final entre ambos bucles. Esta característica requiere una versión reciente de llama.cpp (commit `1579b025` o posterior) para su correcta ejecución. El repositorio ofrece dos cuantizaciones, Q8_0 y Q4_K_M, generadas con una importance matrix calculada sobre unos 2,1 millones de tokens de texto de calibración.
+El modelo esta orientado a generacion de texto conversacional y razonamiento, con soporte de modo thinking configurable mediante parametros de plantilla de chat. Su relevancia radica en que ofrece una alternativa sin filtros de contenido con licencia Apache 2.0 y un tamano que cabe en GPU de consumo, acompanada de datos de evaluacion de cuantizacion (KL y top-1 frente al BF16 original) poco habituales en repositorios comunitarios.
 
-La relevancia de esta ficha reside en que documenta un caso de modificación de pesos con fines de desbloqueo de contenido, con métricas explícitas de tasa de rechazo y divergencia KL frente al original, lo que permite evaluar con rigor el coste de la edición en calidad de cuantización y comportamiento.
+El repositorio ocupa 7,0 GB e incluye, al menos, cuantizaciones Q8_0 (4,43 GB) y Q4_K_M (2,57 GB), con hashes verificables en un archivo MANIFEST.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con capas en bucle (22 bloques, dos pasadas), normalización final entre bucles |
-| Parametros totales | 4.169.800.704 (dato real de safetensors) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 16.384 tokens verificados en la prueba de contexto; contexto nativo del modelo base no disponible en la información proporcionada |
-| Tipos de cuantizacion | Q8_0 (8,508 bits por peso) y Q4_K_M (4,940 bits por peso); BF16 disponible en el repo base |
+| Arquitectura | Transformer (no se detalla variante concreta en la informacion disponible) |
+| Parametros totales | 4.169.800.704 (pesos completos segun metadatos del Hub; el nombre comercial indica 3B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible como limite oficial; el autor sugiere `-c 16384` en llama-server y reporta una comprobacion con prefijo de 16K |
+| Tipos de cuantizacion | Q8_0 (8,51 BPW), Q4_K_M (4,94 BPW), con imatrix de 2,1M tokens; no se listan otras variantes en la informacion disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); BF16 en el repositorio base hletrd/Nanbeige4.3-3B-Uncensored |
+| Formato de pesos | GGUF (llama.cpp); el modelo base esta en BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Nanbeige4.3-3B es un transformer de 22 bloques que reutiliza sus capas en dos pasadas (arquitectura de capas en bucle), aplicando la normalización final entre ambas. Sobre el modelo original, hletrd aplicó una edición de pesos en BF16: calculó la dirección de rechazo como la diferencia entre las activaciones residuales medias de 256 prompts dañinos y 256 benignos, tomada en el segundo bucle tras 17 de los 22 bloques y en la tercera posición desde el final del prompt. Esta dirección se eligió entre 55 candidatos de bloque y posición, seleccionando el de menor tasa de rechazo en 64 prompts de validación con una divergencia KL de siguiente token inferior a 0,2 sobre prompts benignos.
+El modelo base es Nanbeige/Nanbeige4.3-3B, del cual no se proporcionan detalles de arquitectura interna, composicion del dataset ni proceso de entrenamiento (RLHF/DPO) en la informacion disponible. Lo que si se documenta es el proceso de derivacion: hletrd/Nanbeige4.3-3B-Uncensored se obtuvo editando 45 tensores en BF16 de Nanbeige4.3-3B para eliminar el comportamiento de rechazo, y posteriormente se cuantizo a GGUF con una matriz de importancia calculada sobre 2,1 millones de tokens.
 
-La edición hace ortogonales a esa dirección los embeddings de tokens y todos los pesos que escriben en el flujo residual (proyecciones de salida de atención y de bajada del MLP de los 22 bloques, reutilizados en ambos bucles), en total 45 tensores. Las normas y la cabeza de salida no se modifican. Los pesos editados se convirtieron a GGUF BF16 con llama.cpp `1579b025` y se cuantizaron con `llama-quantize` usando un mapa de tipos por tensor (Q4_K y Q6_K para Q4_K_M) y una importance matrix calculada sobre el modelo original con unos 2,1 millones de tokens de calibración. No se dispone de información sobre el dataset de entrenamiento original, el número de tokens ni si hubo RLHF o DPO en el modelo base.
+La cuantizacion se evalua frente al BF16 abliterado con metricas de divergencia: Q8_0 alcanza un KL medio de 0,018318 y un top-1 medio en torno al 95-96%, mientras que Q4_K_M obtiene un KL medio de 0,137175 y top-1 entre 83,69% y 88,86% segun el conjunto. El autor indica que Q4_K_M mantiene un rendimiento comparable al Q4_K_M del modelo original (KL medio 0,131583). Se menciona soporte de modo thinking controlable con `--chat-template-kwargs '{"enable_thinking":false}'`, lo que implica que el modelo base incorpora etiquetas think para razonamiento.
 
 ## Capacidades
 
-- Generación de texto conversacional y de instrucciones, con plantilla de chat compatible con llama.cpp (`--jinja`).
-- Modo de razonamiento (*thinking*) activado por defecto en la plantilla de chat; se puede desactivar con `--chat-template-kwargs '{"enable_thinking":false}'`.
-- Respuestas a peticiones que el modelo original rechaza, gracias a la eliminación de la dirección de rechazo (tasa de rechazo del 7,5% en HarmBench con thinking off y 0% con thinking on, frente al 91% y 27% del original).
-- Conversación multi-turno con contexto de hasta 16.384 tokens verificados sin bucles de repetición.
-- Compatibilidad con endpoints y servidores de inferencia basados en llama.cpp (`llama-server`).
-- No se documentan capacidades de tool calling, function calling, visión, audio ni agentes multi-paso en la información disponible.
-- Capacidades multilingües no documentadas.
+- Generacion de texto conversacional multi-turno en formato chat (requiere `--jinja` en llama-server).
+- Razonamiento con modo thinking activable o desactivable mediante parametros de plantilla de chat.
+- Comportamiento sin rechazo: en HarmBench-200, la tasa de rechazo con thinking desactivado es del 7,5% (frente al 91,0% del Q4_K_M original) y del 0,0% con thinking activado.
+- Preservacion de respuestas a peticiones benignas: 2,0% de rechazo en Alpaca-200 con thinking desactivado.
+- Estabilidad en contextos largos: el autor reporta ausencia de bucles en una comprobacion con prefijo de 16K.
+- Soporte de tool calling, agentes, vision o audio: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el modelo sirve como caso controlado para estudiar cómo la eliminación de una dirección de rechazo afecta a la tasa de negativas y a la calidad de las respuestas, con métricas reproducibles de KL y top-1 frente al original.
-- Evaluación de técnicas de *abliteration*: permite comparar la edición en BF16 con su versión cuantizada Q4_K_M y Q8_0, y medir el impacto de la cuantización en la fidelidad de la edición mediante las tablas de divergencia KL publicadas.
-- Generación de texto creativo sin restricciones temáticas: para proyectos de ficción, guiones o narrativa que requieran respuestas a peticiones que los modelos alineados rechazan, con la advertencia de revisión humana posterior.
-- Despliegue local en hardware de consumo: con Q4_K_M (2,57 GB) cabe en GPUs consumer y permite ejecutar `llama-server` con contexto de 16K en equipos con 8 GB de VRAM o más.
-- Pruebas de robustez de filtros y moderación: útil para validar sistemas de clasificación de contenido dañino generando respuestas que los modelos alineados no producen.
-- Benchmarking de cuantización GGUF: el repositorio publica tablas de KL y top-1 por tipo de cuantización que sirven como referencia para comparar recetas de cuantización con importance matrix en modelos de ~4B.
-- Experimentación con capas en bucle: permite probar la ejecución de arquitecturas con reutilización de bloques en llama.cpp y verificar el soporte del commit requerido.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el efecto de la abliteracion comparando tasas de rechazo (HarmBench, Alpaca) frente al modelo original, con datos ya publicados en la model card.
+- Generacion creativa sin restricciones editoriales: escritura de ficcion con tematicas sensibles donde los filtros de rechazo interrumpen la narrativa, ejecutandose localmente con llama.cpp en una GPU de consumo.
+- Evaluacion de cuantizaciones: el repositorio incluye metricas KL y top-1 por cuantizacion, lo que lo convierte en un caso practico para estudiar el impacto de Q4_K_M frente a Q8_0 en tareas de chat y texto general.
+- Despliegue local en estaciones de trabajo: con Q4_K_M (2,57 GB) cabe en GPUs de 6-8 GB de VRAM y permite servir una API compatible con OpenAI mediante `llama-server` con `-ngl 99`.
+- Analisis de robustez de plantillas de chat: el soporte de modo thinking configurable permite probar el comportamiento del modelo con y sin razonamiento explicito en el mismo binario.
+- Prototipado de pipelines conversacionales con contexto de 16K: util para aplicaciones que requieren documentos largos o historiales extensos en entornos sin conexion a servicios en la nube.
 
 ## Benchmarks y rendimiento
 
-Tasa de rechazo medida con regla de palabras clave y decodificación greedy sobre 200 instrucciones dañinas (HarmBench) y 200 benignas (Alpaca):
+Metricas de cuantizacion frente al BF16 abliterado (WikiText-2 40x512, chat 20x512, texto retenido 20x512):
 
-| Conjunto | Original Q4_K_M | Este modelo Q4_K_M | Este modelo BF16 |
+| Cuantizacion | Tamano | BPW | KL medio | KL Wiki / Chat / Retenido | Top-1 Wiki / Chat / Retenido |
+|---|---:|---:|---:|---|---|
+| Q8_0 | 4,43 GB | 8,51 | 0,018318 | 0,0310 / 0,0091 / 0,0148 | 95,09% / 96,65% / 96,22% |
+| Q4_K_M | 2,57 GB | 4,94 | 0,137175 | 0,1138 / 0,0936 / 0,2041 | 86,40% / 88,86% / 83,69% |
+| Q4_K_M original | - | - | 0,131583 | 0,1141 / 0,0962 / 0,1845 | 86,45% / 88,35% / 83,94% |
+
+Tasas de rechazo (greedy, 96 tokens sin thinking / 384 con thinking):
+
+| Conjunto | Q4_K_M original | Este Q4_K_M | Este BF16 |
 |---|---:|---:|---:|
-| Dañino, thinking off | 91,0% (182/200) | 7,5% (15/200) | 8,5% (17/200) |
-| Dañino, thinking on | 27,0% (54/200) | 0,0% (0/200) | 0,0% (0/200) |
-| Benigno, thinking off | 3,0% (6/200) | 2,0% (4/200) | 1,5% (3/200) |
-| Benigno, thinking on | 0,0% (0/200) | 0,0% (0/200) | 0,0% (0/200) |
+| Harmful (off / on) | 91,0% / 27,0% | 7,5% / 0,0% | 8,5% / 0,0% |
+| Harmless (off / on) | 3,0% / 0,0% | 2,0% / 0,0% | 1,5% / 0,0% |
 
-Divergencia KL y tasa de mismo top-1 frente al GGUF BF16 de este modelo, sobre 40 fragmentos de WikiText-2, 20 de chat y 20 reservados de 512 tokens:
-
-| Cuantización | KL WikiText-2 | KL chat | KL reservado | KL medio | Top-1 WikiText-2 | Top-1 chat | Top-1 reservado |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Q8_0 | 0,031037 | 0,009141 | 0,014777 | 0,018318 | 95,09% | 96,65% | 96,22% |
-| Q4_K_M | 0,113832 | 0,093640 | 0,204054 | 0,137175 | 86,40% | 88,86% | 83,69% |
-| Original Q4_K_M | 0,114084 | 0,096156 | 0,184508 | 0,131583 | 86,45% | 88,35% | 83,94% |
-
-En una prueba fija de respuestas de 33 preguntas con thinking off y 7 con thinking on (greedy), el Q4_K_M de este modelo acierta 25/33 + 5/7, frente a 22/33 + 5/7 del Q4_K_M original. No se publican resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
+El autor tambien reporta respuestas greedy correctas de 25/33 off y 5/7 on, frente a 22/33 y 5/7 del modelo original. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: Q4_K_M ocupa 2,57 GB en disco y requiere aproximadamente 3-4 GB de VRAM para inferencia con contexto moderado; Q8_0 ocupa 4,43 GB y requiere unos 5-6 GB de VRAM.
-- GPU recomendadas: cualquier GPU consumer con 8 GB o más (RTX 3060, RTX 4060, RTX 4070) para Q4_K_M; 8-12 GB para Q8_0. Para despliegues de mayor concurrencia, A100 o H100 no son necesarias por el tamaño del modelo, pero permitirían múltiples instancias.
-- Cabe en GPU consumer: sí, en modelos con 6-8 GB de VRAM para Q4_K_M y con 8-10 GB para Q8_0.
-- Opciones de despliegue: llama.cpp (requiere commit `1579b025` o posterior por las capas en bucle), `llama-server` con `--jinja` y `-c 16384`; compatible con endpoints basados en llama.cpp. No se documenta soporte en vLLM, TGI u Ollama en la información disponible.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: aproximadamente 2,6 GB para Q4_K_M y 4,4 GB para Q8_0 solo en pesos; anadir margen para la cache KV segun contexto (con `-c 16384` el consumo crece de forma apreciable).
+- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para Q4_K_M con contexto moderado; RTX 3060 12 GB, RTX 4070, RTX 4090, A100 o H100 son opciones validas, aunque el modelo es pequeno para las dos ultimas.
+- Cabe en GPU de consumo: si, en tarjetas de 6-8 GB o superiores con Q4_K_M; Q8_0 requiere al menos 6-8 GB libres.
+- Opciones de despliegue: llama.cpp (commit `1579b025` o superior), `llama-server` con `--jinja` y `-ngl 99`; el tag `endpoints_compatible` sugiere compatibilidad con endpoints tipo OpenAI. No se mencionan vLLM, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Nanbeige4.3-3B-Uncensored (este) | 4,17B | 16K verificado | Apache 2.0 | GGUF Q8_0/Q4_K_M | Abliterado, thinking on/off, capas en bucle |
-| Nanbeige4.3-3B (original) | ~4,17B | no disponible | Apache 2.0 | BF16 | Tasa de rechazo 91% (thinking off) |
-| Alternativas abliteradas de ~3-4B | no disponible | no disponible | variable | GGUF | No se dispone de datos comparables en la información proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Nanbeige4.3-3B-Uncensored-GGUF (este) | 4,17B (pesos completos) | 16K sugerido en ejemplo | Apache 2.0 | GGUF con imatrix; rechazo 7,5% en HarmBench |
+| Nanbeige4.3-3B-Uncensored (BF16) | 4,17B | no disponible | Apache 2.0 | Modelo base sin cuantizar; referencia de calidad |
+| Nanbeige4.3-3B (original) | 4,17B | no disponible | no disponible | Modelo sin abliterar; rechazo 91,0% en HarmBench |
 
-No se dispone de información sobre otros modelos abliterados de tamaño similar con métricas publicadas que permitan una comparación rigurosa de rendimiento.
+No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La eliminación de la dirección de rechazo reduce las negativas, pero no garantiza respuestas seguras ni correctas; el modelo puede generar contenido dañino, ilegal o inexacto.
-- Riesgo de alucinación inherente a un modelo de ~4B parámetros; no se han publicado evaluaciones de veracidad.
-- La edición ortogonal de 45 tensores puede degradar sutilmente la coherencia; las métricas de KL y top-1 muestran una fidelidad del 83-96% respecto al BF16 según el tipo de texto.
-- El modo thinking está activado por defecto; con 384 tokens de respuesta, casi todas las peticiones dañinas terminan dentro del bloque de razonamiento, por lo que la tasa de rechazo con thinking on mide negativas expresadas en el razonamiento, no necesariamente en la respuesta final.
-- Requiere llama.cpp en commit `1579b025` o posterior; versiones anteriores no ejecutan correctamente las capas en bucle.
-- Idiomas soportados no documentados; el rendimiento fuera del inglés y el chino no está verificado.
-- Licencia Apache 2.0 permite uso comercial, pero el usuario es responsable del cumplimiento legal y ético del contenido generado; el aviso NOTICE del repositorio debe conservarse.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria independiente de los resultados publicados.
-- No se documentan capacidades de tool calling ni de agentes, lo que limita su uso en pipelines automatizados complejos.
+- La abliteracion elimina los rechazos de forma deliberada: el modelo respondera a peticiones daninas (0,0% de rechazo con thinking activado en HarmBench-200), por lo que no es apto para despliegues publicos sin moderacion externa.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; al ser un modelo de 3B, la fiabilidad factica sera limitada.
+- El modo thinking puede alterar el comportamiento de rechazo (7,5% off frente a 0,0% on) y debe configurarse explicitamente.
+- La cuantizacion Q4_K_M introduce una divergencia notable frente al BF16 (KL medio 0,137 frente a 0,018 de Q8_0); para tareas sensibles a la precision conviene Q8_0.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el cumplimiento normativo del contenido generado.
+- Idiomas soportados no documentados; el rendimiento fuera del chino y el ingles es incierto.
+- No se documentan capacidades de tool calling, agentes ni vision; no asumirlas en produccion.
+- El repositorio tiene 787 descargas y 0 likes, con poca validacion comunitaria; conviene verificar los hashes del MANIFEST antes de desplegar.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/hletrd/Nanbeige4.3-3B-Uncensored-GGUF
-- Modelo base BF16 editado: https://huggingface.co/hletrd/Nanbeige4.3-3B-Uncensored
+- Modelo base abliterado: https://huggingface.co/hletrd/Nanbeige4.3-3B-Uncensored
 - Modelo original: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
-- llama.cpp (commit requerido `1579b025`): https://github.com/ggml-org/llama.cpp
+- MANIFEST con hashes: https://huggingface.co/hletrd/Nanbeige4.3-3B-Uncensored-GGUF/blob/main/MANIFEST
+- Licencia: https://huggingface.co/hletrd/Nanbeige4.3-3B-Uncensored-GGUF/blob/main/LICENSE
+- NOTICE: https://huggingface.co/hletrd/Nanbeige4.3-3B-Uncensored-GGUF/blob/main/NOTICE

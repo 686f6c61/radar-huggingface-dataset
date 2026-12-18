@@ -5,7 +5,7 @@
   "author": "forever-ai",
   "url": "https://huggingface.co/forever-ai/apeiron-1.1-preview",
   "created_at": "2026-10-24T14:19:06.000Z",
-  "updated_at": "2026-11-07T07:24:46.000Z",
+  "updated_at": "2026-12-17T19:15:12.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -35,7 +35,7 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 489,
+  "downloads_30d": 781,
   "trending_score": 0,
   "parameters": 8953803264,
   "parameters_human": "8.95B",
@@ -56,16 +56,5 @@
   "renamed_to": "axia-ai/apeiron-1.1-preview",
   "renamed_at": "2026-12-11T08:32:44.686Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "forever-ai/apeiron-1.1-preview · Hugging Face",
-      "url": "https://huggingface.co/forever-ai/apeiron-1.1-preview",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "forever-ai (Forever AI) - Hugging Face",
-      "url": "https://huggingface.co/forever-ai/datasets",
-      "snippet": "Team members 2 forever-ai's datasets1 Sort: Recently updated forever-ai/apeiron-1.0-dataset Viewer •Updated 14 days ago•200k• 58"
-    }
-  ]
+  "sources": []
 }

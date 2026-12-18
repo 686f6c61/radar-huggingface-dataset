@@ -2,118 +2,85 @@
 
 ## Resumen
 
-Thyroid-nodule-mask-rcnn es un modelo de deteccion y segmentacion de instancias para nodulos tiroideos en imagenes de ecografia en modo B (B-mode ultrasound). Lo desarrolla DKAI-Tech y se distribuye con licencia Apache 2.0. Resuelve, en una sola pasada, la localizacion (bounding box) y la segmentacion a nivel de pixel (mascara de instancia) de nodulos tiroideos, evitando cascadas de modelos separados.
+`DKAI-Tech/thyroid-nodule-mask-rcnn` es un modelo de segmentacion de instancias basado en Mask R-CNN, desarrollado por DKAI-Tech y entrenado sobre el conjunto de datos VNPT-AI/ThyroidXL para la deteccion y delineado de nodulos tiroideos en imagenes de ecografia (ultrasonido). No es un modelo de lenguaje: se trata de un checkpoint de vision por computador orientado a imagen medica, con pipeline `object-detection` y empaquetado en PyTorch (0,4 GB de peso en el repositorio).
 
-Tecnicamente es un Mask R-CNN con backbone ResNet-50 y FPN, implementado sobre torchvision. El modelo parte de pesos preentrenados en COCO y se ajusta en una pipeline de entrenamiento en varias fases: fine-tune sobre ThyroidXL, entrenamiento mixto con TN3K (cajas y mascaras) y TN5000 (solo cajas), y una fase final de refinamiento de mascaras a nivel de imagen que corresponde a este checkpoint.
+El modelo aborda un problema concreto de radiologia: localizar cada nodulo tiroideo y producir su mascara de instancia, lo que permite medir area, eje mayor, eje menor y relaciones de aspecto de forma automatica. Es relevante ahora porque la segmentacion asistida por IA en ecografia tiroidea reduce la variabilidad interobservador en la caracterizacion de nodulos (sistemas tipo TI-RADS) y acelera flujos de trabajo de cribado.
 
-Es relevante porque ofrece metricas de validacion altas (AP50 de 0,975 y F1 de 0,949 sobre el split de validacion de ThyroidXL con umbral 0,95) y una comprobacion externa sobre listas de test bloqueadas de TN3K y TN5000. Aun asi, no esta aprobado como dispositivo medico y su uso previsto es la investigacion y la evaluacion de pipelines, no el diagnostico clinico directo.
+El acceso al repositorio esta restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. La licencia es `thyroidxl-research-noncommercial`, por lo que su uso queda limitado a investigacion y queda excluido el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mask R-CNN (Faster R-CNN + rama de mascara) con backbone ResNet-50 + FPN |
+| Arquitectura | Mask R-CNN (detector de dos etapas con rama de segmentacion de instancias) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, entrada: imagen RGB con lado mayor <= 800 px) |
-| Tipos de cuantizacion | no disponible (pesos PyTorch en punto flotante; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no disponible (no procesa texto) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | checkpoint.pt (diccionario PyTorch; para inferencia se carga la clave "model" del state_dict) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (entrada de imagen; sin capacidades linguisticas) |
+| Licencia | thyroidxl-research-noncommercial (uso no comercial, solo investigacion) |
+| Formato de pesos | PyTorch (checkpoint nativo; repo de 0,4 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un detector-segmentador de dos etapas basado en Mask R-CNN. La primera etapa (Faster R-CNN) genera propuestas de regiones sobre las caracteristicas extraidas por ResNet-50 y la piramide de caracteristicas FPN; la segunda etapa clasifica cada region (dos clases: fondo y nodulo), refina la caja y predice una mascara binaria de 28x28 logits que se reescala a la region de la caja. La entrada es una imagen RGB de ecografia con el lado mayor limitado a 800 px, con un preprocesado especifico: mascara del campo ecografico, anulacion de margenes y normalizacion de grises del campo, definido en `hf_model_config.json`.
+Mask R-CNN es una arquitectura de deteccion de objetos de dos etapas que extiende Faster R-CNN con una rama paralela de mascaras: una red troncal convolucional extrae caracteristicas de la imagen, una Region Proposal Network genera propuestas de regiones y, sobre cada region de interes, se aplican cabeceras de clasificacion, regresion de caja y prediccion de mascara binaria por instancia. Esto permite al modelo separar nodulos individuales aunque se solapen o aparezcan multiples lesiones en el mismo plano ecografico.
 
-El entrenamiento sigue cuatro fases documentadas: inicializacion desde pesos COCO de Mask R-CNN, fine-tune sobre ThyroidXL (semilla 42), fine-tune mixto sobre un manifiesto combinado de ThyroidXL, TN3K (cajas y mascaras) y TN5000 (solo cajas) para ampliar la variedad de apariencia ecografica, y un fine-tune final desde el `best.pt` mixto con perdida de mascara a nivel de imagen sobre las imagenes con supervision de mascara. Se aplica early stopping sobre AP50 de validacion en ThyroidXL y los pesos exportados corresponden a la epoca 7. No se documenta el numero de tokens ni el volumen exacto de imagenes de entrenamiento; la validacion de ThyroidXL cuenta con 1.118 imagenes.
+El entrenamiento se realizo sobre el dataset VNPT-AI/ThyroidXL, segun los metadatos del repositorio. No se dispone de informacion detallada sobre el numero de imagenes, la composicion del conjunto, el esquema de aumentos, la funcion de perdida exacta, la resolucion de entrada ni si hubo ajuste fino desde pesos preentrenados en COCO u otro corpus. Tampoco se documentan innovaciones tecnicas adicionales (por ejemplo, mecanismos de atencion, decodificacion especulativa o tecnicas de aprendizaje auto-supervisado) en la informacion proporcionada.
 
 ## Capacidades
 
-- Deteccion de nodulos tiroideos: predice cajas delimitadoras alineadas a los ejes en pixeles (formato xyxy) con puntuacion de confianza.
-- Segmentacion de instancias: genera una mascara binaria por nodulo detectado, con logits de 28x28 reescalados a la region de la caja.
-- Deteccion y segmentacion conjuntas en una sola pasada, sin cascada de modelos separados.
-- Salida multi-instancia: puede devolver varios nodulos por imagen, cada uno con caja, confianza y mascara.
-- Umbral de operacion recomendado congelado en 0,95 (derivado de un barrido de umbrales que maximiza F1 en validacion).
-- Preprocesado especifico de ecografia integrado (mascara de campo, anulacion de margenes, normalizacion de grises).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo puramente de vision.
+- Deteccion de nodulos tiroideos en imagenes de ecografia, devolviendo cajas delimitadoras por instancia.
+- Segmentacion de instancias: genera una mascara binaria por cada nodulo detectado, lo que permite calculos morfometricos (area, perimetro, ejes).
+- Clasificacion de la region detectada como nodulo frente a fondo, con puntuacion de confianza asociada a cada deteccion.
+- Procesamiento de imagenes individuales o lotes segun el pipeline de inferencia de PyTorch.
+- No dispone de capacidades de generacion de texto, razonamiento simbolico, codigo, matematicas, vision general fuera del dominio ecografico tiroideo, tool calling, agentes, modo de razonamiento ni procesamiento de audio.
+- Soporte multilingue: no aplica, al no ser un modelo linguistico.
 
 ## Casos de uso
 
-- Triaje automatizado en investigacion clinica: el modelo puede procesar lotes de ecografias tiroideas y priorizar imagenes con nodulos detectados, usando el umbral 0,95 para minimizar falsos positivos (0,026 falsos positivos por imagen en validacion).
-- Preanotacion de datasets: genera cajas y mascaras de instancia que un anotador humano revisa y corrige, acelerando la creacion de corpus de segmentacion tiroidea con supervision de mascara.
-- Evaluacion de pipelines de imagen medica: sirve como linea base reproducible para comparar preprocesados, backbones o estrategias de aumento en tareas de deteccion de nodulos.
-- Analisis morfometrico de nodulos: las mascaras de instancia permiten calcular area, perimetro y relaciones geometricas del nodulo para estudios de correlacion con caracteristicas ecograficas.
-- Control de calidad de adquisicion: al detectar y segmentar nodulos con alta precision en validacion (0,973), puede usarse para verificar que un protocolo de captura produce imagenes con nodulos bien visibles y bien encuadrados.
-- Investigacion en generalizacion entre dominios: con resultados externos en TN3K (AP50 de 0,837) y TN5000 (AP50 de 0,907), es util para estudiar la transferencia entre distintos escaneres y poblaciones.
-- Integracion en herramientas de anotacion asisteda: el script `inference.py` y la configuracion `hf_model_config.json` permiten incorporar el modelo a interfaces de revision con umbral ajustable.
+- Cribado asistido en consulta de endocrinologia: el modelo segmenta cada nodulo en la ecografia y entrega la mascara para que el especialista mida area y ejes de forma objetiva, reduciendo la variabilidad entre exploradores.
+- Cuantificacion morfometrica automatizada: a partir de la mascara de instancia se calculan area, eje mayor, eje menor y relacion de aspecto, magnitudes que alimentan escalas de riesgo tipo TI-RADS.
+- Seguimiento longitudinal de nodulos: comparar la mascara y el area entre exploraciones sucesivas del mismo paciente para detectar crecimiento significativo de forma cuantitativa.
+- Generacion de conjuntos de datos etiquetados: usar las mascaras predichas como preanotacion en flujos de etiquetado humano, acelerando la creacion de corpus de investigacion sobre ecografia tiroidea.
+- Investigacion en imagen medica: banco de pruebas para estudiar tecnicas de deteccion de instancias en ultrasonido, donde el bajo contraste y el ruido de speckle complican la segmentacion.
+- Formacion y docencia: visualizar la delineacion automatica de nodulos como apoyo en la ensenanza de radiologia y endocrinologia, siempre en entorno no comercial.
+- Integracion en pipelines de investigacion clinica: procesamiento por lotes de estudios ecograficos para estudios retrospectivos, con la salvedad de que la licencia restringe el uso a investigacion.
 
 ## Benchmarks y rendimiento
 
-Validacion de ThyroidXL (n = 1.118, umbral de score 0,95):
-
-| Metrica | Valor |
-|---|---:|
-| AP50 (IoU 0,5) | 0,975 |
-| Precision | 0,973 |
-| Recall | 0,927 |
-| F1 | 0,949 |
-| Falsos positivos por imagen | 0,026 |
-| Dice medio de mascara | 0,844 |
-| IoU medio de mascara | 0,776 |
-
-Calidad de segmentacion en validacion de ThyroidXL (checkpoint de la epoca 7):
-
-| Metrica | Valor |
-|---|---:|
-| Dice medio de mascara | 0,885 |
-| Dice mediano de mascara | 0,917 |
-| IoU medio de mascara | 0,811 |
-
-Generalizacion entre datasets (umbral de score 0,9):
-
-| Dataset | Imagenes | AP50 | F1 | Dice medio |
-|---|---:|---:|---:|---:|
-| TN3K test bloqueado | 614 | 0,837 | 0,803 | 0,762 |
-| TN5000 test oficial | 1.000 | 0,907 | 0,879 | no disponible (solo deteccion) |
-
-Deteccion estilo COCO (validacion de ThyroidXL, epoca 7):
-
-| Metrica | Valor |
-|---|---:|
-| AP50 | 0,975 |
-| AP @[0,5:0,95] | 0,639 |
+No se han publicado resultados de benchmarks en la informacion disponible. No se dispone de metricas como mAP, IoU, Dice, sensibilidad o especificidad para este checkpoint.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 0,4 GB y el backbone es ResNet-50, por lo que la inferencia cabe holgadamente en GPUs de consumo, aunque el autor no publica cifras de memoria.
-- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano del modelo, una GPU con 8 GB o mas deberia ser suficiente para inferencia en precision completa, pero no se confirma.
-- Cabe en GPU de consumo: previsiblemente si (ResNet-50 + FPN es un modelo compacto), aunque no se aportan medidas oficiales.
-- Opciones de despliegue: inferencia de referencia con PyTorch y torchvision mediante `inference.py`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de vision de este tipo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio pesa 0,4 GB, lo que sugiere que el checkpoint cabe holgadamente en GPU de consumo, aunque el consumo real depende del tamano de entrada y del backbone, no documentados.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por el tamano del repo, es plausible ejecutarlo en GPUs de consumo como RTX 3060, RTX 4070 o RTX 4090, pero no hay datos oficiales que lo confirmen.
+- Cabe en GPU de consumo: probablemente si, dado el peso del repositorio, aunque no se documenta el pico de memoria durante la inferencia.
+- Opciones de despliegue: PyTorch nativo; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de vision de este tipo). Cabria exportar a TorchScript u ONNX, pero no se menciona en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de otros modelos comparables en la informacion proporcionada. Como referencia interna, el propio autor reporta resultados cruzados frente a los datasets TN3K y TN5000, pero no frente a otros modelos de segmentacion de nodulos tiroideos.
+No se dispone de datos de rendimiento ni de especificaciones detalladas de este checkpoint que permitan una comparativa cuantitativa fiable. Como alternativas de la misma categoria (segmentacion de nodulos tiroideos en ecografia) podrian considerarse variantes de U-Net, nnU-Net o Mask R-CNN entrenadas sobre otros corpus, pero no se han proporcionado resultados comparables.
 
-| Modelo | Parametros | Contexto | AP50 (validacion) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Thyroid-nodule-mask-rcnn (DKAI-Tech) | no disponible | no aplica | 0,975 | Apache 2.0 | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| DKAI-Tech/thyroid-nodule-mask-rcnn | no disponible | no aplica | no disponible | thyroidxl-research-noncommercial | gated en Hugging Face |
+| Alternativas (U-Net / nnU-Net / Mask R-CNN en otros corpus) | no disponible | no aplica | no disponible | variable | no disponible |
 
 ## Limitaciones y advertencias
 
-- No esta aprobado como dispositivo medico ni validado para diagnostico clinico directo; requiere validacion independiente y revision regulatoria antes de cualquier uso clinico.
-- El rendimiento varia segun el escaner y el protocolo de adquisicion; la model card indica que el rendimiento varia entre escaneres (texto truncado en la informacion disponible).
-- El uso comercial y clinico del checkpoint no esta afirmado por el autor, pese a la licencia Apache 2.0 del artefacto.
-- Los usuarios deben obtener y cumplir las licencias de los datasets de entrenamiento (ThyroidXL, TN3K, TN5000), que pueden imponer restricciones adicionales.
-- El umbral de score recomendado es 0,95; usar otros umbrales sin reajustar puede degradar precision y recall de forma significativa.
-- El preprocesado debe replicarse de forma exacta (mascara de campo, anulacion de margenes, normalizacion de grises) para obtener resultados comparables; el script de inferencia requiere apuntar `PYTHONPATH` al codigo de entrenamiento original.
-- Solo dos clases (fondo y nodulo): no distingue subtipos, malignidad ni caracteristicas ecograficas especificas.
-- No procesa texto ni ofrece capacidades multimodales mas alla de la imagen.
-- Riesgo de alucinacion no aplicable en el sentido de generacion de texto, pero si existe riesgo de detecciones espurias fuera de distribucion; el autor reporta 0,026 falsos positivos por imagen en validacion, que puede aumentar en dominios distintos.
+- Licencia `thyroidxl-research-noncommercial`: prohibido el uso comercial; cualquier aplicacion clinica en produccion requiere una licencia distinta, no disponible en la informacion proporcionada.
+- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos, lo que anade friccion a la reproducibilidad.
+- Dominio muy acotado: el modelo solo esta entrenado para ecografia tiroidea; no debe esperarse buen rendimiento en otras modalidades (TC, RM, radiografia) ni en otras localizaciones anatomicas.
+- Riesgo de falsos positivos y falsos negativos: no se han publicado metricas de sensibilidad ni especificidad, por lo que no puede evaluarse su fiabilidad clinica.
+- Dependencia de la calidad de la imagen: la ecografia presenta ruido de speckle, sombras acusticas y variabilidad de operador; el comportamiento del modelo ante imagenes de baja calidad no esta documentado.
+- Sesgos potenciales derivados del dataset VNPT-AI/ThyroidXL: no se documenta la distribucion demografica, el tipo de ecografo ni la prevalencia de nodulos, lo que limita la generalizacion.
+- No es un dispositivo medico: no se ha documentado validacion regulatoria ni ensayos clinicos; su uso en decision clinica debe ser exclusivamente asistencial y bajo supervision profesional.
+- No apto para uso en produccion clinica sin validacion local, calibracion de umbrales y evaluacion prospectiva.
+- No se documentan requisitos de preprocesado (normalizacion, redimensionado) ni el formato exacto de entrada, lo que dificulta la reproduccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/DKAI-Tech/thyroid-nodule-mask-rcnn
-- Dataset ThyroidXL: https://huggingface.co/datasets/VNPT-AI/ThyroidXL
-- No se han encontrado en la informacion disponible otros enlaces a papers, blogs, repositorios o demos.
+- Dataset referenciado: VNPT-AI/ThyroidXL (mencionado en los tags del repositorio; no se ha proporcionado URL directa)
+- No se han encontrado en la busqueda web papers, blogs, repositorios de codigo ni demos adicionales asociados a este modelo.

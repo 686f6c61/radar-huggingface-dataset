@@ -2,96 +2,99 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Heretic-Uncensored-4bit-NVFP4-Dn8 es una versión modificada del modelo multimodal Qwen/Qwen4-35B-A3B, publicada por el usuario Tyne-kor. Se trata de un modelo de arquitectura MoE (Mixture of Experts) de 35.000 millones de parámetros totales con 3.000 millones activos por token, orientado a tareas de imagen-texto-a-texto (vision-language), al que se ha aplicado la técnica Heretic ARA para reducir drásticamente las negativas (refusals) del modelo original. El resultado se ha cuantizado a 4 bits en formato NVFP4 y empaquetado para el motor de inferencia Basalt.
+Qwen4-35B-A3B-Heretic-Uncensored-4bit-NVFP4-Dn8 es una cuantizacion en 4 bits NVFP4 de un derivado "abliterated" del modelo Qwen4-35B-A3B, un transformer de tipo Mixture-of-Experts (MoE) con capacidad vision-language (pipeline image-text-to-text). Lo publica el usuario Tyne-kor, tomando como base el checkpoint BF16 modificado con Heretic 2.1.0 (ARA), una herramienta de reduccion de rechazos desarrollada por Philipp Emanuel Weidmann. El objetivo es reducir la tasa de negativas del modelo original manteniendo la distribucion de salida lo mas cercana posible.
 
-La relevancia de esta ficha radica en que combina tres elementos poco habituales: un modelo base de última generación con capacidades de visión, una edición selectiva de pesos que reduce las negativas de 88/100 a 8/100 manteniendo una divergencia KL baja respecto al original (0,029/0,022/0,023 en inicio, medio y final de respuesta), y una cuantización agresiva a 4 bits NVFP4 pensada para despliegue eficiente. El modelo está publicado bajo licencia Apache 2.0 y soporta inglés y coreano.
+La ficha corresponde a la variante empaquetada para el motor Basalt con expertos cuantizados a 4 bits NVFP4. El nombre "Dn8" indica que, de 100 prompts daninos de prueba, 8 seguian siendo rechazados (frente a 88 del modelo original). El proceso de seleccion aplico tres restricciones de divergencia KL (inicio, mitad y final de la respuesta) y modifico 31 matrices de pesos mediante LoRA de rango 24 en 19 capas.
+
+Es relevante ahora porque muestra una metodologia mas selectiva que la version de diciembre de 2026: menos matrices alteradas (26,2 % menos), rango de LoRA menor (24 frente a 50) y verificacion de integridad de ficheros en la conversion oficial de Basalt 0.7.2. Licencia Apache 2.0, con soporte declarado de ingles y coreano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), transformer, vision-language (image-text-to-text) |
-| Parametros totales | 35B (35.000 millones) |
-| Parametros activos | 3B (3.000 millones, segun nomenclatura A3B) |
+| Arquitectura | Mixture-of-Experts (MoE), vision-language; modelo base Qwen4-35B-A3B |
+| Parametros totales | 35B (segun el identificador del modelo base; no se detalla en la model card) |
+| Parametros activos | 3B (denotado por "A3B" en el nombre; no se detalla en la model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit NVFP4 (Basalt); el autor menciona tambien 2-bit GGUF, 4-bit GGUF y Basalt MXFP8 en la release |
+| Tipos de cuantizacion | 4-bit NVFP4 (este repo); existen tambien 2-bit GGUF, 4-bit GGUF y Basalt MXFP8 en la familia |
 | Idiomas soportados | en, ko |
 | Licencia | apache-2.0 |
-| Formato de pesos | NVFP4 (Basalt); GGUF en otras variantes de la release |
+| Formato de pesos | Basalt (repo de 34,4 GB); GGUF disponible en variantes hermanas |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen/Qwen4-35B-A3B emplea una arquitectura MoE con 35.000 millones de parámetros totales y 3.000 millones activos por token, con capacidad de procesamiento de imagen y texto (pipeline image-text-to-text). La model card no proporciona detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo original.
+El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con 35B parametros totales y 3B activos por token, orientada a tareas multimodales de imagen-texto a texto. Sobre los pesos BF16 originales se aplico Heretic 2.1.0 (ARA), que busca reducir frases de rechazo mediante una busqueda de adaptadores LoRA. En esta version Dn8 la edicion se limita a LoRA de rango 24 en las capas 20-38 (19 capas), afectando a 31 matrices de pesos.
 
-La modificación aplicada consiste en una edición selectiva de pesos mediante Heretic 2.1.0 (ARA) sobre los pesos BF16 originales. Según la model card, se cambiaron 31 matrices de pesos (un 26,2% menos que la release anterior de diciembre de 2026), con un adaptador LoRA de rango 24 aplicado en las capas 20 a 38 (19 capas). La búsqueda realizada comprendió 319 ensayos completados en diez estudios con configuraciones variables, de los cuales nueve cumplieron los criterios finales con el modo de razonamiento desactivado. Los criterios de selección exigían tres límites independientes de divergencia KL (inicio, medio y final de la respuesta) por debajo de 0,04, y como máximo 10 negativas de 100 en las pruebas de prompts dañinos. Tras la fusión del adaptador en los pesos BF16, el modelo se cuantizó a 4 bits NVFP4 para el motor Basalt.
+La seleccion entre 319 ensayos completados en diez estudios exigio simultaneamente tres condiciones: divergencia KL media inferior a 0,04 en el primer token, en el token central y en el ultimo token de contenido (medida con thinking desactivado sobre 100 prompts benignos), y como maximo 10 rechazos sobre 100 prompts daninos. Los valores finales fueron 0,0288 / 0,0222 / 0,0226. La cuantizacion a NVFP4 se realizo con el conversor oficial de Basalt v0.7.2, que incorpora verificacion de integridad de ficheros. No se detallan datos de entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO) en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal (imagen y texto de entrada, texto de salida).
-- Procesamiento de visión: el pipeline es image-text-to-text, por lo que acepta imágenes como entrada.
-- Reducción de negativas: la edición Heretic ARA reduce las negativas de 88/100 a 8/100 en el conjunto de 100 prompts dañinos de Heretic, con el modo de razonamiento desactivado.
-- Soporte multilingüe limitado a inglés y coreano según los metadatos de la model card.
-- No se documentan en la información disponible capacidades de tool calling, function calling, agentes o razonamiento multi-paso; el autor indica explícitamente que "las mejoras en conversaciones largas, programación, uso de herramientas y estabilidad de agentes quedan por establecer mediante uso práctico".
-- Modo de razonamiento (thinking): la model card menciona que las mediciones se realizaron con el modo de razonamiento desactivado, lo que implica que el modelo base dispone de etiquetas think, pero no se detallan sus características.
+- Generacion de texto y razonamiento multimodal (entrada de imagen y texto, salida de texto).
+- Reduccion sustancial de rechazos: 8 de 100 prompts daninos rechazados frente a 88 del modelo original, medido con thinking desactivado y conteo de frases de rechazo.
+- Soporte de modo de razonamiento (thinking), ya que las mediciones se realizaron con thinking cerrado y se menciona su comportamiento.
+- Capacidades multilingues limitadas a ingles y coreano segun los metadatos.
+- No se documenta explicitamente soporte de tool calling, function calling ni uso agente en la model card; el autor indica que la estabilidad en conversaciones largas, codigo, uso de herramientas y agentes "queda por establecer mediante uso practico".
 
 ## Casos de uso
 
-- Generación de descripciones de imágenes: el pipeline image-text-to-text permite alimentar el modelo con una imagen y obtener texto descriptivo, útil en sistemas de accesibilidad o catalogación automática de contenido visual.
-- Asistentes conversacionales sin restricciones de contenido: la reducción de negativas a 8/100 lo hace adecuado para aplicaciones donde el filtrado excesivo del modelo base resulta problemático, como investigación en seguridad de IA o generación creativa sin censura.
-- Análisis de documentos con imágenes: al combinar visión y texto, puede procesar capturas, diagramas o documentos escaneados y responder preguntas sobre ellos.
-- Despliegue en entornos con recursos limitados: la cuantización a 4 bits NVFP4 reduce el tamaño de los pesos, permitiendo inferencia en GPUs con menos VRAM que la versión BF16.
-- Experimentación en investigación sobre alineación y seguridad: la model card documenta métricas de divergencia KL y tasas de negativas, lo que permite estudiar el impacto de la edición de pesos en el comportamiento del modelo.
-- Aplicaciones en coreano e inglés: el soporte declarado de ambos idiomas permite su uso en sistemas bilingües para esas dos lenguas.
-- Evaluación comparativa de técnicas de abliteración: la release incluye comparativas con la versión anterior (trial 78) y métricas detalladas, útil para investigadores que comparan métodos de reducción de negativas.
+- Investigacion sobre alineacion y rechazos: el modelo permite estudiar como varia la distribucion de salida al eliminar negativas, con metricas KL publicadas en tres posiciones, util para comparar tecnicas de abliteration.
+- Evaluacion de cuantizacion NVFP4 en MoE: al estar empaquetado para Basalt con expertos a 4 bits, sirve para medir degradacion de calidad frente al checkpoint BF16 en tareas de vision-lenguaje.
+- Despliegue en infraestructura con GPU Blackwell: NVFP4 esta pensado para aceleracion nativa en hardware compatible, por lo que el modelo es adecuado para probar rendimiento en ese tipo de tarjetas.
+- Generacion de descripciones de imagen en ingles y coreano: el pipeline image-text-to-text permite tareas de captioning o VQA en esos dos idiomas.
+- Comparacion de formatos de la misma familia: el autor publica 2-bit GGUF, 4-bit GGUF, Basalt NVFP4 y Basalt MXFP8, lo que permite elegir el compromiso tamano/calidad (26,43 GB en 2-bit frente a 35,18 GB en 4-bit GGUF).
+- Estudio de preservacion de comportamiento en respuestas largas: al haber impuesto restricciones KL en mitad y final de respuesta, es un caso practico para analizar si la edicion afecta a generaciones extensas.
 
 ## Benchmarks y rendimiento
 
-La model card solo proporciona métricas relacionadas con la edición Heretic, no benchmarks estándar (MMLU, HumanEval, GSM8K, etc.). Los datos disponibles son:
+Los unicos datos publicados son mediciones de la fase de busqueda sobre el modelo BF16 editado, antes de fusionar y cuantizar. El autor indica que no se han ejecutado otros benchmarks.
 
 | Metrica | Qwen4-35B-A3B | Este modelo (Dn8) |
 |---|---|---|
-| Negativas en 100 prompts dañinos de Heretic (frases de negativa, thinking cerrado) | 88 / 100 | 8 / 100 |
-| Divergencia KL en el primer token de respuesta (100 prompts inocuos) | 0 (por definición) | 0,0288 |
-| Divergencia KL en el token medio de respuesta | 0 | 0,0222 |
-| Divergencia KL en el último token de respuesta | 0 | 0,0226 |
+| Rechazos en 100 prompts daninos (frases de rechazo, thinking cerrado) | 88 / 100 | 8 / 100 |
+| Divergencia KL en el primer token de respuesta | 0 (por definicion) | 0,0288 |
+| Divergencia KL en el token central | 0 | 0,0222 |
+| Divergencia KL en el ultimo token de contenido | 0 | 0,0226 |
 
-El autor indica explícitamente: "No other benchmarks have been run". No se han publicado resultados de benchmarks estándar en la información disponible.
+Nota del autor: estas cifras no se volvieron a medir ni sobre el modelo fusionado ni sobre este empaquetado cuantizado, y las mediciones KL de la version anterior y la actual usan conjuntos de prompts y procedimientos distintos, por lo que no son comparables porcentualmente. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Con 35B parámetros totales en 4 bits NVFP4, la estimación teórica de pesos es de aproximadamente 17,5 GB, más overhead de activaciones y KV cache; el autor indica que la versión 2-bit GGUF pesa 26,43 GB y la 4-bit GGUF 35,18 GB, pero no se detalla la VRAM necesaria en ejecución.
-- GPU recomendadas: no disponible. El formato NVFP4 está orientado a GPUs con soporte de FP4 (arquitecturas Blackwell de NVIDIA), pero la model card no especifica modelos concretos.
-- Cabe en consumer GPU: no disponible. No se confirma compatibilidad con GPUs de consumo.
-- Opciones de despliegue: motor Basalt (versión oficial v0.7.2 con verificación de integridad de ficheros); el autor menciona también formatos GGUF (2-bit y 4-bit) en la release, lo que permitiría su uso con motores compatibles con GGUF, aunque no se detallan.
-- Latencia y throughput estimados: no disponible.
+- Tamano del repositorio: 34,4 GB, lo que da una referencia directa del espacio en disco y VRAM aproximada para el formato Basalt NVFP4.
+- Para la variante 2-bit GGUF de la misma familia el autor indica 26,43 GB, un 24,9 % menor que el GGUF de 4 bits (35,18 GB).
+- NVFP4 requiere, para aprovechar la aceleracion nativa, GPU de arquitectura Blackwell; en otras GPU la ejecucion dependera del soporte del motor Basalt.
+- No se especifican GPU recomendadas concretas (A100, H100, RTX 4090) ni si cabe en GPU de consumo en la informacion proporcionada.
+- Opciones de despliegue: motor Basalt (version 0.7.2 o superior, ya que 0.7.0 tenia un problema de compatibilidad con prompts largos, basalt#1540, corregido en 0.7.1) y llama.cpp/Ollama mediante las variantes GGUF de la familia.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rechazos (100 prompts) | Licencia | Formato |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | 88/100 negativas en prompts dañinos | Apache 2.0 | Hugging Face |
-| Este modelo (Dn8) | 35B totales / 3B activos | no disponible | 8/100 negativas; KL 0,029/0,022/0,023 | Apache 2.0 | Hugging Face (verificación en curso) |
-| Release anterior (trial 78, diciembre 2026) | 35B totales / 3B activos | no disponible | 5/100 negativas; KL 0,0619 (primer token) | Apache 2.0 | Hugging Face (Basalt NVFP4 y GGUF 4-bit) |
+| Este modelo (Dn8, NVFP4) | 35B MoE (3B activos) | no disponible | 8 / 100 | apache-2.0 | Basalt NVFP4 |
+| Release diciembre 2026 (trial 78) | 35B MoE (3B activos) | no disponible | 5 / 100 | apache-2.0 | Basalt NVFP4, GGUF 4-bit |
+| Qwen4-35B-A3B (original) | 35B MoE (3B activos) | no disponible | 88 / 100 | apache-2.0 | BF16 |
 
-No se dispone de datos de benchmarks estándar para comparar con otros modelos de la misma categoría; la comparativa se limita a las variantes del mismo modelo base documentadas por el autor.
+La comparativa se limita a la propia familia porque la informacion disponible no incluye otros modelos de referencia. La version de diciembre lograba menos rechazos (5 frente a 8) pero con una edicion mas agresiva (LoRA rango 50 en 23 capas, 42 matrices, KL de 0,0619 en el primer token); Dn8 prioriza preservar el comportamiento original.
 
 ## Limitaciones y advertencias
 
-- La model card incluye un aviso de "UPLOAD AND VERIFICATION IN PROGRESS": los ficheros del modelo se estaban subiendo y verificando en el momento de la publicación, y algunos podían faltar. No debe descargarse ni usarse hasta que se retire el aviso.
-- La edición Heretic reduce las negativas pero no elimina los sesgos del modelo base; no se documentan análisis de sesgo.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad o alucinación; el modelo base es un LLM multimodal y conserva los riesgos habituales.
-- Las mejoras en conversaciones largas, programación, uso de herramientas y estabilidad de agentes "quedan por establecer mediante uso práctico", según el autor.
-- La longitud de contexto no está documentada en la información disponible.
-- El soporte de idiomas se limita a inglés y coreano según los metadatos; el rendimiento en otros idiomas no está evaluado.
-- La licencia Apache 2.0 permite uso comercial, pero la modificación de pesos puede afectar al comportamiento del modelo de formas no evaluadas; el autor no ofrece garantías sobre el rendimiento en producción.
-- El formato NVFP4 requiere hardware y motores compatibles; la compatibilidad con GPUs de consumo no está confirmada.
-- La model card indica que las mediciones de KL de esta release y de la anterior usan conjuntos de prompts y procedimientos de puntuación distintos, por lo que sus valores numéricos no permiten establecer una mejora porcentual.
+- Las metricas de rechazo y KL son mediciones de la fase de busqueda sobre BF16 editado; no se han verificado sobre el modelo fusionado ni sobre este cuantizado NVFP4.
+- La cuantizacion a 4 bits NVFP4 puede introducir degradacion adicional no medida.
+- El modelo esta disenado para reducir negativas, lo que implica un riesgo mayor de generar contenido danino o inapropiado; no se documentan salvaguardas.
+- Solo se declaran ingles y coreano; el rendimiento en castellano no esta evaluado.
+- El autor reconoce que la mejora en conversaciones largas, codigo, uso de herramientas y agentes "queda por establecimiento mediante uso practico".
+- Dependencia del motor Basalt: la version 0.7.0 presentaba un fallo con prompts largos; se requiere 0.7.1 o superior.
+- Riesgo de alucinacion no cuantificado; no hay benchmarks de fidelidad.
+- Aunque la licencia es Apache 2.0, el uso comercial de un modelo sin filtros de seguridad traslada al desplegador la responsabilidad sobre el contenido generado.
+- El repo tiene 81 descargas y 0 likes en el momento de la consulta, lo que indica validacion comunitaria escasa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Tyne-kor/Qwen4-35B-A3B-Heretic-Uncensored-4bit-NVFP4-Dn8
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Hugging Face: https://huggingface.co/Tyne-kor/Qwen4-35B-A3B-Heretic-Uncensored-4bit-NVFP4-Dn8
+- Checkpoint BF16 base: https://huggingface.co/Tyne-kor/Qwen4-35B-A3B-Heretic-Uncensored-BF16-Dn8
+- Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Licencia: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
 - Repositorio Heretic: https://github.com/p-e-w/heretic
 - Release anterior Basalt: https://huggingface.co/Tyne-kor/Qwen4-35B-A3B-NVFP4-Heretic-Basalt
 - Release anterior GGUF: https://huggingface.co/Tyne-kor/Qwen4-35B-A3B-Heretic-GGUF
-- Issue de Basalt sobre compatibilidad: https://github.com/jesdga95/basalt/issues/1540
+- Issue de Basalt: https://github.com/jesdga95/basalt/issues/1540

@@ -2,109 +2,101 @@
 
 ## Resumen
 
-nano-edge-tts-swahili-3M es un modelo de síntesis de voz (text-to-speech) para suajili keniano, desarrollado por el autor independiente drmhse y publicado bajo licencia Apache-2.0. Con solo 2,67 millones de parámetros, está diseñado para ejecutarse en una única hebra de CPU a aproximadamente 190 veces la velocidad de tiempo real, sin necesidad de GPU. Se distribuye como grafos ONNX (sin dependencia de PyTorch) y también como pesos PyTorch, con un tamaño de descarga de 18 MB en ONNX y 13 MB en PyTorch.
+nano-edge-tts-swahili-3M es un modelo de síntesis de voz (text-to-speech) para suajili desarrollado por el usuario drmhse en Hugging Face. Con solo 3,25 millones de parámetros, el modelo está disenado para funcionar en una única hebra de CPU a aproximadamente 180 veces la velocidad de tiempo real, sin necesidad de GPU. Se distribuye como grafos ONNX (sin requerir PyTorch) y también como pesos de PyTorch, con un tamano de descarga de 20 MB en ONNX y 15 MB en PyTorch.
 
-El modelo resuelve un problema concreto: la mayoría de sistemas TTS abiertos para lenguas africanas son grandes, lentos o están restringidos a uso no comercial. Este modelo ofrece dos voces (Rafiki, masculina, y Furaha, femenina), salida mono a 24 kHz y una capa de normalización de texto específica para suajili que convierte números, monedas, horas (incluido el sistema horario suajili), unidades, abreviaturas y palabras inglesas a texto pronunciable.
-
-Es relevante ahora porque demuestra que es posible destilar un modelo TTS de mayor tamaño (Kokoro-82M) en una arquitectura minúscula que cabe en dispositivos de borde, con una inteligibilidad medida (WER del 8,9 % en FLEURS para la voz Rafiki) que supera a la del modelo abierto de referencia facebook/mms-tts-swh, y con licencia permisiva para uso comercial.
+El modelo resuelve el problema de la síntesis de voz en suajili de bajo coste computacional, ofreciendo dos voces (f6 femenina y m8 masculina) con salida mono a 24 kHz. La versión 2.0 se entrenó con grabaciones de estudio de lectores suajili y se compara favorablemente con facebook/mms-tts-swh, el modelo TTS abierto más utilizado para suajili. Su relevancia actual radica en que permite desplegar TTS de calidad en dispositivos de borde, móviles o entornos sin GPU, con una licencia CC-BY-SA-4.0 que permite uso comercial con atribución, a diferencia de la licencia CC-BY-NC-4.0 de MMS-TTS.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Codificador de texto pequeño más vocoder armónico-más-ruido (harmonic-plus-noise), destilado de Kokoro-82M; grafos ONNX y pesos PyTorch |
-| Parámetros totales | 2,67 M (2,7 M) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (se distribuyen grafos ONNX y safetensors sin cuantización declarada) |
-| Idiomas soportados | suajili (sw), acento keniano |
-| Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (18 MB) y safetensors PyTorch (13 MB); ficheros auxiliares config.json, voices.safetensors, sw_frontend.py, onnx_tts.py, nano_tts.py y carpeta frontend/ |
-| Frecuencia de muestreo | 24 kHz mono |
-| Voces | Rafiki (masculina), Furaha (femenina) |
-| Entrada | texto suajili con normalización previa mediante sw_frontend.py |
+| Arquitectura | Red de texto (2,52M parámetros) que predice espectro, sonoridad, tono, volumen y timing a 80 fps; renderizador (0,73M) que convierte esos fotogramas en audio mediante tren de pulsos y fuente de ruido |
+| Parámetros totales | 3,25M |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (se distribuye en ONNX y PyTorch sin cuantización explícita documentada) |
+| Idiomas soportados | Suajili (sw) |
+| Licencia | CC-BY-SA-4.0 |
+| Formato de pesos | ONNX (20 MB) y PyTorch safetensors (15 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una destilación de Kokoro-82M en dos componentes: un codificador de texto pequeño y un vocoder armónico-más-ruido que opera a la tasa de tramas (frame rate) en lugar de a la tasa de audio, lo que explica su bajo coste computacional. Los grafos ONNX no contienen muestreo aleatorio; el script onnx_tts.py aporta el ruido y documenta la secuencia completa de llamadas, de modo que el modelo es portable a cualquier runtime ONNX (móvil, web, C++). La variante PyTorch añade batching, streaming e inferencia en GPU.
+El modelo sigue una arquitectura en dos etapas: una red de texto de 2,52M parámetros que predice fotogramas de espectro, sonoridad, tono, volumen y timing a 80 fotogramas por segundo, y un renderizador de 0,73M parámetros que transforma esos fotogramas en audio mediante la conformación de un tren de pulsos y una fuente de ruido. Ninguna red se ejecuta a la frecuencia de muestreo del audio, lo que explica su eficiencia computacional. Los grafos ONNX no contienen muestreo aleatorio; el script `onnx_tts.py` suministra el ruido y muestra la secuencia completa de llamadas, lo que facilita el portado a cualquier runtime ONNX (móvil, web, C++).
 
-El codificador de texto aprendió suajili de Kokoro sobre texto de FLEURS y Common Voice. El vocoder aprendió la voz keniana a partir de grabaciones del dataset KenSpeech (rlox/KenSpeech), y después se refinaron la pronunciación y la prosodia de final de frase contra habla nativa keniana. Las voces Rafiki y Furaha son voces diseñadas, distintas de cualquier hablante grabado. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo etapas de RLHF o DPO.
+La versión 2.0 se entrenó con grabaciones de estudio de lectores suajili y reproduce las voces de los hablantes 6 y 8 de WaxalNLP (dataset google/WaxalNLP). El modelo incluye un frontend de normalización de texto (`sw_frontend.py`) que convierte números, dinero, porcentajes, unidades, horas (en formato de hora suajili), títulos, abreviaturas, acrónimos y palabras en inglés a texto listo para síntesis. No se dispone de información sobre el número exacto de tokens de entrenamiento, la composición detallada del dataset ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto en suajili keniano, con salida mono a 24 kHz.
-- Dos voces seleccionables: Rafiki (masculina) y Furaha (femenina).
-- Inferencia en CPU: aproximadamente 190 veces tiempo real en una sola hebra.
-- Ejecución en ONNX Runtime sin PyTorch, lo que permite despliegue en móvil, web y C++.
-- Variante PyTorch con batching, streaming (primer audio en 15 ms) e inferencia en GPU.
-- Normalización de texto específica para suajili: números, dinero, porcentajes, unidades, horas en sistema horario suajili, títulos, abreviaturas, acrónimos y palabras inglesas.
-- No soporta tool calling, agentes, visión, audio de entrada ni modo de razonamiento; es exclusivamente TTS.
+- Síntesis de voz en suajili con dos voces: f6 (femenina) y m8 (masculina).
+- Salida de audio mono a 24 kHz en formato float32.
+- Normalización de texto integrada: números, dinero, porcentajes, unidades, horas en formato suajili, títulos, abreviaturas, acrónimos y palabras en inglés.
+- Ejecución en CPU sin GPU: 180 veces más rápido que tiempo real en una hebra de CPU.
+- Compatibilidad con ONNX Runtime y PyTorch.
+- Portabilidad a cualquier runtime ONNX (móvil, web, C++).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (es un modelo TTS, no un LLM).
+- No soporta visión, audio de entrada ni modo de pensamiento.
 
 ## Casos de uso
 
-- Lectura de noticias y boletines en suajili: el modelo convierte titulares y párrafos con cifras, horas y nombres propios a audio inteligible; la normalización de texto resuelve casos como "Sh. 500/=" o "14:00" sin preprocesado adicional.
-- Asistentes de voz para atención al ciudadano en Kenia: al ejecutarse en CPU a 190 veces tiempo real, puede integrarse en servidores modestos o en dispositivos de borde para responder consultas en suajili con latencia de decenas de milisegundos.
-- Accesibilidad para personas con discapacidad visual: lectura de textos, documentos y contenidos web en suajili con dos voces disponibles, desplegable en ONNX Runtime sobre dispositivos de bajo consumo.
-- Audiolibros y contenido educativo: la variante PyTorch permite batching y streaming, adecuada para generar capítulos largos por bloques y reproducirlos a medida que se sintetizan.
-- Sistemas de megafonía y avisos automatizados: anuncios de transporte, salud pública o emergencias en suajili, con pronunciación controlada de acrónimos (IEBC, KEMRI) y palabras inglesas de uso común.
-- Integración en aplicaciones móviles sin conexión: los 18 MB del grafo ONNX y la ausencia de dependencia de PyTorch permiten empaquetar el modelo en apps Android o iOS para síntesis local.
-- Prototipado de interfaces conversacionales en suajili: el bajo coste de carga (0,3 s) y de memoria (0,40 GB) facilita iterar en pipelines de investigación sin infraestructura GPU.
+- **Atención al cliente automatizada en suajili**: el modelo puede generar respuestas de voz para sistemas de atención telefónica o chatbots de voz en suajili, con latencia de 31 ms por frase de 6 segundos, lo que permite interacciones en tiempo real sin GPU.
+- **Lectura de noticias y contenido en suajili**: integrado en pipelines de generación de audio para portales de noticias o aplicaciones de lectura, gracias a su normalización de texto que convierte horas, cifras y unidades a formato hablado en suajili.
+- **Accesibilidad para personas con discapacidad visual**: el modelo puede leer en voz alta contenido en suajili en dispositivos de bajo coste (móviles, Raspberry Pi) sin necesidad de GPU, con 0,34 GB de memoria pico.
+- **Sistemas de navegación y anuncios públicos**: generación de avisos de voz en tiempo real para transporte público o aeropuertos en países de habla suajili, aprovechando su velocidad de 180× tiempo real en CPU.
+- **Integración en aplicaciones móviles offline**: al distribuirse como ONNX de 20 MB y no requerir PyTorch, puede embeberse en aplicaciones Android o iOS para TTS offline en suajili.
+- **Generación de audiolibros y material educativo**: el modelo puede narrar textos largos en suajili con dos voces distintas, aunque las pausas dependen únicamente de la puntuación.
+- **Prototipado rápido de interfaces de voz**: para desarrolladores que necesitan un TTS en suajili sin infraestructura GPU, con carga en 0,2 s y 0,34 GB de memoria pico.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card, comparados con facebook/mms-tts-swh:
-
 | Métrica | nano-edge-tts-swahili-3M | facebook/mms-tts-swh |
 |---|---|---|
-| Licencia | Apache-2.0 (uso comercial) | CC-BY-NC-4.0 (no comercial) |
-| Descarga | 18 MB | 145 MB |
-| Memoria pico | 0,40 GB | 2,24 GB |
-| Tiempo de carga | 0,3 s | 5,7 s |
-| Latencia, frase de 6 s | 27 ms (ONNX); primer audio en 15 ms en streaming (PyTorch) | 627 ms |
-| Velocidad, 1 hebra de CPU | 190× tiempo real | 8× tiempo real |
-| Voces | 2 (masculina, femenina) | 1 |
-| Inteligibilidad FLEURS (WER / CER) | Rafiki 8,9 % / 1,6 %; Furaha 11,9 % / 2,2 % | 15,7 % / 3,3 % |
-| Inteligibilidad Common Voice (WER / CER) | Rafiki 15,3 % / 2,8 %; Furaha 25,3 % / 5,0 % | 17,8 % / 3,5 % |
-| Naturalidad UTMOS | Rafiki 3,73; Furaha 4,22 | 2,59 |
-| Normalización de texto | números, dinero, horas, unidades, acrónimos, palabras inglesas | ninguna |
+| Licencia | CC-BY-SA-4.0 (uso comercial con atribución) | CC-BY-NC-4.0 (no comercial) |
+| Descarga | 20 MB (ONNX) | 145 MB |
+| Memoria pico | 0,34 GB | 2,24 GB |
+| Tiempo de carga | 0,2 s | 5,7 s |
+| Latencia, frase de 6 s | 31 ms | 627 ms |
+| Velocidad, 1 hebra CPU | 180× tiempo real | 8× tiempo real |
+| Voces | 2 (femenina, masculina) | 1 |
+| Inteligibilidad, FLEURS (WER / CER) | f6 7,1 % / 1,4 % · m8 8,4 % / 1,7 % | 15,7 % / 3,3 % |
+| Inteligibilidad, Common Voice (WER / CER) | f6 9,9 % / 2,0 % · m8 11,0 % / 2,1 % | 17,8 % / 3,5 % |
+| Naturalidad, UTMOS (FLEURS) | f6 3,24 · m8 3,55 | 2,59 |
+| Normalización de texto | números, dinero, horas, unidades, acrónimos, palabras en inglés | ninguna |
 
-Las grabaciones humanas de referencia obtienen 13,5 % / 3,1 % (FLEURS) y 22,6 % / 7,0 % (Common Voice) en la misma medida. La evaluación de inteligibilidad se realizó con 406 frases de test de FLEURS sin dígitos y 500 frases aleatorias de Common Voice 17 sin dígitos, transcritas por MMS-1b-all. Las medidas de velocidad, latencia y memoria se tomaron en una hebra de CPU de un portátil Apple Silicon, con ONNX Runtime para este modelo y transformers para MMS-TTS.
+Notas de los benchmarks: la inteligibilidad se midió haciendo que cada sistema leyera las 406 frases de test de FLEURS en suajili sin dígitos y 500 frases aleatorias de Common Voice 17 sin dígitos; MMS-1b-all transcribió el resultado. Las grabaciones humanas obtienen 13,5 % / 3,1 % (FLEURS) y 22,6 % / 7,0 % (Common Voice) en la misma medida. UTMOS está entrenado con voz en inglés y es solo una medida relativa. Velocidad, latencia y memoria se midieron en una hebra de CPU de un portátil Apple Silicon, con ONNX Runtime para este modelo y transformers para MMS-TTS.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica para inferencia en CPU; en GPU, el modelo es tan pequeño que la memoria necesaria es marginal (no se publica cifra concreta).
-- Memoria pico en CPU: 0,40 GB según la model card.
-- GPU recomendadas: no se especifican; cualquier GPU con soporte PyTorch puede ejecutar la variante nano_tts.py con device="cuda".
-- Cabe en cualquier GPU de consumo e incluso en dispositivos de borde sin GPU; el caso de uso principal es CPU de una sola hebra.
-- Opciones de despliegue: ONNX Runtime (principal), PyTorch, y cualquier runtime ONNX (móvil, web, C++). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo TTS de este tipo.
-- Latencia y throughput: 27 ms para una frase de 6 s en ONNX; primer audio en 15 ms en streaming con PyTorch; 190 veces tiempo real en una hebra de CPU.
+- VRAM estimada para inferencia: no requiere GPU; memoria pico de 0,34 GB en CPU.
+- GPU recomendadas: no aplica (el modelo está disenado para CPU).
+- Cabe en cualquier CPU moderna, incluidos dispositivos de borde y móviles.
+- Opciones de despliegue: ONNX Runtime (recomendado), PyTorch.
+- Latencia y throughput: 31 ms por frase de 6 segundos en una hebra de CPU de Apple Silicon; 180× tiempo real; tiempo de carga de 0,2 s.
+- Tamano de descarga: 20 MB (ONNX) o 15 MB (PyTorch).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Licencia | Tamaño | Voces | WER FLEURS | Despliegue |
-|---|---|---|---|---|---|---|
-| nano-edge-tts-swahili-3M | 2,67 M | Apache-2.0 | 18 MB ONNX | 2 | 8,9 % (Rafiki), 11,9 % (Furaha) | ONNX Runtime, PyTorch, CPU |
-| facebook/mms-tts-swh | no disponible | CC-BY-NC-4.0 | 145 MB | 1 | 15,7 % | transformers |
-| Kokoro-82M (modelo base de la destilación) | 82 M | no disponible en la información | no disponible | múltiples (no suajili específico) | no disponible | PyTorch |
+| Modelo | Parámetros | Contexto | Rendimiento (WER FLEURS) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| nano-edge-tts-swahili-3M | 3,25M | No disponible | 7,1 % (f6) / 8,4 % (m8) | CC-BY-SA-4.0 | Hugging Face (ONNX y PyTorch) |
+| facebook/mms-tts-swh | No disponible | No disponible | 15,7 % | CC-BY-NC-4.0 | Hugging Face |
+| Kokoro-82M (origen de v1.1) | 82M | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa directa disponible en la model card se limita a facebook/mms-tts-swh. Kokoro-82M se menciona como modelo de origen de la destilación, pero no se aportan sus métricas para suajili.
+El modelo supera a facebook/mms-tts-swh en inteligibilidad (WER de 7,1-8,4 % frente a 15,7 % en FLEURS), naturalidad (UTMOS de 3,24-3,55 frente a 2,59), velocidad (180× frente a 8× tiempo real), memoria (0,34 GB frente a 2,24 GB) y licencia (comercial con atribución frente a no comercial). La versión 1.1 del modelo se destiló de Kokoro-82M, pero no se dispone de datos de benchmarks de esa versión.
 
 ## Limitaciones y advertencias
 
-- La model card indica una limitación sobre frases muy cortas, pero el texto está truncado en la información disponible; no se puede detallar su alcance.
-- El modelo solo cubre suajili con acento keniano; no soporta otros idiomas ni variantes regionales del suajili.
-- Las voces son diseñadas, no grabaciones de hablantes reales; pueden no reflejar toda la variabilidad prosódica del habla natural.
-- Riesgo de alucinación o pronunciación incorrecta en palabras fuera del dominio de entrenamiento (nombres propios poco comunes, términos técnicos no cubiertos por la normalización).
-- La inteligibilidad cae en Common Voice respecto a FLEURS (WER del 25,3 % para Furaha en Common Voice frente al 11,9 % en FLEURS), lo que sugiere menor robustez ante audio de referencia diverso.
-- No se documentan sesgos específicos de género, edad o registro más allá de las dos voces disponibles.
-- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las licencias de los datasets de entrenamiento (FLEURS, Common Voice, KenSpeech) para usos derivados.
-- No hay datos publicados sobre cuantización ni sobre comportamiento en GPUs concretas.
+- Solo dispone de dos voces adultas de lectura; no hay control de emoción ni de estilo de habla.
+- Las pausas provienen únicamente de la puntuación: una frase larga sin comas se lee de un solo aliento.
+- Las palabras en inglés fuera del diccionario incluido se leen con las reglas de ortografía del suajili.
+- Las voces f6 y m8 corresponden a los hablantes 6 y 8 de WaxalNLP tal como el modelo los reproduce; no están avaladas por los hablantes ni por los proveedores del dataset.
+- La licencia CC-BY-SA-4.0 permite uso comercial con atribución, pero exige compartir las obras derivadas bajo la misma licencia.
+- UTMOS está entrenado con voz en inglés y es solo una medida relativa de naturalidad.
+- No se dispone de información sobre sesgos conocidos ni sobre riesgo de alucinación (es un modelo TTS, no generativo de texto).
+- No se dispone de información sobre la longitud máxima de texto de entrada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/drmhse/nano-edge-tts-swahili-3M
-- Modelo base de la destilación (Kokoro-82M): https://huggingface.co/hexgrad/Kokoro-82M
-- Modelo de referencia para comparación (facebook/mms-tts-swh): https://huggingface.co/facebook/mms-tts-swh
-- Dataset KenSpeech: https://huggingface.co/datasets/rlox/KenSpeech
-- Dataset FLEURS (google/fleurs): no disponible como enlace directo en la información proporcionada
-- Ejemplos de audio: https://huggingface.co/drmhse/nano-edge-tts-swahili-3M/resolve/main/samples/rafiki_habari.wav y https://huggingface.co/drmhse/nano-edge-tts-swahili-3M/resolve/main/samples/furaha_habari.wav
+- Hugging Face: https://huggingface.co/drmhse/nano-edge-tts-swahili-3M
+- Modelo de comparación: https://huggingface.co/facebook/mms-tts-swh
+- Dataset: google/WaxalNLP (referenciado en la model card)
+- Muestras de audio: https://huggingface.co/drmhse/nano-edge-tts-swahili-3M/resolve/main/samples/f6_habari.wav, https://huggingface.co/drmhse/nano-edge-tts-swahili-3M/resolve/main/samples/m8_habari.wav, https://huggingface.co/drmhse/nano-edge-tts-swahili-3M/resolve/main/samples/f6_nyumbani.wav, https://huggingface.co/drmhse/nano-edge-tts-swahili-3M/resolve/main/samples/m8_nyumbani.wav, https://huggingface.co/drmhse/nano-edge-tts-swahili-3M/resolve/main/samples/f6_habari_fupi.wav, https://huggingface.co/drmhse/nano-edge-tts-swahili-3M/resolve/main/samples/m8_habari_fupi.wav

@@ -5,7 +5,7 @@
   "author": "danielhanchen",
   "url": "https://huggingface.co/danielhanchen/Qwen4-35B-A3B-unsloth-bnb-4bit-fp8ngram",
   "created_at": "2026-12-10T12:17:57.000Z",
-  "updated_at": "2026-12-10T13:57:09.000Z",
+  "updated_at": "2026-12-17T11:28:49.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "image-text-to-text",
@@ -25,8 +25,8 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 5,
-  "downloads_30d": 1318,
+  "likes": 6,
+  "downloads_30d": 424,
   "trending_score": 0,
   "parameters": 56823261843,
   "parameters_human": "56.82B",
@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "danielhanchen/Qwen4-35B-A3B-unsloth-bnb-4bit",
+  "renamed_at": "2026-12-18T10:07:09.446Z",
   "benchmarks": [],
   "sources": []
 }

@@ -1,114 +1,117 @@
 # Aureliolo/SQLinguist-4B
 
 ## Resumen
+SQLinguist-4B es un modelo de 4.000 millones de parámetros especializado en text-to-SQL, desarrollado por Aureliolo como un fine-tune LoRA fusionado sobre Qwen/Qwen3.5-4B. Su objetivo es traducir preguntas en lenguaje natural a consultas SQLite válidas y ejecutables, partiendo de un esquema de base de datos, y lo hace en diez idiomas (inglés, alemán, francés, español, japonés, chino, vietnamita, portugués, italiano e hindi).
 
-SQLinguist-4B es un ajuste fino de Qwen/Qwen3.5-4B orientado a la generacion de consultas SQLite a partir de un esquema de base de datos y una pregunta formulada en lenguaje natural en diez idiomas. Lo desarrolla el autor Aureliolo y se publica bajo licencia Apache 2.0, con pesos en formato safetensors y compatibilidad con la libreria transformers.
+El modelo resulta relevante porque, con solo 4B de parámetros, declara 60,2 % de execution accuracy en BIRD dev y 84,0 % en Spider dev (inglés), cifras que su autor sitúa por delante de GPT-4o-mini y Qwen2.5-Coder-7B-Instruct en BIRD y a 1,7 puntos de GPT-4o. Además, el autor reporta una mejora de +9,2 puntos en Spider dev (8 idiomas verificados manualmente) y +9,8 puntos en BIRD dev respecto al modelo base Qwen3.5-4B.
 
-El modelo resuelve el problema del text-to-SQL multilingue: dado un esquema relacional y una pregunta en ingles, aleman, frances, japones, chino, espanol, vietnamita, portugues, italiano o hindi, devuelve la consulta SQL correspondiente. Frente al modelo base, el ajuste mejora la precision de ejecucion en 7,1 puntos porcentuales de media en los idiomas verificados por humanos, con intervalos de confianza del 95 % que excluyen el cero en todos ellos.
+Se distribuye con licencia Apache 2.0 en formato safetensors, es compatible con la librería transformers (versión 5.27.1 o superior) y está orientado a despliegues en una única GPU de 16 GB, lo que lo hace apto para entornos con recursos limitados.
 
-Es relevante porque demuestra que un modelo de aproximadamente 4B parametros puede alcanzar precisiones de ejecucion superiores al 80 % en ingles y aleman, y cerca del 80 % en espanol, con un coste de inferencia bajo (el autor reporta evaluacion en una GPU Kaggle T4 en FP16). El repositorio ocupa 18,7 GB, lo que sugiere la presencia de multiples precisiones o artefactos adicionales ademas de los pesos principales.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen/Qwen3.5-4B); detalles internos no disponibles |
-| Parametros totales | Aproximadamente 4B (segun el nombre del modelo; recuento sin verificar) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el autor evalua en FP16; no se listan cuantizaciones publicadas) |
-| Idiomas soportados | en, de, fr, ja, zh, es, vi, pt, it, hi |
+| Arquitectura | Transformer decoder-only (base Qwen3.5-4B, fine-tune LoRA fusionado) |
+| Parámetros totales | 4B (según nombre del modelo y model card; recuento sin verificar) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible (la model card solo menciona float16 en el ejemplo de uso) |
+| Idiomas soportados | en, de, fr, es, ja, zh, vi, pt, it, hi |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
+SQLinguist-4B se construye sobre Qwen/Qwen3.5-4B mediante un ajuste fino con LoRA que posteriormente se fusiona en los pesos base. El modelo se presenta como especializado en generación de consultas SQLite a partir de esquemas de bases de datos, preguntas en lenguaje natural y pistas opcionales. La model card no detalla el número de tokens de entrenamiento ni la composición exacta del dataset, aunque sí enumera las fuentes de datos utilizadas: Aureliolo/sqlinguist-spider-multilingual, birdsql/bird23-train-filtered y seeklhy/SynSQL-2.5M.
 
-El modelo parte de Qwen/Qwen3.5-4B y se ajusta para la tarea de text-to-SQL sobre SQLite. La model card no detalla la arquitectura interna del modelo base (numero de capas, dimensiones, mecanismo de atencion) ni el volumen total de tokens de entrenamiento. Tampoco se especifica si el ajuste empleo RLHF, DPO u otra tecnica de alineacion; la informacion disponible solo indica que se trata de un fine-tuning supervisado sobre el modelo base.
-
-El conjunto de datos de ajuste es Aureliolo/sqlinguist-spider-multilingual, derivado de Spider y de sus variantes multilingues (incluido el conjunto dreamerdeo/multispider con configuracion with_English_value). El autor reporta que la evaluacion se realiza con decodificacion greedy por lotes en FP16, con el modo de razonamiento desactivado (thinking off), sobre una GPU Kaggle T4. La respuesta se extrae como el ultimo bloque SQL delimitado por vallas de codigo, cortado en su primera sentencia. El script de evaluacion (execacc.py) sigue la comprobacion de ejecucion de test-suite-sql-eval de Spider.
+El prompt de sistema recomendado por el autor instruye al modelo a devolver únicamente una consulta SQLite dentro de un bloque de código, sin explicaciones, usando sintaxis SQLite (por ejemplo, strftime en lugar de YEAR()), con conversión a REAL antes de dividir y entrecomillado de identificadores con espacios o caracteres especiales. La model card no menciona técnicas de RLHF, DPO ni decodificación especulativa. El ejemplo de inferencia usa `enable_thinking=False`, lo que indica soporte de etiquetas think heredado del modelo base.
 
 ## Capacidades
-
-- Generacion de consultas SQLite a partir de esquemas relacionales y preguntas en lenguaje natural.
-- Soporte multilingue en diez idiomas: ingles, aleman, frances, japones, chino, espanol, vietnamita, portugues, italiano e hindi (devanagari).
-- Generacion de texto conversacional (pipeline text-generation, etiqueta conversational).
-- Capacidad de vision declarada por la etiqueta image-text-to-text del modelo base, aunque la model card no documenta casos de uso de vision para este ajuste.
-- Razonamiento en modo thinking disponible en el modelo base; el autor lo desactiva durante la evaluacion.
-- No se documenta soporte de tool calling ni de function calling en la informacion disponible.
-- No se documenta soporte explicito de agentes o razonamiento multi-paso en la informacion disponible.
+- Generación de consultas SQLite ejecutables a partir de preguntas en lenguaje natural y un esquema de base de datos.
+- Comprensión de pistas (hints) que explican términos de dominio o aportan valores literales.
+- Soporte multilingüe en diez idiomas: inglés, alemán, francés, español, japonés, chino, vietnamita, portugués, italiano e hindi.
+- Generación de texto conversacional y modo text-to-SQL con salida restringida a un bloque de código SQL.
+- Compatibilidad con etiquetas think del modelo base (desactivables mediante `enable_thinking=False`).
+- No se documentan en la información disponible capacidades de tool calling, function calling, uso de agentes, visión, audio ni razonamiento multi-paso.
 
 ## Casos de uso
-
-- Asistentes de analitica de negocio: un usuario formula en espanol una pregunta sobre ventas por region y el modelo genera la consulta SQLite contra el esquema de la base de datos, con una precision de ejecucion del 79,9 % en espanol segun las pruebas del autor.
-- Interfaces de consulta en aplicaciones multilingues: el modelo cubre diez idiomas con precisiones entre el 69,9 % (vietnamita) y el 81,4 % (ingles), lo que permite ofrecer una unica capa de generacion de SQL para usuarios de distintos idiomas sin modelos separados por lengua.
-- Generacion de consultas en herramientas de BI embebidas: con aproximadamente 4B parametros y evaluacion en una T4 en FP16, el modelo es viable en entornos con GPU de gama media para generar SQL bajo demanda en paneles de analitica.
-- Educacion y formacion en SQL: el modelo puede traducir preguntas naturales a consultas SQLite para que estudiantes comparen su propia solucion con una generada automaticamente, aprovechando el soporte de espanol, portugues, frances e italiano.
-- Prototipado de pipelines de datos: en tareas de exploracion de bases de datos SQLite, el modelo genera consultas iniciales a partir de descripciones del esquema, reduciendo el tiempo de escritura manual de consultas de filtrado y agregacion.
-- Integracion en asistentes de desarrollo: el modelo puede recibir un esquema DDL y una pregunta en ingles o en otro de los diez idiomas y devolver una consulta ejecutable, util en entornos de pruebas con SQLite donde no se dispone de un motor de base de datos completo.
-- Evaluacion comparativa de modelos text-to-SQL: el autor publica el script de evaluacion (execacc.py) y las tablas de resultados por idioma, lo que permite reproducir la medicion de precision de ejecucion en nuevos conjuntos de datos.
+- Asistentes de análisis de datos en producción: el modelo recibe el esquema de una base SQLite y una pregunta del usuario y devuelve una consulta ejecutable, lo que permite integrarlo en interfaces de BI o chatbots internos que traduzcan preguntas de negocio a SQL sin intervención manual.
+- Atención al cliente sobre bases de datos internas: un agente puede convertir preguntas de usuarios en consultas sobre tablas de pedidos, clientes o incidencias, siempre que se le proporcione el esquema y se ejecute la consulta en un entorno controlado.
+- Generación de SQL en pipelines de análisis reproducible: el modelo puede generar consultas para notebooks o scripts que alimentan informes, aprovechando su soporte de sintaxis SQLite y su capacidad para respetar reglas estrictas de formato.
+- Aplicaciones multilingües de consulta de datos: al cubrir diez idiomas, permite que usuarios en español, alemán, francés, japonés o chino formulen preguntas en su idioma y obtengan SQL válido sobre el mismo esquema, con accuracy declarada entre 73,5 % y 84,0 % en Spider dev según el idioma.
+- Educación y formación en SQL: el modelo puede usarse como tutor que traduce enunciados a consultas SQLite, con la ventaja de que la salida se restringe a un bloque de código y puede validarse ejecutándola contra una base de datos de ejemplo.
+- Prototipado rápido de interfaces de consulta sobre bases de datos: gracias a su tamaño de 4B y a que la model card indica que funciona en una GPU de 16 GB, es adecuado para entornos de desarrollo o pruebas de concepto con hardware modesto.
+- Evaluación comparativa de text-to-SQL: el modelo y su harness de evaluación (repositorio GitHub y notebook de Kaggle) sirven como referencia para investigaciones sobre fine-tuning LoRA en tareas de generación de SQL.
 
 ## Benchmarks y rendimiento
 
-Los resultados declarados por el autor corresponden a precision de ejecucion (execution accuracy, EX) en el split dev de Spider multilingue, con decodificacion greedy en FP16 y thinking desactivado. La metrica mide la proporcion de preguntas en las que la consulta generada devuelve las mismas filas que la consulta gold de Spider sobre la base de datos original. No es test-suite accuracy.
+Resultados declarados por el autor del modelo (no verificados):
 
-Idiomas verificados por humanos:
+| Dataset | Métrica | Valor |
+|---|---|---|
+| Spider dev en | execution accuracy | 84,0 |
+| Spider dev de | execution accuracy | 81,0 |
+| Spider dev fr | execution accuracy | 80,5 |
+| Spider dev es | execution accuracy | 78,9 |
+| Spider dev ja | execution accuracy | 73,5 |
+| Spider dev zh | execution accuracy | 79,1 |
+| Spider dev vi | execution accuracy | 77,0 |
+| Spider dev pt | execution accuracy | 79,0 |
+| BIRD dev | execution accuracy | 60,2 |
 
-| Idioma | Preguntas | Qwen3.5-4B | SQLinguist-4B | Cambio (puntos) | Intervalo 95 % |
-|---|---|---|---|---|---|
-| Todos los idiomas verificados | 8272 | 69,6 % (5761) | 76,8 % (6351) | +7,1 | [+5,4; +8,8] |
-| Ingles (en) | 1034 | 76,2 % (788) | 81,4 % (842) | +5,2 | [+2,6; +7,7] |
-| Aleman (de) | 1034 | 74,5 % (770) | 80,4 % (831) | +5,9 | [+3,5; +8,5] |
-| Frances (fr) | 1034 | 73,2 % (757) | 78,6 % (813) | +5,4 | [+2,9; +7,9] |
-| Japones (ja) | 1034 | 63,5 % (657) | 71,8 % (742) | +8,2 | [+5,5; +10,8] |
-| Chino (zh) | 1034 | 68,7 % (710) | 75,8 % (784) | +7,2 | [+4,5; +9,9] |
-| Espanol (es) | 1034 | 71,3 % (737) | 79,9 % (826) | +8,6 | [+6,3; +11,1] |
-| Vietnamita (vi) | 1034 | 63,2 % (653) | 69,9 % (723) | +6,8 | [+4,2; +9,4] |
-| Portugues (pt) | 1034 | 66,6 % (689) | 76,4 % (790) | +9,8 | [+7,1; +12,5] |
+Comparativa en BIRD dev ofrecida por el autor (cada fila con su propio prompt y pipeline):
 
-Idiomas traducidos automaticamente (no verificados por humanos):
+| Modelo | Tamaño | BIRD dev | Fuente |
+|---|---:|---:|---|
+| OmniSQL-7B | 7B | 63,9 % | arXiv 2503.02240, Table 4 |
+| XiYanSQL-QwenCoder-7B-2504 | 7B | 62,1 % | Hugging Face card, M-Schema prompt |
+| GPT-4o | cerrado | 61,9 % | arXiv 2503.02240, Table 4 |
+| SQLinguist-4B | 4B | 60,2 % | harness del autor |
+| GPT-4o-mini | cerrado | 58,8 % | arXiv 2503.02240, Table 4 |
+| Align-SQL-3B | 3B | 56,0 % | arXiv 2612.06867, Table 1 |
+| XiYanSQL-QwenCoder-3B-2504 | 3B | 55,1 % | Hugging Face card |
+| Qwen2.5-Coder-7B-Instruct | 7B | 50,9 % | arXiv 2503.02240, Table 4 |
+| Qwen3.5-4B (base) | 4B | 50,4 % | harness del autor |
+| Llama-3.1-8B-Instruct | 8B | 42,0 % | arXiv 2503.02240, Table 4 |
 
-| Idioma | Preguntas | Qwen3.5-4B | SQLinguist-4B | Cambio (puntos) | Intervalo 95 % |
-|---|---|---|---|---|---|
-| Italiano (it) | 1034 | 72,1 % (746) | 78,3 % (810) | +6,2 | [+3,6; +8,6] |
-| Hindi (hi) | 1034 | 70,0 % (724) | 77,2 % (798) | +7,2 | [+4,5; +9,9] |
-
-Notas del autor: los intervalos se obtienen por bootstrap emparejado y no estan ajustados por comparar diez idiomas. Con el texto de sistema en su propio turno, el modelo base varia como maximo 1,6 puntos en cualquier idioma y en ninguno de forma significativa. El autor desglosa tambien cuantas preguntas acierta solo cada modelo (por ejemplo, en portugues 51 solo el base frente a 152 solo el ajustado).
+El autor indica además una mejora de +9,2 puntos en Spider dev (8 idiomas verificados manualmente) y +9,8 puntos en BIRD dev respecto a Qwen3.5-4B.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explicita. Para un modelo de aproximadamente 4B parametros en FP16, la estimacion habitual ronda los 8-10 GB de VRAM, pero el autor no publica cifras de VRAM.
-- GPU recomendadas: el autor evalua en una GPU Kaggle T4 en FP16, lo que indica que el modelo cabe en una GPU de 16 GB de VRAM en esa precision.
-- Cabe en GPU de consumo: si, previsiblemente en tarjetas con 16 GB o mas en FP16 (por ejemplo, RTX 4080, RTX 4090, RTX 5080); no se confirma en la informacion disponible.
-- Opciones de despliegue: transformers (libreria declarada). No se documentan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles. La evaluacion se realizo con decodificacion greedy por lotes en FP16 sobre T4, pero no se publican tiempos por consulta.
+- VRAM estimada: la model card indica que necesita una GPU con 16 GB; el ejemplo de uso carga el modelo en float16 con `device_map="auto"`.
+- GPU recomendadas: no se especifican modelos concretos; el autor indica que los resultados se decodificaron en una Kaggle T4.
+- Cabe en GPU de consumo: sí, según el requisito declarado de 16 GB, lo que incluye tarjetas como RTX 4090 o RTX 4080; no se detallan otras.
+- Opciones de despliegue: transformers 5.27.1 o superior; no se documentan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precision en Spider (EX) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SQLinguist-4B | Aproximadamente 4B | No disponible | 81,4 % en (en), 79,9 % en (es), 76,8 % agregado | Apache 2.0 | Hugging Face, transformers |
-| Qwen/Qwen3.5-4B (modelo base) | Aproximadamente 4B | No disponible | 76,2 % en (en), 71,3 % en (es), 69,6 % agregado | No disponible en la informacion | Hugging Face, transformers |
-| Otros modelos text-to-SQL de tamano similar | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-La unica comparativa directa documentada es frente al modelo base Qwen/Qwen3.5-4B, con ganancias de 5,2 a 9,8 puntos segun el idioma. No se han encontrado en la informacion proporcionada resultados de otros modelos text-to-SQL comparables en los mismos conjuntos multilingues.
+| Modelo | Tamaño | BIRD dev | Licencia | Disponibilidad |
+|---|---:|---:|---|---|
+| SQLinguist-4B | 4B | 60,2 % | Apache 2.0 | Hugging Face |
+| OmniSQL-7B | 7B | 63,9 % | no disponible | Hugging Face |
+| XiYanSQL-QwenCoder-7B-2504 | 7B | 62,1 % | no disponible | Hugging Face |
+| Align-SQL-3B | 3B | 56,0 % | no disponible | no disponible |
+| XiYanSQL-QwenCoder-3B-2504 | 3B | 55,1 % | no disponible | Hugging Face |
+| Qwen3.5-4B (base) | 4B | 50,4 % | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no se documentan sesgos especificos en la model card. Al estar ajustado sobre Spider y sus traducciones, el rendimiento puede degradarse fuera de dominios de esquemas similares.
-- Riesgo de alucinacion: el modelo puede generar consultas SQL sintacticamente validas pero incorrectas respecto al esquema o a la pregunta; las precisiones de ejecucion reportadas (69,9 %-81,4 %) implican que entre un 18,6 % y un 30,1 % de las consultas no devuelven las filas esperadas segun el idioma.
-- Limitaciones de contexto o idioma: la longitud de contexto no esta documentada. Los idiomas con menor precision son vietnamita (69,9 %) y japones (71,8 %). El italiano y el hindi se evaluaron sobre conjuntos traducidos automaticamente y no verificados por humanos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen/Qwen3.5-4B puede tener condiciones adicionales que no se detallan en la informacion disponible; conviene revisar la licencia del modelo base antes de desplegar en produccion.
-- Caveats para produccion: las metricas son de execution accuracy sobre Spider dev, no de test-suite accuracy; los intervalos de confianza no estan ajustados por comparaciones multiples. El autor desactiva el modo thinking durante la evaluacion, por lo que el rendimiento con thinking activado no esta caracterizado. No se documentan cuantizaciones publicadas ni soporte de tool calling, lo que limita su integracion directa en pipelines de agentes.
-- El recuento de parametros no esta verificado y el tamano del repositorio (18,7 GB) es mucho mayor que el de un unico conjunto de pesos de 4B en FP16, lo que sugiere artefactos adicionales no descritos en la model card.
+- Los resultados de benchmarks son declarados por el autor y no están verificados; cada fila de la comparativa usa su propio prompt y pipeline, por lo que las cifras no son estrictamente comparables entre modelos.
+- El modelo está especializado en SQLite; el prompt de sistema advierte de que no debe usarse sintaxis MySQL como YEAR(), lo que implica riesgo de errores si se espera compatibilidad con otros dialectos SQL.
+- Riesgo de alucinación: como modelo generativo de 4B, puede inventar tablas, columnas o funciones inexistentes si el esquema no está bien delimitado; el autor recomienda usar solo tablas y columnas presentes en el esquema.
+- La model card no documenta sesgos conocidos ni análisis de seguridad.
+- La longitud de contexto no está disponible, lo que limita la planificación para esquemas de base de datos extensos.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-4B tiene su propia licencia que conviene revisar.
+- El alcance del recuento de parámetros no está verificado; no debe inferirse el tamaño de los pesos ni la VRAM a partir de ese dato.
+- No se documentan capacidades de tool calling, agentes ni visión, por lo que no debe asumirse su disponibilidad en producción.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/Aureliolo/SQLinguist-4B
-- Repositorio de codigo: https://github.com/Aureliolo/sqlinguist
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/Aureliolo/sqlinguist-demo
-- Conjunto de datos de ajuste: https://huggingface.co/datasets/Aureliolo/sqlinguist-spider-multilingual
-- Script de evaluacion (execacc.py): https://github.com/Aureliolo/sqlinguist/blob/main/src/sqlpilot/execacc.py
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Articulo referenciado (arxiv:2503.02240): https://arxiv.org/abs/2503.02240
-- Conjunto multilingue Spider (dreamerdeo/multispider): https://huggingface.co/datasets/dreamerdeo/multispider
-- Conjunto Spider en portugues (Marchanjo/spider-pt): https://huggingface.co/datasets/Marchanjo/spider-pt
+- Demo: https://huggingface.co/spaces/Aureliolo/sqlinguist-demo
+- Dataset de entrenamiento: https://huggingface.co/datasets/Aureliolo/sqlinguist-spider-multilingual
+- Código y evaluación: https://github.com/Aureliolo/sqlinguist
+- Notebook de Kaggle: https://www.kaggle.com/code/aureliolo/sqlinguist-4b-rerun
+- Paper de referencia (OmniSQL): https://arxiv.org/abs/2503.02240
+- Paper de referencia (Align-SQL): https://arxiv.org/abs/2612.06867
+- Paper de referencia: https://arxiv.org/abs/2305.03111
+- XiYanSQL-QwenCoder-7B-2504: https://huggingface.co/XGenerationLab/XiYanSQL-QwenCoder-7B-2504
+- XiYanSQL-QwenCoder-3B-2504: https://huggingface.co/XGenerationLab/XiYanSQL-QwenCoder-3B-2504

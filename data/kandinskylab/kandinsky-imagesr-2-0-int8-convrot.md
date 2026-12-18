@@ -2,93 +2,97 @@
 
 ## Resumen
 
-Kandinsky ImageSR 2.0 INT8 ConvRot es una versión cuantizada a INT8 del modelo de superresolución de imágenes Kandinsky ImageSR 2.0, desarrollado por kandinskylab. Se trata de un transformer de difusión para mejora de imágenes a resolución nativa (factor ×1) y reescalado ×2 y ×4, empaquetado en un único fichero safetensors de 3,73 GiB que conserva las tablas de modulación y timesteps precalculadas del modelo original.
+Kandinsky-ImageSR-2.0-INT8-ConvRot es una exportación cuantizada en INT8 con esquema ConvRot del modelo de superresolución de imagen Kandinsky-ImageSR-2.0, desarrollado por el laboratorio kandinskylab. Se trata de un transformer de difusión (DiT) especializado en mejora de imagen a resolución nativa (×1) y escalado ×2 y ×4, distribuido en formato safetensors de 3,73 GiB con las tablas de modulación y timestep ya integradas en los pesos.
 
-La relevancia de esta variante reside en su compromiso entre VRAM y fidelidad. Frente al modelo BF16 de referencia, reduce el pico de memoria en el reescalado ×4 de 11,00 GiB a 7,43 GiB, a costa de un incremento en el tiempo de inferencia (de 1,29 s a 2,78 s para una imagen de 384 × 288 en una H100) y de una caída de PSNR hasta 39,64 dB respecto a la referencia BF16.
+El modelo resuelve el problema del coste de memoria de la superresolución con difusión: frente a los 11,00 GiB de VRAM que exige la versión BF16 a ×4, esta variante INT8 reduce el pico a 7,43 GiB manteniendo un PSNR de 39,64 dB respecto a la referencia BF16. Es relevante porque permite ejecutar un pipeline de mejora de imagen de alta calidad en GPUs de consumo y en flujos de ComfyUI sin renunciar a la arquitectura original.
 
-El modelo está pensado para integrarse en flujos de trabajo de ComfyUI mediante el nodo `kandinsky-imagesr` (versión 0.1.1 o superior) y Comfy Kitchen 0.2.42 o superior, y también puede utilizarse desde Python con el runtime `kandinsky-image-sr`. La licencia es MIT y el pipeline declarado es image-to-image. No se especifican idiomas soportados, algo esperable en un modelo puramente visual.
+La ficha se centra en la variante cuantizada; el paquete BF16 del modelo base aporta el VAE de FLUX.1-schnell y la configuración del pipeline, que esta exportación reutiliza. La licencia es MIT y el repositorio acumula 12.720 descargas y 29 likes en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusión (DiT) para superresolución de imágenes, con tablas de modulación y timesteps precalculadas |
+| Arquitectura | Transformer de difusion (DiT) para superresolucion de imagen, con modulacion y timesteps integrados en los pesos |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen, no de texto) |
-| Tipos de cuantizacion | INT8 ConvRot (esta variante); el modelo base admite BF16, GGUF Q8_0 y W4A8 ConvRot |
-| Idiomas soportados | no disponible (modelo de imagen, sin interfaz de texto) |
+| Longitud de contexto | no disponible (modelo de imagen, no de texto) |
+| Tipos de cuantizacion | INT8 con esquema ConvRot (existe tambien GGUF Q8_0 y W4A8 ConvRot en el mismo repositorio del autor) |
+| Idiomas soportados | no disponible (modelo de imagen, sin componente linguistico) |
 | Licencia | MIT |
-| Formato de pesos | Safetensors (INT8 ConvRot, 3,73 GiB); el bundle BF16 aporta el VAE FLUX.1-schnell y la configuración del pipeline |
+| Formato de pesos | Safetensors (3,73 GiB); empaquetado con diffusers y compatible con ComfyUI |
+| Tamano del repositorio | 4,0 GB |
+| Modelo base | kandinskylab/Kandinsky-ImageSR-2.0 (BF16) |
+| Pipeline | image-to-image |
+| Factores de escala | ×1 (resolucion nativa), ×2 y ×4 |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que se trata de un transformer de difusión (DiT) para superresolución de imágenes, con atención nativa SDPA y modo eager en las validaciones publicadas. La variante INT8 ConvRot es un export cuantizado del modelo base `kandinskylab/Kandinsky-ImageSR-2.0`, que conserva las tablas de modulación y timesteps ya calculadas ("baked") del original. El pipeline completo requiere además el VAE FLUX.1-schnell y la configuración del pipeline que se toman del bundle BF16.
+La arquitectura es un transformer de difusión (DiT) para superresolución de imagen, con atención por SDPA nativa y modo eager en las validaciones publicadas. La exportación INT8 ConvRot conserva las tablas de modulación y de timestep "horneadas" en los pesos, de modo que no se recalcula esa parte en inferencia. El pipeline completo se apoya en el VAE de FLUX.1-schnell y en la configuración del pipeline del paquete BF16 del modelo base, que no forma parte de este repositorio cuantizado.
 
-No se han publicado en la información disponible detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO. Tampoco se documentan innovaciones de entrenamiento más allá del esquema de cuantización ConvRot, que combina pesos INT8 con una rotación de canales orientada a preservar la calidad numérica. El modelo base se distribuye también en GGUF Q8_0 y W4A8 ConvRot, lo que sugiere un esfuerzo deliberado por ofrecer múltiples compromisos calidad/memoria.
+No se han publicado en la información disponible datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF, DPO o ajuste por preferencias. Tampoco se detalla el método exacto de cuantización ConvRot más allá de su nombre y de los resultados medidos. La innovación técnica destacable es precisamente esa cuantización INT8 con rotación de canales (ConvRot), que reduce el pico de VRAM de 11,00 GiB a 7,43 GiB a ×4 a cambio de un PSNR de 39,64 dB frente a la referencia BF16, con un coste de latencia de aproximadamente 2,15× (2,78 s frente a 1,29 s en una imagen de 384 × 288).
 
 ## Capacidades
 
-- Superresolución de imágenes con factores ×1 (mejora a resolución nativa), ×2 y ×4.
-- Mejora de detalle y reducción de artefactos en imágenes de entrada mediante difusión.
-- Control de "Creativity level" (nivel de creatividad), que ajusta cuánta síntesis de detalle introduce el modelo frente a la fidelidad al original.
-- Integración nativa con ComfyUI a través del nodo `kandinsky-imagesr`, con flujos de trabajo de ejemplo para ×1, ×2 y ×4.
-- Uso programático desde Python mediante `kandinsky_image_sr.quantization.load_quantized_pipeline`, con API de tipo `pipe("input.png", upscale_factor=4, creativity=4)`.
-- Inferencia en CUDA (validado con PyTorch CUDA 12.8); no se documenta soporte de CPU, MPS ni ROCm en la información disponible.
-- No se documentan capacidades de texto, tool calling, agentes ni multilingüismo, al ser un modelo exclusivamente de imagen.
+- Superresolución de imagen con factores ×1 (mejora a resolución nativa), ×2 y ×4.
+- Mejora de detalle y restauración de imágenes mediante difusión, controlada por un parámetro de "Creativity" (nivel 4 en los ejemplos y benchmarks).
+- Pipeline image-to-image compatible con la librería diffusers.
+- Integración nativa en ComfyUI mediante el nodo kandinsky-imagesr (versión 0.1.1 o superior) y Comfy Kitchen (0.2.42 o superior).
+- Flujos de trabajo de ejemplo ya publicados para ×1, ×2 y ×4 en ComfyUI.
+- Ejecución en Python mediante la rueda kandinsky_image_sr 1.1.2 con extra [convrot] y la función load_quantized_pipeline.
+- No dispone de generación de texto, tool calling, agentes, capacidades multilingües ni modo de razonamiento: es un modelo exclusivamente de imagen.
 
 ## Casos de uso
 
-- Restauración de fotografías antiguas o de baja resolución: el modelo puede aplicar un factor ×2 o ×4 para recuperar detalle fino, con el nivel de creatividad ajustable para evitar invención excesiva en caras o texturas.
-- Preparación de material gráfico para impresión: reescalado ×4 de imágenes de origen pequeño antes de enviarlas a imprenta, con un PSNR de 39,64 dB respecto a BF16 que mantiene la fidelidad estructural.
-- Mejora de miniaturas y assets en pipelines de contenido web: uso del factor ×1 para mejorar nitidez sin cambiar la resolución, reduciendo artefactos de compresión antes de publicar.
-- Postprocesado en flujos de generación de imagen: encadenar un modelo texto-a-imagen con ImageSR ×2 para obtener salidas de mayor resolución dentro de ComfyUI, aprovechando el nodo oficial y los workflows de ejemplo.
-- Restauración de capturas y fotogramas en proyectos de vídeo: aplicar el modelo fotograma a fotograma para mejorar material de archivo; el autor remite explícitamente a Kandinsky 6.0 Video Super-Resolution para flujos de vídeo nativos.
-- Despliegue en entornos con VRAM limitada: la variante INT8 ConvRot reduce el pico a 7,43 GiB en ×4 frente a 11,00 GiB del BF16, lo que permite ejecutarla en GPUs de 8-12 GiB donde el modelo original no cabría con holgura.
-- Investigación en cuantización: servir como referencia reproducible para comparar INT8 ConvRot frente a GGUF Q8_0 y W4A8 en términos de PSNR y latencia sobre el mismo pipeline.
+- Restauración de fotografías antiguas o de baja resolución: el modelo aplica un escalado ×2 o ×4 con un nivel de Creativity ajustable, lo que permite recuperar detalle fino en caras y texturas sin salir de un flujo de ComfyUI.
+- Ampliación de assets para impresión o cartelería: partiendo de una imagen de 384 × 288, el factor ×4 genera una salida de 1536 × 1152 con un pico de 7,43 GiB de VRAM, asequible en GPUs de consumo.
+- Mejora de miniaturas y portadas en plataformas de contenido: el modo ×1 a resolución nativa sirve para limpiar artefactos de compresión JPEG y reenfocar bordes sin cambiar las dimensiones.
+- Preprocesado en pipelines de visión por computador: el modelo puede actuar como etapa previa de superresolución antes de un detector o un OCR, mejorando la calidad de entrada con un coste de 0,69 s a ×1 en H100.
+- Generación de variantes creativas de una imagen: el parámetro Creativity permite introducir detalle nuevo controlado, útil para concept art o variaciones de producto a partir de una referencia.
+- Despliegue en entornos con VRAM limitada: la variante INT8 ConvRot cabe en GPUs de 8 GB con margen (7,43 GiB de pico a ×4), lo que habilita la superresolución local en estaciones de trabajo sin GPU de datacenter.
+- Integración en flujos de ComfyUI para producción de vídeo o animación: al existir un modelo hermano de superresolución de vídeo (Kandinsky 6.0 Video Super-Resolution), este modelo puede cubrir la parte de fotogramas fijos dentro de una cadena más amplia.
 
 ## Benchmarks y rendimiento
 
-Validación publicada por el autor en una H100 80 GB, imagen de 384 × 288, Creativity 4, DiT en modo eager, SDPA nativa, Comfy Kitchen sobre PyTorch CUDA 12.8. Medianas de tres ejecuciones con calentamiento; VRAM pico según asignación de PyTorch; PSNR relativo a BF16.
+Los datos publicados corresponden a una validación en H100 80 GB con una imagen de 384 × 288, Creativity 4, DiT en modo eager, SDPA nativa, Comfy Kitchen y PyTorch CUDA 12.8. Los tiempos son medianas de tres ejecuciones en caliente; el PSNR se mide respecto a BF16.
 
-| Formato | ×1 | ×2 | ×4 | VRAM pico en ×4 | PSNR en ×4 |
+| Formato | ×1 | ×2 | ×4 | VRAM pico a ×4 | PSNR a ×4 |
 |---|---:|---:|---:|---:|---:|
 | BF16 | 0,32 s | 0,33 s | 1,29 s | 11,00 GiB | Referencia |
 | GGUF Q8_0 | 0,35 s | 0,36 s | 1,39 s | 7,57 GiB | 43,14 dB |
 | INT8 ConvRot | 0,69 s | 0,70 s | 2,78 s | 7,43 GiB | 39,64 dB |
 
-Estas mediciones corresponden a la ruta de compatibilidad CUDA 12.8; los kernels de CUDA 13 quedan fuera del benchmark. No se han publicado otros resultados (por ejemplo, métricas perceptuales como LPIPS o FID) en la información disponible.
+No se han publicado resultados de benchmarks estándar (PSNR/SSIM sobre datasets de referencia, LPIPS, etc.) más allá de esta comparativa interna frente a BF16. Las mediciones usan la ruta de compatibilidad CUDA 12.8; los kernels de CUDA 13 quedan fuera del benchmark.
 
 ## Requisitos de hardware
 
-- VRAM estimada en inferencia: 7,43 GiB de pico en ×4 según la validación del autor (asignación de PyTorch); en ×1 y ×2 el consumo será inferior, aunque no se publican cifras concretas.
-- GPU validadas: H100 80 GB (única GPU con mediciones publicadas). No se documentan pruebas en A100, RTX 4090 u otras.
-- GPU de consumo: con 7,43 GiB de pico en ×4, el modelo debería caber en GPUs de 8 GiB o más (por ejemplo, RTX 3060 Ti 8 GB, RTX 4060 Ti 8 GB/16 GB, RTX 4070 en adelante), si bien no hay validación oficial en estas tarjetas.
-- Despliegue: ComfyUI con el nodo `kandinsky-imagesr` ≥ 0.1.1 y Comfy Kitchen ≥ 0.2.42; también vía Python con el wheel `kandinsky-image-sr[convrot]` (versión 1.1.2). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de imagen de difusión.
-- Latencia: 0,69 s (×1), 0,70 s (×2) y 2,78 s (×4) para una imagen de 384 × 288 en H100 con la ruta CUDA 12.8.
-- Throughput: no disponible.
+- VRAM estimada para inferencia: 7,43 GiB de pico a ×4 en H100 con el formato INT8 ConvRot (frente a 11,00 GiB en BF16 y 7,57 GiB en GGUF Q8_0).
+- GPU recomendadas: H100 80 GB es la plataforma de validación publicada; por el pico de VRAM, cabría en GPUs de 8 GB o más (RTX 3060 Ti 8 GB, RTX 4060 Ti 8 GB, RTX 4070 12 GB, RTX 4080/4090 16-24 GB, A100 40/80 GB).
+- Cabe en GPU de consumo: sí, siempre que se disponga de al menos 8 GB de VRAM y se use el formato INT8 ConvRot o GGUF Q8_0.
+- Opciones de despliegue: ComfyUI (nodo kandinsky-imagesr ≥ 0.1.1 y Comfy Kitchen ≥ 0.2.42), Python con diffusers y la rueda kandinsky_image_sr 1.1.2 con extra [convrot], y variantes GGUF Q8_0 para entornos llama.cpp-compatibles.
+- Latencia y throughput estimados: a 384 × 288 en H100, 0,69 s (×1), 0,70 s (×2) y 2,78 s (×4) en INT8 ConvRot; 0,35-0,36 s y 1,39 s respectivamente en GGUF Q8_0. No se publican cifras de throughput por lotes ni latencias en GPUs de consumo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato / cuantización | VRAM pico ×4 | Tiempo ×4 | PSNR ×4 | Licencia |
-|---|---|---:|---:|---:|---|
-| Kandinsky ImageSR 2.0 (BF16) | BF16 | 11,00 GiB | 1,29 s | Referencia | MIT |
-| Kandinsky ImageSR 2.0 GGUF Q8_0 | GGUF Q8_0 | 7,57 GiB | 1,39 s | 43,14 dB | MIT |
-| Kandinsky ImageSR 2.0 INT8 ConvRot (este) | Safetensors INT8 ConvRot | 7,43 GiB | 2,78 s | 39,64 dB | MIT |
-| Kandinsky ImageSR 2.0 W4A8 ConvRot | Safetensors W4A8 ConvRot | no disponible | no disponible | no disponible | MIT |
+| Modelo | Formato / cuantizacion | Escalas | VRAM pico a ×4 | PSNR a ×4 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Kandinsky-ImageSR-2.0-INT8-ConvRot | INT8 ConvRot, safetensors | ×1, ×2, ×4 | 7,43 GiB | 39,64 dB | MIT | Hugging Face, ComfyUI, Python |
+| Kandinsky-ImageSR-2.0 (BF16) | BF16, safetensors | ×1, ×2, ×4 | 11,00 GiB | Referencia | MIT | Hugging Face |
+| Kandinsky-ImageSR-2.0-GGUF | GGUF Q8_0 | ×1, ×2, ×4 | 7,57 GiB | 43,14 dB | MIT | Hugging Face |
+| Kandinsky-ImageSR-2.0-W4A8-ConvRot | W4A8 ConvRot | no disponible | no disponible | no disponible | MIT | Hugging Face |
 
-Las tres variantes comparten arquitectura y pipeline; la comparativa se limita a los compromisos de cuantización publicados por el autor. No se dispone de datos para comparar con modelos de superresolución de otros desarrolladores (por ejemplo, Real-ESRGAN o SwinIR) en la información proporcionada.
+No se dispone en la información proporcionada de comparativas con modelos de superresolución de otros autores (por ejemplo, familias ESRGAN, SwinIR o Real-ESRGAN), por lo que la comparación se limita a las variantes del mismo modelo base.
 
 ## Limitaciones y advertencias
 
-- El PSNR en ×4 cae a 39,64 dB frente a la referencia BF16, una diferencia notable respecto a los 43,14 dB del GGUF Q8_0; para aplicaciones sensibles a la fidelidad píxel a píxel, el BF16 o el GGUF Q8_0 pueden ser preferibles.
-- El tiempo de inferencia en ×4 es aproximadamente 2,15 veces el del BF16 (2,78 s frente a 1,29 s) en la H100 validada, lo que puede ser relevante en lotes grandes.
-- Solo se han publicado mediciones en una H100 80 GB con CUDA 12.8; el rendimiento en otras GPU y en CUDA 13 no está validado.
-- El nivel de "Creativity" introduce síntesis de detalle: valores altos pueden generar contenido plausible pero no presente en la imagen original, con riesgo de alterar caras, texto o estructuras finas.
-- No se documentan sesgos específicos, pero al ser un modelo de difusión entrenado sobre datos no especificados, puede reproducir sesgos de los datasets de entrenamiento (no disponibles).
-- No se especifican idiomas soportados ni capacidades de texto; cualquier uso que requiera comprensión semántica del contenido de la imagen queda fuera del alcance del modelo.
-- Licencia MIT: permite uso comercial y modificación, pero conviene revisar las licencias del modelo base y del VAE FLUX.1-schnell que se toma del bundle BF16, ya que el pipeline completo depende de ellos.
-- Requiere versiones mínimas concretas de software (nodo ComfyUI 0.1.1, Comfy Kitchen 0.2.42, wheel 1.1.2); versiones anteriores pueden no cargar los pesos ConvRot correctamente.
+- El PSNR a ×4 es de 39,64 dB frente a la referencia BF16, inferior al de la variante GGUF Q8_0 (43,14 dB): la cuantización INT8 ConvRot introduce una pérdida de fidelidad medible que puede ser relevante en aplicaciones que exijan máxima fidelidad.
+- La latencia a ×4 es aproximadamente 2,15× la de BF16 (2,78 s frente a 1,29 s), por lo que no es la opción adecuada si el cuello de botella es el tiempo de inferencia.
+- El parámetro Creativity introduce detalle generado por difusión: a niveles altos puede alterar contenido de la imagen original y no es apto para usos forenses o de restauración documental estricta.
+- No se han publicado datos sobre sesgos, composición del dataset de entrenamiento ni comportamiento en dominios específicos (médico, satelital, etc.), por lo que el rendimiento fuera de imágenes naturales es incierto.
+- Las mediciones publicadas corresponden a una única resolución (384 × 288) y a una GPU (H100); el comportamiento en resoluciones mayores o en GPUs de consumo no está documentado.
+- Los kernels de CUDA 13 quedan fuera del benchmark publicado; en esa ruta de ejecución el rendimiento no está garantizado.
+- Aunque la licencia es MIT (permite uso comercial), el pipeline depende del VAE de FLUX.1-schnell y de la configuración del paquete BF16, cuyos términos deben verificarse por separado antes de un despliegue comercial.
+- Requiere versiones mínimas concretas de ComfyUI (nodo 0.1.1) y Comfy Kitchen (0.2.42); versiones anteriores no cargarán el formato INT8 ConvRot.
+- No es un modelo de texto ni multimodal: no admite prompts lingüísticos ni tool calling, solo parámetros de escala y creatividad.
 
 ## Enlaces
 
@@ -98,11 +102,11 @@ Las tres variantes comparten arquitectura y pipeline; la comparativa se limita a
 - Variante W4A8 ConvRot: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-W4A8-ConvRot
 - Demo en Hugging Face Spaces: https://huggingface.co/spaces/kandinskylab/Kandinsky-ImageSR-2.0-Demo
 - Repositorio GitHub: https://github.com/kandinskylab/kandinsky-image-sr
-- Guía de instalación ComfyUI (INT8 ConvRot): https://github.com/kandinskylab/kandinsky-image-sr/tree/main/comfyui#int8-convrot
+- Guía de configuración de ComfyUI: https://github.com/kandinskylab/kandinsky-image-sr/tree/main/comfyui#int8-convrot
 - Nodo en Comfy Registry: https://registry.comfy.org/nodes/kandinsky-imagesr
-- Pesos ConvRot (safetensors): https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-INT8-ConvRot/resolve/main/Kandinsky-ImageSR-2.0-INT8-ConvRot.safetensors
-- Workflow de ejemplo ComfyUI: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-INT8-ConvRot/blob/main/examples/Kandinsky%20ImageSR%202.0%20-%20INT8%20ConvRot.json
-- Wheel Python del runtime: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-INT8-ConvRot/resolve/main/python/kandinsky_image_sr-1.1.2-py3-none-any.whl
-- Modelo de superresolución de vídeo relacionado: https://huggingface.co/kandinskylab/Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers
+- Pesos ConvRot Safetensors: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-INT8-ConvRot/resolve/main/Kandinsky-ImageSR-2.0-INT8-ConvRot.safetensors
+- Flujo de trabajo de ejemplo en ComfyUI: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-INT8-ConvRot/blob/main/examples/Kandinsky%20ImageSR%202.0%20-%20INT8%20ConvRot.json
+- Rueda de Python kandinsky_image_sr 1.1.2: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-INT8-ConvRot/resolve/main/python/kandinsky_image_sr-1.1.2-py3-none-any.whl
+- Modelo hermano de superresolución de vídeo: https://huggingface.co/kandinskylab/Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers
 - Demo de superresolución de vídeo: https://huggingface.co/spaces/kandinskylab/Kandinsky-6.0-VSR-Demo
-- Repositorio GitHub de vídeo SR: https://github.com/kandinskylab/kandinsky-video-sr
+- Repositorio GitHub de vídeo: https://github.com/kandinskylab/kandinsky-video-sr

@@ -5,7 +5,7 @@
   "author": "hansenvalueinvesting",
   "url": "https://huggingface.co/hansenvalueinvesting/firefly-lumen",
   "created_at": "2026-12-17T02:19:27.000Z",
-  "updated_at": "2026-12-17T02:19:51.000Z",
+  "updated_at": "2026-12-17T13:10:44.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "feature-extraction",
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 75,
+  "downloads_30d": 233,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

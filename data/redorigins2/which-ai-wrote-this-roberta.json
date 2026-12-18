@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "redorigins2/which-ai-wrote-this-roberta",
+  "slug": "redorigins2-which-ai-wrote-this-roberta",
+  "author": "redorigins2",
+  "url": "https://huggingface.co/redorigins2/which-ai-wrote-this-roberta",
+  "created_at": "2026-12-18T07:41:48.000Z",
+  "updated_at": "2026-12-18T07:45:30.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "roberta",
+    "text-classification",
+    "authorship",
+    "ai-text-detection",
+    "research",
+    "en",
+    "base_model:FacebookAI/roberta-base",
+    "base_model:finetune:FacebookAI/roberta-base",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 124654860,
+  "parameters_human": "124.7M",
+  "storage_bytes": 498643584,
+  "storage_human": "499 MB",
+  "context_length": null,
+  "base_model": "roberta-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

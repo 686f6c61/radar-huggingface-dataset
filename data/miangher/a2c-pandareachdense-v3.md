@@ -2,93 +2,84 @@
 
 ## Resumen
 
-`a2c-PandaReachDense-v3` es un agente de aprendizaje por refuerzo entrenado con el algoritmo Advantage Actor-Critic (A2C) sobre el entorno robótico simulado `PandaReachDense-v3` de panda-gym, publicado por el usuario miangher en Hugging Face. Se trata de un artefacto educativo desarrollado como practica de la unidad 6 del curso de aprendizaje por refuerzo de Hugging Face, con pesos entrenados desde cero y evaluados tras 72.000 pasos de entrenamiento.
+`miangher/a2c-PandaReachDense-v3` es un agente de aprendizaje por refuerzo entrenado con el algoritmo Advantage Actor-Critic (A2C) sobre el entorno `PandaReachDense-v3` de panda-gym, un simulador de manipulacion robotica basado en PyBullet. Lo desarrolla Miguel Angel Hernandez Martinez (miangher) como practica de la unidad 6 del curso de aprendizaje por refuerzo de Hugging Face, con entrenamiento y evaluacion automatizados localmente con asistencia de OpenAI Codex.
 
-El modelo resuelve la tarea de alcance (reach) de un brazo robótico Panda en un entorno simulado con recompensa densa: el agente debe mover el efector final hasta una posicion objetivo en el espacio. No es un modelo de lenguaje ni una red neuronal de proposito general, sino una politica entrenada especificamente para este simulador, empaquetada en el formato `.zip` nativo de Stable-Baselines3.
-
-Su relevancia es limitada fuera del ambito docente: sirve como ejemplo reproducible de un pipeline completo de entrenamiento y evaluacion de RL (entrenamiento, evaluacion sobre 50 episodios, registro de retornos y hash SHA-256 de los pesos), pero no esta pensado para produccion ni para transferencia a otros entornos.
+No es un modelo de lenguaje: es una politica neuronal para control robotico que recibe observaciones multimodales (estado del robot y del objetivo) y produce acciones continuas. Los pesos se entrenaron desde cero durante 72.000 pasos de entrenamiento y se empaquetan en formato `stable-baselines3` (`model.zip`), no en safetensors ni GGUF. Su relevancia es educativa y de referencia: documenta una ejecucion reproducible con metrica de evaluacion, retornos individuales y suma SHA-256 de los pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Politica MultiInputPolicy (MLP sobre observaciones de panda-gym), algoritmo A2C de Stable-Baselines3 |
+| Arquitectura | Politica neuronal A2C con `MultiInputPolicy` (Stable-Baselines3); arquitectura interna de capas no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de RL, no de lenguaje) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (politica de RL, no modelo de lenguaje) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | `.zip` de Stable-Baselines3 (`model.zip`) |
+| Formato de pesos | `model.zip` (Stable-Baselines3) |
 
 ## Arquitectura y entrenamiento
 
-El agente emplea el algoritmo A2C (Advantage Actor-Critic) implementado en Stable-Baselines3 2.4.1 con una politica `MultiInputPolicy`, adecuada para observaciones con multiples componentes (tipicamente estado del brazo y posicion objetivo en panda-gym). El entorno es `PandaReachDense-v3` de panda-gym 3.0.7 sobre PyBullet 3.2.7, con recompensa densa.
+El agente es una politica A2C implementada con Stable-Baselines3 2.4.1 sobre panda-gym 3.0.7 y PyBullet 3.2.7. La politica `MultiInputPolicy` procesa un diccionario de observaciones sin normalizar, combinando entradas de distinta naturaleza propias del entorno `PandaReachDense-v3` (estado del brazo robotico y posicion del objetivo) para emitir acciones continuas de control. No se dispone del detalle de capas, dimensiones ocultas ni numero de parametros.
 
-El entrenamiento se realizo desde cero durante 72.000 pasos, automatizado localmente con asistencia de OpenAI Codex segun indica la model card. No se documenta el numero de semillas, hiperparametros concretos (learning rate, n_steps, ent_coef, etc.) ni la composicion exacta de la red, por lo que esos datos deben considerarse no disponibles. La evaluacion se hizo sobre 50 episodios, registrando retornos individuales y el hash SHA-256 de los pesos en un archivo `eval.json`.
+El entrenamiento se realizo desde cero durante 72.000 pasos, sin datos de composicion de dataset ni de tecnicas de ajuste adicionales (no aplica RLHF ni DPO en este paradigma). La evaluacion se automatizo y se midio sobre 50 episodios, registrando retornos individuales y la suma SHA-256 de los pesos en `eval.json`. El autor advierte que los resultados corresponden a esa ejecucion concreta y pueden variar con otras semillas.
 
 ## Capacidades
 
-- Control de un brazo robótico simulado Panda en el entorno `PandaReachDense-v3` (tarea de alcance con recompensa densa).
+- Control continuo de un brazo robotico Panda para tareas de alcance de objetivo en el simulador `PandaReachDense-v3`.
 - Inferencia determinista mediante `A2C.load("model.zip", device="cpu")` y `predict(obs, deterministic=True)` sobre el diccionario de observaciones sin normalizar.
-- Ejecucion en CPU, sin necesidad de GPU para inferencia.
-- Reproducibilidad parcial: la model card incluye retornos individuales y hash de pesos, aunque los resultados pueden variar con otras semillas.
-- No soporta generacion de texto, codigo, vision, tool calling, agentes multi-paso ni capacidades multilingues.
+- Ejecucion en CPU sin necesidad de GPU.
+- No soporta generacion de texto, razonamiento, codigo, matematicas, vision ni audio.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingues ni modo de pensamiento.
 
 ## Casos de uso
 
-- Docencia y practicas de RL: sirve como referencia funcional para la unidad 6 del curso de aprendizaje por refuerzo de Hugging Face, permitiendo a estudiantes comparar su propia implementacion de A2C con un agente ya entrenado que supera el umbral de la practica (-3.5).
-- Verificacion de pipelines de entrenamiento: el par `model.zip` + `eval.json` con hash SHA-256 permite comprobar que un pipeline local reproduce exactamente los pesos y los retornos registrados.
-- Pruebas de integracion con Stable-Baselines3: util para validar la carga de politicas `MultiInputPolicy` y el flujo `load`/`predict` en entornos con observaciones en diccionario.
-- Benchmarking de algoritmos en panda-gym: punto de partida para comparar A2C con PPO, SAC o TD3 sobre `PandaReachDense-v3` bajo el mismo presupuesto de 72.000 pasos.
-- Experimentos de simulacion robotica educativa: permite visualizar el comportamiento de un brazo Panda en PyBullet sin entrenar desde cero, ahorrando el coste computacional del entrenamiento.
-- Analisis de varianza entre semillas: dado que la model card advierte de que los resultados pueden variar con otras semillas, el agente sirve como baseline para estudiar la sensibilidad de A2C en tareas de recompensa densa.
+- Practica educativa de aprendizaje por refuerzo: sirve como ejemplo reproducible de un flujo completo de entrenamiento, evaluacion y publicacion con A2C en el curso de Hugging Face, incluyendo metrica y verificacion de pesos.
+- Referencia de linea base en control robotico simulado: permite comparar recompensas medias frente a otros algoritmos (PPO, SAC, DQN) sobre el mismo entorno `PandaReachDense-v3`.
+- Validacion de pipelines de entrenamiento automatizado: el proyecto demuestra la automatizacion local del entrenamiento y la evaluacion, util para montar flujos de CI en experimentos de RL.
+- Pruebas de integracion con panda-gym y PyBullet: el agente se carga directamente con Stable-Baselines3 y permite verificar la compatibilidad de versiones (SB3 2.4.1, panda-gym 3.0.7, PyBullet 3.2.7).
+- Demostracion de inferencia en CPU: adecuado para entornos sin GPU donde se quiera ejecutar una politica RL ligera en simulacion.
+- Analisis de variabilidad entre semillas: los retornos individuales en `eval.json` permiten estudiar la dispersion de resultados y la reproducibilidad del entrenamiento.
 
 ## Benchmarks y rendimiento
 
 Resultados declarados por el autor en el model-index (no verificados):
 
-| Metrica | Valor |
-|---|---|
-| Tarea | Reinforcement Learning |
-| Entorno / dataset | PandaReachDense-v3 |
-| Mean reward | -0.2147 +/- 0.1030 |
-| Episodios evaluados | 50 |
-| Pasos de entrenamiento | 72.000 |
-| Umbral de la practica | -3.5 |
-| Resultado frente al umbral | -0.3177 puntos (por debajo del umbral, es decir, mejor) |
+| Tarea | Entorno | Metrica | Valor |
+|---|---|---|---|
+| Reinforcement Learning | PandaReachDense-v3 | Mean reward | -0.2147 +/- 0.1030 |
 
-No se han publicado resultados de benchmarks adicionales en la informacion disponible.
+Segun la model card, tras 72.000 pasos de entrenamiento y 50 episodios evaluados, la recompensa media fue -0.2147 con desviacion estandar poblacional de 0.1030, lo que da **-0.3177 puntos** al restarlas. El umbral de la practica es -3.5. No se han publicado otros resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el propio autor indica `device="cpu"` en el ejemplo de carga; el modelo es lo suficientemente pequeno para ejecutarse sin GPU.
-- GPU recomendadas: no disponible; no se requiere GPU para inferencia.
-- Cabe en cualquier GPU consumer (y en CPU), dado que se trata de una politica MLP de RL, no de un modelo de lenguaje.
-- Opciones de despliegue: Stable-Baselines3 2.4.1 con panda-gym 3.0.7 y PyBullet 3.2.7; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Inferencia en CPU: el autor indica explicitamente `device="cpu"`; no se requiere GPU.
+- VRAM estimada: no disponible; el tamano del repo es de 0.0 GB, lo que sugiere un modelo muy pequeno.
+- GPU recomendadas: no aplica; cualquier CPU es suficiente para la inferencia.
+- Cabe en cualquier GPU consumer, aunque no es necesario usarla.
+- Opciones de despliegue: carga directa con Stable-Baselines3 (`A2C.load`) sobre panda-gym y PyBullet; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la informacion proporcionada. Como referencia cualitativa, el agente es directamente comparable con otros entrenamientos de A2C, PPO o SAC sobre `PandaReachDense-v3` en panda-gym, pero no se han aportado cifras de esos modelos en esta ficha.
-
-| Modelo | Algoritmo | Entorno | Mean reward | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| a2c-PandaReachDense-v3 (este) | A2C | PandaReachDense-v3 | -0.2147 +/- 0.1030 | no disponible | Hugging Face (miangher) |
-| Alternativas A2C/PPO/SAC en panda-gym | no disponible | PandaReachDense-v3 | no disponible | no disponible | no disponible |
+No se dispone de informacion sobre modelos comparables en la informacion proporcionada. Como referencia cualitativa, el propio ecosistema del curso de Hugging Face incluye agentes PPO y DQN sobre entornos panda-gym, pero no se aportan datos de parametros, contexto, rendimiento ni licencia de esos modelos.
 
 ## Limitaciones y advertencias
 
-- Modelo educativo: la model card lo declara explicitamente como modelo educativo para este simulador; no esta pensado para produccion ni para entornos reales.
-- No incluye los recursos del entorno: es necesario instalar panda-gym 3.0.7 y PyBullet 3.2.7 por separado para poder ejecutarlo.
-- Resultados dependientes de la semilla: el autor advierte de que los retornos pueden variar con otras semillas; la recompensa media reportada corresponde a una unica ejecucion.
-- Licencia no disponible: no se especifica licencia, por lo que el uso comercial queda sin marco legal claro y debe consultarse con el autor.
-- Metricas no verificadas: el model-index marca `verified: false`; los resultados son declarados por el autor.
-- Sin datos de hiperparametros ni arquitectura exacta: dificulta la reproduccion fiel del entrenamiento.
-- Sin soporte multilingue ni de texto: no es un modelo de lenguaje; cualquier uso fuera del entorno `PandaReachDense-v3` carece de sentido.
-- Riesgo de sobreajuste al simulador: al entrenarse solo 72.000 pasos en un unico entorno, no se garantiza generalizacion a variaciones del entorno ni a otros simuladores.
+- Modelo educativo para este simulador concreto; no se incluyen los recursos del entorno, que deben instalarse por separado (panda-gym, PyBullet).
+- Los resultados corresponden a una unica ejecucion y pueden variar con otras semillas.
+- La recompensa media es negativa (-0.2147 +/- 0.1030); el rendimiento es limitado y no consta que supere el umbral de la practica de forma holgada.
+- Licencia no disponible: no se puede confirmar el uso comercial.
+- No es un modelo de lenguaje: no tiene capacidades de texto, codigo, vision ni multilingues.
+- No se dispone de informacion sobre sesgos, alucinacion ni restricciones adicionales de produccion.
+- La arquitectura interna y el numero de parametros no estan documentados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/miangher/a2c-PandaReachDense-v3
-- Curso de aprendizaje por refuerzo de Hugging Face (unidad 6): https://huggingface.co/learn/deep-rl-course/en/unit0/introduction
+- Perfil de Hugging Face del autor: https://huggingface.co/miangher
+- GitHub del autor: https://github.com/miangher
+- LinkedIn del autor: https://www.linkedin.com/in/miangher
+- Curso de aprendizaje por refuerzo de Hugging Face: https://huggingface.co/learn/deep-rl-course/en/unit0/introduction

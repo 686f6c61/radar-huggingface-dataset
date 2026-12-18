@@ -1,96 +1,100 @@
 # geoffsym/bottlecapai_ThinkingCap-Qwen3.8-Flash-Next-RCO-basalt
 
 ## Resumen
-ThinkingCap-Qwen3.8-Flash-Next-RCO-basalt es un empaquetado en formato Basalt de un modelo derivado de Qwen3.8-Flash-Next, publicado por el usuario geoffsym. El paquete contiene los pesos cuantizados a 3,8 bits por peso (RCO) procedentes de bottlecapai/ThinkingCap-Qwen3.8-Flash-Next-GGUF-RCO-3.8bpw, junto con el proyector de vision, el tokenizador y el drafter MTP copiados de jesdga/Qwen3.8-Flash-Next-Basalt. El resultado es un unico fichero de 81,74 GiB (87.771.839.057 bytes) que se ejecuta con el motor Basalt 0.6.0 o superior sobre GPU NVIDIA Blackwell (sm_120).
 
-El modelo es multimodal (image-text-to-text) y de arquitectura MoE segun las etiquetas del repositorio. Su interes practico es que permite servir Qwen3.8-Flash-Next con cuantizacion agresiva y un contexto declarado de hasta 262.144 tokens en hardware de consumo, concretamente una RTX 5060 Ti de 16 GB con 64 GB de RAM DDR4, segun las mediciones del autor. La decodificacion especulativa integrada (drafter MTP) alcanza una tasa de aceptacion del 68,2 % y 46,5 tokens por segundo en decodificacion.
+ThinkingCap Qwen3.8 Flash Next RCO en formato Basalt es un empaquetado cuantizado del modelo bottlecapai/ThinkingCap-Qwen3.8-Flash-Next-GGUF-RCO-3.8bpw, a su vez derivado de Qwen/Qwen3.8-Flash-Next. Lo publica el usuario geoffsym y su propósito es ofrecer una versión lista para servir con el motor de inferencia Basalt (0.6.0 o superior), orientada a GPUs NVIDIA Blackwell (sm_120). El modelo es multimodal de tipo image-text-to-text y emplea una arquitectura MoE (Mixture of Experts) según las etiquetas del repositorio.
 
-El repositorio no tiene descargas ni likes en el momento de la ficha y no incluye model card tecnica detallada mas alla de instrucciones de compilacion, configuracion de servicio y una tabla de benchmarks. La informacion sobre arquitectura interna, datos de entrenamiento e idiomas no esta disponible en el material proporcionado.
+El pack integra los pesos cuantizados en un único contenedor de 81,74 GiB (87.771.839.057 bytes) al que se añaden, copiadas de jesdga/Qwen3.8-Flash-Next-Basalt, las secciones de proyector de visión, tokenizador y drafter MTP (multi-token prediction). Esto permite decodificación especulativa y entrada de imágenes dentro del mismo motor. Su relevancia radica en que demuestra un flujo de conversión GGUF a Basalt con reutilización de secciones y ofrece una configuración de servicio validada para contexto de 256K tokens.
+
+El modelo está pensado para desarrolladores que ya trabajan con el ecosistema Basalt y necesitan un checkpoint multimodal de gran contexto con cuantización agresiva (3,8 bits por peso de origen, IQ3_S en el pack). No se dispone de información sobre parámetros totales, datos de entrenamiento ni benchmarks comparativos frente a otros modelos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (segun etiquetas del repositorio); detalles internos no disponibles |
+| Arquitectura | MoE (Mixture of Experts) sobre Qwen3.8-Flash-Next; multimodal image-text-to-text con proyector de visión y drafter MTP |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | 262.144 tokens (configuracion de ejemplo y benchmark del autor) |
-| Tipos de cuantizacion | 3,8 bits por peso (RCO); KV cache en int8 en la configuracion de ejemplo |
+| Longitud de contexto | 262.144 tokens (configuración de servicio documentada) |
+| Tipos de cuantizacion | IQ3_S en el pack Basalt; origen GGUF a 3,8 bpw (RCO) |
 | Idiomas soportados | no disponible |
 | Licencia | qwen-community-license-1.0 (etiquetada como "other" en metadatos) |
-| Formato de pesos | Basalt (pack `.basalt`); derivado de GGUF de dos shards |
-| Tamano del paquete | 81,74 GiB (87.771.839.057 bytes) |
-| SHA-256 | 2b0971dddbd5335aa377a8601aeb0f283ae29372b279244583c27f6d4b90b0bb |
-| Motor requerido | Basalt 0.6.0+ (benchmark con 0.7.3.573.gaaec0942c) |
-| Hardware objetivo | NVIDIA Blackwell (sm_120) |
-| Modalidades | Texto e imagen (image-text-to-text) |
+| Formato de pesos | Basalt (.basalt); pack de 81,74 GiB, SHA-256 f0c3bd4af9a3cf8b241038713703bd5daa59b34645605e34574c42bc5e6ef896 |
 
 ## Arquitectura y entrenamiento
-La model card solo indica que se trata de un modelo MoE y que deriva de Qwen/Qwen3.8-Flash-Next a traves de una cuantizacion intermedia en GGUF (3,8 bits por peso, RCO) y un empaquetado posterior en Basalt. El proceso de construccion usa la herramienta `tools/convert/convert.py` de Basalt con la opcion `--sections-from`, que injerta las secciones de proyector de vision, tokenizador y drafter MTP desde jesdga/Qwen3.8-Flash-Next-Basalt. Esto implica que el modelo conserva capacidad de vision y decodificacion especulativa mediante un drafter MTP, aunque no se detalla el numero de capas, dimensiones ni presupuesto de expertos.
 
-No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineamiento como RLHF o DPO. Tampoco se documenta ninguna innovacion de atencion o decodificacion mas alla del drafter MTP implicito en el formato Basalt.
+La model card no describe la arquitectura interna más allá de las etiquetas "moe" y "qwen3.8", ni detalla el proceso de entrenamiento, el número de tokens, la composición del dataset o si hubo RLHF/DPO. Lo que sí se documenta es la composición del pack: los pesos proceden de los dos ficheros GGUF de bottlecapai (ThinkingCap-Qwen3.8-Flash-Next-RCO-3.8bpw-00001-of-00002.gguf y -00002-of-00002.gguf), mientras que el proyector de visión, el tokenizador y las secciones del drafter MTP se copian de jesdga/Qwen3.8-Flash-Next-Basalt mediante la opción `--sections-from` de la herramienta de conversión.
+
+La innovación técnica destacable es el propio formato Basalt y su soporte de decodificación especulativa mediante el drafter MTP, con una tasa de aceptación de borradores del 68,2 % medida en la configuración de referencia. El motor permite además KV cache en int8 y visión dinámica (`--vision dynamic`). La conversión se realizó con Basalt 0.7.3.573.gaaec0942c.
 
 ## Capacidades
-- Generacion de texto multimodal: entrada de imagen y texto, salida de texto (pipeline image-text-to-text).
-- Razonamiento y generacion de codigo: capacidades heredadas de Qwen3.8-Flash-Next, sin detalle cuantificado en la ficha.
-- Vision: proyector de vision incluido, con opcion `--vision dynamic` en el servidor Basalt.
-- Decodificacion especulativa: drafter MTP integrado con 68,2 % de aceptacion de borradores en el benchmark del autor.
-- Contexto largo: hasta 262.144 tokens con KV cache en int8.
-- Tool calling y agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
-- Modo de razonamiento extendido (etiquetas think): no disponible en la informacion proporcionada.
+
+- Generación de texto y razonamiento en el marco de la familia Qwen3.8 (capacidades concretas no detalladas en la model card).
+- Comprensión de imágenes: pipeline image-text-to-text con proyector de visión incluido en el pack.
+- Decodificación especulativa mediante drafter MTP integrado, con 68,2 % de aceptación de borradores en la prueba publicada.
+- Contexto largo de hasta 262.144 tokens con KV cache int8.
+- Modo de visión dinámica (`--vision dynamic`) para ajustar el uso de VRAM según la entrada.
+- Soporte de tool calling, agentes y multi-step reasoning: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
-- Analisis de documentos extensos con imagenes: el modelo admite hasta 262.144 tokens de contexto y vision, por lo que puede procesar informes con graficos, capturas o diagramas junto a texto largo en una sola pasada, util para auditoria documental o extraccion de datos de PDF renderizados.
-- Asistente de vision en hardware de consumo: con 13,93 GiB de VRAM en el benchmark del autor sobre una RTX 5060 Ti de 16 GB, es viable desplegar un asistente multimodal local para tareas de descripcion de imagenes, OCR asistido o preguntas sobre capturas.
-- Generacion asistida en IDE o pipelines de codigo: la decodificacion a 46,5 tokens por segundo con contexto de 256k permite autocompletado y revision de codigo en repositorios grandes, siempre que el entorno disponga de GPU Blackwell.
-- Procesamiento batch de imagenes con contexto largo: el prefill de 426,1 tokens por segundo en profundidad de prompt de 2.048 tokens lo hace adecuado para lotes de imagenes con prompts estructurados, como clasificacion o etiquetado masivo.
-- Servidor de inferencia local con API compatible: el comando `basalt-inference serve` expone el modelo con alias configurable y reserva de VRAM, lo que permite integrarlo como backend en aplicaciones internas sin depender de la nube.
-- Experimentacion con cuantizacion agresiva: el paquete sirve como referencia reproducible (SHA-256 y script de conversion incluidos) para estudiar el impacto de 3,8 bits por peso en calidad y latencia frente a cuantizaciones mayores.
+
+- Servicio multimodal de contexto largo en GPUs Blackwell: el pack está pensado para `basalt-inference serve` con `--max-context 262144` y `--kv int8`, de modo que se puede desplegar un asistente que procese documentos extensos acompañados de imágenes en una sola pasada.
+- Análisis de documentos técnicos con figuras: gracias al proyector de visión y a la ventana de 256K tokens, resulta adecuado para revisar informes, planos o capturas junto con su texto asociado sin trocear el contexto.
+- Evaluación de modelos Qwen3.8 en formato cuantizado: útil para investigadores que quieran medir el impacto de IQ3_S frente a otras cuantizaciones del mismo modelo base en tareas de razonamiento y visión.
+- Prototipado de pipelines de decodificación especulativa: el drafter MTP incluido permite experimentar con aceptación de borradores y throughput en el motor Basalt sin entrenar un drafter propio.
+- Inferencia en estaciones de trabajo con 16 GB de VRAM: la configuración medida ocupa 13,93 GiB de VRAM y 42,67 GiB de RAM, por lo que encaja en equipos con una RTX 5060 Ti 16 GB y 64 GB de memoria del sistema.
+- Conversión y empaquetado de checkpoints GGUF a Basalt: el repositorio sirve como referencia reproducible (`--sections-from`) para quienes necesiten combinar pesos cuantizados con secciones de visión y tokenizador de otro pack.
 
 ## Benchmarks y rendimiento
-El autor publica una unica medicion en una RTX 5060 Ti de 16 GB (64 GB DDR4, headless) con Basalt 0.7.3.573.gaaec0942c:
 
-| Contexto | KV | Profundidad de prompt | Prefill (t/s) | Decodificacion (t/s) | Aceptacion de borrador | VRAM (GiB) | RAM (GiB) | Flags |
-|---:|---|---:|---:|---:|---:|---:|---:|---|
+La model card publica una única medición de rendimiento de inferencia, no de calidad de tareas. Se obtuvo en una RTX 5060 Ti 16 GB (64 GB DDR4, headless) con Basalt 0.7.3.573.gaaec0942c:
+
+| Contexto | KV | Profundidad de prompt | Prefill (t/s) | Decode (t/s) | Aceptación de draft | VRAM (GiB) | RAM (GiB) | Flags |
+| ---: | :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
 | 262.144 | int8 | 2.048 | 426,1 | 46,5 | 68,2 % | 13,93 | 42,67 | `--vision dynamic` |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada: 13,93 GiB en el benchmark del autor con contexto de 262.144 tokens y KV en int8; el paquete completo ocupa 81,74 GiB en disco.
-- RAM del sistema: 42,67 GiB en el benchmark, por lo que se recomienda un minimo de 64 GB de RAM DDR4.
-- GPU recomendadas: NVIDIA Blackwell (sm_120), como la RTX 5060 Ti de 16 GB usada en las mediciones. No hay datos para A100, H100 ni RTX 4090, y el requisito de sm_120 excluye arquitecturas anteriores.
-- Cabe en GPU de consumo: si, en RTX 5060 Ti de 16 GB segun el benchmark, con 13,93 GiB de VRAM y reserva de 1.024 MiB configurada.
-- Opciones de despliegue: servidor Basalt (`basalt-inference serve`) con alias, `--max-context 262144`, `--kv int8`, `--vision dynamic` y `--vram-reserve-mib 1024`. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este paquete.
-- Latencia y throughput: prefill de 426,1 tokens por segundo y decodificacion de 46,5 tokens por segundo con contexto de 262.144 tokens en la configuracion medida.
+
+- VRAM estimada para inferencia: 13,93 GiB con contexto de 262.144 tokens, KV int8 y visión dinámica, según la medición del autor.
+- RAM del sistema: 42,67 GiB en la misma configuración; se recomienda al menos 64 GB.
+- GPU recomendadas: NVIDIA Blackwell (sm_120), requisito explícito de Basalt 0.6.0+. La prueba se hizo en una RTX 5060 Ti 16 GB.
+- Cabe en GPU de consumo: sí, en una RTX 5060 Ti de 16 GB; no hay datos para otras tarjetas.
+- Opciones de despliegue: Basalt (`basalt-inference serve`), versión 0.6.0 o superior; no se documentan otros motores para este pack.
+- Latencia y throughput: prefill de 426,1 t/s y decode de 46,5 t/s con prompt de profundidad 2.048 y contexto de 262.144 tokens.
+- Espacio en disco: el pack ocupa 81,74 GiB (87.771.839.057 bytes); el repositorio completo, 175,5 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Formato |
+| Modelo | Formato | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ThinkingCap-Qwen3.8-Flash-Next-RCO-basalt | no disponible (MoE) | 262.144 | 46,5 t/s decodificacion, 426,1 t/s prefill (RTX 5060 Ti 16 GB) | qwen-community-license-1.0 | Basalt (3,8 bpw) |
-| bottlecapai/ThinkingCap-Qwen3.8-Flash-Next-GGUF-RCO-3.8bpw | no disponible | no disponible | no disponible | qwen-community-license-1.0 | GGUF (3,8 bpw) |
-| jesdga/Qwen3.8-Flash-Next-Basalt | no disponible | no disponible | no disponible | no disponible | Basalt |
-| Qwen/Qwen3.8-Flash-Next | no disponible | no disponible | no disponible | Qwen Community License 1.0 | safetensors (presumible, no confirmado) |
+| geoffsym/bottlecapai_ThinkingCap-Qwen3.8-Flash-Next-RCO-basalt | Basalt (IQ3_S) | 262.144 tokens | Decode 46,5 t/s, prefill 426,1 t/s (RTX 5060 Ti 16 GB) | qwen-community-license-1.0 | Hugging Face, 1.234 descargas |
+| bottlecapai/ThinkingCap-Qwen3.8-Flash-Next-GGUF-RCO-3.8bpw | GGUF (3,8 bpw) | no disponible | no disponible | qwen-community-license-1.0 | Hugging Face (modelo base del pack) |
+| jesdga/Qwen3.8-Flash-Next-Basalt | Basalt | no disponible | no disponible | no disponible | Hugging Face (fuente de visión, tokenizador y MTP) |
+| Qwen/Qwen3.8-Flash-Next | no disponible | no disponible | no disponible | Qwen Community License 1.0 | Hugging Face (modelo original) |
 
-La comparativa se limita a los modelos citados en la model card; no hay datos de parametros ni de calidad para ninguno de ellos en la informacion proporcionada.
+Los tres primeros son variantes del mismo linaje; la comparativa con modelos de otras familias no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
-- Requisito de hardware muy restrictivo: solo funciona en NVIDIA Blackwell (sm_120) con Basalt 0.6.0 o superior; no es ejecutable en GPUs anteriores ni en motores estandar como llama.cpp o vLLM.
-- Cuantizacion agresiva de 3,8 bits por peso: es previsible una perdida de calidad frente al modelo base, aunque no se han publicado evaluaciones que la cuantifiquen.
-- Sin datos de calidad: no hay benchmarks de MMLU, HumanEval, GSM8K ni evaluaciones de vision, por lo que no se puede verificar el rendimiento real en tareas.
-- Idiomas no documentados: la ficha no indica que idiomas soporta el modelo.
-- Licencia: qwen-community-license-1.0, etiquetada como "other" en metadatos; conviene revisar los terminos del fichero LICENSE antes de uso comercial, ya que la licencia comunitaria de Qwen suele incluir condiciones y restricciones especificas.
-- Riesgo de alucinacion: no hay evaluaciones publicadas que lo midan; como cualquier modelo generativo, requiere validacion en produccion.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la ficha, sin historial de mantenimiento ni issues.
-- Dependencia de secciones copiadas de otro repositorio (vision, tokenizador, drafter MTP): un cambio o retirada en jesdga/Qwen3.8-Flash-Next-Basalt afectaria a la reproducibilidad del empaquetado.
-- El benchmark se midio con una unica configuracion y un unico hardware; no hay datos de latencia en otros contextos ni con vision activa de forma intensiva.
+
+- Sesgos conocidos: no disponibles en la model card.
+- Riesgo de alucinación: no cuantificado; al ser un modelo de lenguaje de gran tamaño, el riesgo existe y no hay evaluación publicada.
+- Limitaciones de contexto o idioma: el contexto máximo documentado es de 262.144 tokens; no se especifican idiomas soportados.
+- Restricciones de licencia: qwen-community-license-1.0 (etiquetada como "other"); conviene revisar el texto de la licencia antes de uso comercial, ya que impone condiciones propias de la comunidad Qwen.
+- Requisito de hardware estricto: solo funciona en NVIDIA Blackwell (sm_120) con Basalt 0.6.0 o superior; no hay soporte documentado para otras arquitecturas.
+- Dependencia de secciones externas: el proyector de visión, el tokenizador y el drafter MTP se copian de otro repositorio (jesdga/Qwen3.8-Flash-Next-Basalt), por lo que la reproducibilidad depende de que ese pack siga disponible.
+- Cuantización agresiva: el origen es 3,8 bpw y el pack IQ3_S; es esperable cierta pérdida de calidad frente al modelo sin cuantizar, aunque no se han publicado mediciones.
+- Consumo de RAM elevado: 42,67 GiB en la configuración medida, lo que descarta equipos con menos de 64 GB de memoria del sistema.
+- Documentación escasa: no hay datos de parámetros, entrenamiento, benchmarks de calidad ni idiomas; la evaluación en producción requiere pruebas propias.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/geoffsym/bottlecapai_ThinkingCap-Qwen3.8-Flash-Next-RCO-basalt
+
+- Pack en Hugging Face: https://huggingface.co/geoffsym/bottlecapai_ThinkingCap-Qwen3.8-Flash-Next-RCO-basalt
 - Modelo base GGUF: https://huggingface.co/bottlecapai/ThinkingCap-Qwen3.8-Flash-Next-GGUF-RCO-3.8bpw
-- Modelo Qwen original: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Repositorio Basalt de referencia: https://huggingface.co/jesdga/Qwen3.8-Flash-Next-Basalt
-- Motor Basalt (GitHub): https://github.com/jesdga95/basalt
-- Documentacion de Qwen3.8 Flash Next en Basalt: https://github.com/jesdga95/basalt/blob/main/docs/models/qwen38-flash-next.md
+- Pack Basalt de referencia (secciones de visión, tokenizador y MTP): https://huggingface.co/jesdga/Qwen3.8-Flash-Next-Basalt
+- Modelo original: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Repositorio del motor Basalt: https://github.com/jesdga95/basalt
+- Documentación de Qwen3.8 Flash Next en Basalt: https://github.com/jesdga95/basalt/blob/main/docs/models/qwen38-flash-next.md
+- Licencia Qwen Community License 1.0: https://huggingface.co/geoffsym/bottlecapai_ThinkingCap-Qwen3.8-Flash-Next-RCO-basalt/blob/main/LICENSE-QWEN

@@ -2,100 +2,105 @@
 
 ## Resumen
 
-`loom-draft/MaziyarPanahi-Mistral-7B-Instruct-v0.3-loom` es un paquete de despliegue para la plataforma Loom (runtime de AMD basado en ROCm/hrx-system) que empaqueta el checkpoint GGUF `Mistral-7B-Instruct-v0.3.Q4_K_M.gguf` de MaziyarPanahi, derivado a su vez de Mistral-7B-Instruct-v0.3 de Mistral AI. No es un modelo entrenado desde cero: es una conversión de formato que genera programas `.loom` y una tarjeta `model.json` mediante la herramienta `loom-port`, sin intervención de un LLM en el proceso.
+`loom-draft/MaziyarPanahi-Mistral-7B-Instruct-v0.3-loom` es un paquete de despliegue en formato Loom para el checkpoint GGUF cuantizado `Mistral-7B-Instruct-v0.3.Q4_K_M.gguf` de MaziyarPanahi, que a su vez deriva del modelo Mistral-7B-Instruct-v0.3 de Mistral AI. El paquete ha sido generado con la herramienta `loom-port` (sin intervencion de un LLM en el proceso) y contiene programas `.loom` junto con un `model.json` de configuracion, orientados a ejecutar el modelo sobre hardware AMD (principalmente Strix Halo, gfx1151) mediante el runtime `hrx-loom`.
 
-El objetivo es ejecutar Mistral-7B-Instruct-v0.3 cuantizado en Q4_K_M sobre GPUs AMD, en concreto el APU Ryzen AI Max+ 395 "Strix Halo" (gfx1151), a través de un servidor compatible con la API de OpenAI (`/v1/chat/completions`). El paquete se publica como borrador ("draft runtime"): requiere una revisión concreta de `loom-port` y no funciona con la versión publicada de hrx-loom 0.3.0 ni con Lemonade sin recompilar `loom-serve`.
+El modelo subyacente es un transformer denso de 7.000 millones de parametros con una ventana de contexto de 32.768 tokens, licencia MIT y capacidad de generacion de texto y conversacion multi-turno. No incorpora tool calling, modo de razonamiento, vision ni audio segun la model card del paquete. Su relevancia actual es acotada: se trata de un artefacto experimental en estado de borrador ("draft runtime") que requiere compilar `loom-serve` desde un commit concreto de `loom-port`, porque las versiones publicadas de `hrx-loom` 0.3.0 y Lemonade todavia no pueden servirlo.
 
-La relevancia es acotada: sirve como prueba de concepto de la cadena de herramientas Loom para llevar modelos GGUF populares a hardware AMD con aceleración ROCm. El modelo subyacente, Mistral-7B-Instruct-v0.3, es un transformer denso de 7.000 millones de parámetros con 32.768 tokens de contexto, licencia MIT y capacidades de instruct/chat, ampliamente conocido y desplegable en GPUs de consumo.
+El paquete tiene 63 descargas y 0 likes en el momento de la consulta, el repositorio ocupa 0.0 GB en la interfaz de Hugging Face y no se han publicado mediciones de rendimiento ni evidencias de las puertas de correccion en Strix Halo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Mistral-7B-Instruct-v0.3); empaquetado como programas Loom generados desde GGUF |
-| Parametros totales | 7.000 millones (modelo base Mistral-7B-Instruct-v0.3) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 32.768 tokens por peticion (segun la model card) |
-| Tipos de cuantizacion | Q4_K_M (GGUF de origen); el paquete Loom usa ese checkpoint |
-| Idiomas soportados | No disponible en la informacion proporcionada |
+| Arquitectura | Transformer denso (Mistral-7B-Instruct-v0.3) |
+| Parametros totales | 7.000 millones (7B) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 32.768 tokens por peticion |
+| Tipos de cuantizacion | Q4_K_M (GGUF) |
+| Idiomas soportados | no disponible (la model card no los detalla) |
 | Licencia | MIT |
-| Formato de pesos | GGUF de origen (`Mistral-7B-Instruct-v0.3.Q4_K_M.gguf`); empaquetado en `program/*.loom` y `weights.loom` |
-| Tokens maximos de salida | 4.096 (preset `max_tokens`) |
+| Formato de pesos | GGUF (`Mistral-7B-Instruct-v0.3.Q4_K_M.gguf`) empaquetado como programas `.loom` y `weights.loom` |
+| Tamano del repositorio | 0.0 GB (segun la interfaz de Hugging Face) |
 | Concurrencia | 1 peticion concurrente |
-| API | Estilo OpenAI `/v1/chat/completions` |
-| Hardware objetivo | AMD Strix Halo (gfx1151), Ryzen AI Max+ 395 |
+| Maximo de tokens de salida | 4.096 (preset `max_tokens`) |
+| Interfaz de API | OpenAI-style `/v1/chat/completions` |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Mistral-7B-Instruct-v0.3, un transformer decoder-only denso de 7.000 millones de parámetros desarrollado por Mistral AI, afinado para instrucciones a partir de Mistral-7B-v0.3. La versión v0.3 amplía la ventana de contexto a 32.768 tokens y añade soporte de tokenizador v3 con vocabulario ampliado. Los detalles concretos de datos de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO) no están disponibles en la información proporcionada.
+El modelo base es Mistral-7B-Instruct-v0.3, un transformer denso de 7.000 millones de parametros con atencion de ventana deslizante y RoPE, afinado para instrucciones por Mistral AI. La model card del paquete Loom no aporta informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; esos datos corresponden al modelo original de Mistral AI y no se detallan aqui.
 
-Este paquete concreto no entrena ni modifica los pesos: `loom-port` (commit `40c6eb6cf9`) genera programas `.loom` a partir del GGUF Q4_K_M de MaziyarPanahi, compilados contra ROCm/hrx-system (`4804a0259e`). La model card indica que la generación se hizo con la herramienta sola, sin LLM en el bucle. El paquete incluye `model.json` con hashes sha256 de los ficheros fuente, `tokenizer.json`, `llm_config.json`, `info.json` y `REPORT.md` con la metodología de medición. No se declaran innovaciones técnicas propias más allá del propio runtime Loom (decodificación especulativa, tool calling, razonamiento y visión figuran como "not applicable" en la tabla de características).
+La innovacion tecnica de este artefacto no esta en el modelo sino en el empaquetado: `loom-port` genera programas `.loom` (kernels y grafo de ejecucion) a partir del GGUF sin modificar el checkpoint, junto con `tokenizer.json`, `llm_config.json`, `info.json` (mediciones y evidencias) y `REPORT.md` (metodologia de medicion). El runtime `hrx-loom` expone una API compatible con OpenAI y permite opciones como `completion_spin_ns=4294967295` (espera activa de finalizaciones de GPU) y `--pool_backing=fixed` (reserva fija del pool de memoria). No hay decodificacion especulativa ni atencion lineal.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato instruct/chat mediante API estilo OpenAI (`/v1/chat/completions`).
-- Ventana de contexto de 32.768 tokens por petición, adecuada para documentos largos y conversaciones multi-turno.
-- Límite de 4.096 tokens de salida por petición (preset `max_tokens`).
-- Tool calling / function calling: no aplicable según la model card del paquete.
-- Razonamiento / thinking mode: no aplicable.
-- Decodificación especulativa: no aplicable.
+- Generacion de texto y conversacion multi-turno mediante API compatible con OpenAI (`/v1/chat/completions`).
+- Ventana de contexto de 32.768 tokens por peticion, adecuada para documentos largos y dialogos extensos.
+- Generacion de codigo y matematicas heredada del modelo Mistral-7B-Instruct-v0.3 (capacidad del modelo base, no verificada en este paquete).
+- Capacidad multilingue del modelo base (no detallada en la model card del paquete).
+- Tool calling: no aplicable segun la model card.
+- Modo de razonamiento o thinking: no aplicable.
+- Esfuerzo de razonamiento (reasoning effort): no aplicable.
+- Decodificacion especulativa: no aplicable.
 - Entrada de imagen: no aplicable.
-- Entrada/salida de audio: no aplicable.
-- Concurrencia: 1 petición simultánea.
-- Capacidades multilingües: no disponibles en la información proporcionada (el modelo base Mistral-7B-Instruct-v0.3 soporta varios idiomas, pero la ficha del paquete no lo detalla).
+- Entrada o salida de audio: no aplicable.
+- Muestreo (sampling): estado indeterminado ("not determined") en la model card.
+- Concurrencia: 1 peticion concurrente.
 
 ## Casos de uso
 
-- Evaluación del runtime Loom en hardware AMD: el paquete sirve para probar la cadena `loom-fetch` + `loom-serve` sobre un Strix Halo y comparar la salida con llama.cpp mediante las puertas de corrección (`golden`, `compare`, `kl`). Es el caso de uso principal declarado, dado que el paquete es un borrador.
-- Chat conversacional local en un APU AMD: con 32.768 tokens de contexto y API compatible con OpenAI, se puede usar como asistente local en un Ryzen AI Max+ 395 para resúmenes de documentos largos o conversaciones multi-turno, siempre que se acepte la concurrencia de 1 petición.
-- Integración en Lemonade: el paquete se puede traer con `lemonade pull loom-draft/MaziyarPanahi-Mistral-7B-Instruct-v0.3-loom`, lo que facilita probarlo dentro del ecosistema Lemonade una vez que la versión de hrx-loom incluya la revisión necesaria.
-- Servidor local compatible con OpenAI para prototipos: al exponer `/v1/chat/completions`, se puede apuntar cualquier cliente OpenAI-compatible a `http://127.0.0.1:8080` para pruebas de integración sin cambiar código.
-- Referencia de portabilidad GGUF a Loom: desarrolladores que quieran portar otros checkpoints GGUF pueden usar este paquete como ejemplo de estructura (`model.json`, `program/*.loom`, `weights.loom`, `tokenizer.json`, `llm_config.json`).
-- Validación de cuantización Q4_K_M en ROCm: útil para medir calidad y rendimiento de Q4_K_M en gfx1151 frente a llama.cpp, aunque las mediciones de rendimiento de este paquete aún no se han re-medido.
+- Asistente conversacional local en equipos AMD Strix Halo: el paquete se sirve con `loom-serve` o Lemonade y expone un endpoint compatible con OpenAI, lo que permite integrarlo en clientes de chat existentes sin adaptar el codigo. Es adecuado porque el modelo cabe en un equipo de escritorio con GPU integrada AMD y no requiere GPU dedicada.
+- Generacion de texto y resumenes de documentos de hasta 32.000 tokens: la ventana de contexto permite procesar informes, articulos o contratos completos en una sola peticion, aunque el limite de salida de 4.096 tokens restringe la longitud de la respuesta.
+- Prototipado de aplicaciones de IA en local: al no depender de la nube y usar una licencia MIT, sirve para desarrollar y probar integraciones de chat en entornos de desarrollo sin coste de API.
+- Evaluacion de la cadena de herramientas Loom: investigadores interesados en comparar el rendimiento de `hrx-loom` frente a llama.cpp sobre el mismo GGUF pueden usar este paquete como banco de pruebas, aunque las mediciones de rendimiento y las puertas de correccion aun no estan registradas.
+- Automatizacion de tareas de redaccion y correccion: el modelo base Mistral-7B-Instruct-v0.3 es competente en generacion de texto en ingles y otros idiomas, por lo que puede usarse para borradores, reescritura y clasificacion simple en un flujo local.
+- Base para experimentos de cuantizacion y despliegue en hardware AMD: al ser un empaquetado reproducible con `model.json.lock` y verificacion sha256, es util para validar pipelines de despliegue en ROCm y medir latencias en gfx1151.
+- Inferencia offline en entornos sin conectividad: al ejecutarse localmente con `loom-serve`, puede desplegarse en equipos aislados para tareas de procesamiento de texto donde no se permite enviar datos a servicios externos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que las mediciones de rendimiento frente a llama.cpp en Strix Halo (gfx1151) "not yet re-measured", y todas las puertas de corrección (`kernel_tests`, `golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `agent_think_off`, `sampling`, `logits`, `decision`) figuran como "not yet re-measured".
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que los resultados de rendimiento frente a llama.cpp en Strix Halo (gfx1151) "no se han vuelto a medir" y que ninguna de las puertas de correccion (`kernel_tests`, `golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `agent_think_off`, `sampling`, `logits`, `decision`) tiene evidencias registradas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. El checkpoint es Q4_K_M de un modelo de 7.000 millones de parámetros; el paquete está pensado para ejecutarse en el APU AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), que comparte memoria entre CPU y GPU.
-- GPU recomendadas: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) es el objetivo declarado. No se mencionan otras GPUs AMD ni NVIDIA.
-- Cabe en GPU de consumo: no disponible; el único hardware referenciado es el APU Strix Halo.
-- Opciones de despliegue: `loom-serve` (compilado desde el commit `40c6eb6cf9` de loom-port con `bazel build -c opt --features=-thin_lto @hrx_system//loom/src/loom/tools/loom-serve`) y Lemonade (`lemonade pull`). La versión publicada de hrx-loom 0.3.0 y Lemonade no pueden servir este paquete todavía.
-- Latencia y throughput estimados: no disponibles; las mediciones frente a llama.cpp no se han re-medido.
-- Ajustes de ejecución relevantes: `--device=amdgpu://?completion_spin_ns=4294967295` (espera activa de finalizaciones de GPU, usada en las mediciones de la tarjeta) y `--pool_backing=fixed` (reserva fija del pool de memoria).
+- VRAM estimada para inferencia: aproximadamente 4,5-5 GB con cuantizacion Q4_K_M (7B parametros a ~4,5 bits por peso mas overhead de contexto y KV cache). No se proporciona una cifra oficial en la model card.
+- GPU recomendadas: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) es el objetivo declarado del paquete. No se mencionan otras GPU AMD o NVIDIA compatibles con `hrx-loom`.
+- Cabe en GPU de consumo: si, en GPUs con al menos 6-8 GB de VRAM o en APUs con memoria unificada como Strix Halo.
+- Opciones de despliegue: `loom-serve` (compilado desde el commit `c78994a957` de `loom-port` con `bazel build -c opt --features=-thin_lto @hrx_system//loom/src/loom/tools/loom-serve`), Lemonade (aunque la version publicada aun no puede servir este paquete), y `loom-fetch` para descargar el modelo desde Hugging Face.
+- Latencia y throughput estimados: no disponible. La model card indica que las mediciones en Strix Halo no se han vuelto a medir.
+- Concurrencia: 1 peticion concurrente, lo que limita el throughput en escenarios de servidor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / disponibilidad |
-|---|---|---|---|---|
-| `loom-draft/MaziyarPanahi-Mistral-7B-Instruct-v0.3-loom` | 7.000 M | 32.768 | MIT | Paquete Loom (`.loom` + `model.json`), borrador |
-| `MaziyarPanahi/Mistral-7B-Instruct-v0.3-GGUF` | 7.000 M | 32.768 | MIT | GGUF (Q4_K_M y otras), disponible |
-| Mistral-7B-Instruct-v0.3 (Mistral AI) | 7.000 M | 32.768 | Apache 2.0 (según el modelo original; no verificado en la información proporcionada) | Safetensors, disponible |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| `loom-draft/MaziyarPanahi-Mistral-7B-Instruct-v0.3-loom` | 7B | 32.768 | MIT | Loom (GGUF Q4_K_M empaquetado) | Draft runtime, requiere compilar `loom-serve` |
+| `MaziyarPanahi/Mistral-7B-Instruct-v0.3-GGUF` | 7B | 32.768 | MIT | GGUF | Publico en Hugging Face, compatible con llama.cpp |
+| Mistral-7B-Instruct-v0.3 (Mistral AI) | 7B | 32.768 | Apache 2.0 | safetensors | Publico en Hugging Face |
+| Llama 3.1 8B Instruct | 8B | 131.072 | Llama 3.1 Community License | safetensors, GGUF | Publico en Hugging Face |
 
-No se dispone de datos de rendimiento comparado en la información proporcionada; la comparativa se limita a parámetros, contexto, licencia y formato.
+El paquete Loom comparte arquitectura, parametros y contexto con el GGUF de MaziyarPanahi y con el modelo original de Mistral AI; la diferencia principal es el formato de despliegue y el runtime objetivo (AMD ROCm/Strix Halo). Frente a Llama 3.1 8B Instruct, el modelo Mistral tiene una ventana de contexto cuatro veces menor (32.768 frente a 131.072) y una licencia MIT mas permisiva que la licencia comunitaria de Llama. No hay datos de rendimiento comparativo disponibles para este paquete.
 
 ## Limitaciones y advertencias
 
-- Runtime en borrador: los programas provienen de loom-port `40c6eb6cf9` y no funcionan con hrx-loom 0.3.0 ni con Lemonade publicados; hay que compilar `loom-serve` desde ese commit.
-- Concurrencia limitada a 1 petición simultánea, lo que descarta cargas de producción con múltiples usuarios.
-- Sin tool calling, sin razonamiento/thinking, sin decodificación especulativa, sin visión y sin audio: la tabla de características los marca como "not applicable".
-- Muestreo (`sampling`) sin determinar en la model card.
-- Todas las puertas de corrección y las mediciones de rendimiento figuran como "not yet re-measured": no hay evidencia registrada de que la salida coincida con llama.cpp en este hardware.
-- Sesgos conocidos: no disponibles en la información proporcionada (heredados del modelo base Mistral-7B-Instruct-v0.3).
-- Riesgo de alucinación: no disponible en la información proporcionada; es un riesgo general de los modelos de 7.000 millones de parámetros.
-- Idiomas soportados: no disponibles en la información proporcionada.
-- Licencia MIT declarada en el paquete; conviene verificar la licencia del modelo base original antes de uso comercial.
-- El paquete tiene 0 descargas y 0 likes, y fue creado y actualizado el 2026-12-15: es un artefacto de borrador sin validación comunitaria.
-- La búsqueda web no devolvió resultados relevantes sobre este paquete (los resultados corresponden a la herramienta de grabación de vídeo Loom y a la marca de ropa Loom, sin relación con el runtime).
+- Estado de borrador: el paquete proviene de un runtime draft (`loom-port` commit `c78994a957`) y las versiones publicadas de `hrx-loom` 0.3.0 y Lemonade no pueden servirlo todavia; es necesario compilar `loom-serve` desde ese commit concreto.
+- Sin evidencias de correccion: ninguna de las puertas de correccion (`kernel_tests`, `golden`, `compare`, `kl`, `sampling`, `logits`, etc.) tiene mediciones registradas en Strix Halo, por lo que no hay garantia publicada de que la salida coincida con la de llama.cpp.
+- Sin mediciones de rendimiento: no se han publicado datos de latencia ni throughput frente a llama.cpp.
+- Concurrencia limitada a 1 peticion, lo que impide usarlo como servidor multiusuario.
+- Limite de salida de 4.096 tokens, insuficiente para tareas que requieran respuestas muy largas.
+- Sin tool calling, sin modo de razonamiento, sin vision y sin audio: no es adecuado para agentes que requieran llamadas a funciones ni para tareas multimodales.
+- Muestreo indeterminado: la model card marca el estado de sampling como "not determined", por lo que el comportamiento de temperatura, top_k y seed no esta verificado.
+- Idiomas no declarados: la model card no detalla los idiomas soportados; el comportamiento multilingue depende del modelo base Mistral-7B-Instruct-v0.3 y no esta verificado en este paquete.
+- Riesgo de alucinacion: inherente a un modelo de 7B sin tecnicas de grounding; no se han publicado evaluaciones de fidelidad.
+- Restricciones de licencia: la licencia MIT es permisiva y permite uso comercial, pero el modelo base Mistral-7B-Instruct-v0.3 de Mistral AI se distribuye bajo Apache 2.0; conviene verificar la compatibilidad de ambas licencias en el uso derivado.
+- Sesgos conocidos: no se documentan sesgos especificos en la model card; el modelo base Mistral-7B-Instruct-v0.3 puede heredar sesgos de sus datos de entrenamiento.
+- Dependencia de hardware AMD: el paquete esta orientado a ROCm y Strix Halo (gfx1151); no se documenta compatibilidad con GPU NVIDIA u otras arquitecturas AMD.
 
 ## Enlaces
 
-- Paquete en Hugging Face: https://huggingface.co/loom-draft/MaziyarPanahi-Mistral-7B-Instruct-v0.3-loom
-- Checkpoint GGUF base: https://huggingface.co/MaziyarPanahi/Mistral-7B-Instruct-v0.3-GGUF
-- Repositorio ROCm/hrx-system: https://github.com/ROCm/hrx-system
-- Herramienta loom-port: https://github.com/loom-fun/loom-port
-- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/40c6eb6cf9625d77c28349cc395771493739cc54
+- Hugging Face: https://huggingface.co/loom-draft/MaziyarPanahi-Mistral-7B-Instruct-v0.3-loom
+- Modelo base GGUF: https://huggingface.co/MaziyarPanahi/Mistral-7B-Instruct-v0.3-GGUF
+- Repositorio `loom-port`: https://github.com/loom-fun/loom-port
+- Commit de `loom-port` usado: https://github.com/loom-fun/loom-port/tree/c78994a9570a94d0da032681a66503a79bf138f7
+- Repositorio `hrx-system`: https://github.com/ROCm/hrx-system
 - Sitio del ecosistema Loom: https://loom-fun.github.io/loom-dev/
-- Lemonade: https://lemonade-server.ai/docs/guide/install/
+- Documentacion de Lemonade: https://lemonade-server.ai/docs/guide/install/

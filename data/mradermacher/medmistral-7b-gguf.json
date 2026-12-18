@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "mradermacher/medmistral-7b-GGUF",
+  "slug": "mradermacher-medmistral-7b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/medmistral-7b-GGUF",
+  "created_at": "2025-01-03T12:19:05.000Z",
+  "updated_at": "2026-12-18T04:57:21.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:geekdom/medmistral-7b",
+    "base_model:quantized:geekdom/medmistral-7b",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 295,
+  "trending_score": 0,
+  "parameters": 7241732096,
+  "parameters_human": "7.24B",
+  "storage_bytes": 63929808512,
+  "storage_human": "63.9 GB",
+  "context_length": 32768,
+  "base_model": "geekdom/medmistral-7b",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

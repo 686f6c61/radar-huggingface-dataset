@@ -2,85 +2,111 @@
 
 ## Resumen
 
-Bielik-11B-v3.2-Instruct-int4-ov es una cuantizacion en INT4 y formato OpenVINO (OV) del modelo Bielik-11B-v3.2-Instruct, publicada por el usuario jermalk en Hugging Face. Se trata de un artefacto derivado, orientado a la inferencia optimizada sobre hardware Intel mediante el runtime de OpenVINO, y no de un modelo entrenado desde cero.
+Bielik-11B-v3.2-Instruct-int4-ov es una conversión comunitaria no oficial del modelo speakleash/Bielik-11B-v3.2-Instruct a formato OpenVINO IR con compresión de pesos INT4 (cuantización simétrica de 4 bits, group size 64, método AWQ con estimación de escala). El modelo original lo desarrolla SpeakLeash en colaboración con ACK Cyfronet AGH, está orientado al idioma polaco (con soporte de inglés) y se distribuye bajo licencia Apache-2.0.
 
-La model card asociada es practicamente vacia: unicamente declara la licencia Apache 2.0, sin descripcion de arquitectura, datos de entrenamiento, idiomas ni capacidades. Por el identificador se deduce que parte de la familia Bielik, un modelo polaco de aproximadamente 11.000 millones de parametros en su version v3.2 Instruct, pero no hay informacion verificable en la ficha proporcionada sobre el proceso de cuantizacion, la perdida de calidad asociada ni los requisitos exactos de ejecucion.
+La conversión la firma el usuario jermalk y no cuenta con el respaldo ni la afiliación de SpeakLeash. Su propósito es reducir el peso en disco de 10,41 GB (INT8) a 5,64 GB y aumentar la velocidad de decodificación en un factor de 1,57x (de 43,0 a 67,6 tokens/s en una Intel Arc Pro B70), a cambio de una pérdida medible de calidad: +5,4 % de perplejidad, −2,1 puntos en MMLU polaco y −2,9 puntos en Belebele.
 
-Su relevancia actual es limitada y de nicho: resulta util para desarrolladores que ya trabajan con Bielik en entornos Intel y buscan una variante INT4/OpenVINO lista para desplegar, pero al no existir documentacion tecnica ni benchmarks publicados en la informacion disponible, no es posible evaluar su calidad frente al modelo original.
+La arquitectura del modelo base es un transformer de 50 capas, dimensión oculta 4096, 32 cabezas de atención con 8 cabezas KV y vocabulario de 32.128 tokens. La versión v3.2 mantiene la misma arquitectura, tokenizador y plantilla de chat que v3.1; su característica principal, las decisiones tipadas (elección, sí/no, puntuación, etiquetas con probabilidades calibradas), se implementa mediante un frontend que lee log-probabilidades del siguiente token, no mediante pesos nuevos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (se deduce transformer a partir del nombre del modelo base, sin confirmar) |
-| Parametros totales | no disponible (el identificador indica 11B en el modelo base) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT4 (segun el identificador del repositorio) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | OpenVINO (OV), segun el identificador del repositorio |
+| Arquitectura | Transformer (50 capas, hidden 4096, 32 cabezas / 8 cabezas KV, vocab 32128) |
+| Parametros totales | 11B (según nombre del modelo base) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | INT4 simétrica, group size 64, AWQ + scale_estimation; embeddings y lm_head en INT8 asimétrico |
+| Idiomas soportados | Polaco (pl) e inglés (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | OpenVINO IR (`openvino_model.bin`, 6.058.423.116 bytes; 5,64 GB en disco) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card proporcionada. El identificador del repositorio sugiere que se trata de una conversion del modelo Bielik-11B-v3.2-Instruct a precision INT4 para el runtime de OpenVINO, un formato de despliegue orientado a CPU, iGPU y NPU de Intel. No hay datos sobre el metodo de cuantizacion empleado (por ejemplo, cuantizacion post-entrenamiento con calibracion, GPTQ, AWQ o similar), ni sobre el numero de tokens de entrenamiento o el proceso de alineacion del modelo base.
+El modelo base es un transformer denso de 50 capas con dimensión oculta de 4096, 32 cabezas de atención y 8 cabezas KV (GQA), con un vocabulario de 32.128 tokens. La versión v3.2 conserva exactamente la misma arquitectura, tokenizador y plantilla de chat que v3.1 (solo se renombraron dos tokens especiales sin uso). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
-Tampoco se documenta si la cuantizacion afecta a todas las capas lineales o solo a algunas, ni que grupo de cuantizacion se ha utilizado. Esta ausencia de detalles impide estimar la degradacion esperada respecto al modelo en precision completa.
+La conversión a OpenVINO se realizó con nncf 2.18.0, openvino 2026.2.0, optimum 1.27.0 / optimum-intel 1.25.2, torch 2.6.0 y transformers 4.51.3, partiendo del commit `78a06592509370710e7b8ce1b429c7d5e7bc0487` del modelo base. La compresión empleó AWQ con estimación de escala, group size 64 y ratio 1.0, calibrada con 128 muestras polacas de allenai/c4. La receta se seleccionó sobre v3.1 (donde superó a group-128, ratio mixto y AWQ sin estimación en perplejidad y benchmarks polacos) y se reutilizó sin reajustar para v3.2. No hubo fine-tuning. La conversión requirió 131,4 minutos y un pico de RSS de ~59,8 GB.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperada por herencia del modelo base Instruct, no verificada en la informacion disponible.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; el modelo base de la familia Bielik esta orientado al polaco, pero la ficha no lo confirma.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generación de texto conversacional en polaco e inglés.
+- Razonamiento y respuesta a instrucciones (modelo Instruct).
+- Decisiones tipadas (elección, sí/no, puntuación, etiquetas con probabilidades calibradas) mediante el frontend de lectura de log-probabilidades del siguiente token, disponible en el repo hermano `jermalk/Bielik-11B-v3.2-Instruct-int8-decision-ov`.
+- Etiquetas think en el prompt de generación (la plantilla termina con un bloque vacío de etiquetas think).
+- Conversaciones multi-turno (re-renderizando la lista completa de mensajes en cada turno).
+- No se documentan capacidades de tool calling, function calling, agentes, visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- Inferencia en CPU Intel con OpenVINO: el artefacto esta pensado para ejecutarse con el runtime de OpenVINO en procesadores Intel, aprovechando la cuantizacion INT4 para reducir el uso de memoria y acelerar la generacion en equipos sin GPU dedicada.
-- Despliegue en portatiles y edge devices: al estar cuantizado a INT4, el modelo puede caber en equipos con memoria limitada, lo que permite prototipos locales de asistentes en polaco sin depender de la nube.
-- Integracion en aplicaciones de escritorio con iGPU o NPU Intel: OpenVINO permite descargar parte del computo en la grafica integrada o en la NPU de procesadores recientes, util para asistentes offline.
-- Evaluacion comparativa de cuantizaciones: investigadores pueden usar este repositorio para medir la perdida de calidad de INT4/OpenVINO frente al modelo Bielik original en tareas de generacion en polaco.
-- Servicio de generacion de texto de bajo coste: en entornos donde el presupuesto de hardware es reducido, una variante INT4 permite servir respuestas a un coste por token menor que el modelo en precision completa.
-- Base para pipelines de procesamiento de texto en lote: la menor huella de memoria facilita ejecutar trabajos por lotes en servidores CPU, siempre que la calidad de la cuantizacion sea aceptable para la tarea.
+- Atención al cliente en polaco: el modelo puede gestionar conversaciones multi-turno con plantilla de chat propia, re-renderizando el historial en cada turno; su cuantización INT4 permite desplegarlo en hardware Intel con memoria limitada.
+- Generación de texto en producción sobre CPU o GPU Intel: la versión INT4 ofrece 67,6 tokens/s de decodificación en una Intel Arc Pro B70, adecuada para servicios de generación de texto con requisitos de latencia moderados.
+- Clasificación y decisiones tipadas: mediante el repo hermano de decisión (INT8 recomendado para decisiones), el modelo puede producir elecciones sí/no, puntuaciones y etiquetas con probabilidades calibradas para sistemas de enrutamiento o triaje.
+- Evaluación de calidad lingüística en polaco: útil como modelo de referencia para tareas de gramática, idioma y registro en polaco, donde la versión INT4 mantiene 44/46 en ítems de forma libre y 139/150 en ítems con plantilla.
+- Despliegue en entornos con memoria restringida: con 5,64 GB en disco, cabe en equipos con GPU Intel integrada o dedicada de gama media, así como en CPU con OpenVINO GenAI.
+- Prototipado y pruebas de pipelines OpenVINO: sirve para validar integraciones con `openvino_genai.LLMPipeline` en GPU o CPU antes de pasar a la versión INT8 o bf16.
+- Investigación sobre cuantización: el repositorio documenta métricas de perplejidad y probes polacos que permiten estudiar el impacto de INT4 frente a INT8 y bf16.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Perplejidad en 98.208 tokens de Wikipedia polaca (96 pasajes):
+
+| Modelo | Perplejidad | Δ nll/token vs bf16 (IC 95 %) |
+|---|---|---|
+| bf16 | 2,5616 | — |
+| INT8 | 2,5595 (ratio 0,9992) | −0,0009 [−0,0019, +0,0001] |
+| INT4 (AWQ, g64) | 2,7010 (+5,4 %) | +0,0530 [+0,0472, +0,0588] |
+
+Probe set polaco (196 ítems emparejados, puntuados automáticamente):
+
+| Modelo | Forma libre (46) | Con plantilla (150) |
+|---|---|---|
+| bf16 | 45 | 132 |
+| INT8 | 45 (0 perdidos / 0 ganados) | 132 (0 / 0) |
+| INT4 (AWQ, g64) | 44 (1 perdido / 0 ganados) | 139 (0 perdidos / 7 ganados, McNemar p = 0,016) |
+
+Rendimiento de decodificación (OpenVINO GenAI, una Intel Arc Pro B70 de 32 GB, greedy, 256 tokens nuevos, prompt pre-renderizado de ~1.090 tokens, 5 ejecuciones tras warm-up, sd ≤ 0,14 tok/s):
+
+| Métrica | INT8 | INT4 (AWQ, group 64) |
+|---|---|---|
+| Decodificación (tokens/s) | 43,0 | 67,6 (1,57x) |
+| Pesos en disco | 10,41 GB | 5,64 GB |
+
+El autor indica que la velocidad de prefill no se midió de forma válida (los prompts idénticos impactaban en la caché de prefijo). Los datos de MMLU polaco (−2,1 pt) y Belebele (−2,9 pt) se citan en la model card sin tabla detallada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Como referencia teorica, un modelo de 11B en INT4 ocupa aproximadamente 5,5-6,5 GB de pesos, a lo que hay que sumar la memoria del contexto y del runtime de OpenVINO; esta cifra es una estimacion, no un dato publicado.
-- GPU recomendadas: no disponible. El formato OpenVINO esta orientado a CPU, iGPU y NPU de Intel; no se documenta soporte para GPU NVIDIA o AMD.
-- Cabe en GPU de consumo: no disponible; al ser un artefacto OpenVINO, el despliegue tipico es en CPU o iGPU Intel, no en tarjetas graficas dedicadas.
-- Opciones de despliegue: OpenVINO Runtime (OpenVINO GenAI / optimum-intel). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada: 5,64 GB de pesos en disco; la memoria en ejecución será algo superior por la caché KV y los buffers de inferencia (no se publica cifra exacta).
+- GPU recomendadas: Intel Arc Pro B70 (32 GB) fue la GPU usada en las mediciones; cualquier GPU Intel compatible con OpenVINO GenAI debería funcionar.
+- Cabe en GPU de consumo: sí, en GPU Intel Arc de gama media con al menos ~8 GB de VRAM; no se dispone de datos para GPU NVIDIA/AMD con este formato.
+- Opciones de despliegue: OpenVINO GenAI (`ov_genai.LLMPipeline`) en GPU o CPU; requiere OpenVINO >= 2025.4 (versiones anteriores tenían un bug de precisión en la familia Mistral).
+- Latencia y throughput: 67,6 tokens/s de decodificación en Intel Arc Pro B70 con INT4; prefill no medido.
+- Nota de despliegue: el motor de plantillas de OpenVINO GenAI (minja) no puede ejecutar la plantilla Jinja del modelo; es necesario renderizar el prompt con el tokenizador de Hugging Face y usar `apply_chat_template=False`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Rendimiento |
 |---|---|---|---|---|---|
-| Bielik-11B-v3.2-Instruct-int4-ov (este) | 11B (segun identificador) | no disponible | OpenVINO INT4 | Apache 2.0 | Hugging Face |
-| Bielik-11B-v3.2-Instruct (modelo base) | 11B | no disponible en esta ficha | safetensors (esperado) | no disponible en esta ficha | Hugging Face |
-| Otras cuantizaciones INT4 de Bielik (GGUF, AWQ, etc.) | 11B | no disponible | GGUF / AWQ / etc. | no disponible | no disponible en esta ficha |
-
-No se dispone de datos suficientes para comparar rendimiento, contexto o calidad con alternativas concretas.
+| Bielik-11B-v3.2-Instruct-int4-ov (este) | 11B | No disponible | Apache-2.0 | OpenVINO IR INT4 | 5,64 GB; 67,6 tok/s en Arc Pro B70; +5,4 % perplejidad vs bf16 |
+| Bielik-11B-v3.2-Instruct-int8-ov | 11B | No disponible | Apache-2.0 | OpenVINO IR INT8 | 10,41 GB; 43,0 tok/s; estadísticamente indistinguible de bf16 |
+| Bielik-11B-v3.2-Instruct (bf16) | 11B | No disponible | Apache-2.0 | safetensors | Referencia de calidad; sin datos de velocidad |
+| Bielik-11B-v3.2-Instruct-int8-decision-ov | 11B | No disponible | Apache-2.0 | OpenVINO IR INT8 | Recomendado para decisiones tipadas |
 
 ## Limitaciones y advertencias
 
-- La model card no documenta arquitectura, datos de entrenamiento, idiomas ni capacidades; cualquier evaluacion tecnica requiere consultar el repositorio del modelo base Bielik-11B-v3.2-Instruct.
-- La cuantizacion INT4 introduce degradacion de calidad respecto al modelo en precision completa; no se publica ninguna medida de esa perdida.
-- Riesgo de alucinacion: no evaluado en la informacion disponible.
-- Sesgos conocidos: no documentados.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia y condiciones del modelo base del que deriva.
-- El formato OpenVINO limita el despliegue a entornos compatibles con OpenVINO; no es directamente utilizable en runtimes como llama.cpp o vLLM.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
-- No se documenta soporte multilingue; si el modelo base esta orientado al polaco, el rendimiento en castellano puede ser limitado.
+- Conversión no oficial: no está afiliada ni respaldada por SpeakLeash ni ACK Cyfronet AGH.
+- Pérdida de calidad medible frente a bf16: +5,4 % de perplejidad, −2,1 puntos en MMLU polaco y −2,9 puntos en Belebele. Para decisiones tipadas se recomienda la versión INT8.
+- La plantilla de chat del modelo no se puede aplicar automáticamente en OpenVINO GenAI; hay que renderizarla con el tokenizador de Hugging Face y pasar `apply_chat_template=False`.
+- Sin mensaje de sistema, la plantilla inyecta un prompt de sistema polaco largo con la fecha; conviene fijar `current_date`, `current_day_of_week` y `current_time_of_day`.
+- Requiere OpenVINO >= 2025.4 por un bug de precisión en la familia Mistral.
+- El modelo está orientado principalmente al polaco; el soporte de inglés es secundario y no se detallan métricas en inglés.
+- No se dispone de información sobre sesgos, riesgo de alucinación, longitud de contexto máxima ni restricciones adicionales de uso comercial más allá de la licencia Apache-2.0.
+- Los datos de perplejidad son optimistas porque Wikipedia probablemente forma parte del pretraining.
+- Las mediciones de velocidad corresponden a una única máquina y una única GPU; son indicativas.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/jermalk/Bielik-11B-v3.2-Instruct-int4-ov
-- Modelo base (referencia por identificador, no confirmado en la ficha): no disponible
-- Paper, blog o demo: no disponible
+- Repositorio Hugging Face: https://huggingface.co/jermalk/Bielik-11B-v3.2-Instruct-int4-ov
+- Modelo base: https://huggingface.co/speakleash/Bielik-11B-v3.2-Instruct
+- Repo hermano INT8: https://huggingface.co/jermalk/Bielik-11B-v3.2-Instruct-int8-ov
+- Repo hermano de decisión INT8: https://huggingface.co/jermalk/Bielik-11B-v3.2-Instruct-int8-decision-ov
+- Dataset de calibración: https://huggingface.co/datasets/allenai/c4

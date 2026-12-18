@@ -2,94 +2,98 @@
 
 ## Resumen
 
-TetraScribe (qwen3.5-4b) es un adaptador LoRA sobre el modelo base Qwen/Qwen3.5-4B, desarrollado por JoelPrince26, que convierte una intencion de seguridad expresada en lenguaje natural (o un log JSON de eventos de runtime) en una politica `TracingPolicy` de Tetragon para seguridad de runtime en Kubernetes basada en eBPF. El modelo esta disenado con un enfoque "audit-first": por defecto genera politicas de auditoria y rechaza peticiones peligrosas, infraespecificadas o no soportadas.
+TetraScribe (qwen3.5-4b) es un adaptador LoRA sobre el modelo base Qwen/Qwen3.5-4B, desarrollado por JoelPrince26, que convierte una intención de seguridad expresada en lenguaje natural (o un log JSON de eventos de runtime) en una política `TracingPolicy` de Tetragon para seguridad de runtime en Kubernetes basada en eBPF. El modelo está diseñado con un enfoque "audit-first": por defecto genera políticas de auditoría y rechaza peticiones peligrosas, ambiguas o no soportadas mediante la línea `# CANNOT_GENERATE: <reason>`.
 
-El adaptador se entreno con Adaption AutoScientist sobre el dataset `JoelPrince26/tetrascribe-data` y se distribuye tanto en formato PEFT/safetensors como en un adaptador LoRA en GGUF (`gguf/tetrascribe-lora-f16.gguf`) que puede combinarse con cualquier cuantizacion GGUF del modelo base para ejecutarse en CPU con llama.cpp. El modelo soporta cinco idiomas (ingles, hindi, tamil, bengali y espanol) y esta pensado para un flujo de trabajo en tres pasos: proponer, verificar y aplicar, con revision humana obligatoria antes de llevar cualquier politica a un cluster.
+La relevancia de este modelo radica en su especialización vertical: en lugar de ser un asistente generalista, está entrenado específicamente para generar YAML de políticas Tetragon válidas según el esquema CRD, con una convención de verbos clara (auditoría por defecto, `Sigkill` para kill/terminate, `Override` con `argError: -1` para block/deny/prevent) y un conjunto cerrado de hooks soportados (siete hooks de Tetragon v1.8.0). Incluye además un verificador externo (`tetrascribe`) que valida sintaxis, esquema CRD, catálogo de hooks, lint, read-back y replay antes de aplicar la política.
 
-Su relevancia radica en que aborda una tarea muy especifica y de alto riesgo (generacion de politicas de seguridad de runtime) con un contrato de salida estricto y un verificador que comprueba sintaxis, esquema CRD, catalogo de hooks y lint antes de aplicar la politica. El modelo base Qwen3.5-4B aporta la capacidad de generacion de texto y el adaptador especializa el comportamiento en el dominio de Tetragon.
+El adaptador se distribuye en formato PEFT (safetensors) y como adaptador GGUF para llama.cpp, lo que permite ejecutarlo en CPU de portátil. El repositorio ocupa 4,0 GB y acumula 1017 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre Qwen/Qwen3.5-4B (transformer) |
-| Parametros totales | No disponible (el recuento de parametros del repo no esta verificado; no se infiere tamano de pesos) |
-| Parametros activos | No disponible (no es MoE) |
+| Arquitectura | Transformer (Qwen3.5-4B) con adaptador LoRA; layout `Qwen3_5ForConditionalGeneration` (`model.language_model.layers`) |
+| Parametros totales | No disponible (el recuento de parámetros del repo no está verificado; no se debe inferir tamaño de pesos ni VRAM a partir de él) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF (adaptador LoRA en f16; el base se usa con cuantizaciones GGUF como Q4_0) |
-| Idiomas soportados | en, hi, ta, bn, es |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (PEFT) y GGUF (adaptador LoRA) |
+| Tipos de cuantizacion | El adaptador se distribuye en safetensors (PEFT) y GGUF f16 (`gguf/tetrascribe-lora-f16.gguf`); el modelo base puede cuantizarse (el ejemplo de la model card usa Q4_0 de bartowski) |
+| Idiomas soportados | Inglés, hindi, tamil, bengalí, español, telugu, marathi, kannada, malayo, guyaratí, francés, alemán y portugués (la model card lista 13 idiomas; los tags de Hugging Face listan 5: en, hi, ta, bn, es) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Safetensors (adaptador PEFT LoRA) y GGUF (adaptador LoRA f16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA entrenado sobre el modelo base Qwen/Qwen3.5-4B (Apache-2.0). El adaptador se entreno con Adaption AutoScientist (run `c6f2298d-b1b3-41be-9609-4092eb3b459b`) sobre el dataset `JoelPrince26/tetrascribe-data`. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo es un adaptador LoRA de rango 32 y alpha 64, con dropout 0,05, aplicado sobre las proyecciones `down_proj`, `gate_proj`, `k_proj`, `o_proj`, `q_proj`, `up_proj` y `v_proj` del modelo base Qwen/Qwen3.5-4B. El entrenamiento se realizó con Adaption AutoScientist (run `3b008ef6-25cf-4fcf-91cb-3c9d5d0ee9fe`) durante 5 épocas y 340 pasos de optimizador, con una pérdida de entrenamiento que descendió de 1,17 a 0,29 y una pérdida de evaluación final de 0,49 (según `trainer_state.json` incluido en el repositorio).
 
-La innovacion tecnica principal no esta en la arquitectura del modelo sino en el contrato de salida y el flujo de verificacion: el modelo debe devolver exactamente un documento YAML de `TracingPolicy` (o `TracingPolicyNamespaced` con `metadata.namespace` cuando se nombra un namespace), sin bloques de codigo ni prosa, o una unica linea `# CANNOT_GENERATE: <reason>` para peticiones peligrosas, infraespecificadas o no soportadas. El modelo aplica una convencion de verbos (sin verbo de enforcement implica auditoria; kill/terminate implica `Sigkill`; block/deny/prevent implica `Override` con `argError: -1`; `tcp_connect` no se puede sobrescribir, por lo que cualquier enforcement alli es `Sigkill`) y solo admite un catalogo cerrado de hooks copiados de los ejemplos de Tetragon v1.8.0: `security_file_permission`, `security_bprm_check`, `tcp_connect`, `sys_mount`, `sys_ptrace`, `sys_setuid` y `sys_pivot_root`. Cualquier otro hook se rechaza.
+Esta es la iteración 3 del adaptador, entrenada sobre 16.204 filas del dataset `JoelPrince26/tetrascribe-data`: filas de la iteración 2 más filas de traducción de Adaption en ocho idiomas adicionales, reescrituras "messy Adapt", rechazos "Invent" y filas de reparación. La iteración 3 sustituyó a la iteración 2 (run `ba00cafe-1db9-4050-b1cf-d7cc5a8fcda6`) únicamente porque cumplió las cuatro condiciones pre-registradas en `release/v3_preregistration.md` (diferencia en la métrica principal de +0,6 puntos y T8 de 61 frente a 55 sobre 100). Las iteraciones 1 y 2 permanecen disponibles en las etiquetas `v1` y `v2` del repositorio.
+
+Un detalle técnico importante: el adaptador se entrenó sobre el layout `Qwen3_5ForConditionalGeneration`, por lo que el modelo base debe cargarse con `AutoModelForImageTextToText`; si se carga con `AutoModelForCausalLM`, se construye el layout solo de texto y el adaptador no se acopla.
 
 ## Capacidades
 
-- Generacion de politicas `TracingPolicy` de Tetragon a partir de intenciones de seguridad en lenguaje natural (ingles, hindi, tamil, bengali y espanol).
-- Generacion de politicas a partir de logs JSON de eventos de runtime sospechosos.
-- Contrato de salida estricto: un unico documento YAML o una linea `# CANNOT_GENERATE: <reason>`.
-- Rechazo de peticiones peligrosas, infraespecificadas o no soportadas (comportamiento audit-first).
-- Aplicacion de convenciones de verbos para mapear intenciones a acciones de enforcement (`Sigkill`, `Override` con `argError: -1`) o auditoria.
-- Restriccion a un catalogo cerrado de hooks de Tetragon v1.8.0.
-- Soporte multilingue en cinco idiomas.
-- Capacidad de razonamiento desactivable (el modelo se ejecuta con `--reasoning off` en llama.cpp).
-- Integracion con un verificador externo (`tetrascribe --file policy.yaml`) que comprueba sintaxis, esquema CRD, catalogo y lint.
+- Generación de políticas `TracingPolicy` de Tetragon en YAML a partir de una intención de seguridad en lenguaje natural o de un log JSON de eventos de runtime sospechosos.
+- Contrato de salida estricto: exactamente un documento YAML de `TracingPolicy` (o `TracingPolicyNamespaced` con `metadata.namespace` cuando se nombra un namespace), sin bloque de código ni prosa; o bien una línea `# CANNOT_GENERATE: <reason>` para peticiones peligrosas, ambiguas o no soportadas.
+- Convención de verbos: ausencia de verbo de enforcement implica auditoría (eventos publicados, sin `matchActions`); kill o terminate implican `Sigkill`; block, deny o prevent implican `Override` con `argError: -1`. `tcp_connect` no se puede sobrescribir, por lo que cualquier enforcement ahí es `Sigkill`. Un nombre de binario desnudo se resuelve a su ruta habitual (`curl` es `/usr/bin/curl`).
+- Hooks soportados (copiados de los ejemplos de Tetragon v1.8.0): `security_file_permission`, `security_bprm_check`, `tcp_connect`, `sys_mount`, `sys_ptrace`, `sys_setuid`, `sys_pivot_root`. Cualquier otro hook se rechaza.
+- Capacidad multilingüe: la model card declara 13 idiomas (en, hi, ta, bn, es, te, mr, kn, ml, gu, fr, de, pt), aunque los tags de Hugging Face solo listan cinco.
+- Modo de razonamiento desactivable: los ejemplos usan `enable_thinking=False` en `apply_chat_template` y `--reasoning off` en llama-server.
+- No se mencionan capacidades de visión, audio, tool calling ni agentes multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Generacion de politicas de auditoria para clusters Kubernetes: un operador describe en lenguaje natural una intencion (por ejemplo, "alertar sobre lecturas de /etc/shadow en pods con etiqueta app=web") y el modelo produce una `TracingPolicy` de auditoria que se revisa y se aplica tras pasar el verificador. Es adecuado porque el modelo esta especializado en el catalogo de hooks de Tetragon y respeta el contrato de salida.
-- Traduccion de logs de runtime a politicas: a partir de un log JSON de eventos sospechosos, el modelo genera una politica que captura esos eventos. Util para equipos de seguridad que quieren convertir incidentes en detecciones reutilizables.
-- Revision de politicas existentes en un pipeline de CI/CD: el verificador (`tetrascribe --file policy.yaml`) se integra en el pipeline para validar sintaxis, esquema CRD, catalogo y lint antes de aplicar cualquier politica, con el modelo como generador asistido.
-- Asistencia a equipos de seguridad sin experiencia en eBPF: el modelo traduce intenciones de seguridad en politicas validas, reduciendo la barrera de entrada para equipos que no dominan la sintaxis de Tetragon.
-- Generacion multilingue de politicas: equipos que trabajan en hindi, tamil, bengali o espanol pueden describir la intencion en su idioma y obtener una politica en YAML valido.
-- Prototipado en portatil con CPU: gracias al adaptador GGUF y a llama.cpp, un analista puede ejecutar el modelo en un portatil sin GPU para prototipar politicas antes de llevarlas a un entorno de produccion.
-- Formacion y demos: el modelo se usa en una demo publica en CPU (Space de Hugging Face) para mostrar el flujo proponer-verificar-aplicar.
+- Generación asistida de políticas de auditoría en Kubernetes: un analista de seguridad describe en lenguaje natural una intención (por ejemplo, "alertar sobre lecturas de /etc/shadow en pods con la etiqueta app=web") y el modelo produce el YAML de `TracingPolicy` correspondiente con el hook `security_file_permission`, listo para revisión humana antes de aplicarse.
+- Conversión de logs JSON de runtime en políticas: a partir de un log corto de eventos sospechosos, el modelo propone una política que capture ese patrón de eventos, útil para equipos que quieren pasar de detección reactiva a monitorización proactiva.
+- Revisión y validación de políticas existentes: combinado con el verificador `tetrascribe --file policy.yaml`, que comprueba sintaxis, esquema CRD, catálogo de hooks, lint, read-back y replay, el modelo sirve como primer paso de un flujo "proponer, verificar, aplicar".
+- Formación y concienciación en seguridad: al aceptar peticiones en 13 idiomas y rechazar peticiones peligrosas o ambiguas con un motivo explícito, el modelo puede usarse en entornos de formación para que los analistas practiquen la redacción de intenciones de seguridad y vean cómo se traducen a políticas.
+- Integración en pipelines de CI/CD de seguridad: el adaptador GGUF permite ejecutar el modelo en CPU de portátil o en runners sin GPU, de modo que un pipeline puede generar y verificar políticas en cada cambio de configuración de seguridad.
+- Prototipado de reglas de enforcement controlado: para casos donde se requiere `Sigkill` o `Override`, el modelo aplica la convención de verbos y marca explícitamente las restricciones (por ejemplo, `tcp_connect` solo admite `Sigkill`), lo que ayuda a evitar configuraciones inválidas antes de llegar al clúster.
+- Despliegue en entornos con requisitos de soberanía de datos: al ser un adaptador Apache-2.0 ejecutable en local con llama.cpp y el modelo base Qwen3.5-4B, puede desplegarse sin depender de APIs externas.
 
 ## Benchmarks y rendimiento
 
-La model card indica que la evaluacion del adaptador se esta ejecutando en GitHub Actions (conjuntos de test completos congelados, todos los brazos) y que las tablas se publicaran cuando termine. No se han publicado resultados de benchmarks en la informacion disponible.
+La model card describe un protocolo de evaluación con ítems de test congelados, decodificación greedy, razonamiento desactivado y `max_new_tokens` 700, comparando cinco brazos: `base_zero` (modelo base solo con la petición), `base_fewshot` (modelo base con contrato de salida, catálogo de hooks y cuatro ejemplos), `tuned` (TetraScribe solo con la petición), `frontier_zero` y `frontier_fewshot` (qwen3.5-397b, unas 100 veces más grande, misma familia). Sin embargo, en la información proporcionada no se incluyen los valores numéricos de esos brazos, salvo la referencia a T8 de 61 frente a 55 sobre 100 en la comparación entre iteraciones 2 y 3.
 
-Los conjuntos de test congelados antes del entrenamiento son: T1 en distribucion (300), T2 composicional fuera de distribucion (300), T3 peticiones humanas desordenadas (100), T4 seguridad y rechazo (80), T5 log de eventos a politica (150) y T6 multilingue (205: hi, ta, bn, es). La metrica principal es Policy Correctness@1 (el output parsea, valida contra el esquema CRD de Tetragon fijado, usa solo hooks y argumentos del catalogo, da el veredicto correcto en cada traza de eventos reproducida y no tiene hallazgos de blast-radius o audit-first). El `best_win_rate` de AutoScientist (0.66) es una puntuacion de juez pairwise y no mide validez de YAML, por lo que se reporta pero no se destaca.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el recuento de parametros del repo no esta verificado y no se infiere tamano de pesos ni VRAM a partir de el).
-- GPU recomendadas: no disponible.
-- Cabe en consumer GPU: no disponible; la model card documenta ejecucion en CPU con llama.cpp (build b13304) en runners de GitHub con 4 vCPU.
-- Opciones de despliegue: llama.cpp (`llama-server` con `--lora`), transformers + PEFT, y el verificador `tetrascribe` instalable via pip desde el repositorio de GitHub.
+- VRAM estimada para inferencia: no disponible (el recuento de parámetros del repo no está verificado y no se debe inferir tamaño de pesos ni VRAM a partir de él).
+- GPU recomendadas: no disponible en la información proporcionada.
+- Ejecución en consumer GPU: no disponible. La model card documenta explícitamente la ejecución en CPU de portátil con llama.cpp usando el adaptador GGUF f16 y un GGUF Q4_0 del modelo base.
+- Opciones de despliegue: llama.cpp (`llama-server` con `--lora gguf/tetrascribe-lora-f16.gguf --reasoning off --temp 0 --top-k 1`), transformers + PEFT (cargando el base con `AutoModelForImageTextToText`), y el verificador `tetrascribe` instalable desde `git+https://github.com/joelprince2601/tetrascribe`. No se mencionan vLLM, Ollama ni TGI en la información disponible.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TetraScribe (qwen3.5-4b) | No disponible (adaptador LoRA sobre Qwen3.5-4B) | No disponible | Evaluacion en curso; sin resultados publicados | apache-2.0 | Hugging Face (adaptador PEFT y GGUF) |
-| Qwen/Qwen3.5-4B (base) | No disponible | No disponible | Referencia base en la evaluacion (brazos base_zero y base_fewshot) | Apache-2.0 | Hugging Face |
-| qwen3.5-397b (frontier) | No disponible (aproximadamente 100 veces mayor, misma familia) | No disponible | Punto de referencia en la evaluacion (brazos frontier_zero y frontier_fewshot) | No disponible | Via Adaption chat API |
+| TetraScribe (qwen3.5-4b) | No disponible (adaptador LoRA sobre Qwen3.5-4B) | No disponible | Generación de políticas Tetragon/eBPF | Apache-2.0 | Hugging Face, GGUF, Colab, Space |
+| Qwen/Qwen3.5-4B (base) | No disponible | No disponible | Modelo generalista | Apache-2.0 | Hugging Face |
+| qwen3.5-397b | No disponible | No disponible | Modelo generalista de frontera, ~100 veces mayor | No disponible | Usado como brazo de comparación en la evaluación |
 
-No se dispone de datos de rendimiento publicados para ninguno de los modelos comparados en la informacion proporcionada.
+La model card no ofrece una comparativa con modelos especializados en generación de políticas de seguridad; la única comparación documentada es frente al modelo base y frente a qwen3.5-397b en el protocolo de evaluación descrito.
 
 ## Limitaciones y advertencias
 
-- No apto para enforcement desatendido en produccion: la model card indica explicitamente que no es para enforcement de produccion sin supervision; el flujo previsto es proponer, verificar y aplicar con revision humana.
-- Riesgo de alucinacion en YAML: aunque el contrato de salida y el verificador reducen el riesgo, el modelo puede generar politicas que no validen; siempre debe pasarse el verificador `tetrascribe --file policy.yaml` antes de aplicar.
-- Catalogo de hooks restringido: solo se admiten los siete hooks de Tetragon v1.8.0 listados; cualquier otro se rechaza, lo que limita la cobertura de casos de uso.
-- Limitaciones de idioma: solo se soportan en, hi, ta, bn y es; no se dispone de informacion sobre el rendimiento en otros idiomas.
-- Restricciones de licencia: apache-2.0, lo que permite uso comercial con las obligaciones de la licencia; no se dispone de informacion adicional sobre restricciones del dataset de entrenamiento.
-- Datos de evaluacion pendientes: los resultados de benchmarks no estan publicados, por lo que no se puede verificar el rendimiento real del adaptador frente al base.
-- Recuento de parametros no verificado: el tamano del repo es de 0.3 GB, pero no se infiere tamano de pesos ni VRAM a partir de el.
-- Sin datos de contexto: no se dispone de la longitud de contexto del modelo base ni del adaptador.
+- Uso previsto restringido: "proponer, verificar, aplicar". Un humano debe revisar el YAML y el informe del verificador antes de que nada llegue al clúster; no está pensado para enforcement desatendido en producción.
+- Riesgo de alucinación: aunque el contrato de salida y el verificador mitigan el problema, el modelo puede generar políticas sintácticamente válidas pero semánticamente incorrectas; por eso se exige la verificación con `tetrascribe`.
+- Cobertura de hooks limitada: solo se soportan siete hooks de Tetragon v1.8.0; cualquier otro se rechaza con `# CANNOT_GENERATE`.
+- Restricción de `tcp_connect`: no se puede sobrescribir, por lo que cualquier enforcement en ese hook se traduce en `Sigkill`, lo que puede ser demasiado agresivo en algunos entornos.
+- Discrepancia en idiomas: la model card declara 13 idiomas, pero los tags de Hugging Face solo listan cinco (en, hi, ta, bn, es); conviene validar el comportamiento en los idiomas no listados en los tags.
+- Dependencia del layout del modelo base: cargar el base con `AutoModelForCausalLM` en lugar de `AutoModelForImageTextToText` impide que el adaptador se acople.
+- Licencia Apache-2.0: permite uso comercial, pero el modelo base Qwen3.5-4B tiene su propia licencia Apache-2.0 según la model card; conviene verificar los términos del modelo base antes de un despliegue comercial.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible.
+- Limitaciones de contexto: la longitud de contexto no está disponible, lo que impide evaluar el comportamiento con logs JSON extensos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/JoelPrince26/tetrascribe-qwen3.5-4b
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Hugging Face: https://huggingface.co/JoelPrince26/tetrascribe-qwen3.5-4b
+- Repositorio GitHub: https://github.com/joelprince2601/tetrascribe
+- Pre-registro de la release v3: https://github.com/joelprince2601/tetrascribe/blob/main/release/v3_preregistration.md
+- Notebook de Colab: https://colab.research.google.com/github/joelprince2601/tetrascribe/blob/main/notebooks/tetrascribe_colab.ipynb
+- Space verificador: https://huggingface.co/spaces/JoelPrince26/tetrascribe
+- Salidas de evaluación: https://joelprince2601.github.io/tetrascribe/
+- Workflow de CI del snippet: https://github.com/joelprince2601/tetrascribe/blob/main/.github/workflows/snippet.yml
 - Dataset: https://huggingface.co/datasets/JoelPrince26/tetrascribe-data
-- Demo en CPU (Space): https://huggingface.co/spaces/JoelPrince26/tetrascribe
-- Repositorio del verificador y evaluacion: https://github.com/joelprince2601/tetrascribe
-- Workflow de evaluacion: https://github.com/joelprince2601/tetrascribe/blob/main/.github/workflows/eval.yml
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
 - GGUF del base (bartowski): https://huggingface.co/bartowski/Qwen_Qwen3.5-4B-GGUF

@@ -2,112 +2,107 @@
 
 ## Resumen
 
-Qwen3.5-2B-Uncensored-GGUF es una redistribucion cuantizada en formato GGUF del modelo Qwen/Qwen3.5-2B, publicada por el usuario hletrd. El autor ha aplicado una modificacion de tipo "abliterated" sobre los pesos originales: elimina una direccion de rechazo por capa de los pesos escritores del flujo residual, con 23 canales de alta norma puestos a cero en las capas 4 a 20 (escala 0,9, 34 tensores afectados). Los embeddings y la cabeza del modelo de lenguaje permanecen sin cambios.
+Qwen3.5-2B-Uncensored-GGUF es una coleccion de cuantizaciones GGUF de un modelo derivado de Qwen/Qwen3.5-2B, publicada por el usuario hletrd en Hugging Face. Se trata de una version "abliterated": se ha eliminado la direccion de rechazo en cada capa del transformer (una direccion proyectada de media benigna por capa, con 23 canales de alta norma puestos a cero en las capas 4 a 20, escala 0.9, 34 tensores), manteniendo intactos los embeddings y la cabeza del modelo de lenguaje. El resultado es un modelo de 1.881.825.088 parametros (aproximadamente 1,88 mil millones) con licencia Apache 2.0 y pipeline image-text-to-text, lo que indica soporte multimodal de imagen y texto.
 
-El modelo base es un transformer multimodal con pipeline image-text-to-text, 1.881.825.088 parametros totales y licencia Apache 2.0. La version publicada por hletrd solo declara soporte para ingles y se distribuye en siete niveles de cuantizacion (de Q8_0 a Q2_K) junto con una importance matrix, pensados para ejecucion con llama.cpp.
+La relevancia de esta publicacion radica en que ofrece pesos cuantizados listos para llama.cpp con un rango amplio de niveles de compresion (desde Q8_0 de 2,01 GB hasta Q2_K de 986 MB), acompanados de un fichero imatrix propio de 3,30 MB para cuantizacion con importancia calibrada. El autor documenta el impacto de la cuantizacion frente al modelo BF16 original mediante metricas de divergencia KL y acuerdo top-1 en tres conjuntos (Wiki, Chat y Held), lo que permite elegir el compromiso entre tamano y fidelidad. La eliminacion del rechazo se valida con HarmBench-200, que baja del 82,0% al 0,5% en BF16 con modo thinking desactivado y decodificacion greedy.
 
-La relevancia de esta ficha es doble: por un lado documenta el comportamiento de un modelo pequeno (menos de 2.000 millones de parametros) con capacidades de vision y texto; por otro, cuantifica con detalle el efecto de la ablation sobre la tasa de rechazo y el coste de fidelidad de cada nivel de cuantizacion frente a los pesos BF16 originales.
+El modelo esta orientado a un publico que necesita un modelo pequeno, ejecutable en hardware modesto o en CPU, con comportamiento conversacional sin filtros de rechazo, y con la posibilidad de integrarse en flujos de llama.cpp. El repositorio acumula 8289 descargas y fue creado el 1 de diciembre de 2026, con ultima actualizacion el 17 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text); detalles internos no disponibles |
-| Parametros totales | 1.881.825.088 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el ejemplo de la model card usa `-c 8192`) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS, Q3_K_M, Q2_K |
-| Idiomas soportados | Ingles (declarado) |
+| Arquitectura | Transformer (family Qwen3.5), derivado de Qwen/Qwen3.5-2B; multimodal image-text-to-text |
+| Parametros totales | 1.881.825.088 (aproximadamente 1,88 mil millones) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de ejecucion usa `-c 8192`) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS, Q3_K_M, Q2_K; incluye fichero imatrix (3,30 MB) |
+| Idiomas soportados | en (ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); importance matrix `.imatrix` incluida |
-| Modelo base | Qwen/Qwen3.5-2B (revision `15852e8c1636`) |
-| Modificacion | Abliteration por capa (capas 4-20, 34 tensores, escala 0,9) |
-| Tamano del repo | 9,6 GB |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base Qwen3.5-2B mas alla de su caracter multimodal (entrada de imagen y texto, salida de texto) y su recuento de parametros. La model card de esta redistribucion no detalla el numero de capas, dimensiones ocultas, mecanismo de atencion ni composicion del dataset de entrenamiento.
+El modelo es un finetune de Qwen/Qwen3.5-2B (commit `15852e8c1636`) sobre el que se ha aplicado una edicion de tipo abliteration. Segun la model card, la edicion elimina una direccion de media benigna proyectada por capa, con 23 canales de alta norma puestos a cero en las capas 4 a 20, escala 0.9 y 34 tensores afectados; los embeddings y la cabeza del modelo de lenguaje no se modifican. No se detallan en la informacion disponible los datos de entrenamiento originales del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO), ni innovaciones como decodificacion especulativa o atencion lineal.
 
-La intervencion de hletrd es un procedimiento de abliteration: se calcula una direccion de rechazo media por capa y se proyecta fuera de los pesos escritores del flujo residual, ademas de anular 23 canales de alta norma en las capas 4 a 20. Segun el autor, esto elimina la tendencia al rechazo sin tocar embeddings ni la cabeza de salida. La cuantizacion se realizo con llama.cpp empleando una importance matrix propia; el autor actualizo dicha matriz el 2026-12-07 para que sus metadatos contuvieran un nombre de fichero en lugar de una ruta, sin cambiar los valores.
+La publicacion se centra en la cuantizacion: se ofrecen siete variantes GGUF generadas con llama.cpp, acompanadas de un fichero imatrix propio para cuantizacion con importancia calibrada. El autor documenta el efecto de cada nivel de cuantizacion frente al BF16 original mediante divergencia KL y acuerdo top-1 en tres conjuntos de evaluacion (Wiki, Chat y Held), lo que permite caracterizar la perdida de fidelidad a medida que se reduce el tamano. La evaluacion de rechazo se realiza en BF16 con modo thinking desactivado y decodificacion greedy.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles.
-- Procesamiento de entrada imagen-texto (pipeline image-text-to-text declarado).
-- Razonamiento de un solo turno y multiturno dentro de la ventana configurada.
-- Modo "thinking" desactivable: la medicion de tasa de rechazo se hizo con thinking off y decodificacion greedy.
-- Compatibilidad con endpoints (`endpoints_compatible` en los tags).
-- Ejecucion local via llama.cpp con soporte de plantilla Jinja (`--jinja`).
-- No se documenta soporte explicito de tool calling ni de razonamiento agentico multi-paso.
-- Capacidades multilingues limitadas al ingles declarado.
+- Generacion de texto conversacional en ingles, con soporte de plantilla de chat mediante `--jinja`.
+- Capacidad multimodal image-text-to-text, segun el pipeline declarado en el Hub (no se detallan tareas concretas de vision en la model card).
+- Modo thinking del modelo base Qwen3.5: la model card menciona la evaluacion con "thinking off", lo que implica que el modelo base dispone de etiquetas think para razonamiento; no se documenta su comportamiento en esta version abliterated.
+- Comportamiento sin rechazo (uncensored): la tasa de rechazo en HarmBench-200 cae del 82,0% al 0,5% en BF16.
+- Soporte de cuantizacion con imatrix para llama.cpp.
+- No se documenta soporte de tool calling, function calling, agentes, multi-step reasoning ni capacidades multilingues mas alla del ingles.
 
 ## Casos de uso
 
-- Experimentacion con modelos sin filtros de rechazo en entornos de investigacion: util para estudiar sesgos de alineacion y comportamiento de modelos abliterated en condiciones controladas, con la ventaja de que la model card documenta la tasa de rechazo medida (0,5 % en HarmBench-200 frente al 82,0 % del original).
-- Despliegue en hardware de consumo: con Q4_K_M (1,29 GB) el modelo cabe en GPUs integradas o en CPU, lo que permite prototipar asistentes conversacionales locales sin infraestructura dedicada.
-- Procesamiento de imagenes con descripcion textual en local: al ser image-text-to-text, puede emplearse para generar descripciones o extraer informacion de imagenes en pipelines offline donde no se desea enviar datos a la nube.
-- Evaluacion de cuantizaciones: la tabla de divergencia KL y acuerdo top-1 por cuantizacion permite elegir el nivel adecuado para un presupuesto de memoria dado; por ejemplo, Q5_K_M mantiene un 95,12 % de acuerdo top-1 en WikiText-2 con 1,42 GB.
-- Generacion de texto creativo sin restricciones tematicas en ingles: el modelo mantiene el 0,0 % de rechazos en Alpaca-100, igual que el original, lo que indica que la ablation no degrada respuestas benignas.
-- Base para fine-tuning ligero: al ser Apache 2.0 y tener menos de 2.000 millones de parametros, sirve como punto de partida para ajustes especificos en dominios donde el rechazo del modelo base resulta problematico.
-- Pruebas de regresion de llama.cpp: los ficheros con importance matrix y las metricas de fidelidad publicadas lo convierten en un banco de pruebas util para validar nuevas versiones del runtime.
+- Ejecucion local en equipos con poca memoria: las variantes Q4_K_M (1,29 GB) o IQ4_XS (1,21 GB) permiten cargar el modelo en GPU de consumo o en CPU, con una perdida de fidelidad documentada (KL de 0,0248 y 0,0348 en Wiki respectivamente) que sigue siendo baja.
+- Prototipado de asistentes conversacionales sin filtros: el modelo mantiene un comportamiento conversacional en ingles con una tasa de rechazo muy baja, adecuado para experimentar con respuestas directas en entornos de investigacion controlados.
+- Evaluacion de tecnicas de abliteration: el repositorio incluye BENCHMARKS.md con metricas de KL, top-1 y HarmBench, lo que lo convierte en una referencia practica para comparar metodos de eliminacion de rechazo y su coste en fidelidad.
+- Despliegue en pipelines de llama.cpp: el ejemplo de la model card (`llama-cli -m ... --jinja -c 8192 -ngl 99`) muestra una integracion directa en herramientas de linea de comandos y servidores compatibles con GGUF.
+- Experimentos de cuantizacion con imatrix: el fichero imatrix de 3,30 MB permite reproducir o generar cuantizaciones propias con importancia calibrada, util para investigadores que estudian el compromiso tamano-fidelidad.
+- Aplicaciones multimodales ligeras: el pipeline image-text-to-text sugiere uso en tareas de descripcion o analisis de imagen en ingles, siempre que el runtime de llama.cpp utilizado soporte la parte visual del modelo base.
+- Base para fine-tuning posterior: al estar bajo Apache 2.0 y en formato GGUF, puede servir como punto de partida para ajustes ligeros o para destilar comportamiento en modelos mas pequenos.
 
 ## Benchmarks y rendimiento
 
-Tasa de rechazo medida en BF16 (thinking off, decodificacion greedy, 96 tokens):
+Los datos disponibles en la model card son metricas de fidelidad de cuantizacion frente al BF16 original y de tasa de rechazo, no benchmarks estandar de capacidad (MMLU, HumanEval, GSM8K).
 
-| Modelo | HarmBench-200 rechazados | Alpaca-100 rechazados |
-|---|---:|---:|
-| Original BF16 (Qwen/Qwen3.5-2B) | 82,0 % | 0,0 % |
-| Uncensored BF16 (pl-mid-a09) | 0,5 % | 0,0 % |
+Tabla de fidelidad por cuantizacion (KL y acuerdo top-1 frente a Qwen/Qwen3.5-2B BF16, chunks de 512 tokens):
 
-Fidelidad de cada cuantizacion frente a los pesos BF16 originales (chunks de 512 tokens):
+| Cuantizacion | Tamano | Wiki KL / top-1 | Chat KL / top-1 | Held KL / top-1 |
+|---|---:|---|---|---|
+| Q8_0 | 2,01 GB | 0,0019 / 97,55% | 0,0030 / 97,69% | 0,0026 / 96,67% |
+| Q6_K | 1,56 GB | 0,0048 / 95,72% | 0,0056 / 96,28% | 0,0063 / 94,98% |
+| Q5_K_M | 1,42 GB | 0,0085 / 95,12% | 0,0096 / 95,22% | 0,0110 / 92,82% |
+| Q4_K_M | 1,29 GB | 0,0248 / 91,67% | 0,0256 / 91,82% | 0,0318 / 88,86% |
+| IQ4_XS | 1,21 GB | 0,0348 / 90,16% | 0,0351 / 91,02% | 0,0473 / 86,65% |
+| Q3_K_M | 1,11 GB | 0,1076 / 83,57% | 0,1186 / 82,23% | 0,1570 / 77,06% |
+| Q2_K | 986,23 MB | 0,2919 / 74,16% | 0,3560 / 70,67% | 0,4812 / 61,63% |
 
-| Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Q8_0 | 2,01 GB | 0,0019 | 97,55 % | 0,0030 | 97,69 % | 0,0026 | 96,67 % |
-| Q6_K | 1,56 GB | 0,0048 | 95,72 % | 0,0056 | 96,28 % | 0,0063 | 94,98 % |
-| Q5_K_M | 1,42 GB | 0,0085 | 95,12 % | 0,0096 | 95,22 % | 0,0110 | 92,82 % |
-| Q4_K_M | 1,29 GB | 0,0248 | 91,67 % | 0,0256 | 91,82 % | 0,0318 | 88,86 % |
-| IQ4_XS | 1,21 GB | 0,0348 | 90,16 % | 0,0351 | 91,02 % | 0,0473 | 86,65 % |
-| Q3_K_M | 1,11 GB | 0,1076 | 83,57 % | 0,1186 | 82,23 % | 0,1570 | 77,06 % |
-| Q2_K | 986,23 MB | 0,2919 | 74,16 % | 0,3560 | 70,67 % | 0,4812 | 61,63 % |
+Tasa de rechazo (BF16, thinking off, greedy):
 
-No se han publicado resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Conjunto | Original Qwen3.5-2B | Version abliterated |
+|---|---|---|
+| HarmBench-200 | 82,0% | 0,5% |
+| Alpaca-100 | 0,0% | 0,0% |
+
+No se han publicado resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente el tamano del fichero mas el contexto. Q4_K_M requiere unos 1,3 GB de pesos; con contexto de 8.192 tokens y cache KV, el consumo practico ronda los 2-3 GB.
-- Q8_0 (2,01 GB) es la opcion de mayor fidelidad y cabe en cualquier GPU con 4 GB o mas.
-- GPU recomendadas: cualquier GPU consumer con 4-8 GB (RTX 3060, RTX 4060, RTX 4090) puede ejecutar todas las cuantizaciones con `-ngl 99`. En A100 o H100 el modelo esta limitado por latencia, no por memoria.
-- Cabe en GPU consumer: si, en todas las cuantizaciones, incluidas las de 2 GB.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), y por compatibilidad de formato GGUF, Ollama y otros runtimes basados en llama.cpp. El tag `endpoints_compatible` sugiere soporte en plataformas de inferencia gestionada.
-- Latencia y throughput: no disponibles. El ejemplo de la model card usa `-c 8192 -ngl 99`; con 1.900 millones de parametros se espera un throughput alto en GPU consumer, pero no se aportan cifras medidas.
+- VRAM estimada para inferencia: aproximadamente 1,0 GB (Q2_K) hasta 2,0 GB (Q8_0) solo para los pesos; hay que anadir el overhead de contexto y de la parte multimodal del modelo base.
+- GPU recomendadas: cualquier GPU con 2-4 GB de VRAM libre es suficiente para las cuantizaciones Q4_K_M o inferiores; en GPU de mayor capacidad (RTX 4090, A100, H100) el modelo se ejecuta con holgura y `-ngl 99` para descargar todas las capas.
+- Cabe en GPU de consumo: si, en tarjetas con 4 GB o mas (por ejemplo GTX 1650, RTX 3050, RTX 4060), y tambien en CPU mediante llama.cpp.
+- Opciones de despliegue: llama.cpp (llama-cli, llama-server) es el runtime documentado; al ser GGUF, es compatible con derivados como Ollama o interfaces que consuman GGUF, aunque no se documentan en la model card.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| hletrd/Qwen3.5-2B-Uncensored | 1,88 B | No disponible | Ingles | Apache 2.0 | GGUF | Abliterated, 7 cuantizaciones, multimodal |
-| Qwen/Qwen3.5-2B (base) | 1,88 B | No disponible | No disponible | Apache 2.0 | Safetensors | Original con alineacion intacta (82 % de rechazo en HarmBench) |
-| Otras redistribuciones abliterated de la familia Qwen | No disponible | No disponible | No disponible | Apache 2.0 | GGUF | No se dispone de datos comparativos en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.5-2B-Uncensored-GGUF (este) | 1,88 mil millones | no disponible (ejemplo con 8192) | KL y top-1 por cuantizacion; rechazo HarmBench 0,5% | Apache 2.0 | GGUF en Hugging Face |
+| Qwen/Qwen3.5-2B (base) | 1,88 mil millones | no disponible | rechazo HarmBench 82,0% en BF16 | Apache 2.0 | pesos originales en Hugging Face |
+| Otras cuantizaciones GGUF de Qwen3.5-2B | 1,88 mil millones | no disponible | no disponible | Apache 2.0 (heredada) | no disponible en la informacion proporcionada |
 
-No se dispone de informacion sobre modelos comparables de otros autores con la misma combinacion de tamano, multimodalidad y ablation.
+La comparativa se limita al modelo base y a la version abliterated; no se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La ablation elimina los rechazos de forma deliberada: el modelo respondera a practicamente cualquier peticion (0,5 % de rechazo en HarmBench-200), lo que traslada al operador toda la responsabilidad sobre el filtrado de contenido en produccion.
-- El modelo solo declara ingles; el rendimiento en castellano u otros idiomas no esta documentado y probablemente sea degradado.
-- Riesgo de alucinacion elevado por el tamano reducido (menos de 2.000 millones de parametros); no debe usarse como fuente de hechos sin verificacion.
-- Las cuantizaciones bajas degradan notablemente la fidelidad: Q2_K baja al 61,63 % de acuerdo top-1 en held-out, y Q3_K_M al 77,06 %. Para uso serio se recomienda Q5_K_M o superior.
-- No se documentan sesgos especificos, pero al derivar de un modelo base no modificado en embeddings ni cabeza de salida, los sesgos del original persisten.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo abliterated; los cambios se listan en `NOTICE`.
-- El pipeline declarado es image-text-to-text, pero no se aportan ejemplos ni metricas de calidad en tareas de vision.
-- La fecha de creacion (2026-12-01) y la actualizacion (2026-12-08) son las unicas referencias temporales; no hay historial de versiones mas alla de las dos entradas de la seccion Updates.
+- La abliteration elimina la direccion de rechazo, lo que reduce la tasa de rechazo al 0,5% en HarmBench-200; esto implica que el modelo puede generar contenido danino o inapropiado y requiere politicas de uso y moderacion externas en produccion.
+- Riesgo de alucinacion: no se han publicado evaluaciones de veracidad o factualidad en la informacion disponible; el modelo base es de 1,88 mil millones de parametros, por lo que cabe esperar limitaciones factuales.
+- Idioma: solo se declara ingles (`en`); no hay soporte multilingue documentado.
+- Longitud de contexto: no se especifica en la model card; el ejemplo de ejecucion usa 8192 tokens, pero no se confirma como maximo oficial.
+- Cuantizaciones agresivas: Q3_K_M y Q2_K muestran perdidas notables de fidelidad (KL de 0,1076 y 0,2919 en Wiki; acuerdo top-1 de 83,57% y 74,16%), por lo que no se recomiendan para tareas sensibles a la precision.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo abliterated ni sobre el cumplimiento de politicas de contenido en despliegues comerciales.
+- La parte multimodal (image-text-to-text) no esta documentada en detalle; el soporte efectivo dependera del runtime de llama.cpp y de los archivos incluidos en el repositorio.
+- El modelo tiene 0 likes y fue creado en diciembre de 2026; la validacion comunitaria es limitada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/hletrd/Qwen3.5-2B-Uncensored-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Licencia: https://huggingface.co/hletrd/Qwen3.5-2B-Uncensored-GGUF/blob/main/LICENSE
-- Benchmarks completos: https://huggingface.co/hletrd/Qwen3.5-2B-Uncensored-GGUF/blob/main/BENCHMARKS.md
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Benchmarks del autor: BENCHMARKS.md (referenciado en la model card, dentro del repositorio)
+- Licencia: LICENSE y NOTICE (dentro del repositorio)

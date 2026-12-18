@@ -2,106 +2,123 @@
 
 ## Resumen
 
-IRA v8 (identificador `Three34562020/ira-ncm-4b-v8`) es un paquete de investigacion experimental publicado por el usuario Three34562020 que implementa una arquitectura propia denominada Next-Concept Modeling (NCM), inspirada en el paper publico de HazyResearch pero sin ser su implementacion oficial. El repositorio contiene un tokenizador, un codec de Stage 1 (version 2), configuraciones y codigo de seguridad, pero no incluye los pesos del generador de Stage 2. El autor declara explicitamente que el generador de 4B "sigue sin entrenar" y que "aqui nada puede generar texto todavia".
+IRA v8 — Stage-1 NCM Codec v2 es un artefacto de investigación publicado por el usuario Three34562020 en Hugging Face. No es un modelo de generación de texto: se trata de un códec de texto (encoder/decoder sobre identificadores de token) entrenado dentro de un esquema experimental denominado "next-concept-modeling" (NCM). El repositorio incluye únicamente el tokenizador (ventana de 512 tokens), el códec de etapa 1 (`ncm_codec_v2.safetensors`, 38.767.872 parámetros, 18.016 pasos de entrenamiento) y sus métricas; no se publican pesos del generador de etapa 2 ni una implementación completa ejecutable.
 
-El modelo esta disenado como un sistema de dos etapas: un codec que comprime texto en codigos discretos (Stage 1) y un generador de 4B parametros que operaria sobre esos codigos (Stage 2). Solo la primera etapa esta implementada y evaluada; la segunda es un esqueleto sin pesos publicados. El repositorio ocupa 0,9 GB y no es cargable con `AutoModel` ni con el pipeline `text-generation` estandar.
+La relevancia es limitada y de carácter estrictamente investigador: el propio autor advierte que el dato principal no es la precisión por token (98,20%), sino que solo el 4,04% de las ventanas de 512 tokens se reconstruyen de forma exacta (aproximadamente 1 de cada 25). El modelo no se puede cargar con `AutoModel` ni `AutoTokenizer` y no produce texto. La configuración de 4.020 millones de parámetros que sugiere el nombre del repositorio es solo una estimación arquitectónica; no se publican ficheros de preset.
 
-La relevancia actual es limitada: se trata de un artefacto de investigacion que documenta un enfoque alternativo a la tokenizacion clasica, con metricas de reconstruccion del codec verificadas sobre un conjunto de evaluacion congelado. No debe confundirse con un modelo de lenguaje funcional ni emplearse en produccion.
+La licencia es Apache 2.0, los idiomas declarados son inglés e hindi, y el tamaño del repositorio es de 0,9 GB. El proyecto se presenta explícitamente como un "research artifact" con arquitectura personalizada, no como un modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | NCM (Next-Concept Modeling), dos etapas: codec de Stage 1 + generador de Stage 2 (no entrenado); arquitectura personalizada |
-| Parametros totales | 4B (generador Stage 2, sin pesos publicados); codec Stage 1: 38,8M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | ventana del codec: 512 tokens por ventana; contexto del generador: no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (en), hindi (hi); el autor menciona tambien hinglish en los datos |
-| Licencia | `ira-v8-terms-pending` (propietaria, pendiente de definir; ver `LICENSE.md`) |
-| Formato de pesos | safetensors (codec Stage 1: `stage1/ncm_codec_v2.safetensors`); pesos del generador: no disponibles |
+| Arquitectura | Códec de texto sobre ids de token (encoder/decoder), esquema experimental "next-concept-modeling" (NCM), arquitectura personalizada; no es un transformer generativo estándar |
+| Parametros totales | 38.767.872 (códec de etapa 1 entrenado). La configuración de 4,02B es solo una estimación arquitectónica sin preset publicado |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Ventana de 512 tokens para el códec; `encode_long` trocea entradas de cualquier longitud en ventanas de 512 |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (en) e hindi (hi); el propio autor califica el soporte de hindi/hinglish como experimental |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (`stage1/ncm_codec_v2.safetensors`), más `tokenizer.json` y `tokenizer_config.json` |
 
 ## Arquitectura y entrenamiento
 
-El sistema NCM se organiza en dos etapas. La Stage 1 es un codec de audio-a-codigos adaptado a texto que convierte secuencias de tokens en 14 niveles de codebooks de 4096 entradas cada uno, con longitudes de nivel [1, 32, 64, 96, 128, 160, 208, 256, 304, 368, 432, 512, 512, 512], lo que suma 3585 codigos por ventana de 512 tokens. El codec tiene 38,8M de parametros y se entreno durante 18.016 pasos con la receta version 2.1. Soporta entrada de longitud arbitraria mediante `encode_long` (troceado en ventanas) y un modo sin perdidas `encode_exact` que anade una lista de parches dispersos (3,20% de los tokens en el conjunto de test) para reconstruccion exacta.
+El componente publicado es un códec de etapa 1 que opera sobre identificadores de token: codifica una secuencia de ids en una representación compacta por niveles (una "escalera" de hasta 14 niveles) y la decodifica de vuelta. El módulo incluye una "publish gate" y se acompaña de `stage1/stage1_config.json`. El entrenamiento del códec consta de 18.016 pasos (receta 2.1) y el checkpoint pesa 38.767.872 parámetros. No hay pesos del generador de etapa 2, por lo que el sistema completo descrito por el proyecto NCM no es ejecutable con lo publicado.
 
-La Stage 2 seria un generador de 4B parametros que operaria sobre los codigos del codec, pero el autor confirma que no esta entrenado y que no se publican pesos. El entrenamiento del generador requiere una GPU CUDA con capacidad BF16 y al menos 78 GiB de VRAM con optimizador AdamW de 8 bits; el autor advierte que no cabe en una T4 de 16 GB. Los datos de entrenamiento previstos incluyen Magicoder-OSS-Instruct-75K, codeparrot-clean, ultrachat_200k, empathetic_dialogues_llm, fineweb-2 y un dataset propio ingles-hindi-hinglish. No se documenta RLHF ni DPO.
+Los datos declarados en la model card son `ise-uiuc/Magicoder-OSS-Instruct-75K`, `codeparrot/codeparrot-clean`, `HuggingFaceH4/ultrachat_200k`, `Estwld/empathetic_dialogues_llm` y `HuggingFaceFW/fineweb-2`. Un dataset adicional de inglés-hindi-hinglish (`Three34562020/ira-english-hindi-hinglish`) figura como no disponible (404 a 17 de diciembre de 2026) y el autor sugiere reemplazarlo por `ai4bharat/IndicCMix` o `findnitai/english-to-hinglish`. No se documenta el número total de tokens de entrenamiento ni si hubo RLHF o DPO; al no ser un modelo generativo, esas técnicas no aplican al códec.
+
+Como innovación técnica destacable, el códec ofrece tres interfaces: `encode` (entradas de hasta 512 tokens, con padding y sin truncado silencioso), `encode_long` (troceado en ventanas de 512) y `encode_exact` (añade una lista dispersa de parches para lograr una reconstrucción byte-exacta a costa de almacenar dichos parches). Se incluye además un envoltorio de seguridad opcional basado en palabras clave y expresiones regulares (`ira_affect.py`, `helplines.json`) que solo protege llamadas enrutadas.
 
 ## Capacidades
 
-- El repositorio no incluye pesos del generador, por lo que no puede generar texto ni codigo.
-- Stage 1 (codec) implementa codificacion y decodificacion de texto a codigos discretos y reconstruccion exacta con parches.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible (generador sin entrenar).
-- Capacidades multilingues: el codec y los datos cubren ingles, hindi e hinglish; el generador no esta operativo.
-- Capacidad especial: modo sin perdidas `encode_exact` con lista de parches; marcador textual `<|god_image|>` sin codificador visual asociado (el sistema es solo texto).
-- Incluye un modulo de seguridad `ira_affect.py` con `generate_safe_response` que filtra texto de crisis y sanea tokens reservados.
+- Codificación y decodificación de secuencias de identificadores de token (no genera texto).
+- Reconstrucción exacta de ventanas cortas: 80,95% de documentos exactos en el rango 33-64 tokens y 68,79% en 65-128 tokens.
+- Reconstrucción byte-exacta mediante `encode_exact` con lista de parches (tasa de parcheo del 3,20% en una ida y vuelta de 4.096 tokens).
+- Procesamiento de entradas de longitud arbitraria mediante troceado en ventanas de 512 tokens (`encode_long`).
+- Soporte de inglés e hindi, con hindi/hinglish calificado como experimental por el autor.
+- Envoltorio de seguridad opcional por palabras clave/regex para llamadas enrutadas.
+- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso, visión ni audio.
+- No es cargable con `AutoModel` ni `AutoTokenizer`.
 
 ## Casos de uso
 
-- Investigacion sobre tokenizacion alternativa: el codec de Stage 1 puede estudiarse como sustituto de tokenizadores BPE en experimentos de compresion de texto a codigos discretos, comparando tasas de reconstruccion exacta por longitud de segmento.
-- Reconstruccion sin perdidas de texto: `encode_exact` permite almacenar y recuperar secuencias de hasta 512 tokens con fidelidad exacta, util en pipelines de compresion o deduplicacion de corpus.
-- Analisis de representaciones discretas: los 14 niveles jerarquicos del codec permiten estudiar como se distribuye la informacion entre niveles (accuracy por primeros k niveles: 0,0522 con 1 nivel, 0,6168 con 8, 0,982 con 14).
-- Docencia y reproduccion de papers: el paquete incluye configuraciones y scripts de evaluacion (`ira_ncm_eval_cell.py`) que permiten reproducir las metricas declaradas sobre un conjunto congelado.
-- Base para entrenamiento futuro de un generador NCM: quien disponga de una GPU de 78-80 GiB puede reanudar la Stage 2 desde la carpeta de checkpoint, aunque no se garantiza que quepa en todas las GPU de ese rango.
-- Evaluacion de modulos de seguridad conversacional: `ira_affect.py` puede probarse de forma aislada (autotest offline con `python ira_affect.py`) como filtro de texto de crisis en ingles, hinglish y hindi devanagari.
-- No es adecuado para atencion al cliente, generacion de codigo en produccion ni ninguna tarea generativa, porque no existen pesos del generador.
+- Compresión de investigación de secuencias de tokens: el códec puede usarse para estudiar la tasa de compresión y reconstrucción de representaciones intermedias en experimentos de modelado de conceptos, dado que expone métricas por nivel (de 0,0522 de precisión con 1 nivel a 0,9820 con 14).
+- Reconstrucción exacta de documentos cortos en pipelines de datos: para textos de 33-128 tokens, `encode_exact` permite ida y vuelta sin pérdida con una tasa de parcheo baja, útil en tareas de deduplicación o indexación donde se exige fidelidad byte a byte.
+- Estudio de la distribución de errores por frecuencia de token: el códec documenta que el 99,37% de los errores provienen de tokens en el rango de frecuencia 4096-24576 (15,22% de los tokens), lo que lo convierte en una herramienta para analizar el impacto de la cola larga en esquemas de compresión.
+- Evaluación de tokenizadores alternativos: con métricas de referencia frente a la versión v1 (0,9063 de precisión por token y 0,0010 de ventanas exactas de 256 tokens), sirve como línea base para comparar tokenizadores en inglés e hindi.
+- Prototipado de sistemas jerárquicos coarse-to-fine: aunque el nivel 1 está infrautilizado (6,2% de sus 4.096 códigos, perplejidad 67,7), el códec permite experimentar con representaciones por niveles antes de entrenar un generador de etapa 2.
+- Investigación sobre seguridad en modelos de lenguaje: el envoltorio opcional (`ira_affect.py`, `helplines.json`) puede servir como ejemplo de filtrado por palabras clave en llamadas enrutadas, aunque su alcance es muy limitado.
 
 ## Benchmarks y rendimiento
 
-Metricas del codec de Stage 1 (version 2) sobre conjunto de test congelado y hasheado, segun la model card:
+Los datos publicados corresponden únicamente a reconstrucción del códec en el split de test (1.536 ventanas, receta 2.1, 18.016 pasos). No son benchmarks de generación ni de seguimiento de instrucciones.
 
-| Metrica | Valor |
-|---|---|
-| Precision de token (test) | 0,9820 |
-| Ventanas exactas de 512 tokens | 0,0404 |
-| Segmentos exactos de 64 tokens | 0,4578 |
-| Segmentos exactos de 128 tokens | 0,2640 |
-| Segmentos exactos de 256 tokens | 0,1276 |
-| Documentos cortos 33-64 tokens (precision / exacto) | 0,995 / 0,809 |
-| Documentos 65-128 tokens (precision / exacto) | 0,996 / 0,688 |
-| Documentos 129-256 tokens (precision / exacto) | 0,993 / 0,465 |
-| Documentos 257-512 tokens (precision / exacto) | 0,985 / 0,070 |
-| Precision con primeros k niveles (k=1/2/3/4/6/8/10/12/13/14) | 0,0522 / 0,0987 / 0,142 / 0,2008 / 0,3678 / 0,6168 / 0,8629 / 0,9557 / 0,9735 / 0,982 |
-| Tasa de parches en modo sin perdidas | 3,20% de tokens |
+| Metrica | Test | Val |
+|---|---:|---:|
+| Precisión por token | 0,9820 | 0,9860 |
+| Errores por 1.000 tokens | 18,02 | 13,97 |
+| Ventanas exactas de 512 tokens | 0,0404 | 0,0605 |
+| Segmentos exactos de 256 tokens | 0,1276 | 0,1748 |
+| Segmentos exactos de 128 tokens | 0,2640 | 0,3306 |
+| Segmentos exactos de 64 tokens | 0,4578 | 0,5225 |
+| Tasa de parcheo (`encode_exact`, 4.096 tokens) | 0,0320 | — |
+| Entropía cruzada | 0,1517 | 0,1158 |
 
-No se han publicado resultados de benchmarks de generacion (MMLU, HumanEval, GSM8K) porque el generador de Stage 2 no esta entrenado. El autor indica que las cifras deben citarse desde `eval_report.json` y no desde la model card.
+Rendimiento por longitud de documento (split de test, con padding):
+
+| Longitud | Documentos | Precisión por token | Documento exacto |
+|---|---:|---:|---:|
+| 33-64 tokens | 63 | 0,9954 | 0,8095 |
+| 65-128 tokens | 157 | 0,9955 | 0,6879 |
+| 129-256 tokens | 43 | 0,9931 | 0,4651 |
+| 257-512 tokens | 1.285 | 0,9848 | 0,0700 |
+| Todos | 1.548 | 0,9852 | 0,1738 |
+
+Precisión por token usando solo los primeros k niveles (test):
+
+| k | 1 | 2 | 3 | 4 | 6 | 8 | 10 | 12 | 13 | 14 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Precisión | 0,0522 | 0,0987 | 0,1420 | 0,2008 | 0,3678 | 0,6168 | 0,8629 | 0,9557 | 0,9735 | 0,9820 |
+
+Línea base: el tokenizador v1 anterior obtuvo 0,9063 de precisión por token y 0,0010 de ventanas exactas de 256 tokens; el checkpoint v2 anterior obtuvo 0,9466.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no aplica, no hay pesos del generador; el codec de Stage 1 (38,8M) cabe en cualquier GPU consumer.
-- VRAM para entrenamiento de Stage 2: al menos 78 GiB, con GPU compatible con BF16 y AdamW de 8 bits.
-- GPU recomendadas para Stage 2: A100 80 GB, H100 80 GB; el autor advierte que el umbral de 78-80 GiB es una proteccion, no una garantia.
-- GPU consumer: el codec Stage 1 funciona en cualquier GPU consumer; el generador de 4B no cabe en una T4 de 16 GB segun el autor.
-- Opciones de despliegue: no disponible para el generador (no es cargable con `AutoModel`); el codec se carga mediante `huggingface_hub` y un script propio (`stage1/ira_ncm_codec_v2.py`).
+- VRAM estimada para inferencia: el checkpoint del códec pesa 38.767.872 parámetros; en fp32 serían aproximadamente 155 MB y en fp16 unos 78 MB, más el overhead del tokenizador y del módulo Python. No se publica una estimación oficial de VRAM.
+- GPU recomendadas: no disponibles en la información proporcionada. El ejemplo de la model card carga el códec en `cuda`, por lo que se asume una GPU con CUDA; el tamaño reducido del códec permite GPUs de gama media o baja.
+- Cabe en GPU de consumo: sí, por el tamaño del checkpoint (menos de 0,2 GB en fp32), aunque no se detalla compatibilidad con modelos concretos.
+- Opciones de despliegue: carga directa del módulo Python `stage1/ira_ncm_codec_v2.py` con `load_codec(cfg, weights, "cuda")`; no es compatible con vLLM, llama.cpp, Ollama ni TGI al no ser un modelo generativo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (codecs de texto a codigos discretos con generador NCM de 4B), y el generador no esta operativo para comparar rendimiento.
+No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (códecs de texto sobre ids de token en esquemas NCM). La única referencia interna es la línea base del propio proyecto: tokenizador v1 (0,9063 de precisión por token, 0,0010 de ventanas exactas de 256 tokens) y checkpoint v2 anterior (0,9466 de precisión por token).
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigacion: el generador de Stage 2 esta inicializado aleatoriamente y no entrenado; no es un asistente capaz.
-- No es cargable con `AutoModel` ni con el pipeline `text-generation` estandar.
-- El autor declara que no hereda los resultados de benchmarks del paper original de NCM ni es la implementacion oficial de HazyResearch.
-- El filtro de crisis es basado en palabras clave y expresiones regulares (ingles, hinglish, hindi devanagari); falla ante parafrasis y errores ortograficos.
-- Los numeros de lineas de ayuda son de India con un respaldo internacional corto; deben reverificarse antes de cualquier despliegue.
-- La unica comprobacion en la salida es la regla de no diagnostico.
-- Licencia pendiente (`ira-v8-terms-pending`): no se permite uso comercial hasta que el propietario defina los terminos; los datasets de terceros tienen sus propias licencias que deben revisarse antes de distribuir pesos entrenados.
-- El repositorio `ira-50m-v5` ya no es accesible desde la cuenta; no debe descargarse nada de el.
-- El marcador `<|god_image|>` es solo texto; no hay codificador CLIP ni de pixeles, y los ejemplos de imagen no se usan para entrenamiento.
-- El antiguo `ira_runtime.py` no es compatible con este generador.
-- Riesgo de alucinacion: no evaluable al no existir generador entrenado.
+- No es un modelo de generación de texto: no produce texto, no se carga con `AutoModel` y no hay pesos del generador de etapa 2.
+- La precisión por token del 98,20% es engañosa como titular: solo el 4,04% de las ventanas de 512 tokens se reconstruyen exactamente (aproximadamente 1 de cada 25).
+- La cola de frecuencia domina el error: el 99,37% de los errores de reconstrucción proviene de tokens en el rango de frecuencia 4096-24576, que representan el 15,22% de los tokens, con una tasa de error del 11,77% dentro de esa banda.
+- El nivel 1 está casi sin usar: emplea el 6,2% de sus 4.096 códigos (perplejidad de código 67,7), por lo que la escalera es efectivamente fine-to-fine, justo lo contrario de lo que necesita un generador coarse-to-fine.
+- Hindi y hinglish son el punto débil: la tasa de ventanas exactas por fuente en test es 0,1648 (empathetic), 0,0742 (codeparrot), 0,0703 (magicoder), 0,0508 (fineweb2_hi), 0,0352 (ultrachat), 0,0039 (fineweb2_hinglish) y 0,0000 (user_mix). El soporte de hindi/hinglish debe tratarse como experimental.
+- Las ventanas largas son poco fiables: la tasa de ventanas exactas cae de 0,81 en 33-64 tokens a 0,07 en 257-512 tokens.
+- El dataset de inglés-hindi-hinglish referenciado está caído (404 a 17 de diciembre de 2026) y el autor sugiere reemplazos.
+- La configuración de 4,02B parámetros es solo una estimación arquitectónica sin ficheros de preset publicados.
+- El directorio `ira-ncm-v9/` mencionado en revisiones anteriores de la model card no existe en el repositorio.
+- El envoltorio de seguridad es opcional, basado en palabras clave y regex, y solo protege llamadas enrutadas.
+- Licencia Apache 2.0: permite uso comercial según los términos de la licencia, pero el artefacto no es funcional como generador, por lo que su aplicabilidad comercial es nula en la práctica.
+- El repositorio incluye material heredado (`attic/`, `visual_references/`) conservado solo por procedencia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Three34562020/ira-ncm-4b-v8
-- Licencia (referenciada en la model card): `LICENSE.md` dentro del repositorio
-- Script del codec Stage 1: `stage1/ira_ncm_codec_v2.py`
-- Configuracion Stage 1: `stage1/stage1_config.json`
-- Pesos del codec: `stage1/ncm_codec_v2.safetensors`
-- Script de evaluacion: `ira_ncm_eval_cell.py`
-- Modulo de seguridad: `ira_affect.py`
-- Paper de referencia NCM (HazyResearch): no disponible en la informacion proporcionada
-- Repositorio oficial de HazyResearch: no disponible en la informacion proporcionada
+- Modelo en Hugging Face: https://huggingface.co/Three34562020/ira-ncm-4b-v8
+- Documentación del códec: `stage1/README.md` dentro del repositorio
+- Módulo del códec: `stage1/ira_ncm_codec_v2.py`
+- Configuración: `stage1/stage1_config.json`
+- Métricas: `stage1/stage1_metrics.json`
+- Pesos: `stage1/ncm_codec_v2.safetensors`
+- Tokenizador: `tokenizer.json`, `tokenizer_config.json`
+- Envoltorio de seguridad: `ira_affect.py`, `helplines.json`
+- Datasets referenciados: https://huggingface.co/datasets/ise-uiuc/Magicoder-OSS-Instruct-75K, https://huggingface.co/datasets/codeparrot/codeparrot-clean, https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k, https://huggingface.co/datasets/Estwld/empathetic_dialogues_llm, https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
+- Datasets alternativos sugeridos por el autor: https://huggingface.co/datasets/ai4bharat/IndicCMix, https://huggingface.co/datasets/findnitai/english-to-hinglish
+- Dataset no disponible: https://huggingface.co/datasets/Three34562020/ira-english-hindi-hinglish (404 a 17 de diciembre de 2026)

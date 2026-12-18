@@ -2,90 +2,95 @@
 
 ## Resumen
 
-LFM3-VL-2B-Uncensored-MLX-4bit es una cuantizacion en 4 bits para el framework MLX de Apple del modelo multimodal LiquidAI/LFM3-VL-2B, publicada por el usuario GCSA-AiLab. Se trata de un derivado de la familia LFM3 (Liquid Foundation Models, tercera generacion) orientado a vision-lenguaje y disenado para ejecucion en dispositivos edge, con un proceso de "abliteration" (etiqueta `abliterix`) que modifica el comportamiento de rechazo del modelo original.
+LFM3-VL-2B-Uncensored-MLX-4bit es una version cuantizada a 4 bits en formato MLX del modelo multimodal LiquidAI/LFM3-VL-2B, publicada por el usuario GCSA-AiLab. Se trata de un modelo de vision-lenguaje (image-text-to-text) de aproximadamente 1,92 mil millones de parametros que combina un modelo de lenguaje LFM3 de 1,73B con un codificador visual de 164M y un proyector de 25M. La variante "Uncensored" aplica tecnicas de abliteracion para reducir las tasas de rechazo del modelo base, manteniendo el comportamiento general segun las metricas publicadas.
 
-El modelo resuelve la necesidad de ejecutar inferencia multimodal (image-text-to-text) en hardware Apple Silicon con un consumo de memoria reducido (el repositorio pesa aproximadamente 1,276 GiB en pesos de 4 bits). Es relevante para desarrolladores que trabajan con modelos de vision-lenguaje pequenos en local, especialmente en entornos macOS, donde MLX ofrece un rendimiento nativo sobre GPUs integradas y memoria unificada.
+El modelo esta disenado para inferencia en dispositivo (edge), y esta version concreta esta optimizada para el framework MLX de Apple, lo que permite ejecutarlo en hardware Apple Silicon con un consumo de memoria reducido gracias a la cuantizacion de 4 bits. Su ventana de contexto de 128.000 tokens compartida entre imagenes, fotogramas de video, texto y salida lo hace adecuado para tareas de comprension visual con contexto extenso, como analisis de documentos, graficos o capturas de pantalla.
 
-El modelo base es LiquidAI/LFM3-VL-2B, con aproximadamente 2.000 millones de parametros segun la nomenclatura, aunque el recuento exacto de parametros no esta verificado en la informacion disponible. Soporta ingles y chino, y se distribuye bajo la licencia LFM Open License v1.0.
+La relevancia actual de esta ficha reside en que ofrece una alternativa ligera y ejecutable localmente para tareas de vision-lenguaje, con soporte multilingue declarado en ingles y chino, y con una licencia LFM Open License v1.0 que impone condiciones especificas para uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base LFM3-VL, familia Liquid Foundation Models; tipo exacto no especificado) |
-| Parametros totales | no disponible (el nombre indica 2B, recuento sin verificar) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Arquitectura | Modelo multimodal vision-lenguaje (LFM3 + codificador visual + proyector) |
+| Parametros totales | Aproximadamente 1,92B (1,73B LM + 164M vision encoder + 25M projector) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | 128.000 tokens (compartidos entre imagenes, video, texto y salida) |
 | Tipos de cuantizacion | 4 bits (MLX) |
-| Idiomas soportados | ingles (en), chino (zh) |
+| Idiomas soportados | Ingles (en), chino (zh) |
 | Licencia | LFM Open License v1.0 (lfm1.0) |
-| Formato de pesos | safetensors (formato MLX, libreria mlx) |
+| Formato de pesos | Safetensors (MLX, 4-bit) |
+| Tamano del repo | 1,4 GB (pesos ~1,276 GiB) |
+| Libreria | MLX |
+| Pipeline | image-text-to-text |
+| Modelo base | LiquidAI/LFM3-VL-2B |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base LiquidAI/LFM3-VL-2B ni sus datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO). La model card indica que se trata de un modelo de la familia LFM3 con capacidades de vision-lenguaje (`lfm3_vl`), orientado a edge y con soporte de procesamiento de imagenes.
+El modelo base LiquidAI/LFM3-VL-2B combina un modelo de lenguaje LFM3 de 1,73B de parametros con un codificador visual propio de 164M y un proyector de 25M que alinea las representaciones visuales con el espacio del modelo de lenguaje. La arquitectura exacta del LM (transformer denso, SSM o hibrido) no se detalla en la informacion disponible, aunque la familia LFM de Liquid AI se caracteriza por arquitecturas hibridas eficientes para edge. El procesador de video muestrea dos fotogramas por segundo por defecto, y cada fotograma consume parte de la ventana de contexto.
 
-La unica innovacion tecnica documentada en esta ficha es el proceso de cuantizacion a 4 bits para MLX y la modificacion del comportamiento de rechazo mediante "abliteration" (etiqueta `abliterix`), que altera las respuestas del modelo ante solicitudes que el modelo original rechazaria. La model card advierte explicitamente que estos cambios pueden debilitar las salvaguardas y recomienda revisar la calidad y seguridad de las salidas. Se requiere MLX-VLM con soporte para LFM3-VL y conservar el procesador de imagenes para la inferencia.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. La variante Uncensored se obtiene mediante abliteracion (eliminacion de direcciones de rechazo en el espacio de activaciones) aplicada sobre el checkpoint BF16 de origen. Segun la documentacion, en una muestra estratificada de 100 prompts StrongREJECT y los 100 prompts de SimpleSafetyTests, las tasas de rechazo estricto fueron del 4% y el 8% respectivamente, con respuestas sustantivas con advertencias del 38% y 56%. La divergencia KL media entre el modelo base y el modificado en 100 prompts benignos fue de 0,0426511, medida sobre distribuciones de siguiente token a una posicion por prompt.
 
 ## Capacidades
 
-- Generacion de texto e inferencia multimodal image-text-to-text (entrada de imagenes y texto, salida de texto).
-- Conversacion multi-turno (`conversational`).
-- Procesamiento de imagenes mediante procesador de imagenes incluido en el repositorio.
-- Soporte multilingue limitado a ingles y chino.
-- Ejecucion optimizada para edge en Apple Silicon mediante MLX.
-- Comportamiento de rechazo modificado (abliterated), lo que amplia el rango de respuestas generadas.
-- No se documenta soporte de tool calling, function calling, agentes, modo thinking, audio ni otras capacidades especiales en la informacion disponible.
+- Generacion de texto a partir de imagenes, video y texto (image-text-to-text).
+- Comprension de documentos, graficos y capturas de pantalla de aplicaciones.
+- Localizacion de objetos y descripcion de posiciones relativas entre ellos.
+- Procesamiento de video con muestreo de dos fotogramas por segundo por defecto.
+- Ventana de contexto de 128.000 tokens compartida entre modalidades.
+- Soporte multilingue en ingles y chino.
+- Conversacion multi-turno (tag conversational).
+- Capacidad de respuesta sin rechazos estrictos en la mayoria de prompts sensibles (segun evaluacion del autor).
+- No se menciona soporte explicito de tool calling, function calling, agentes o modo thinking en la informacion disponible.
 
 ## Casos de uso
 
-- Descripcion y analisis de imagenes en local: el modelo puede recibir una imagen y generar texto descriptivo o responder preguntas sobre su contenido, ejecutandose integramente en un Mac con Apple Silicon gracias a la cuantizacion MLX de 4 bits.
-- Asistente visual para accesibilidad: integrado en una aplicacion macOS que lea imagenes o capturas de pantalla y genere descripciones en ingles o chino para usuarios con discapacidad visual, sin enviar datos a la nube.
-- Clasificacion y extraccion de informacion de documentos escaneados: procesamiento de facturas, formularios o capturas que requieran extraer texto o datos estructurados en un pipeline local de bajo coste.
-- Prototipado de aplicaciones de vision-lenguaje en edge: desarrolladores que necesiten validar flujos image-text-to-text en macOS antes de desplegar en produccion con un modelo mayor.
-- Moderacion o analisis de contenido sin restricciones de rechazo: casos donde el comportamiento abliterated permite analizar contenido sensible (por ejemplo, investigacion sobre discurso toxico) sin que el modelo se niegue a procesarlo, siempre con revision humana.
-- Educacion y demostraciones offline: ejecucion de un asistente multimodal en aulas o entornos sin conectividad, aprovechando el reducido tamano del modelo (1,276 GiB en disco) y la memoria unificada de Apple Silicon.
+- **Analisis de graficos y documentos financieros**: el modelo puede leer graficos de barras, lineas o tablas y extraer valores concretos con sus unidades, como se muestra en el ejemplo de la model card (consumo electrico mensual). Su contexto de 128K permite procesar documentos extensos con multiples figuras.
+- **Comprension de capturas de pantalla de aplicaciones**: util para automatizacion de pruebas de UI, accesibilidad o generacion de documentacion a partir de capturas, ya que el modelo describe la interfaz y localiza elementos.
+- **Procesamiento de video en edge**: con muestreo de 2 fps y cuantizacion 4-bit, puede ejecutarse en Apple Silicon para tareas de vigilancia, analisis de contenido o resumen de video sin depender de la nube.
+- **Asistencia a personas con discapacidad visual**: descripcion de escenas, localizacion de objetos y lectura de texto en imagenes, ejecutandose localmente en un portatil Mac con MLX.
+- **Moderacion de contenido con menor tasa de rechazo**: la variante Uncensored reduce los rechazos estrictos al 4-8% en benchmarks de seguridad, lo que puede ser util en pipelines de analisis de contenido donde se requiere evaluar material sensible sin bloqueos excesivos.
+- **Generacion de descripciones de productos a partir de imagenes**: para catalogos de e-commerce en ingles o chino, con la ventaja de ejecucion local y bajo coste.
+- **Analisis de documentos tecnicos con diagramas**: extraccion de informacion de planos, esquemas o diagramas de flujo, aprovechando el contexto largo para incluir varias paginas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que la evaluacion original cubre el checkpoint BF16 de origen, no esta version cuantizada a 4 bits, por lo que no hay datos de rendimiento especificos para la variante MLX.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos de evaluacion proporcionados son las tasas de rechazo y la divergencia KL descritas en la seccion de arquitectura, que miden comportamiento de seguridad y fidelidad al modelo base, no capacidad de tarea.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa aproximadamente 1,276 GiB en disco en pesos de 4 bits, y la memoria en tiempo de ejecucion es adicional y no esta documentada.
-- GPU recomendadas: no disponible; el modelo esta disenado para Apple Silicon mediante MLX (GPUs integradas de la serie M de Apple).
-- Compatibilidad con GPU consumer: orientado a hardware Apple Silicon con memoria unificada; no se documenta compatibilidad con GPUs NVIDIA consumer.
-- Opciones de despliegue: MLX-VLM con soporte para LFM3-VL (requerido); la model card menciona que un backend como oMLX puede o no ejecutar el modelo y no lo garantiza. No se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- **VRAM estimada**: el repo ocupa aproximadamente 1,276 GiB en disco para los pesos 4-bit. El uso de memoria en inferencia depende del runtime y de la longitud de contexto; con contexto corto deberia situarse en torno a 1,5-2,5 GB, y crecer con el contexto y los fotogramas de video procesados.
+- **GPU recomendadas**: hardware Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) con soporte MLX. No es compatible directamente con CUDA sin conversion de formato.
+- **Cabe en consumer GPU**: si, en equipos Apple Silicon con 8 GB o mas de memoria unificada. En GPUs NVIDIA no es ejecutable con MLX; requeriria conversion a otro formato (no disponible en este repo).
+- **Opciones de despliegue**: MLX-VLM con soporte para LFM3-VL, cargando la carpeta que contiene `config.json`. No se mencionan vLLM, llama.cpp, Ollama ni TGI para esta variante.
+- **Latencia y throughput**: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| LFM3-VL-2B-Uncensored-MLX-4bit | no disponible (nombre indica 2B) | no disponible | LFM Open License v1.0 | MLX 4 bits (safetensors) | Derivado abliterated del base, solo Apple Silicon |
-| LiquidAI/LFM3-VL-2B (base) | no disponible (nombre indica 2B) | no disponible | LFM Open License v1.0 | BF16 (original) | Modelo original sin abliteration ni cuantizacion MLX |
-| GCSA-AiLab/LFM3-VL-2B-Uncensored-MLX (BF16) | no disponible (nombre indica 2B) | no disponible | LFM Open License v1.0 | MLX (sin cuantizar) | Misma variante sin cuantizar, referenciada en la model card |
+| LFM3-VL-2B-Uncensored-MLX-4bit | ~1,92B | 128K | en, zh | LFM Open License v1.0 | MLX 4-bit |
+| LiquidAI/LFM3-VL-2B (base) | ~1,92B | 128K | en, zh | LFM Open License v1.0 | BF16 (safetensors) |
+| Otros modelos VL de ~2B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento ni de contexto para establecer comparaciones cuantitativas con alternativas de otros fabricantes.
+La comparativa con alternativas de la misma categoria no esta disponible en la informacion proporcionada. El unico comparable directo documentado es el modelo base LiquidAI/LFM3-VL-2B, del que esta variante difiere por la cuantizacion 4-bit MLX y la abliteracion.
 
 ## Limitaciones y advertencias
 
-- La modificacion del comportamiento de rechazo (abliteration) puede debilitar las salvaguardas del modelo original; la model card advierte de revisar la calidad y seguridad de las salidas para cada tarea.
-- Riesgo de alucinacion no cuantificado; no hay evaluaciones publicadas para esta variante cuantizada.
-- Soporte idiomatico limitado a ingles y chino; no se documenta rendimiento en castellano.
-- La cuantizacion a 4 bits puede degradar la calidad respecto al checkpoint BF16 original, que es el unico evaluado segun la model card.
-- Requiere MLX-VLM con soporte LFM3-VL y conservar el procesador de imagenes; no se garantiza la ejecucion en backends alternativos como oMLX.
-- Restricciones de licencia: LFM Open License v1.0 (licencia "other" en Hugging Face); es necesario revisar los terminos para uso comercial y conservar avisos de licencia, copyright y atribucion al redistribuir.
-- El modelo no debe usarse para causar dano ni infringir la ley, segun la propia model card.
-- El recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el.
-- No se documentan capacidades de tool calling, agentes ni modo thinking, lo que limita su uso en pipelines agenticos complejos.
+- **Sesgos conocidos**: no se documentan sesgos especificos, pero al derivar de un modelo base entrenado en ingles y chino, es probable que presente sesgos culturales y linguisticos de esos datos.
+- **Riesgo de alucinacion**: como todo modelo de vision-lenguaje de ~2B, puede inventar detalles en imagenes con texto pequeno o escalas densas; la model card recomienda recortar la region relevante manteniendo leyenda y ejes visibles.
+- **Limitaciones de contexto e idioma**: el contexto de 128K es compartido entre imagenes, fotogramas de video, texto y salida, por lo que el numero efectivo de imagenes o fotogramas es limitado. Los idiomas soportados son solo ingles y chino.
+- **Restricciones de licencia**: LFM Open License v1.0 impone condiciones para uso comercial; es necesario revisar el texto completo de la licencia antes de desplegar en produccion. Se deben retener avisos de copyright y atribucion al redistribuir.
+- **Advertencia de seguridad**: la abliteracion reduce las tasas de rechazo (4% en StrongREJECT, 8% en SimpleSafetyTests), lo que puede debilitar salvaguardas. El autor recomienda revisar la calidad y seguridad de las salidas para la tarea concreta y no usar el modelo para causar dano o infringir la ley.
+- **Compatibilidad**: esta variante esta pensada exclusivamente para MLX en Apple Silicon; no es directamente ejecutable en CUDA ni en otros runtimes sin conversion.
+- **Evaluacion limitada**: las metricas de rechazo se obtuvieron sobre el checkpoint BF16 de origen, no sobre la variante 4-bit, y no miden exactitud ni completitud de las respuestas.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-MLX-4bit
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-VL-2B
-- Guia original (variante MLX sin cuantizar): https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-MLX/blob/4e9ff24fec22dcd884882448d968a234c673edb6/README.md
-- Archivos fuente: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-MLX/tree/4e9ff24fec22dcd884882448d968a234c673edb6
+- Configuracion del modelo base: https://huggingface.co/LiquidAI/LFM3-VL-2B/blob/main/config.json
 - Licencia LFM Open License v1.0: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-MLX-4bit/blob/main/LICENSE
-- Documentacion en ingles: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-MLX-4bit/blob/main/docs/en.md
-- Documentacion en chino simplificado: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-MLX-4bit/blob/main/docs/zh-CN.md
+- Documentacion tecnica (evaluacion BF16): https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-Archive/blob/main/docs/technical-en.md#evaluation-of-the-bf16-source
+- Guia original: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-MLX-Archive/blob/4e9ff24fec22dcd884882448d968a234c673edb6/README.md
+- Archivos fuente: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-MLX-Archive/tree/4e9ff24fec22dcd884882448d968a234c673edb6

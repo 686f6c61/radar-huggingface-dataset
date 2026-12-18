@@ -5,7 +5,7 @@
   "author": "PantagrueLLM",
   "url": "https://huggingface.co/PantagrueLLM/panta-gen-sft",
   "created_at": "2026-12-14T10:10:45.000Z",
-  "updated_at": "2026-12-14T10:24:58.000Z",
+  "updated_at": "2026-12-17T08:14:16.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-to-speech",
@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 20,
+  "downloads_30d": 22,
   "trending_score": 0,
   "parameters": 11997812736,
   "parameters_human": "12.00B",

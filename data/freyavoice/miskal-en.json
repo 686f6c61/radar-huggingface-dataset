@@ -5,15 +5,16 @@
   "author": "freyavoice",
   "url": "https://huggingface.co/freyavoice/miskal-en",
   "created_at": "2026-12-15T08:15:07.000Z",
-  "updated_at": "2026-12-16T14:14:13.000Z",
+  "updated_at": "2026-12-18T08:58:35.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
-  "library": null,
+  "library": "miskal",
   "languages": [
     "en"
   ],
   "tags": [
+    "miskal",
     "automatic-speech-recognition",
     "tiny",
     "en",
@@ -21,7 +22,7 @@
     "region:us"
   ],
   "likes": 15,
-  "downloads_30d": 0,
+  "downloads_30d": 16,
   "trending_score": 14,
   "parameters": null,
   "parameters_human": null,

@@ -2,92 +2,97 @@
 
 ## Resumen
 
-CAT S100P HBM es un paquete de inferencia compilado para robótica de locomoción, concretamente para estimar la transitabilidad del terreno en robots cuadrúpedos. Lo publica el usuario Nical21 en Hugging Face y deriva del proyecto CAT (Capability-Aware Traversability) del laboratorio EESC-LabRoM, combinando un backbone DINOv3 ViT-B/16, un módulo CLIPSeg y un decodificador SPADE propio de CAT. El resultado se compila a formato HBM en precisión int16 para ejecutarse en la placa D-Robotics S100P con el runtime `nash-m` y el toolchain OE 3.7.0.
+CAT S100P HBM es un paquete de inferencia para robótica que implementa el modelo CAT (capability-aware traversability) compilado a formato HBM de int16 para el acelerador D-Robotics S100P (arquitectura nash-m, OpenExplorer 3.7.0). Lo publica el usuario Nical21 en Hugging Face, a partir del proyecto upstream `mirrormetech/cat_s100p`, y resuelve el problema de estimar la transitabilidad del terreno a partir de imagen RGB pura, sin necesidad de cámara de profundidad.
 
-El modelo no es un modelo de lenguaje: es un pipeline de visión por computador orientado a robótica que produce mapas de transitabilidad (una puntuación por píxel que indica si el robot puede pisar esa zona). Su relevancia está en que empaqueta un stack de tres modelos (DINOv3, CLIPSeg y CAT) en artefactos compilados listos para desplegar en hardware embebido de bajo consumo, algo poco habitual en el ecosistema abierto.
+El pipeline combina un backbone DINOv3 ViT-B/16, un módulo CLIPSeg y un decodificador SPADE de CAT. La variante por defecto (`zero16`) está calibrada con características de profundidad a cero, de modo que la rama de profundidad se omite en tiempo de ejecución; se incluye además una variante RGB-D como respaldo opcional. El repositorio ocupa 0,4 GB e incluye los binarios HBM, el checkpoint de CAT, prototipos, vectores, embeddings de prompt y sumas de comprobación SHA-256.
 
-El repositorio es de acceso restringido (gated) y la licencia no es única: el checkpoint CAT es MIT, los pesos CLIPSeg son Apache-2.0 y DINOv3 arrastra su propia licencia con restricciones de uso. El tamaño total del repo es de aproximadamente 0,3 GB.
+Su relevancia actual radica en que permite desplegar un modelo de transitabilidad sobre hardware embebido de bajo consumo (112,6 MB de RSS pico y 71,7 ms de latencia en configuración de cuatro robots) usando solo una cámara RGB convencional, lo que simplifica el hardware de percepción en plataformas rodantes, cuadrúpedos y ATV.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DINOv3 ViT-B/16 + CLIPSeg + decodificador SPADE (CAT) |
+| Arquitectura | DINOv3 ViT-B/16 (backbone) + CLIPSeg + decodificador SPADE de CAT |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión, no de texto) |
-| Tipos de cuantizacion | int16 (formato HBM compilado) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | dinov3-license (bundle no MIT-only; CAT MIT, CLIPSeg Apache-2.0) |
-| Formato de pesos | `.pth` (checkpoint CAT), `.hbm` (int16 compilado), `.npy`, `.json` |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (modelo de visión, no de lenguaje) |
+| Tipos de cuantizacion | int16 (HBM compilado para nash-m); se menciona una referencia FP32 para RGB-D en la evaluación |
+| Idiomas soportados | no disponible |
+| Licencia | dinov3-license (bundle con componentes MIT, Apache-2.0 y DINOv3 License; no es MIT-only) |
+| Formato de pesos | HBM (nash-m, OE 3.7.0), más checkpoint CAT y artefactos auxiliares |
 
 ## Arquitectura y entrenamiento
 
-El pipeline combina tres componentes. DINOv3 ViT-B/16 actúa como extractor de características visuales con arquitectura Vision Transformer de 12 capas y parches de 16x16. CLIPSeg (variante `rd64-refined`) aporta segmentación guiada por prompt textual, y el decodificador SPADE de CAT fusiona ambas señales para producir el mapa de transitabilidad. El checkpoint CAT se entrenó en el proyecto upstream `EESC-LabRoM/capability-aware-traversability`; no se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o ajuste por preferencias.
+El modelo es un sistema de percepción visual para robótica, no un modelo de lenguaje. El backbone es DINOv3 ViT-B/16, sobre el que se añade CLIPSeg para segmentación guiada por prompt y un decodificador SPADE propio de CAT que produce la máscara o mapa de transitabilidad. La variante `zero16` se calibró con características de profundidad a cero, lo que permite saltar la rama de profundidad y operar con RGB puro; existe una especialización RGB-only de 317128 entradas para el cuadrúpedo y una variante RGB-D de respaldo.
 
-La innovación principal del paquete es la compilación a HBM int16 para el acelerador D-Robotics S100P con el toolchain OE 3.7.0 y runtime `nash-m`. Esto implica que los artefactos están atados a esa combinación concreta de hardware y software: cualquier otro toolchain requiere recompilación. El bundle incluye prototipos, vectores de robot, embeddings de prompt (`cond.npy`) y estadísticas de profundidad (`depth_stats.json`), lo que sugiere un flujo de calibración por robot.
+El entrenamiento se apoya en el proyecto upstream `EESC-LabRoM/capability-aware-traversability` (licencia MIT) y en pesos CLIPSeg `CIDAS/clipseg-rd64-refined` (Apache-2.0). La evaluación se realizó con etiquetas de máscara positiva de WayFAST sobre 12 fotogramas y cuatro robots, y con el proxy NaviTrace frente a una referencia RGB-D en FP32. No se detallan en la información disponible el número de tokens, la composición del dataset ni si hubo ajuste por RLHF o DPO, que en este tipo de modelo no aplican.
 
 ## Capacidades
 
-- Estimación de transitabilidad del terreno por píxel para robots cuadrúpedos.
-- Segmentación visual guiada por prompt mediante CLIPSeg.
-- Extracción de características densas con DINOv3 ViT-B/16.
-- Inferencia en hardware embebido D-Robotics S100P a 10 Hz (configuración declarada).
-- Soporte de calibración por robot mediante vectores y prototipos incluidos.
-- Verificación de integridad mediante `checksums/SHA256SUMS`.
-- No soporta tool calling, agentes, generación de texto ni capacidades multilingües: es un modelo de visión puro.
+- Estimación de transitabilidad del terreno a partir de imagen RGB pura, sin cámara de profundidad.
+- Segmentación guiada por prompt mediante CLIPSeg y decodificador SPADE.
+- Funcionamiento en cuatro configuraciones de robot: rodante (wheeled), cuadrúpedo (quadruped) y ATV, entre las variantes incluidas.
+- Variante RGB-D opcional cuando hay cámara de profundidad disponible.
+- Ejecución en hardware embebido D-Robotics S100P con binarios HBM precompilados.
+- No se documentan capacidades de generación de texto, tool calling, agentes ni multilingüismo; el pipeline es de robótica (`pipeline: robotics`).
 
 ## Casos de uso
 
-- Navegación autónoma de cuadrúpedos en interiores: el modelo genera un mapa de transitabilidad que el planificador de movimiento usa para evitar escaleras no transitables o suelos resbaladizos, aprovechando la segmentación guiada por prompt para distinguir tipos de superficie.
-- Inspección de infraestructuras con robot cuadrúpedo: en escenarios como `plaza_steps` o `broad_staircase` (donde el modelo reporta MAE de 0,0587 y 0,0699 respectivamente), el robot puede decidir si sube o rodea un tramo de escaleras.
-- Exploración en entornos con niebla o nieve: los escenarios `foggy_ridge_path` y `snowy_forest_road` del benchmark NaviTrace muestran que el modelo mantiene cierta capacidad de estimación incluso con visibilidad degradada, aunque con IoU más baja en nieve (0,4095).
-- Despliegue en robot de bajo consumo: la compilación int16 HBM permite ejecutar el pipeline completo en la placa S100P sin GPU dedicada, útil en plataformas móviles con presupuesto energético limitado.
-- Calibración por unidad: los vectores de robot y prototipos incluidos permiten ajustar el modelo a las características concretas de cada cuadrúpedo antes de desplegarlo en campo.
-- Investigación en transitabilidad: el checkpoint CAT en `.pth` y los scripts del repositorio GitHub permiten reproducir el benchmark NaviTrace y comparar variantes del decodificador.
-- Integración en pipelines de percepción existentes: al ser un paquete autocontenido con checksums, se puede incorporar como etapa de percepción en un stack ROS o similar, siempre que el hardware objetivo sea S100P con el toolchain indicado.
+- Navegación autónoma de robots rodantes: el modelo genera un mapa de transitabilidad por fotograma que un planificador local usa para evitar terreno no transitable; la variante `zero16` evita instalar cámara de profundidad y reduce coste y peso.
+- Cuadrúpedos de inspección: la especialización RGB-only de 317128 entradas está pensada para este robot y alcanza un recall de 0,9805 en la evaluación WayFAST, adecuada para patrullas en interiores o exteriores con iluminación variable.
+- Vehículos ATV o plataformas agrícolas: la variante ATV obtiene recall 0,9670 e IoU 0,9397, útil para asistencia a la conducción en campo o detección de obstáculos en caminos no estructurados.
+- Despliegue en borde con recursos limitados: con 112,6 MB de RSS pico y 71,7 ms por inferencia en cuatro robots, cabe en placas S100P con presupuesto de memoria reducido.
+- Integración en pipelines de percepción existentes: los binarios HBM se cargan con `hobot-dnn` en RDK OS 4.1.0, por lo que se puede sustituir un módulo de transitabilidad previo sin cambiar el resto del stack.
+- Validación y recalibración en dominio propio: el repositorio incluye checkpoint CAT, prototipos y vectores para recalibrar el modelo con datos del robot objetivo antes de producción.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados en NaviTrace held-out (4 escenas, configuración 10 Hz):
+Evaluación con etiquetas de máscara positiva de WayFAST, 12 fotogramas, cuatro robots en placa INT16:
 
-| Escena | MAE medio | IoU medio |
-|---|---:|---:|
-| broad_staircase | 0,0699 | 0,9242 |
-| foggy_ridge_path | 0,0855 | 0,7365 |
-| plaza_steps | 0,0587 | 0,9751 |
-| snowy_forest_road | 0,0488 | 0,4095* |
+| Robot | Path recall | Precision | IoU | AUC |
+|---|---:|---:|---:|---:|
+| Wheeled | 0,9486 | 0,9958 | 0,9446 | 0,9993 |
+| Quadruped | 0,9805 | 0,9289 | 0,9097 | 0,9967 |
+| ATV | 0,9670 | 0,9724 | 0,9397 | 0,9981 |
 
-\* El autor advierte que las referencias casi constantes hacen inestables Pearson e IoU para algunos robots; los detalles están en la documentación del GitHub.
+Comparación con RGB-D INT16: wheeled 0,707 de recall y quadruped 0,833; el RGB puro mejora el recall y reduce ligeramente la precisión. Latencia en configuración de cuatro robots: 71,7 ms con 112,6 MB de RSS pico.
 
-No se han publicado resultados comparativos con otros modelos de transitabilidad en la información disponible.
+Proxy NaviTrace frente a RGB-D FP32: MAE de 0,0801 en cuatro robots con calibración `zero16`, frente a 0,0678 de la referencia RGB-D INT16.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el modelo se ejecuta en el acelerador D-Robotics S100P, no en GPU convencional.
-- GPU recomendadas: no aplica para el despliegue HBM; para recompilar o entrenar desde el checkpoint `.pth` se necesitaría una GPU con memoria suficiente para DINOv3 ViT-B/16 y CLIPSeg (estimación no disponible en la información).
-- Compatibilidad con GPU de consumo: no aplica al paquete HBM; el checkpoint `.pth` podría ejecutarse en GPU de consumo para experimentación, pero no se especifican requisitos.
-- Opciones de despliegue: runtime `nash-m` sobre D-Robotics S100P con OE 3.7.0 y `hobot-dnn` 4.0.3 (baseline RDK OS 4.0.3-Beta). Otros toolchains requieren recompilación.
-- Latencia y throughput: configuración de 10 Hz declarada en el benchmark; no se detallan latencias por etapa ni throughput absoluto.
+- Acelerador objetivo: D-Robotics S100P (nash-m), con OpenExplorer 3.7.0 y `hobot-dnn` 4.1.0 en RDK OS 4.1.0.
+- Memoria: 112,6 MB de RSS pico en la configuración de cuatro robots.
+- Latencia: 71,7 ms por inferencia en placa INT16 con cuatro robots.
+- No se indica compatibilidad con GPU consumer (RTX 4090, etc.) ni con A100/H100; los binarios HBM están atados a nash-m y OE 3.7.0.
+- Despliegue: carga directa de los ficheros `.hbm` mediante el runtime incluido en `runtime/`; otras toolchains requieren recompilación.
+- Los mapas verificados en RDK OS 4.1.0 son bit-idénticos a los de 4.0.3.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de transitabilidad para robots cuadrúpedos con los que contrastar parámetros, contexto, rendimiento o licencia.
+| Modelo | Enfoque | Entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| CAT S100P HBM (este) | Transitabilidad CAT + DINOv3 + CLIPSeg, int16 HBM | RGB puro (RGB-D opcional) | DINOv3 License + MIT + Apache-2.0 | Hugging Face, posible gating |
+| CAT RGB-D INT16 (referencia del mismo repo) | Misma arquitectura con rama de profundidad | RGB-D | Ídem | Incluido en el bundle |
+| WayFAST | Etiquetado de máscara positiva usado como referencia de evaluación | RGB / RGB-D | no disponible | no disponible |
+
+No se dispone de datos de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La transitabilidad es una puntuación del modelo, no una garantía de seguridad; el autor recomienda validar en el robot concreto antes de usarlo en producción.
-- El paquete HBM está atado a `nash-m` + OE 3.7.0 y al baseline RDK S100P / RDK OS 4.0.3-Beta / hobot-dnn 4.0.3; otros toolchains exigen recompilación.
-- La licencia es mixta: DINOv3 impone restricciones de uso (militar, nuclear, espionaje, armas ilegales) y la redistribución de artefactos derivados requiere revisar la licencia; el bundle no es solo MIT.
-- El repositorio es gated: el acceso requiere aceptar la licencia DINOv3 y los términos del dataset en `THIRD_PARTY_NOTICES.md`.
-- El escenario `snowy_forest_road` muestra un IoU de 0,4095, lo que indica degradación notable en condiciones de nieve.
-- No se dispone de información sobre sesgos, riesgo de alucinación (no aplica a un modelo de visión) ni limitaciones idiomáticas.
-- El modelo es exclusivamente para robots cuadrúpedos ("quadruped-only runtime"); no está diseñado para otras morfologías.
+- La puntuación de transitabilidad es una estimación del modelo y no una garantía de seguridad; debe validarse en el robot concreto antes de usarla en producción.
+- El RGB puro se validó en NaviTrace, GrandTour y WayFAST; es necesario revalidar en el dominio de despliegue.
+- La licencia DINOv3 impone restricciones de uso (militar, nuclear, espionaje, armas ilegales) y exige revisar la licencia antes de redistribuir artefactos derivados.
+- El bundle no es solo MIT: incluye componentes con licencias MIT, Apache-2.0 y DINOv3; véase `THIRD_PARTY_NOTICES.md`.
+- Los binarios HBM están ligados a nash-m y OE 3.7.0; otras toolchains requieren recompilación.
+- El repositorio puede estar con gating; el acceso implica aceptar la DINOv3 License y los términos de datos.
+- No hay información sobre sesgos, idiomas ni riesgo de alucinación, dado que no es un modelo generativo de texto.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Nical21/cat-s100p-hbm
-- GitHub del proyecto: https://github.com/mirrormetech/cat_s100p
+- Repositorio upstream: https://github.com/mirrormetech/cat_s100p
 - Licencia DINOv3: https://github.com/facebookresearch/dinov3/blob/main/LICENSE.md
-- Repositorio upstream CAT: https://github.com/EESC-LabRoM/capability-aware-traversability
-- Pesos CLIPSeg: https://huggingface.co/CIDAS/clipseg-rd64-refined
+- Documentación RGB-only: https://github.com/mirrormetech/cat_s100p/blob/main/docs/18_RGB_ONLY_zh.md
+- Documentación de recalibración: https://github.com/mirrormetech/cat_s100p/blob/main/docs/19_RECALIBRATION_zh.md
+- Documentación de etiquetas WayFAST: https://github.com/mirrormetech/cat_s100p/blob/main/docs/20_WAYFAST_LABEL_zh.md

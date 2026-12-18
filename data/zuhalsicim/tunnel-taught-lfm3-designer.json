@@ -54,6 +54,13 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Tunnel-Taught exam (drag of a fairing around a round cargo, Re 100)",
+      "dataset": "Tunnel-Taught exam, task 0",
+      "metric": "Median official drag of 10 attempts (lower is better; bare cargo 1.509)",
+      "value": 1.103
+    }
+  ],
   "sources": []
 }

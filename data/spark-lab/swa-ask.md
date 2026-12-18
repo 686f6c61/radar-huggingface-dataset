@@ -2,84 +2,79 @@
 
 ## Resumen
 
-SWA-ASK es un framework de aprendizaje por refuerzo (RL) para el mantenimiento autónomo de estación (station-keeping) de satélites en órbita terrestre baja (LEO), desarrollado por SPARK-LAB. A pesar de estar alojado en Hugging Face bajo la etiqueta de modelo, no se trata de un modelo de lenguaje: es el repositorio de código oficial del artículo "Learning to Dance in the Storm: Space Weather-aware Autonomous Station-keeping of LEO Satellites", que entrena agentes mediante el algoritmo SAC (Soft Actor-Critic) de Stable-Baselines3 para corregir desviaciones orbitales en condiciones variables de clima espacial.
+SWA-ASK (Space Weather-Aware Autonomous Station-keeping) es un framework de aprendizaje por refuerzo (RL) desarrollado por SPARK-LAB para el mantenimiento autonomo de orbita (station-keeping) de satelites en orbita terrestre baja (LEO). No se trata de un modelo de lenguaje, sino de un agente de control entrenado con el algoritmo SAC de Stable-Baselines3 sobre el simulador astrodinamico OrbitZoo, que integra Orekit y el modelo de atmosfera NRLMSISE-00.
 
-El sistema se apoya en OrbitZoo como backend de astrodinámica (Orekit, JRE y el modelo atmosférico NRLMSISE-00) y está optimizado para órbitas LEO a 350 km de altitud. Incorpora cuatro modos de observación del clima espacial (Baseline, Ap, F10.7 y densidad) y un mecanismo de conmutación de fechas que rota entre distintos eventos de clima espacial durante el entrenamiento para mejorar la generalización del agente.
+El sistema aborda el problema de mantener la altitud objetivo de un satelite a 350 km en LEO frente a perturbaciones variables de clima espacial (indice Ap, flujo solar F10.7 y densidad atmosferica). Para ello ofrece cuatro modos de observacion de clima espacial (Baseline, Ap, F10.7 y Density) y un mecanismo de conmutacion de fechas que cicla entre distintos eventos de clima espacial durante el entrenamiento y la evaluacion para mejorar la generalizacion.
 
-Su relevancia radica en el enfoque de integrar explícitamente variables de clima espacial en el bucle de control RL, un problema poco explorado en la literatura de astrodinámica aplicada. No obstante, la información disponible es muy limitada: no hay pipeline declarado, ni licencia, ni idiomas, ni métricas de rendimiento publicadas en la model card más allá de la descripción de la infraestructura de entrenamiento y evaluación.
+Su relevancia actual reside en la automatizacion de operaciones de satelites: sustituye heuristicas de control manual por politicas aprendidas que optimizan el consumo de combustible y la desviacion del semieje mayor. El repositorio se publica bajo licencia MIT, con fecha de creacion en diciembre de 2026 y sin descargas ni likes registrados en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Agente RL SAC (Soft Actor-Critic) con política MLP, sobre entorno Gymnasium y simulador OrbitZoo (Orekit + NRLMSISE-00) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no aplica |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | checkpoints `.zip` de Stable-Baselines3 (sb3_herrera_hybrid_sac_*) |
+| Arquitectura | Agente de reinforcement learning (algoritmo SAC, Stable-Baselines3) con politica MLP sobre entorno Gymnasium |
+| Parametros totales | No disponible (depende de la politica MLP entrenada; no se especifica el numero) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (no es un modelo de lenguaje; el episodio corresponde a un evento de clima espacial) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | MIT |
+| Formato de pesos | Checkpoints de Stable-Baselines3 en formato `.zip` (p. ej. `sb3_herrera_hybrid_sac_baseline.zip`) |
 
 ## Arquitectura y entrenamiento
 
-SWA-ASK no es una red neuronal generativa sino un agente de control entrenado con RL. La política es una MLP gestionada por Stable-Baselines3 con el algoritmo SAC, que opera sobre un entorno de simulación construido con OrbitZoo. Este entorno modela la dinámica orbital mediante Orekit (con bindings de Python y JRE) y calcula la densidad atmosférica con NRLMSISE-00 en configuración Switch 9, lo que permite simular el arrastre atmosférico dependiente del clima espacial a 350 km de altitud.
+SWA-ASK es un framework de RL que entrena agentes mediante el algoritmo SAC (Soft Actor-Critic) de Stable-Baselines3 sobre un entorno Gymnasium construido con OrbitZoo, que a su vez utiliza Orekit (con JRE y bindings Python) y el modelo de densidad atmosferica NRLMSISE-00 en configuracion Switch 9. La politica es un MLP y el entrenamiento se ejecuta con multiples entornos en paralelo (`--n-envs`), con un presupuesto tipico de 5.000.000 de timesteps por modo.
 
-El entrenamiento se organiza en cuatro modos de observación del clima espacial: Baseline (sin observación de clima espacial), Ap (índice geomagnético), F10.7 (flujo solar) y densidad. El script `train_all_modes.sh` permite entrenar los cuatro modos en lote, con configuraciones por defecto de 5 000 000 de pasos y 6 entornos paralelos. Un mecanismo de conmutación de fechas rota entre distintos eventos de clima espacial durante entrenamiento y evaluación, con el objetivo de generalizar el agente a condiciones variables. El entrenamiento produce checkpoints cada 2000 pasos y registros de TensorBoard.
+El diseno tecnico destaca por cuatro modos de observacion de clima espacial (Baseline, Ap, F10.7 y Density) y un mecanismo de conmutacion de fechas que rota entre distintos eventos de clima espacial durante entrenamiento y evaluacion para forzar la generalizacion. El entrenamiento guarda checkpoints cada 2000 pasos y registra curvas en TensorBoard. La evaluacion calcula la desviacion del semieje mayor (`da_m`), RMSE, tasa de consumo de combustible y metricas por episodio y por paso. No se detallan en la informacion disponible el numero de tokens (no aplica), la composicion del dataset ni el uso de RLHF o DPO, que no aplican a este tipo de sistema.
 
 ## Capacidades
 
-- Control autónomo de station-keeping orbital en LEO a 350 km mediante comandos de empuje y ciclo de encendido (thrust command y burn ratio).
-- Observación multimodal del clima espacial en cuatro modos: Baseline, Ap, F10.7 y densidad atmosférica.
-- Generalización mediante conmutación de fechas de eventos de clima espacial durante entrenamiento y evaluación.
-- Evaluación con métricas orbitales: desviación del semieje mayor (da), RMSE, tasa de consumo de combustible, elementos orbitales (a, e, i, pa, raan), densidad atmosférica, combustible restante y parámetros de clima espacial por paso de simulación.
-- Exportación de resultados en JSON (resumen) y CSV (métricas por episodio y por paso).
-- Reanudación de entrenamiento desde checkpoints (`--resume-from`).
-- No dispone de tool calling, capacidades de agente conversacional, multilingüismo ni modo de razonamiento, al no ser un modelo de lenguaje.
+- Control autonomo de station-keeping en orbita LEO a 350 km mediante acciones de empuje (`thrust_cmd`, `burn_ratio`).
+- Observacion de clima espacial en cuatro modos: Baseline, Ap, F10.7 y Density.
+- Generalizacion entre eventos de clima espacial mediante conmutacion de fechas.
+- Evaluacion con metricas de desviacion del semieje mayor, RMSE y consumo de combustible.
+- Registro detallado por paso de elementos orbitales, densidad atmosferica, parametros de clima espacial y estado de combustible.
+- Integracion con TensorBoard para visualizacion de curvas de entrenamiento.
+- No dispone de generacion de texto, codigo, vision, tool calling ni capacidades multilingues, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Diseño de políticas de control orbital para satélites LEO a 350 km: el agente SAC aprende a corregir la desviación del semieje mayor (da) aplicando empujes, útil como punto de partida para misiones de bajo arrastre atmosférico.
-- Estudio comparativo de la influencia del clima espacial en el control orbital: los cuatro modos de observación permiten cuantificar cuánto mejora el rendimiento al incluir índices Ap, F10.7 o densidad frente al modo Baseline.
-- Evaluación de robustez ante eventos geomagnéticos: el mecanismo de conmutación de fechas permite probar el agente sobre episodios correspondientes a distintos eventos de clima espacial y medir la varianza de métricas entre fechas.
-- Investigación en astrodinámica aplicada con RL: el repositorio sirve como base reproducible (OrbitZoo + Orekit + NRLMSISE-00) para experimentar con algoritmos SAC y variantes de observación.
-- Análisis de compromiso combustible-precisión: las métricas de consumo de combustible y desviación orbital permiten trazar curvas de Pareto entre precisión de estación y gasto de propelente.
-- Docencia y formación en control orbital: el pipeline de entrenamiento y evaluación con TensorBoard y CSV por paso facilita la inspección detallada de trayectorias y decisiones del agente.
-- Prototipado de operaciones autónomas en tierra: el agente puede integrarse en simulaciones de operaciones de misión para generar políticas de referencia antes de validación en hardware.
+- Operaciones autonomizadas de satelites LEO: el agente mantiene la altitud objetivo a 350 km compensando la variabilidad del clima espacial, reduciendo la dependencia de heuristicas manuales de control.
+- Planificacion de maniobras con ahorro de combustible: las metricas de `fuel_kg` y `fuel_remaining_norm` permiten evaluar politicas que minimizan el consumo de propelente durante eventos de alta densidad atmosferica.
+- Analisis de sensibilidad al clima espacial: los cuatro modos de observacion permiten comparar el rendimiento del control con y sin informacion de indice Ap, F10.7 o densidad, util para decidir que sensores embarcar.
+- Investigacion en astrodinamica aplicada: el framework sirve como banco de pruebas reproducible para comparar algoritmos de RL frente a control clasico en estacionamiento orbital.
+- Validacion de generalizacion ante eventos extremos: el mecanismo de conmutacion de fechas permite evaluar el agente sobre episodios correspondientes a distintos eventos de clima espacial.
+- Formacion y docencia: el entorno Gymnasium con OrbitZoo y SAC ofrece un caso practico de RL aplicado a un dominio fisico con simulacion realista.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card describe la infraestructura de evaluación (da, RMSE, tasa de consumo de combustible, métricas por episodio y por paso) pero no incluye cifras numéricas de rendimiento ni comparaciones con otros agentes o políticas de referencia.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card describe las metricas que el framework calcula (desviacion del semieje mayor, RMSE, tasa de consumo de combustible) y la estructura de los ficheros de evaluacion (`eval_summary_<mode>.json`, `episode_metrics_<mode>.csv`, `step_metrics_<mode>.csv`), pero no incluye valores numericos de rendimiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Al tratarse de una política MLP de RL (no un modelo de lenguaje), los requisitos de memoria son muy inferiores a los de un LLM; no se especifican cifras.
-- GPU recomendadas: no disponible en la información proporcionada. El entrenamiento usa PyTorch vía Stable-Baselines3 y puede ejecutarse en CPU o GPU, pero no se detallan modelos concretos.
-- Compatibilidad con GPU de consumo: no confirmada explícitamente; por la naturaleza de la política MLP, es plausible que quepa en GPU de consumo, pero no hay dato publicado.
-- Opciones de despliegue: Stable-Baselines3 (carga de checkpoints `.zip`), Gymnasium para el entorno, TensorBoard para visualización. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles. Dependen del coste de simulación de OrbitZoo/Orekit, no del agente.
-- Requisitos de entorno: Python ≥ 3.10, JRE, bindings de Orekit, datos de NRLMSISE-00 y PyTorch (requeridos por OrbitZoo), más `stable-baselines3`, `gymnasium`, `tensorboard` y `tqdm`.
+- VRAM estimada para inferencia: no disponible. Al tratarse de una politica MLP pequena, la inferencia es ligera, pero no se especifica el consumo exacto.
+- GPU recomendadas: no disponible. El entrenamiento con SAC y multiples entornos paralelos se beneficia de GPU, pero no se indican modelos concretos.
+- Cabe en GPU consumer: previsiblemente si, dado que la politica es un MLP y el cuello de botella es la simulacion astrodinamica; no obstante, no se confirma en la informacion disponible.
+- Opciones de despliegue: inferencia mediante Stable-Baselines3 (carga de checkpoints `.zip`) sobre el entorno OrbitZoo/Gymnasium; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican.
+- Latencia y throughput estimados: no disponible. La evaluacion se ejecuta con `--episodes 60` y multiples entornos, pero no se publican cifras de latencia.
+- Requisitos de entorno: Python >= 3.10, Java Runtime Environment (JRE), Orekit Python bindings, ficheros de datos NRLMSISE-00 y PyTorch (requerido por OrbitZoo).
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otros frameworks de RL para control orbital ni con políticas de station-keeping alternativas (por ejemplo, controladores LQR, MPC u otros agentes RL). Tampoco se ofrecen métricas que permitan una comparación cuantitativa.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (agentes RL para station-keeping orbital) ni datos de rendimiento que permitan establecer una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no admite generación de texto, código, visión ni tool calling; la etiqueta de "modelo" en Hugging Face resulta engañosa para ese uso.
-- Licencia no declarada: no se puede confirmar el uso comercial ni la redistribución de los checkpoints o del código sin consultar al autor.
-- Idiomas no declarados: irrelevante para su función, pero ausente en la ficha.
-- Dependencia fuerte de OrbitZoo, Orekit, JRE y datos de NRLMSISE-00: la reproducibilidad exige instalar y configurar todo ese stack antes de usar SWA-ASK.
-- Ámbito restringido a LEO a 350 km: no se documenta validez para otras altitudes, inclinaciones o regímenes orbitales.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento frente a líneas base, lo que impide evaluar su eficacia real.
-- Riesgo de sobreajuste a las fechas de eventos de clima espacial incluidas en `date_config_eval.txt`: la generalización a eventos no vistos no está cuantificada.
-- Sin descargas ni likes: el repositorio no tiene validación comunitaria; conviene tratar los resultados con cautela hasta replicarlos.
-- La model card está truncada en la información disponible (la tabla de configuración se corta), por lo que pueden faltar parámetros relevantes del entorno y del entrenamiento.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no aplica directamente al no ser un modelo de lenguaje, si bien una politica RL puede generalizar mal fuera de la distribucion de fechas y condiciones de entrenamiento.
+- Limitaciones de contexto o idioma: no aplica; el alcance se limita a orbita LEO a 350 km y a los cuatro modos de observacion definidos.
+- Restricciones de licencia: licencia MIT, que permite uso comercial con atribucion; no se indican restricciones adicionales.
+- Caveats para produccion: el framework depende de OrbitZoo, Orekit, JRE y datos NRLMSISE-00, lo que complica el despliegue; no se publican pesos preentrenados verificados ni resultados de benchmarks; el repositorio figura con 0 descargas y 0 likes en el momento de la consulta; el identificador de Hugging Face (`SPARK-LAB/SWA-ASK`) corresponde a un repositorio de codigo y no a un modelo de pesos en formato safetensors o GGUF.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SPARK-LAB/SWA-ASK
-- Repositorio de código (referenciado en la model card): https://github.com/smart-orbit/swa-ask
-- OrbitZoo (backend de astrodinámica): https://github.com/orbitzoo/orbit_zoo
+- Repositorio de codigo (segun la model card): https://github.com/smart-orbit/swa-ask
+- OrbitZoo (backend de simulacion astrodinamica): https://github.com/orbitzoo/orbit_zoo
 - Stable-Baselines3: https://github.com/DLR-RM/stable-baselines3
-- Artículo: "Learning to Dance in the Storm: Space Weather-aware Autonomous Station-keeping of LEO Satellites" (sin enlace directo disponible en la información proporcionada)
+- Guia de instalacion de OrbitZoo: https://github.com/orbitzoo/orbit_zoo#readme

@@ -1,111 +1,97 @@
 # rapid-mlx/Adaptive-Looped-Qwen4-35B-A3B-4bit-MLX
 
 ## Resumen
+Adaptive-Looped-Qwen4-35B-A3B-4bit-MLX es una variante adaptada del modelo Qwen4-35B-A3B (arquitectura MoE de Qwen) cuantizada a 4 bits en formato MLX para Apple Silicon, publicada por el usuario rapid-mlx. Sobre los pesos base congelados incorpora un adaptador de bucle de 23,9 MB que aplica "Hyper-Connection" de 4 flujos sobre el núcleo de razonamiento de 16 capas centrales (L12-L27), permitiendo repetir ese bloque hasta tres veces (T_max = 3) y escalar la profundidad efectiva de 40 a 72 capas en tiempo de inferencia.
 
-Adaptive-Looped-Qwen4-35B-A3B-4bit-MLX es una variante adaptada del modelo Qwen4-35B-A3B de Qwen, empaquetada por rapid-mlx en formato MLX de 4 bits para Apple Silicon. Sobre los pesos congelados del modelo base se acopla un adaptador de bucle ("loop adapter") de 23,9 MB que aplica un mecanismo de Hyper-Connection de 4 flujos sobre el núcleo de razonamiento (capas 12 a 27), permitiendo escalar la profundidad efectiva de cómputo en tiempo de inferencia hasta 3 pasadas (72 capas efectivas frente a las 40 del modelo base) sin duplicar los estados KV en caché.
+La propuesta técnica es el "test-time latent depth scaling": en modo adaptativo se calcula un síndrome de residuo por pares en la capa 27 y se decide dinámicamente si un token sale tras 1, 2 o 3 pasadas, de modo que los tokens fáciles no pagan el coste de las pasadas extra mientras los de razonamiento difícil sí lo hacen. El modelo está orientado a código algorítmico, ingeniería de software, STEM de frontera y uso de herramientas por agentes, y se distribuye como pesos 4-bit MLX autocontenidos con caché de 1x (34,12 GB de memoria unificada en Apple Silicon).
 
-El modelo resuelve el problema del cómputo de test-time en hardware de consumo: en lugar de requerir un modelo más grande, reutiliza las mismas capas intermedias varias veces y decide de forma adaptativa cuántas pasadas aplicar según la dificultad del token. Es relevante porque demuestra que es posible obtener mejoras medibles en matemáticas de competición, código competitivo y uso de herramientas manteniendo una huella de memoria de 34,12 GB en memoria unificada de Apple Silicon.
-
-La versión publicada incluye dos modos de ejecución: un modo adaptativo por defecto (entre 1 y 3 pasadas, con una media de ~1,80–1,92 pasadas) y un modo de profundidad máxima fija (T=3). La arquitectura subyacente es un transformer MoE (qwen4_moe) con 35B parámetros totales y 3B activos, según los identificadores del repositorio.
+Es relevante porque demuestra una vía de aumento de capacidad en inferencia sin reentrenar los pesos base y sin aumentar el tamaño del modelo, con resultados A/B medidos frente al base sin bucle en benchmarks de código, matemáticas y agentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe) con bucle adaptativo sobre capas 12–27 (Hyper-Connection de 4 flujos) |
-| Parametros totales | 35B (según identificador del modelo base; no verificado de forma independiente) |
-| Parametros activos | 3B (según identificador del modelo base; no verificado de forma independiente) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit MLX (pesos base congelados) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE (qwen4_moe) con adaptador de bucle tipo Hyper-Connection de 4 flujos sobre las capas L12-L27 |
+| Parametros totales | 35B (según el nombre del modelo base Qwen/Qwen4-35B-A3B) |
+| Parametros activos | A3B (aproximadamente 3B activos, según el nombre del modelo base) |
+| Longitud de contexto | Hasta 32k tokens en los benchmarks publicados (el modelo base declara contexto mayor, no disponible aquí) |
+| Tipos de cuantizacion | 4-bit MLX (pesos base congelados) más adaptador de bucle de 23,9 MB |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato MLX), más adaptador de bucle de 23,9 MB |
+| Formato de pesos | Safetensors en formato MLX (repo de 31,3 GB) |
 
 ## Arquitectura y entrenamiento
+El modelo parte de los pesos congelados de Qwen4-35B-A3B cuantizados a 4 bits en MLX, sin deriva en los pesos base y sin parámetros LoRA activos. Sobre esa base se añade un adaptador de bucle de 23,9 MB con Hyper-Connection de 4 flujos (hc_count=4) aplicado al núcleo de razonamiento de 16 capas centrales (L12 a L27). El adaptador permite ejecutar ese bloque hasta T_max = 3 veces, pasando de 40 capas efectivas (T=1) a 56 (T=2) y 72 (T=3).
 
-El modelo parte de los pesos de Qwen4-35B-A3B (arquitectura MoE con 35B parámetros totales y 3B activos), cuantizados a 4 bits en formato MLX. Sobre esos pesos congelados se añade un adaptador de bucle de 23,9 MB que introduce un mecanismo de Hyper-Connection con 4 flujos (`hc_count=4`) aplicado al núcleo de razonamiento de 16 capas (L12–L27). El adaptador no modifica los pesos base (0 deriva de pesos base, 0 parámetros LoRA activos).
+En el modo adaptativo (por defecto), en la capa 27 se calcula en float32 un síndrome de residuo unitario por pares entre los 4 flujos, s = 4 - (1/4)||sum u_a||_2^2, en el rango [0, 4], con exactamente una llamada a lm_head por token. Los tokens de sintaxis sencilla o de recuerdo de dominio salen con T=1 o T=2; los de razonamiento difícil escalan a T=3. En el modo de profundidad máxima (--no-loop-adaptive) se ejecutan las 3 pasadas completas, pero solo se compromete el estado KV y recurrente de la pasada 1 (commit_p1) y las pasadas 2 y 3 operan sobre vistas sombra de solo lectura sin asignación, reduciendo la caché de capas intermedias un 66,7% (40 capas de caché en lugar de 72) y manteniendo 34,12 GB de caché 1x.
 
-El mecanismo adaptativo calcula en la capa 27 un "síndrome de residuo unitario por pares" en float32 a partir de los 4 flujos de Hyper-Connection, con valor s = 4 − (1/4)‖Σ uₐ‖₂² en el rango [0, 4]. En función de ese valor, los tokens fáciles salen tras T=1 (40 capas) o T=2 (56 capas), mientras que los tokens de razonamiento difícil escalan a T=3 (72 capas efectivas). La media de pasadas en cargas de trabajo generales, matemáticas y agentes es de ~1,80–1,92, con un 45,1% de salidas inmediatas en T=1.
-
-En el modo de profundidad máxima (T=3), solo se compromete la caché KV de la pasada 1 (ancla QSA) y los estados recurrentes de GatedDeltaNet (`commit_p1`), mientras que las pasadas 2 y 3 operan sobre vistas de solo lectura sin asignación adicional, reduciendo la memoria de caché de capas intermedias en un 66,7% (40 capas en caché en lugar de 72). No se dispone de información detallada sobre el dataset de entrenamiento ni sobre el proceso de ajuste del adaptador (RLHF, DPO, etc.).
+No se dispone de información sobre el dataset de entrenamiento del modelo base ni sobre si el adaptador de bucle se calibró con datos específicos; la model card solo indica que el adaptador está "calibrado".
 
 ## Capacidades
-
-- Generación de texto y razonamiento de propósito general con profundidad de cómputo adaptativa en tiempo de inferencia.
-- Razonamiento matemático avanzado, con resultados en AIME 2024 (91,11% en modo adaptativo a 32k sin límite).
-- Generación de código competitivo y algorítmico (LiveCodeBench v6: 78,33% en modo adaptativo y en modo T=3).
-- Razonamiento científico de nivel doctoral (GPQA-Diamond: 81,31%).
-- Uso de herramientas y llamadas a función (tool calling / function calling), con resultados en BFCL v3 (91,90% global / 90,00% en modo paralelo).
-- Planificación de agentes con múltiples herramientas en paralelo.
-- Seguimiento de instrucciones (IFEval: 84,00% Prompt-Strict / 89,39% Instruction-Strict).
-- Razonamiento en humanidades, derecho y filosofía (MMLU-Pro Non-STEM: 79,58%; Filosofía/Lógica formal: 93,33%).
-- Modo de razonamiento con etiquetas think, con reducción del número de tokens de razonamiento en modo adaptativo (−12,1% en LiveCodeBench v6, −21,4% en AIME 2024 a 12k).
-- Ejecución optimizada para Apple Silicon mediante MLX, con dos marchas de cómputo configurables.
+- Generación de texto y razonamiento de múltiples pasos, con profundidad efectiva escalable de 40 a 72 capas.
+- Código competitivo y algorítmico (LiveCodeBench v6), con mejora notable en problemas difíciles (+15,0 pp en LCB-Hard con T=3).
+- Matemáticas de olimpiada (AIME 2024) con modo de pensamiento largo, etiquetas think y ahorro de tokens en modo adaptativo.
+- STEM de nivel doctorado (GPQA-Diamond) y razonamiento no-STEM (MMLU-Pro Non-STEM, Filosofía y Lógica Formal).
+- Uso de herramientas y llamadas a función en agentes (BFCL v3, con planificación multi-herramienta en paralelo).
+- Seguimiento de instrucciones estricto (IFEval, en variantes Prompt-Strict e Instruction-Strict).
+- Modo adaptativo de cómputo en tiempo de inferencia con dos "marchas" en tiempo de ejecución (Auto y Max-Depth).
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Visión y audio: no disponibles.
 
 ## Casos de uso
-
-- **Generación de código algorítmico y competitivo**: el modo adaptativo o T=3 eleva la tasa de acierto en LiveCodeBench v6 del 73,33% al 78,33% en problemas de dificultad alta (+15 pp en Hard), útil para asistentes de programación que resuelven problemas de algoritmos complejos en local sobre un Mac.
-- **Razonamiento matemático de competición**: con 91,11% en AIME 2024 a 32k sin límite y una precisión del 97,62% en razonamiento completo (completed-CoT), es adecuado para tutores o sistemas de verificación de problemas de olimpiada en entornos sin GPU dedicada.
-- **Agentes con uso de herramientas en paralelo**: el soporte de tool calling con 91,90% en BFCL v3 y 90,00% en planificación paralela permite construir agentes que invocan varias funciones de forma coordinada en flujos multi-paso.
-- **Asistencia científica en STEM**: el 81,31% en GPQA-Diamond lo hace apto para responder consultas de nivel doctorado en física, química o biología en entornos de investigación con Apple Silicon.
-- **Automatización de tareas de razonamiento jurídico o filosófico**: el modo T=3 alcanza 93,33% en Filosofía/Lógica formal (+20 pp sobre la base), adecuado para sistemas de análisis de argumentación o revisión de normativa con restricciones lógicas.
-- **Seguimiento de instrucciones en producción**: con 84,00% Prompt-Strict y 89,39% Instruction-Strict en IFEval, sirve para pipelines de extracción estructurada o generación de respuestas con formato estricto.
-- **Despliegue local en Mac de sobremesa o portátil de gama alta**: con 34,12 GB de memoria unificada y 60–65 tok/s en M3 Ultra, permite servir un modelo de 35B en un equipo personal sin infraestructura cloud.
-- **Control de presupuesto de tokens en razonamiento**: el modo adaptativo reduce un 12,1% los tokens de razonamiento en código y un 25% las truncaciones a 32k, útil en aplicaciones con límites estrictos de coste o latencia.
+- Generación de código algorítmico en local sobre Apple Silicon: con el modo Max-Depth (T=3) se obtiene un 60,0% en problemas Hard de LiveCodeBench v6 frente al 45,0% del base, útil para asistencia offline en equipos con M3 Ultra sin GPU NVIDIA.
+- Asistentes de razonamiento matemático con presupuesto de tokens ajustado: el modo Auto reduce un 12,1% los tokens think en LiveCodeBench y un 21,4% en AIME 2024 a 12k, lo que encaja en entornos con límite de contexto o coste por token.
+- Agentes con uso de herramientas en paralelo: BFCL v3 con 90,0% en paralelo y 91,90% global en T=3 permite orquestar llamadas múltiples a APIs en pipelines de automatización.
+- Atención al cliente y asistentes conversacionales de dominio: el modo adaptativo sale en T=1 para el 45,1% de los tokens (sintaxis y recuerdo de dominio), manteniendo 60-65 tok/s en M3 Ultra y reduciendo latencia en consultas sencillas.
+- Razonamiento jurídico, filosófico o humanístico multi-restricción: MMLU-Pro Non-STEM sube +4,16 pp y Filosofía/Lógica Formal +20,00 pp con T=3, adecuado para análisis normativo con múltiples condiciones.
+- Investigación STEM asistida: GPQA-Diamond al 81,31% permite usar el modelo como apoyo en revisión de literatura científica o generación de hipótesis con verificación posterior.
+- Despliegue en estaciones de trabajo Mac sin conexión: los pesos 4-bit MLX y la caché 1x de 34,12 GB permiten servir el modelo en un solo equipo con memoria unificada alta, sin infraestructura GPU.
 
 ## Benchmarks y rendimiento
 
-| Benchmark (límite de tokens) | Base T=1 (40L) | Adaptativo (Auto) | Máxima profundidad (T=3, 72L) | Delta vs. base |
+| Benchmark (max_tokens) | Base T=1 (40L) | Adaptive Auto | Max-Depth T=3 (72L) | Delta vs. base |
 |---|---|---|---|---|
-| LiveCodeBench v6 (dev60, 32k sin límite) | 73,33% (44/60) · 9.891 tok | 78,33% (47/60) · 8.695 tok (−12,1%) | 78,33% (47/60) · 10.430 tok | +5,00 pp global; +15,00 pp en Hard |
-| AIME 2024 (avg@3, 32k sin límite) | 90,00% (81/90) · 4.995 tok | 91,11% (82/90) · 5.228 tok | no disponible en el extracto | +1,11 pp (Auto) |
-| LiveCodeBench v6 (8k) | no disponible | no disponible | 68,33% | +6,66 pp |
-| AIME 2024 (12k) | no disponible | no disponible | 87,78% | +4,45 pp (−21,4% tokens think) |
-| AIME 2024 (8k) | no disponible | no disponible | no disponible | +7,78 pp |
-| IFEval | no disponible | 84,00% Prompt-Strict / 89,39% Instruction-Strict | no disponible | no disponible |
-| GPQA-Diamond | no disponible | 81,31% | no disponible | no disponible |
-| BFCL v3 | no disponible | no disponible | 91,90% global / 90,00% paralelo | no disponible |
-| MMLU-Pro Non-STEM | no disponible | no disponible | 79,58% | +4,16 pp |
-| Filosofía / Lógica formal | no disponible | no disponible | 93,33% | +20,00 pp |
+| LiveCodeBench v6, 32k sin límite | 73,33% (44/60), 9.891 tok think, 12 trunc, Hard 45,0% | 78,33% (47/60), 8.695 tok (-12,1%), 9 trunc, Easy 100%, Med 91,7% | 78,33% (47/60), 10.430 tok, 11 trunc, Hard 60,0% | +5,00 pp global; +15,00 pp Hard |
+| LiveCodeBench v6, 8k | No disponible en el extracto | No disponible en el extracto | 68,33% | +6,66 pp |
+| AIME 2024, 32k sin límite (avg@3) | 90,00% (81/90), 4.995 tok, 6 trunc, 94,05% no trunc | 91,11% (82/90), 97,62% CoT completado | No disponible en el extracto | +1,11 pp (Auto) |
+| AIME 2024, 12k | No disponible en el extracto | No disponible en el extracto | 87,78% | +4,45 pp, -21,4% tokens think |
+| AIME 2024, 8k | No disponible en el extracto | +7,78 pp | No disponible en el extracto | +7,78 pp (Auto) |
+| GPQA-Diamond | No disponible en el extracto | 81,31% | No disponible en el extracto | No disponible |
+| IFEval | No disponible en el extracto | 84,00% Prompt-Strict / 89,39% Instruction-Strict | No disponible en el extracto | No disponible |
+| BFCL v3 | No disponible en el extracto | No disponible en el extracto | 91,90% global / 90,00% paralelo | No disponible |
+| MMLU-Pro Non-STEM | No disponible en el extracto | No disponible en el extracto | 79,58%; Filosofía/Formal Logic 93,33% | +4,16 pp; +20,00 pp |
 
-Latencia media por tarea frente al modelo base: 1,12x en MLX y 1,70x en vLLM (modo adaptativo). Throughput sostenido de 60–65 tok/s en Apple M3 Ultra. En LiveCodeBench v6 a 32k, el modo adaptativo reduce las truncaciones de 12 a 9.
+Latencia media por tarea frente al base: 1,12x en MLX y 1,70x en vLLM en modo Auto. Throughput declarado: 60-65 tok/s en Apple M3 Ultra con el modo Auto (T medio aproximado 1,80-1,92).
 
 ## Requisitos de hardware
-
-- Memoria unificada estimada: 34,12 GB en Apple Silicon (pesos 4-bit MLX + caché de 1x + adaptador de 23,9 MB).
-- Tamaño del repositorio: 31,3 GB.
-- Hardware objetivo: Apple Silicon (M3 Ultra recomendado para 60–65 tok/s). No es un formato ejecutable directamente en GPU NVIDIA; para NVIDIA existe la variante `rapid-mlx/Adaptive-Looped-Qwen4-35B-A3B` con plugins para vLLM y SGLang.
-- Cabe en equipos con al menos 48 GB de memoria unificada (M3 Ultra, M4 Max de gama alta); no cabe en configuraciones de 16 o 24 GB.
-- Opciones de despliegue: `rapid-mlx serve` (servidor propio con alias integrado), con soporte para modo adaptativo por defecto, `--no-loop-adaptive` (T=3) y `--loop 1` (control sin bucle). Se puede acoplar el adaptador a una caché local existente de `mlx-community/Qwen4-35B-A3B-4bit-text` mediante `--loop-adapter`.
-- Throughput: 60–65 tok/s en Apple M3 Ultra en modo adaptativo.
-- Latencia: 1,12x respecto al base en MLX y 1,70x en vLLM (modo adaptativo).
+- VRAM/memoria unificada: 34,12 GB de caché 1x en Apple Silicon (pesos 4-bit MLX más adaptador de 23,9 MB); el repo ocupa 31,3 GB en disco.
+- GPU recomendadas: Apple Silicon con memoria unificada suficiente (la model card cita Apple M3 Ultra como referencia de rendimiento); para NVIDIA existe la variante hermana rapid-mlx/Adaptive-Looped-Qwen4-35B-A3B con sidecar FP8/BF16 y plugins para vLLM y SGLang.
+- GPU de consumo: no se indica compatibilidad con RTX 4090 u otras GPU NVIDIA de consumo para esta variante MLX; el formato MLX está orientado a Apple Silicon.
+- Opciones de despliegue: rapid-mlx (serve adaptive-looped-qwen4-35b-4bit), con flags --no-loop-adaptive (T=3) y --loop 1 (control base); también se puede acoplar el adaptador de 23,9 MB a una caché local existente de mlx-community/Qwen4-35B-A3B-4bit-text mediante --loop-adapter.
+- Latencia y throughput: 60-65 tok/s en M3 Ultra en modo Auto; sobrecoste de latencia por tarea de 1,12x en MLX y 1,70x en vLLM frente al base.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Adaptive-Looped-Qwen4-35B-A3B-4bit-MLX | 35B totales / 3B activos (MoE) | no disponible | LiveCodeBench v6 78,33%; AIME 2024 91,11%; GPQA-Diamond 81,31% | Apache 2.0 | Hugging Face, formato MLX |
-| Qwen4-35B-A3B (base, T=1) | 35B totales / 3B activos (MoE) | no disponible | LiveCodeBench v6 73,33%; AIME 2024 90,00% | Apache 2.0 | Hugging Face |
-| mlx-community/Qwen4-35B-A3B-4bit-text | 35B totales / 3B activos (MoE) | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| rapid-mlx/Adaptive-Looped-Qwen4-35B-A3B (sidecar NVIDIA) | 35B totales / 3B activos (MoE) | no disponible | mismos benchmarks que la variante MLX | Apache 2.0 | Hugging Face, vLLM/SGLang |
+| Adaptive-Looped-Qwen4-35B-A3B-4bit-MLX | 35B totales / ~3B activos (MoE) | 32k en benchmarks | LCB v6 78,33%, AIME 2024 91,11% (Auto), GPQA-D 81,31% | Apache 2.0 | Hugging Face, formato MLX |
+| Qwen4-35B-A3B (base, T=1) | 35B totales / ~3B activos (MoE) | No disponible | LCB v6 73,33%, AIME 2024 90,00% | Apache 2.0 | Hugging Face |
+| Adaptive-Looped-Qwen4-35B-A3B (sidecar NVIDIA) | 35B totales / ~3B activos (MoE) | No disponible | Mismos benchmarks, orientado a vLLM/SGLang/Transformers | Apache 2.0 | Hugging Face |
+| Otros modelos de la misma categoría | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa se limita a variantes del mismo modelo base, ya que no se han proporcionado datos de modelos de otros autores de la misma categoría (MoE de ~35B con razonamiento adaptativo). No se dispone de comparativa con alternativas como Mixtral, DeepSeek u otros MoE de tamaño similar en la información proporcionada.
+La comparativa directa más relevante es frente al propio modelo base sin bucle: la variante adaptativa mejora entre +1,11 pp y +5,00 pp según benchmark y presupuesto de tokens, con menor número de truncamientos a 32k.
 
 ## Limitaciones y advertencias
-
-- No se han publicado datos sobre sesgos del modelo ni sobre su comportamiento en idiomas distintos del inglés (idiomas soportados: no disponible).
-- Riesgo de alucinación inherente a modelos de razonamiento: aunque el modo adaptativo reduce las truncaciones a 32k, no elimina la posibilidad de respuestas incorrectas en tareas abiertas.
-- La longitud de contexto no está especificada; los benchmarks usan límites de 32k, pero no se confirma la ventana máxima real del modelo.
-- Los parámetros (35B totales / 3B activos) provienen del identificador del modelo base y no han sido verificados de forma independiente por el autor de esta ficha.
-- La ejecución está restringida a Apple Silicon con MLX; para GPU NVIDIA se requiere una variante distinta con plugins de vLLM o SGLang.
-- El modo T=3 incrementa la latencia (1,70x en vLLM) y el consumo de tokens de razonamiento, lo que puede no ser adecuado para aplicaciones de baja latencia.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen4-35B-A3B puede tener condiciones adicionales que deben verificarse antes de producción.
-- El adaptador de bucle es un componente experimental; su comportamiento fuera de los benchmarks reportados (matemáticas, código, agentes, STEM) no está documentado.
-- No se dispone de información sobre el proceso de entrenamiento del adaptador ni sobre posibles sesgos introducidos por el mismo.
+- Sesgos conocidos: no disponibles en la información proporcionada; al derivar del modelo base Qwen4-35B-A3B, hereda los sesgos de ese modelo, que no se detallan aquí.
+- Riesgo de alucinación: no se han publicado métricas específicas de calibración o tasa de alucinación; el modo de razonamiento largo con etiquetas think no elimina el riesgo de respuestas plausibles pero incorrectas.
+- Limitaciones de contexto: los benchmarks se han medido con topes de 32k, 12k, 8k y 6k; el truncamiento a 32k sigue produciéndose (9 truncamientos en modo Auto y 11 en T=3 sobre 60 tareas de LiveCodeBench v6).
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y sin garantías; conviene revisar las obligaciones de la licencia del modelo base Qwen4-35B-A3B.
+- Caveats de producción: el modo Max-Depth incrementa la latencia (1,70x en vLLM) y el consumo de tokens think; el modo Auto depende de un umbral calibrado sobre el síndrome de residuo en L27, cuyo comportamiento fuera de los dominios evaluados no está documentado.
+- Formato: los pesos son MLX 4-bit, no compatibles directamente con vLLM, llama.cpp o TGI en GPU NVIDIA; para esos entornos hay que usar la variante sidecar.
+- Idiomas: no se especifican los idiomas soportados; no asumir cobertura multilingüe sin verificar con el modelo base.
 
 ## Enlaces
-
-- Repositorio Hugging Face (MLX): https://huggingface.co/rapid-mlx/Adaptive-Looped-Qwen4-35B-A3B-4bit-MLX
-- Variante para NVIDIA (vLLM/SGLang): https://huggingface.co/rapid-mlx/Adaptive-Looped-Qwen4-35B-A3B
+- Repositorio Hugging Face (4-bit MLX): https://huggingface.co/rapid-mlx/Adaptive-Looped-Qwen4-35B-A3B-4bit-MLX
+- Variante NVIDIA (vLLM/SGLang/Transformers): https://huggingface.co/rapid-mlx/Adaptive-Looped-Qwen4-35B-A3B
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantización MLX base: https://huggingface.co/mlx-community/Qwen4-35B-A3B-4bit-text
+- Caché MLX base para acoplar el adaptador: https://huggingface.co/mlx-community/Qwen4-35B-A3B-4bit-text

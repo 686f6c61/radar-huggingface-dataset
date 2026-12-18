@@ -2,86 +2,88 @@
 
 ## Resumen
 
-sunnypilot/worldmodel-4B-4step es un modelo de mundo (world model) para conduccion autonoma derivado de commaai/worldmodel-4B mediante destilacion de un proceso de muestreo de 15 pasos a solo 4 pasos. Lo desarrolla sunnypilot, el fork comunitario del sistema de asistencia a la conduccion openpilot de comma.ai, y se publica con licencia MIT. El modelo base pertenece a comma.ai y se ha afinado sobre el dataset commaai/comma5k, un conjunto de datos de conduccion real.
+`sunnypilot/worldmodel-4B-4step` es un modelo de mundo (world model) para conduccion autonoma, derivado por destilacion de `commaai/worldmodel-4B`. Lo publica el proyecto sunnypilot, una bifurcacion de openpilot de comma.ai. El modelo genera predicciones visuales de escenas de trafico a partir de datos de conduccion real del dataset `commaai/comma5k`.
 
-El modelo resuelve el problema de la generacion eficiente de predicciones de escenas de conduccion: al reducir el numero de pasos de inferencia de 15 a 4, disminuye la latencia computacional, algo critico en un sistema que opera en tiempo real embarcado en vehiculos. Con 3.667.299.772 parametros (aproximadamente 3,7 mil millones) y un repositorio de 7,4 GB en formato safetensors, es un modelo de tamano medio orientado a despliegue en hardware de automocion.
+Su aportacion principal es la reduccion del coste de inferencia: el modelo base emplea 15 pasos de muestreo con classifier-free guidance (CFG 2), mientras que esta version destilada genera la prediccion en 4 pasos. Segun la model card, la calidad medida en PSNR frente a video real se mantiene o incluso mejora a horizontes cortos (0,2 s y 2 s) y solo empeora ligeramente a 5 s, lo que lo hace mas viable para despliegue en tiempo real sobre hardware de vehiculo.
 
-La relevancia actual radica en la tendencia hacia modelos de mundo generativos para planificacion y simulacion en conduccion autonoma, donde la eficiencia de muestreo (destilacion de pasos) permite acercar estos modelos a requisitos de tiempo real. No se dispone de informacion sobre la longitud de contexto ni sobre los idiomas soportados en la model card.
+El identificador indica un tamano nominal de 4B parametros, pero el recuento no esta verificado en la informacion disponible. El repositorio ocupa 3,2 GB y se distribuye bajo licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de mundo derivado de commaai/worldmodel-4B) |
-| Parametros totales | 3.667.299.772 |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo de mundo generativo para video de conduccion; arquitectura interna no detallada en la model card) |
+| Parametros totales | 4B nominales segun el identificador; recuento sin verificar |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponible (modelo orientado a video, no a texto) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
+| Formato de pesos | no disponible (repo de 3,2 GB; no se especifica safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-No se detalla en la informacion disponible la arquitectura interna del modelo base commaai/worldmodel-4B (si es un transformer de difusion, un modelo generativo de video o una arquitectura hibrida). Lo que si se especifica es el proceso de destilacion: el modelo original emplea un muestreo de 15 pasos y esta variante lo reduce a 4 pasos, una tecnica tipica de destilacion de trayectorias de difusion o de destilacion de pasos de muestreo que busca mantener la calidad de generacion con una fraccion del coste computacional.
+La model card no detalla la arquitectura interna del modelo. Se sabe que es un modelo de mundo para conduccion entrenado sobre `commaai/comma5k`, un dataset de clips de video de conduccion real de comma.ai, y que deriva de `commaai/worldmodel-4B` mediante destilacion de un muestreador de 15 pasos a uno de 4 pasos.
 
-El entrenamiento parte del modelo base commaai/worldmodel-4B y utiliza el dataset commaai/comma5k, compuesto por datos de conduccion real. La model card incluye imagenes y videos de ejemplo (logged_path, drift_1m, lane_change_3.5m, lane_change_5m) que ilustran la generacion de trayectorias y maniobras como cambios de carril y deriva, lo que sugiere que el modelo predice escenas y trayectorias de conduccion. No se especifica el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO.
+El proceso de destilacion reduce el numero de pasos de difusion o muestreo necesarios por prediccion, lo que disminuye de forma directa la latencia de inferencia. La evaluacion publicada compara PSNR frente al video real en 24 clips reservados (held-out): a 0,2 s el modelo de 4 pasos obtiene 33,28 dB frente a 32,55 dB del base de 15 pasos con CFG 2; a 2 s obtiene 25,37 dB frente a 24,49 dB; y a 5 s obtiene 21,22 dB frente a 21,97 dB. No se indica si hubo RLHF, DPO u otras tecnicas de alineacion, ni el numero de tokens o clips de entrenamiento.
 
 ## Capacidades
 
-- Generacion de escenas y trayectorias de conduccion: la model card muestra ejemplos de path registrado, deriva y cambios de carril, lo que indica capacidad de predecir la evolucion de la escena y la trayectoria del vehiculo.
-- Generacion de video o secuencias visuales de escenas de conduccion, segun los videos de ejemplo incluidos en el repositorio.
-- Inferencia eficiente con 4 pasos de muestreo, frente a los 15 del modelo base, lo que reduce la latencia.
-- Modelado de maniobras: los ejemplos de cambio de carril a 3,5 m y 5 m sugieren capacidad de representar maniobras con distintos margenes.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, matematicas ni vision general; el modelo esta especializado en el dominio de conduccion.
-- Capacidades multilingues: no disponible.
+- Generacion de predicciones visuales de escenas de conduccion a partir de observaciones previas (modelo de mundo de video).
+- Prediccion a multiples horizontes temporales: se reportan metricas a 0,2 s, 2 s y 5 s.
+- Generacion en 4 pasos de muestreo, frente a los 15 pasos del modelo base.
+- Escenarios documentados en la model card mediante imagenes y videos: trayectoria registrada (logged path), deriva a 1 m (drift_1m), cambios de carril a 3,5 m y a 5 m.
+- No se documentan capacidades de texto, tool calling, agentes ni multilingues; el modelo es de dominio visual y conduccion.
 
 ## Casos de uso
 
-- Simulacion de escenas de conduccion para validacion de planificadores: el modelo puede generar la evolucion de una escena a partir de un estado inicial, permitiendo probar planificadores de trayectoria en escenarios sinteticos sin necesidad de conducir en el mundo real.
-- Prediccion de trayectorias en sistemas ADAS: integrado en un pipeline de asistencia a la conduccion, el modelo puede predecir la trayectoria del vehiculo y compararla con la planificada, aprovechando sus 4 pasos de muestreo para operar con baja latencia.
-- Generacion de datos sinteticos para entrenamiento: las escenas generadas pueden aumentar datasets de conduccion real (como comma5k) con maniobras poco frecuentes, como cambios de carril con distintos margenes.
-- Evaluacion de maniobras de cambio de carril: los ejemplos de lane_change_3.5m y lane_change_5m permiten estudiar como se comporta el modelo en maniobras con distintos margenes laterales, util para analisis de seguridad.
-- Investigacion en modelos de mundo para automocion: al ser un fork destilado de un modelo de comma.ai con licencia MIT, sirve como base para experimentar con destilacion de pasos y eficiencia de muestreo en modelos de mundo.
-- Prototipado en hardware embarcado: la reduccion a 4 pasos y el tamano de 3,7 mil millones de parametros facilitan el despliegue en plataformas con recursos limitados, comparado con el modelo de 15 pasos.
-- Analisis de deriva (drift): el ejemplo drift_1m permite estudiar la prediccion de desviaciones de trayectoria, relevante para sistemas de mantenimiento de carril.
+- Simulacion de escenarios de conduccion para validacion de planificadores: el modelo genera futuros visuales plausibles a partir de un estado observado, lo que permite probar decisiones de planificacion (cambios de carril, deriva lateral) sin necesidad de rodaje real.
+- Generacion de datos sinteticos para aumento de dataset: a partir de clips de `comma5k` se pueden producir variantes de escenas (deriva de 1 m, cambios de carril de 3,5 m y 5 m) para entrenar o evaluar modelos de percepcion.
+- Evaluacion de modelos de mundo en investigacion: la metrica PSNR a 0,2 s, 2 s y 5 s sobre clips reservados permite comparar variantes destiladas frente al modelo base de 15 pasos.
+- Inferencia en vehiculo o en hardware embebido: al requerir solo 4 pasos de muestreo frente a 15, reduce la carga computacional por prediccion, lo que facilita su integracion en pipelines de asistencia a la conduccion.
+- Investigacion sobre destilacion de muestreadores: sirve como referencia reproducible de como destilar un modelo de mundo de 15 a 4 pasos manteniendo PSNR a corto y medio plazo.
+- Analisis de degradacion temporal: los datos a 5 s (21,22 dB frente a 21,97 dB del base) permiten estudiar el compromiso entre velocidad de inferencia y fidelidad a largo horizonte en tareas de prediccion de trayectoria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| PSNR vs real (dB), 24 clips reservados | 0,2 s | 2 s | 5 s |
+|---|---|---|---|
+| commaai/worldmodel-4B, 15 pasos, CFG 2 | 32,55 | 24,49 | 21,97 |
+| este modelo, 4 pasos | 33,28 | 25,37 | 21,22 |
+
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible; el modelo no es de texto y la unica metrica reportada es PSNR sobre video de conduccion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 3.667.299.772 parametros, en precision completa (fp32) se requieren aproximadamente 14,7 GB; en fp16/bf16, unos 7,3 GB; en cuantizacion de 8 bits, unos 3,7 GB; en 4 bits, unos 1,8 GB (estimaciones teoricas, no confirmadas por el autor).
-- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, una GPU con 16 GB o mas (RTX 4080/4090, A100, H100) permite inferencia en fp16 sin cuantizar.
-- Cabe en GPU de consumo: si, en tarjetas con al menos 8-12 GB de VRAM en fp16, o en 4-6 GB con cuantizacion de 4-8 bits (estimacion).
-- Opciones de despliegue: no se especifican en la model card; al publicarse en safetensors, es compatible con frameworks de inferencia estandar, aunque no se confirma soporte de vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible; la reduccion de 15 a 4 pasos de muestreo implica una mejora de velocidad de aproximadamente 3,75 veces en el numero de pasos, aunque no se publican cifras absolutas.
+- VRAM estimada para inferencia: no disponible. El tamano del repo es de 3,2 GB, pero no se especifica el formato de pesos ni la precision, por lo que no se puede derivar una cifra fiable de VRAM.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no disponible (no se mencionan vLLM, llama.cpp, Ollama, TGI ni frameworks de difusion o video).
+- Latencia y throughput estimados: no disponible; la unica referencia es la reduccion de 15 a 4 pasos de muestreo, que implica una disminucion proporcional del coste por prediccion, sin cifras absolutas publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Pasos de muestreo | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| sunnypilot/worldmodel-4B-4step | 3.667.299.772 | no disponible | 4 | MIT | Hugging Face |
-| commaai/worldmodel-4B (base) | no disponible (nombre sugiere 4B) | no disponible | 15 | no disponible en la informacion | Hugging Face |
+| Modelo | Parametros | Pasos de muestreo | PSNR 0,2 s | PSNR 2 s | PSNR 5 s | Licencia |
+|---|---|---|---|---|---|---|
+| sunnypilot/worldmodel-4B-4step | 4B nominales (sin verificar) | 4 | 33,28 dB | 25,37 dB | 21,22 dB | MIT |
+| commaai/worldmodel-4B | 4B nominales (sin verificar) | 15 (CFG 2) | 32,55 dB | 24,49 dB | 21,97 dB | no disponible en la informacion proporcionada |
 
-No se dispone de informacion sobre otros modelos de mundo comparables en la informacion proporcionada.
+No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en conduccion: no es un modelo de lenguaje general; no se documentan capacidades de texto, codigo, matematicas ni conversacion.
-- Riesgo de alucinacion en la generacion de escenas: como modelo generativo, puede producir trayectorias o escenas fisicamente implausibles, lo que exige validacion antes de cualquier uso en seguridad critica.
-- La destilacion de 15 a 4 pasos puede degradar la calidad respecto al modelo base; no se publican metricas que cuantifiquen esa perdida.
-- No se documentan sesgos conocidos, pero al entrenarse sobre comma5k, hereda las caracteristicas y posibles sesgos de ese dataset (condiciones de conduccion, geografia y estilo de conduccion de comma.ai).
-- No se especifican limitaciones de contexto ni de idioma.
-- Licencia MIT: permite uso comercial y modificacion con atribucion, pero el usuario asume la responsabilidad del uso; no se ofrece garantia.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de validacion externa.
-- No se confirma soporte de herramientas de despliegue habituales (vLLM, llama.cpp, Ollama) ni cuantizaciones publicadas.
+- La model card no documenta sesgos conocidos; al entrenarse sobre `comma5k` (conduccion real de comma.ai), heredara las condiciones de captura, geografia y estilo de conduccion presentes en ese dataset.
+- Riesgo de alucinacion visual: como modelo generativo, las predicciones pueden ser plausibles pero no fieles a la realidad; el PSNR cae de 33,28 dB a 0,2 s hasta 21,22 dB a 5 s, lo que indica degradacion notable a horizontes largos.
+- A 5 s el modelo destilado rinde peor que el base (21,22 dB frente a 21,97 dB), por lo que no es adecuado para predicciones a largo plazo sin validacion adicional.
+- No se documentan idiomas ni capacidades de texto; no debe usarse como modelo de lenguaje.
+- Licencia MIT: permite uso comercial, pero se recomienda revisar las condiciones del modelo base `commaai/worldmodel-4B` y del dataset `commaai/comma5k`, cuya licencia no se detalla en la informacion disponible.
+- El recuento de parametros no esta verificado y el formato de pesos no se especifica; antes de integrarlo en produccion hay que confirmar el formato y las dependencias de inferencia.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una validacion comunitaria muy limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sunnypilot/worldmodel-4B-4step
 - Modelo base: https://huggingface.co/commaai/worldmodel-4B
 - Dataset: https://huggingface.co/datasets/commaai/comma5k
-- Proyecto sunnypilot: no disponible en la informacion proporcionada.
-- Videos de ejemplo: https://huggingface.co/sunnypilot/worldmodel-4B-4step/resolve/main/assets/videos/0.mp4 (y 1.mp4, 2.mp4, 3.mp4)
+- Video de ejemplo 0: https://huggingface.co/sunnypilot/worldmodel-4B-4step/resolve/main/assets/videos/0.mp4
+- Video de ejemplo 1: https://huggingface.co/sunnypilot/worldmodel-4B-4step/resolve/main/assets/videos/1.mp4

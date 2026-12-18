@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Notex29/DialoGPT-small-F16-GGUF",
+  "slug": "notex29-dialogpt-small-f16-gguf",
+  "author": "Notex29",
+  "url": "https://huggingface.co/Notex29/DialoGPT-small-F16-GGUF",
+  "created_at": "2026-12-18T11:23:46.000Z",
+  "updated_at": "2026-12-18T11:52:19.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "gpt2",
+    "dialogue",
+    "text-generation",
+    "en",
+    "arxiv:1911.00536",
+    "base_model:microsoft/DialoGPT-small",
+    "base_model:quantized:microsoft/DialoGPT-small",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 124439808,
+  "parameters_human": "124.4M",
+  "storage_bytes": 250897472,
+  "storage_human": "251 MB",
+  "context_length": 1024,
+  "base_model": "microsoft/DialoGPT-small",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

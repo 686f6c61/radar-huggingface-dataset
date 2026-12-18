@@ -23,7 +23,7 @@
     "arxiv:2612.03907",
     "arxiv:2211.17192",
     "base_model:thinkingmachines/Inkling-2-Small",
-    "base_model:finetune:thinkingmachines/Inkling-2-Small",
+    "base_model:drafter:thinkingmachines/Inkling-2-Small",
     "license:apache-2.0",
     "region:us"
   ],

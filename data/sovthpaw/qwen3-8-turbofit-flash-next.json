@@ -39,11 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "On the Design of Qwen3.8-Next Architecture: Evaluation, Efficiency, ...",
-      "url": "http://go/v1/AWYOVq8TyO9ZaxcFPAHBxw7WaG76quirFsnZT_n4gxxLokjnU43MHWOwD7iG2cIgfTuZzxH6NCAAH_JSAcOTYVMZxJHcSnEt1F_p-m98_xFeHKnkCWBWSqAF8YBIZX_11dldaZ9sz0Fj--pZOEFufDT1iUrGPFHdfjnrK5q8AS_1VIswoTNyGbksmVG3ZiklesLJLboL",
-      "snippet": "Beyond training efficiency, the architectural improvements of Qwen3.8-Flash-Next, together with its substantially smaller number of activated parameters, also lead to…"
-    }
-  ]
+  "sources": []
 }

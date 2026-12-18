@@ -5,7 +5,7 @@
   "author": "hletrd",
   "url": "https://huggingface.co/hletrd/Qwen4-35B-A3B-Uncensored-Aggressive-NVFP4",
   "created_at": "2026-12-08T00:17:28.000Z",
-  "updated_at": "2026-12-09T23:51:43.000Z",
+  "updated_at": "2026-12-17T16:01:14.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 175,
+  "downloads_30d": 201,
   "trending_score": 0,
   "parameters": 56823261843,
   "parameters_human": "56.82B",

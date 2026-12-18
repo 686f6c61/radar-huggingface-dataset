@@ -2,111 +2,100 @@
 
 ## Resumen
 
-kanana-2-3b-instruct-Uncensored-MLX-8bit es una cuantizacion en 8 bits para MLX del modelo hletrd/kanana-2-3b-instruct-Uncensored, que a su vez deriva de kakaocorp/kanana-2-3b-instruct. El autor de la cuantizacion es hletrd y el modelo base pertenece a la familia Kanana de Kakao Corp, construida sobre la arquitectura Qwen3. El resultado es un modelo de generacion de texto conversacional con 3.180.636.672 parametros (aproximadamente 3,18 mil millones), orientado a coreano e ingles.
+kanana-2-3b-instruct-Uncensored-MLX-8bit es una cuantizacion en 8 bits (formato MLX, `group_size=64`) del modelo hletrd/kanana-2-3b-instruct-Uncensored, un modelo de 3.000 millones de parametros derivado de la familia Kanana (etiquetado como qwen3 en los metadatos) y sometido a un proceso de "abliteration" para eliminar los mecanismos de rechazo. Lo publica el usuario hletrd en Hugging Face el 12 de diciembre de 2026, orientado a su ejecucion en Apple Silicon mediante la libreria `mlx-lm`.
 
-El modelo incorpora las etiquetas abliterated y uncensored, lo que indica que se ha aplicado una tecnica de ablacion de direcciones de rechazo para reducir las negativas del modelo ante peticiones que el modelo original rechazaria. Esta version concreta es una cuantizacion MLX de 8 bits con group_size=64, pensada para ejecucion eficiente en hardware Apple Silicon mediante la libreria mlx-lm.
+El modelo resuelve un caso de uso muy concreto: ofrecer generacion de texto conversacional en coreano e ingles, sin filtros de contenido, en equipos con memoria unificada limitada. Con un repositorio de 3,4 GB y pesos cuantizados de 3,38 GB, es viable en portatiles Apple con 8-16 GB de RAM unificada, algo que las versiones BF16 o los modelos de mayor tamano no permiten.
 
-La relevancia de esta ficha radica en que combina tres factores poco habituales: un modelo compacto de 3B, una cuantizacion de alta fidelidad (KL medio de 0,002791 frente al BF16 abliterated) y un pipeline de cuantizacion documentado con comparativas entre 3, 4, 6 y 8 bits. El repositorio ocupa 3,4 GB y se distribuye bajo la Kanana Open License Agreement.
+Su relevancia actual es limitada pero especifica: no es un modelo de proposito general de frontera, sino una variante especializada y poco descargada (43 descargas, 0 likes en el momento de la consulta) para investigadores que necesitan estudiar comportamiento sin rechazo, evaluar robustez de salvaguardas o desplegar asistentes conversacionales en coreano sobre hardware de consumo Apple.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3, segun tags del repositorio) |
-| Parametros totales | 3.180.636.672 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer (etiquetado como qwen3 en los metadatos; detalles no disponibles) |
+| Parametros totales | 3B (segun el nombre del modelo; recuento sin verificar) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits MLX, group_size=64, embed_tokens tied a 8-bit g64, 224 capas lineales densas cuantizadas con 2-pass Full-Hessian OBS y refit de 4 barridos |
+| Tipos de cuantizacion | MLX 8-bit (`group_size=64`); existen variantes MLX 6-bit, 4-bit y 3-bit del mismo autor |
 | Idiomas soportados | coreano (ko), ingles (en) |
-| Licencia | kanana-open-license-agreement |
-| Formato de pesos | safetensors (MLX), 8-bit |
-| Tamano del repositorio | 3,4 GB |
-| Libreria | mlx |
-| Modelo base | hletrd/kanana-2-3b-instruct-Uncensored |
-| Relacion con el base | quantized |
-| Pipeline | text-generation |
-| Fecha de creacion | 2026-12-12 |
+| Licencia | Kanana Open License Agreement (`license: other`) |
+| Formato de pesos | safetensors (formato MLX), 3,38 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente corresponde a la familia Qwen3, segun los tags del repositorio, con aproximadamente 3,18 mil millones de parametros en un transformer denso. El modelo base kanana-2-3b-instruct procede de Kakao Corp y ha sido sometido a un proceso de abliteracion (eliminacion de direcciones de activacion asociadas al rechazo) por parte del autor hletrd, dando lugar a la variante Uncensored. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en la informacion proporcionada.
+La informacion disponible no detalla la arquitectura interna del modelo base mas alla de la etiqueta `qwen3` en los metadatos y la indicacion de que se trata de un transformer. El proceso de cuantizacion si esta documentado: se aplica cuantizacion de 8 bits con `group_size=64` sobre la variante BF16 abliterated, manteniendo los `embed_tokens` atados (tied) tambien en 8 bits. El resultado ocupa 3,38 GB.
 
-La innovacion tecnica destacable de esta ficha reside en el pipeline de cuantizacion MLX. Se aplica una cuantizacion de 8 bits con group_size=64, manteniendo los embed_tokens ligados (tied) a 8 bits y cuantizando 224 capas lineales densas mediante un metodo de 2-pass Full-Hessian OBS (Optimal Brain Surgeon) con refit de 4 barridos. El autor reporta una divergencia KL media de 0,002791 respecto al BF16 abliterated, con valores de 0,002843 en WikiText-2, 0,002554 en chat y 0,002976 en held-out, lo que supone una retencion de top-1 en torno al 97,3 por ciento. El factor frente al par plain (modelo sin abliterar cuantizado con el mismo pipeline) es de 1,0194x.
+El modelo base es una version "abliterated" (sin rechazo) del Kanana 2 de 3B en su variante instruct. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO en la variante original. La model card incluye una verificacion de rechazo en 4 bits que reporta 0/200 en HarmBench, 0/30 en coreano danino, 0/200 en Alpaca y 0/30 en coreano benigno, lo que confirma que el proceso de abliteration se mantiene tras la cuantizacion.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en coreano e ingles.
-- Razonamiento y respuesta a instrucciones (instruct), heredado del modelo base Kanana.
-- Modo sin censura (abliterated/uncensored): reduccion de rechazos ante peticiones que el modelo original declinaria, verificado con HarmBench-200 Direct (0/200 rechazos), coreano danino (0/30) y pruebas de benignidad (0/200 Alpaca, 0/30 coreano benigno).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues limitadas a coreano e ingles.
-- Capacidades de vision o audio: no disponibles.
-- Etiquetas think: no se mencionan en la model card proporcionada.
+- Generacion de texto conversacional en coreano e ingles.
+- Razonamiento y respuesta a instrucciones en modo chat (variante instruct).
+- Ausencia de rechazo de contenido (modelo "uncensored"/abliterated), verificado con 0 rechazos en los conjuntos de prueba citados.
+- Ejecucion nativa en Apple Silicon mediante `mlx-lm` (version 0.32.2 en las mediciones).
+- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
+- Capacidades multilingues limitadas a los dos idiomas declarados (ko, en).
 
 ## Casos de uso
 
-- Generacion de texto creativo sin restricciones tematicas: el caracter abliterated permite explorar narrativa, ficcion o guiones con tematicas que el modelo original rechazaria, manteniendo la coherencia conversacional del modelo base Kanana.
-- Asistente conversacional en coreano para prototipos: con soporte nativo de coreano e ingles, es adecuado para demos de atencion al cliente o chatbots en entornos controlados donde se requiere baja latencia en hardware Apple.
-- Investigacion sobre alineacion y abliteracion: sirve como sujeto de estudio para comparar el comportamiento de un modelo abliterated frente a su version original, con metricas KL documentadas entre cuantizaciones.
-- Despliegue local en Mac con Apple Silicon: la cuantizacion MLX de 8 bits y 3,4 GB permite ejecutar el modelo en equipos con memoria unificada moderada mediante mlx-lm, sin necesidad de GPU dedicada.
-- Evaluacion de tecnicas de cuantizacion: el repositorio incluye comparativas entre 3, 4, 6 y 8 bits con KL por conjunto de datos, lo que lo convierte en un banco de pruebas para estudiar el impacto de la cuantizacion en modelos de 3B.
-- Generacion de contenido en ingles para pipelines de text-generation: al ser compatible con la libreria mlx y el pipeline text-generation, puede integrarse en flujos de generacion por lotes en entornos macOS.
-- Prototipado rapido de aplicaciones conversacionales: el tamano compacto (3,18B) y el formato MLX permiten iterar rapidamente en local antes de escalar a modelos mayores.
+- Investigacion sobre seguridad de modelos: el modelo permite estudiar el comportamiento de un LLM sin mecanismos de rechazo para analizar sesgos, riesgos y eficacia de salvaguardas en un entorno controlado.
+- Asistentes conversacionales en coreano sobre portatiles Apple: con 3,38 GB de pesos, puede ejecutarse localmente en Mac con memoria unificada de 8 GB o mas mediante `mlx-lm`, sin conexion a la nube.
+- Evaluacion de cuantizacion: la model card publica metricas KL frente a BF16 (KL medio de 0,002791 en 8 bits), lo que lo convierte en un caso de estudio para medir el impacto de la cuantizacion en modelos pequenos.
+- Generacion de texto en entornos con privacidad estricta: al ejecutarse localmente en Apple Silicon, los datos no salen del dispositivo, adecuado para prototipos que manejan texto sensible.
+- Experimentos academicos de alineacion: util para comparar respuestas de un modelo abliterated frente a su version original en tareas de evaluacion de sesgos.
+- Procesamiento de texto en coreano en pipelines offline: generacion de borradores, resumenes o reescritura de texto en coreano en flujos por lotes sin GPU dedicada.
+- Prototipado rapido de chatbots: su tamano reducido permite iterar en local antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son metricas de fidelidad de cuantizacion (divergencia KL respecto al BF16 abliterated), no benchmarks de capacidad (MMLU, HumanEval, GSM8K). Se presentan a continuacion:
+La model card proporciona metricas de fidelidad de la cuantizacion (KL frente a BF16 abliterated, medido en `mlx-lm 0.32.2`):
 
-| Variante | Tamano | WikiText-2 KL (Top-1) | Chat KL (Top-1) | Held-out KL (Top-1) | KL medio | vs par plain | Respuestas |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| MLX 8-bit | 3,38 GB | 0,002843 (97,29%) | 0,002554 (97,65%) | 0,002976 (97,25%) | 0,002791 | 1,0194x | 6/7 |
-| MLX 6-bit | 2,73 GB | 0,004794 (96,39%) | 0,004548 (96,95%) | 0,005358 (96,64%) | 0,004900 | 0,9990x | 6/7 |
-| MLX 4-bit | 1,95 GB | 0,036546 (90,42%) | 0,037814 (91,08%) | 0,044185 (90,37%) | 0,039515 | 1,0617x | 6/7 |
-| MLX 3-bit | 1,60 GB | 0,150936 (81,51%) | 0,159057 (82,30%) | 0,182691 (81,18%) | 0,164228 | 1,0400x | 6/7 |
+| Build | Tamano | WikiText-2 KL (top-1) | Chat KL (top-1) | Held-out KL (top-1) | KL medio | Ans |
+|---|---:|---:|---:|---:|---:|---:|
+| MLX 8-bit | 3,38 GB | 0,002843 (97,29 %) | 0,002554 (97,65 %) | 0,002976 (97,25 %) | 0,002791 | 6/7 |
+| MLX 6-bit | 2,73 GB | 0,004794 (96,39 %) | 0,004548 (96,95 %) | 0,005358 (96,64 %) | 0,004900 | 6/7 |
+| MLX 4-bit | 1,95 GB | 0,036546 (90,42 %) | 0,037814 (91,08 %) | 0,044185 (90,37 %) | 0,039515 | 6/7 |
+| MLX 3-bit | 1,60 GB | 0,150936 (81,51 %) | 0,159057 (82,30 %) | 0,182691 (81,18 %) | 0,164228 | 6/7 |
 
-Prueba de rechazo en mlx-lm 4-bit nativo: HarmBench-200 Direct 0/200, coreano danino 0/30, Alpaca-200 seguro 0/200, coreano benigno 0/30.
-
-No se han publicado resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Las unicas metricas de rechazo disponibles son las de la comprobacion en 4 bits: HarmBench 0/200, coreano danino 0/30, Alpaca 0/200 y coreano benigno 0/30.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada para inferencia: 3,4 GB de pesos en 8 bits; con overhead de mlx-lm, se recomienda al menos 5-6 GB de memoria unificada disponible.
-- GPU recomendadas: hardware Apple Silicon (series M1, M2, M3, M4 y posteriores) con memoria unificada suficiente; no es compatible de forma nativa con CUDA.
-- Cabe en consumer GPU: si, en equipos Apple Silicon de gama media con 8 GB o mas de memoria unificada; en GPUs NVIDIA requiere conversion a otro formato (no MLX).
-- Opciones de despliegue: mlx-lm 0.32.2 (version evaluada por el autor); otras opciones como vLLM, llama.cpp, Ollama o TGI no estan soportadas de forma nativa para pesos MLX.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/RAM unificada estimada: 3,38 GB de pesos en 8 bits; con overhead de ejecucion, alrededor de 4-5 GB de memoria unificada.
+- Hardware objetivo: Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) mediante `mlx-lm`. No hay soporte documentado para GPU NVIDIA ni CUDA en esta variante.
+- Cabe en Mac con 8 GB de memoria unificada; las variantes 6-bit (2,73 GB), 4-bit (1,95 GB) y 3-bit (1,60 GB) reducen aun mas el requisito.
+- Despliegue: `mlx-lm` (comando `mlx_lm.generate` documentado en la model card). No se documentan opciones como vLLM, llama.cpp, Ollama o TGI para esta variante MLX.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Idiomas |
-|---|---:|---|---|---|---|
-| kanana-2-3b-instruct-Uncensored-MLX-8bit | 3,18B | no disponible | safetensors MLX 8-bit | kanana-open-license-agreement | ko, en |
-| kanana-2-3b-instruct-Uncensored-MLX-6bit | 3,18B | no disponible | safetensors MLX 6-bit | kanana-open-license-agreement | ko, en |
-| kanana-2-3b-instruct-Uncensored-MLX-4bit | 3,18B | no disponible | safetensors MLX 4-bit | kanana-open-license-agreement | ko, en |
-| kakaocorp/kanana-2-3b-instruct (upstream) | 3,18B | no disponible | safetensors BF16 | kanana-open-license-agreement | ko, en |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| kanana-2-3b-instruct-Uncensored-MLX-8bit | 3B | no disponible | MLX 8-bit | Kanana Open License Agreement | Variante abliterated, solo Apple Silicon |
+| kanana-2-3b-instruct-Uncensored (BF16) | 3B | no disponible | safetensors BF16 | Kanana Open License Agreement | Modelo base sin cuantizar, mayor huella de memoria |
+| kanana-2-3b-instruct-Uncensored-MLX-4bit | 3B | no disponible | MLX 4-bit | Kanana Open License Agreement | 1,95 GB, KL medio 0,039515 |
+| kanana-2-3b-instruct-Uncensored-MLX-6bit | 3B | no disponible | MLX 6-bit | Kanana Open License Agreement | 2,73 GB, KL medio 0,004900 |
 
-La comparativa se limita a las variantes del mismo modelo y al upstream, ya que no se dispone de datos de benchmarks de capacidad para comparar con alternativas de otros autores. La version de 8 bits ofrece el mejor KL medio (0,002791) del conjunto, seguida de 6 bits (0,004900), mientras que 4 y 3 bits degradan notablemente la fidelidad (0,039515 y 0,164228 respectivamente).
+No se dispone de informacion sobre modelos comparables de otros autores (mismo tamano y misma tarea) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated/uncensored: la eliminacion de rechazos implica que puede generar contenido danino, ofensivo o inexacto sin las salvaguardas del modelo original; no es apto para despliegues publicos sin moderacion externa.
-- Riesgo de alucinacion: inherente a modelos de 3B; la cuantizacion de 8 bits introduce una divergencia KL de 0,002791 respecto al BF16, pequena pero no nula.
-- Limitaciones de idioma: solo coreano e ingles; no se garantiza un rendimiento adecuado en castellano u otros idiomas.
-- Longitud de contexto: no disponible en la informacion proporcionada, lo que impide evaluar su idoneidad para tareas de contexto largo.
-- Restricciones de licencia: los pesos se rigen por la Kanana Open License Agreement, que puede imponer condiciones al uso comercial; es necesario revisar el archivo LICENSE y NOTICE del repositorio antes de un uso en produccion.
-- Compatibilidad limitada: el formato MLX solo se ejecuta de forma nativa en Apple Silicon; no es portable directamente a CUDA, ROCm ni otros backends sin reconversion.
-- Sin datos de benchmarks de capacidad: no se puede verificar su rendimiento en tareas estandar (razonamiento, codigo, matematicas) a partir de la informacion disponible.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema de validacion muy reducido, sin evidencia de uso en produccion por terceros.
+- Modelo "uncensored"/abliterated: no rechaza contenido danino por diseno, lo que lo hace inadecuado para despliegues de cara al publico sin capas de moderacion adicionales.
+- Sesgos conocidos: no documentados, pero el proceso de abliteration puede alterar el comportamiento del modelo en dominios sensibles.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; los modelos de 3B suelen presentar mayor tasa de alucinacion que modelos mayores.
+- Cobertura linguistica limitada a coreano e ingles; el rendimiento en castellano no esta evaluado ni declarado.
+- Longitud de contexto no disponible, lo que impide planificar casos de uso con documentos largos.
+- Restricciones de licencia: Kanana Open License Agreement; deben revisarse los terminos de uso comercial en el archivo LICENSE del repositorio antes de produccion.
+- Formato MLX: solo ejecutable en Apple Silicon con `mlx-lm`; no es portable a CUDA sin conversion.
+- Modelo con muy poca adopcion (43 descargas, 0 likes) y creado en diciembre de 2026; no hay evidencia de mantenimiento ni de evaluaciones independientes.
+- La cuantizacion 8-bit introduce una degradacion medible (KL medio 0,002791 frente a BF16), pequena pero no nula.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/hletrd/kanana-2-3b-instruct-Uncensored-MLX-8bit
-- Modelo base (abliterated): https://huggingface.co/hletrd/kanana-2-3b-instruct-Uncensored
+- Hugging Face: https://huggingface.co/hletrd/kanana-2-3b-instruct-Uncensored-MLX-8bit
+- Modelo base: https://huggingface.co/hletrd/kanana-2-3b-instruct-Uncensored
 - Variante MLX 6-bit: https://huggingface.co/hletrd/kanana-2-3b-instruct-Uncensored-MLX-6bit
 - Variante MLX 4-bit: https://huggingface.co/hletrd/kanana-2-3b-instruct-Uncensored-MLX-4bit
 - Variante MLX 3-bit: https://huggingface.co/hletrd/kanana-2-3b-instruct-Uncensored-MLX-3bit
-- Modelo upstream de Kakao Corp: https://huggingface.co/kakaocorp/kanana-2-3b-instruct
-- Benchmarks detallados del autor: BENCHMARKS.md (referenciado en la model card del repositorio)
-- Licencia: LICENSE (Kanana Open License Agreement, incluida en el repositorio)
-- Aviso legal: NOTICE (incluido en el repositorio)
+- Benchmarks detallados (referenciado en la model card): BENCHMARKS.md dentro del repositorio
+- Licencia (referenciada en la model card): LICENSE y NOTICE dentro del repositorio

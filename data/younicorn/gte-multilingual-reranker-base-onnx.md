@@ -2,90 +2,97 @@
 
 ## Resumen
 
-`Younicorn/gte-multilingual-reranker-base-ONNX` es una conversion a ONNX del modelo de reranking multilingue `Alibaba-NLP/gte-multilingual-reranker-base`, publicada por el usuario Younicorn. Se trata de un reranker basado en la arquitectura GTE (General Text Embeddings) de Alibaba-NLP, disenado para reordenar un conjunto de documentos candidatos segun su relevancia respecto a una consulta, una pieza clave en pipelines RAG (Retrieval-Augmented Generation) y busqueda semantica.
+gte-multilingual-reranker-base-ONNX es la conversión a formato ONNX del modelo Alibaba-NLP/gte-multilingual-reranker-base, un reranker multilingüe de tipo cross-encoder desarrollado originalmente por Alibaba NLP. El modelo resuelve la tarea de reordenar (reranking) una lista de documentos candidatos en función de su relevancia respecto a una consulta, una pieza clave en pipelines de recuperación aumentada por generación (RAG) y búsqueda semántica. La versión publicada por Younicorn empaqueta múltiples precisiones cuantizadas (fp16, int16, int8, q8, q4f16, q4 y yd-q4sf16) en un único repositorio, lo que permite ejecutar el modelo en GPU, CPU, WebGPU y WASM sin necesidad de convertir los pesos.
 
-La aportacion principal de este repositorio es que empaqueta el modelo en multiples precisiones ONNX (fp16, int16, int8, q4, q4f16, q8 y una variante propietaria `yd-q4sf16`) en un unico espacio, de modo que cualquier runtime de ONNX (Python, C++, C#, transformers.js, WebGPU, WASM) puede cargarlas directamente sin depender de PyTorch. El repositorio ocupa 6,1 GB porque incluye todas las precisiones y sus pesos externos.
-
-Es relevante para desarrolladores que necesitan desplegar reranking multilingue en entornos ligeros (CPU, WebGPU, navegador) con requisitos de memoria reducidos, ya que la variante `yd-q4sf16` ocupa solo 209 MB con una fidelidad de 0,999 respecto al grafo float32 de referencia, y la `q4f16` alcanza 151,6 ejecuciones por segundo en una RTX 4070 Ti.
+La relevancia de esta ficha radica en que ofrece una alternativa lista para producción y multiplataforma del reranker original, con tamaños que van desde 209 MB (yd-q4sf16) hasta 917 MB (int16/int8), facilitando su despliegue tanto en servidores con GPU como en entornos de navegador o dispositivos con recursos limitados. El modelo soporta más de 70 idiomas y se distribuye bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (GTE, base model de Alibaba-NLP) |
-| Parametros totales | no disponible (el modelo base es "base", sin cifra explicita en la informacion) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp16, int16 (A16W8), int8 (W8A8 estatico), q4 (pesos 4-bit, computo fp32), q4f16 (pesos 4-bit, computo fp16), q8 (int8 dinamico), yd-q4sf16 (Youni Dynamic, 4,5 bits de media, computo fp16) |
-| Idiomas soportados | no disponibles (el modelo base es multilingue por nombre, pero no se detalla la lista) |
-| Licencia | apache-2.0 |
-| Formato de pesos | ONNX con pesos externos (`*.onnx_data`); no hay safetensors ni GGUF |
+| Arquitectura | Cross-encoder transformer (base model: Alibaba-NLP/gte-multilingual-reranker-base) |
+| Parametros totales | No disponible en la informacion proporcionada |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | fp16, int16 (A16W8), int8 (W8A8 estatico), q8 (int8 dinamico), q4f16 (4-bit pesos + fp16 compute), q4 (4-bit pesos + fp32 compute), yd-q4sf16 (Youni Dynamic, 4.5 bits promedio + fp16 compute) |
+| Idiomas soportados | 70+ idiomas (af, ar, az, be, bg, bn, ca, ceb, cs, cy, da, de, el, en, es, et, eu, fa, fi, fr, gl, gu, he, hi, hr, ht, hu, hy, id, is, it, ja, jv, ka, kk, km, kn, ko, ky, lo, lt, lv, mk, ml, mn, mr, ms, my, ne, nl, no, pa, pl, pt, qu, ro, ru, si, sk, sl, so, sq, sr, sv, sw, ta, te, th, tl, tr, uk, ur, vi, yo, zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (grafos con pesos externos en ficheros `*.onnx_data`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un reranker basado en la arquitectura GTE de Alibaba-NLP, un encoder transformer disenado para producir puntuaciones de relevancia entre consulta y documento. Al ser una conversion del modelo base `Alibaba-NLP/gte-multilingual-reranker-base`, la arquitectura y el entrenamiento corresponden a ese modelo original; la model card de esta conversion no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO.
+El modelo subyacente, Alibaba-NLP/gte-multilingual-reranker-base, es un cross-encoder basado en arquitectura transformer que evalúa pares (consulta, documento) y produce una puntuación de relevancia. A diferencia de un bi-encoder, el cross-encoder procesa conjuntamente consulta y documento, lo que generalmente ofrece mayor precisión en la tarea de reranking a costa de un mayor coste computacional por par evaluado.
 
-La innovacion tecnica de este repositorio no reside en el entrenamiento sino en la conversion y cuantizacion: se publican grafos ONNX en siete precisiones distintas, con pesos externos separados, y se documenta la fidelidad de cada una respecto al grafo float32 de referencia (medida como similitud coseno de las salidas sobre entradas reales). Las variantes que perdian calidad o no aportaban nada fueron eliminadas. La variante `yd-q4sf16` (Youni Dynamic) es una cuantizacion propietaria de 4,5 bits de media con computo en float16.
+La versión ONNX publicada por Younicorn no añade entrenamiento nuevo: se trata de una conversión de los pesos del modelo original a grafos ONNX en distintas precisiones. El autor indica que las variantes que perdían calidad o no aportaban ganancias fueron eliminadas, y que los grafos float32 de referencia no se publican. No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo original.
 
 ## Capacidades
 
-- Reranking multilingue de documentos candidatos frente a una consulta.
-- Puntuacion de relevancia consulta-documento para pipelines de recuperacion.
-- Ejecucion en multiples runtimes ONNX: Python, C++, C#, transformers.js, WebGPU y WASM.
-- Compatibilidad con aceleracion en GPU (CUDA), CPU, NPU, TensorRT y WebNN segun la precision.
-- No se documentan capacidades de generacion de texto, tool calling, agentes, vision ni audio; es un modelo de reranking, no un modelo generativo.
-- No se documenta un modo de razonamiento ni etiquetas think.
+- Reranking de documentos: puntúa pares (consulta, documento) para reordenar resultados de búsqueda o recuperación.
+- Clasificación de texto: el pipeline declarado es text-ranking, con tags de text-classification.
+- Multilingüe: soporte declarado para más de 70 idiomas, incluyendo español, inglés, chino, árabe, hindi, ruso y la mayoría de lenguas europeas.
+- Ejecución multiplataforma: los grafos ONNX son cargables desde Python, C++, C#, transformers.js y onnxruntime-web (WebGPU y WASM).
+- Compatibilidad con text-embeddings-inference y endpoints compatibles.
+- Cuantización dinámica y estática: permite elegir el equilibrio entre fidelidad (cosine similarity respecto a float32) y tamaño/velocidad.
+- No dispone de generación de texto, tool calling, capacidades de agente ni visión: es un modelo discriminativo de ranking.
 
 ## Casos de uso
 
-- **RAG en produccion con requisitos de memoria ajustados**: usar la variante `yd-q4sf16` (209 MB, fidelidad 0,999) para reordenar los top-k documentos recuperados por un retriever vectorial antes de pasarlos al LLM generador, reduciendo el ruido en el contexto.
-- **Busqueda semantica en navegador**: desplegar la variante `q4f16` o `fp16` via transformers.js o WebGPU para reranking en cliente sin backend, aprovechando que `fp16` corre a 180,6 ejecuciones por segundo en GPU.
-- **Reranking en CPU sin GPU**: emplear `q8` (340 MB, 3,8 ejecuciones por segundo) o `q4` (865 MB, 2,8 ejecuciones por segundo) en servidores sin acelerador, con fidelidades de 0,996 y 0,969 respectivamente.
-- **Integracion en pipelines C++ o C#**: cargar los grafos ONNX directamente desde aplicaciones nativas sin dependencia de PyTorch, usando la variante `int8` o `int16` para entornos con NPU o TensorRT.
-- **Sistemas de atencion al cliente con base documental multilingue**: reordenar respuestas candidatas extraidas de una base de conocimiento antes de mostrarlas o pasarlas a un generador, aprovechando el caracter multilingue del modelo base.
-- **Evaluacion offline de recuperacion**: usar la variante `fp16` en GPU (180,6 ejecuciones por segundo) para reordenar grandes conjuntos de candidatos en tareas de evaluacion de sistemas de recuperacion.
-- **Despliegue en dispositivos edge con WASM**: la variante `q8` o `q4` con WASM permite reranking local en entornos con memoria limitada (422 MB y 921 MB de memoria de proceso respectivamente).
+- Reranking en pipelines RAG: tras una primera fase de recuperación vectorial (bi-encoder), el reranker reordena los candidatos para mejorar la precisión de los fragmentos enviados al LLM generador. Su naturaleza cross-encoder lo hace adecuado para esta segunda etapa.
+- Búsqueda semántica multilingüe: en un buscador corporativo con documentos en varios idiomas, el modelo puntúa la relevancia de cada resultado respecto a la consulta del usuario en su idioma, gracias al soporte de más de 70 lenguas.
+- Despliegue en navegador con WebGPU/WASM: la variante yd-q4sf16 (209 MB) o q4f16 (466 MB) permite ejecutar el reranker en el cliente usando onnxruntime-web 1.30 o superior, útil para aplicaciones web que necesitan búsqueda local sin enviar datos al servidor.
+- Servicio de reranking en CPU: las variantes q8 (340 MB) y q4 (865 MB) están pensadas para CPU y WASM, con velocidades medidas de 3,8 y 2,8 runs/s respectivamente en un Intel i7-8700K, adecuadas para cargas moderadas sin GPU.
+- Filtrado de resultados en motores de búsqueda internos: integrado como etapa de reordenación tras un índice invertido o vectorial, mejora la relevancia de los top-k devueltos al usuario.
+- Evaluación de calidad de respuestas en sistemas de QA: el modelo puede puntuar la relevancia de pasajes candidatos antes de que un LLM componga la respuesta final, reduciendo alucinaciones por contexto irrelevante.
+- Clasificación de pares texto-texto: aunque su pipeline es text-ranking, el modelo puede emplearse para tareas de similitud o relevancia entre dos textos en entornos multilingües.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.). Si publica metricas de fidelidad y velocidad de las precisiones ONNX respecto al grafo float32 de referencia, medidas en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29:
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor sí proporciona métricas de fidelidad y rendimiento de las conversiones ONNX, medidas en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29:
 
-| Precision | Tamano | Ejecuta en | Fidelidad a float32 | Velocidad | Memoria |
+| Precision | Tamano | Ejecucion | Fidelidad (cosine vs fp32) | Velocidad | Memoria |
 |---|---|---|---|---|---|
-| fp16 | 629 MB | GPU, CPU, WebGPU, WASM | 1,000 | 180,6 runs/s (GPU) | 927 MB |
-| int16 | 917 MB | NPU, CPU, WebNN, WASM | 1,000 | no disponible | no disponible |
-| int8 | 917 MB | NPU, TensorRT, CPU, WebNN, WASM | 0,953 | 3,2 runs/s | 1.004 MB |
-| q4 | 865 MB | CPU, WASM | 0,969 | 2,8 runs/s | 921 MB |
-| q4f16 | 466 MB | GPU, CPU, WebGPU, WASM | 0,995 | 151,6 runs/s (GPU) | 767 MB |
-| q8 | 340 MB | CPU, WASM | 0,996 | 3,8 runs/s | 422 MB |
-| yd-q4sf16 | 209 MB | GPU, CPU, WASM | 0,999 | 153,6 runs/s (GPU) | 527 MB |
+| fp16 | 629 MB | GPU, CPU, WebGPU, WASM | 1.000 | 180,6 runs/s (GPU) | 927 MB |
+| int16 | 917 MB | NPU, CPU, WebNN, WASM | 1.000 | no disponible | no disponible |
+| int8 | 917 MB | NPU, TensorRT, CPU, WebNN, WASM | 0.953 | 3,2 runs/s (CPU) | 1.004 MB |
+| q8 | 340 MB | CPU, WASM | 0.996 | 3,8 runs/s | 422 MB |
+| yd-q4sf16 | 209 MB | GPU, CPU, WebGPU, WASM | 0.999 | 153,6 runs/s (GPU) | 527 MB |
+| q4f16 | 466 MB | GPU, CPU, WebGPU, WASM | 0.995 | 151,6 runs/s (GPU) | 767 MB |
+| q4 | 865 MB | CPU, WASM | 0.969 | 2,8 runs/s | 921 MB |
 
-Nota: una ejecucion equivale a una llamada de todos los componentes sobre entradas grabadas. La memoria indicada es la del proceso en carga ligera; lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen mas.
+Nota: un "run" corresponde a una llamada de todos los componentes sobre entradas grabadas. La memoria indicada es la del proceso en carga ligera; lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen más.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no se publica VRAM exacta; se documenta memoria de proceso en carga ligera entre 422 MB (q8) y 1.004 MB (int8).
-- **GPU recomendadas**: la model card reporta mediciones en una NVIDIA RTX 4070 Ti (12 GB); no se listan otras GPU recomendadas.
-- **Cabe en GPU consumer**: si, la RTX 4070 Ti (12 GB) se uso para las mediciones; las variantes GPU (fp16, q4f16, yd-q4sf16) usan menos de 1 GB de memoria de proceso, por lo que caben en GPU consumer de gama media.
-- **Opciones de despliegue**: ONNX Runtime (Python, C++, C#, transformers.js), WebGPU, WASM, WebNN, TensorRT y NPU segun la precision.
-- **Latencia y throughput**: en GPU, 180,6 runs/s (fp16), 151,6 runs/s (q4f16) y 153,6 runs/s (yd-q4sf16); en CPU, 2,8 runs/s (q4), 3,2 runs/s (int8) y 3,8 runs/s (q8).
+- VRAM estimada: entre 527 MB (yd-q4sf16 en GPU) y 927 MB (fp16 en GPU) según la precisión elegida, en carga ligera.
+- GPU recomendadas: el autor midió con una NVIDIA RTX 4070 Ti (12 GB); cualquier GPU con soporte CUDA y al menos 1 GB de VRAM libre debería poder ejecutar las variantes GPU (fp16, q4f16, yd-q4sf16).
+- Cabe en GPU de consumo: sí, las variantes GPU ocupan menos de 1 GB de memoria en carga ligera, por lo que caben en GPUs de gama media y baja con CUDA.
+- CPU: las variantes q8, q4, int8, int16 y fp16 pueden ejecutarse en CPU; el autor midió con un Intel i7-8700K.
+- Navegador: WebGPU y WASM requieren onnxruntime-web 1.30 o superior; la variante yd-q4sf16 y fp16 son las recomendadas para WebGPU según la model card.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js), onnxruntime-web (WebGPU/WASM), text-embeddings-inference y endpoints compatibles.
+- Latencia y throughput: en GPU, 151,6-180,6 runs/s según precisión (RTX 4070 Ti); en CPU, 2,8-3,8 runs/s (i7-8700K).
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. Como referencia, el modelo base `Alibaba-NLP/gte-multilingual-reranker-base` es la alternativa natural en formato PyTorch/safetensors, mientras que esta conversion ofrece formatos ONNX cuantizados para despliegue ligero. No se dispone de datos para comparar con otros rerankers (por ejemplo, de la familia BGE o Cohere) en parametros, contexto o rendimiento.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| gte-multilingual-reranker-base-ONNX (este) | no disponible | no disponible | 70+ | Apache 2.0 | ONNX (multi-precision) | Conversión cuantizada del original, multiplataforma |
+| Alibaba-NLP/gte-multilingual-reranker-base | no disponible | no disponible | 70+ | Apache 2.0 | PyTorch (safetensors) | Modelo original; requiere conversión para ONNX |
+| Otros rerankers multilingües (p. ej. bge-reranker-v2-m3) | no disponible en esta ficha | no disponible | multilingüe | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
+
+No se dispone de datos de benchmarks comparativos en la información proporcionada para establecer una comparación cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de reranking, no un modelo generativo: no produce texto ni soporta tool calling ni agentes.
-- No se documentan sesgos conocidos ni riesgos de alucinacion especificos en la informacion proporcionada.
-- No se detalla la longitud de contexto ni la lista de idiomas soportados; el modelo base es multilingue por nombre, pero no se confirma la cobertura.
-- La fidelidad de las cuantizaciones no es 1,000 en todos los casos: `int8` baja a 0,953 y `q4` a 0,969 respecto a float32, lo que puede afectar al orden de relevancia en casos limite.
-- La licencia apache-2.0 permite uso comercial, pero conviene verificar los terminos del modelo base `Alibaba-NLP/gte-multilingual-reranker-base`.
-- El repositorio ocupa 6,1 GB por incluir todas las precisiones; en produccion conviene descargar solo la variante necesaria.
-- La variante `yd-q4sf16` es una cuantizacion propietaria de Younicorn; su compatibilidad con runtimes distintos de ONNX Runtime no esta documentada.
-- El modelo tiene 35 descargas y 0 likes en el momento de la consulta, lo que indica una adopcion muy limitada y poca validacion comunitaria.
+- Es un modelo discriminativo de ranking, no un generador: no produce texto ni responde preguntas directamente.
+- La fidelidad de la cuantización int8 es 0.953 respecto a float32, la más baja de la tabla; para tareas sensibles a la precisión conviene usar fp16, int16, q8 o yd-q4sf16 (fidelidad ≥ 0.996).
+- La variante q4 (865 MB) tiene fidelidad 0.969 y velocidad baja en CPU (2,8 runs/s); su tamaño es mayor que q8 (340 MB) pese a ser 4-bit, por lo que puede no ser la opción más eficiente.
+- Los grafos float32 de referencia no se publican, lo que limita la verificación independiente de la fidelidad declarada.
+- En navegador, el import plano de onnxruntime-web mantiene el proveedor WebGPU antiguo: con él, las capas de 8 bits (yd-q4sf16) no cargan y algunos grafos fp16 dan salidas incorrectas; es necesario importar `onnxruntime-web/webgpu` (1.30+).
+- La longitud de contexto no está documentada en la información disponible; conviene consultar la model card del modelo base antes de usarlo con documentos largos.
+- Licencia Apache 2.0: permite uso comercial con atribución y sin restricciones copyleft, pero debe conservarse el aviso de licencia.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de puntuaciones de relevancia poco fiables en dominios muy especializados o idiomas de bajos recursos dentro de la lista de 70+.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Younicorn/gte-multilingual-reranker-base-ONNX
+- Hugging Face (este modelo): https://huggingface.co/Younicorn/gte-multilingual-reranker-base-ONNX
 - Modelo base: https://huggingface.co/Alibaba-NLP/gte-multilingual-reranker-base

@@ -1,0 +1,77 @@
+{
+  "schema": 2,
+  "id": "sandandstonesdev/crnn-ocr-pl",
+  "slug": "sandandstonesdev-crnn-ocr-pl",
+  "author": "sandandstonesdev",
+  "url": "https://huggingface.co/sandandstonesdev/crnn-ocr-pl",
+  "created_at": "2026-12-17T17:30:46.000Z",
+  "updated_at": "2026-12-18T08:24:57.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-text",
+  "library": null,
+  "languages": [
+    "pl"
+  ],
+  "tags": [
+    "safetensors",
+    "ocr",
+    "polish",
+    "historical-documents",
+    "crnn",
+    "ctc",
+    "image-to-text",
+    "pl",
+    "dataset:sandandstonesdev/pl-lines-synth",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7261334,
+  "parameters_human": "7.3M",
+  "storage_bytes": 29053912,
+  "storage_human": "29 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Rozpoznawanie tekstu (OCR)",
+      "dataset": "pl-lines-synth (syntetyczne linie tekstu, polski)",
+      "metric": "CER — B1, zbiór walidacyjny (greedy)",
+      "value": 0.0002507
+    },
+    {
+      "task": "Rozpoznawanie tekstu (OCR)",
+      "dataset": "pl-lines-synth (syntetyczne linie tekstu, polski)",
+      "metric": "CER — B2, Polona, skany historyczne (greedy)",
+      "value": 0.6446
+    },
+    {
+      "task": "Rozpoznawanie tekstu (OCR)",
+      "dataset": "pl-lines-synth (syntetyczne linie tekstu, polski)",
+      "metric": "CER — B2, Polona, kontrast beam (beam k=10)",
+      "value": 0.6979
+    },
+    {
+      "task": "Rozpoznawanie tekstu (OCR)",
+      "dataset": "pl-lines-synth (syntetyczne linie tekstu, polski)",
+      "metric": "CER — B4, punkt odniesienia Tesseract",
+      "value": 0.01898
+    }
+  ],
+  "sources": []
+}

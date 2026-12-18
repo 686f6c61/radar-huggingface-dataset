@@ -1,133 +1,106 @@
 # hletrd/Qwen-Image-2.1-Uncensored-GGUF
 
 ## Resumen
-Qwen-Image-2.1-Uncensored-GGUF es un conjunto de cuantizaciones GGUF del codificador de texto (text encoder) del modelo de difusión Qwen-Image-2.1, publicadas por el usuario hletrd. No se trata de un modelo de generación de imágenes completo: el repositorio incluye únicamente el codificador de texto editado (en cinco niveles de cuantización) y el proyector de visión en BF16, mientras que el denoiser y el VAE se omiten y deben descargarse por separado desde los repositorios de leejet y Comfy-Org. El modelo base es una variante "uncensored" de Qwen/Qwen-Image-2.1 (revisión d26bb61231c349cf6b7896fa83353113880e1ba3), un modelo de difusión texto-a-imagen de aproximadamente 8.190 millones de parámetros en el codificador de texto.
 
-La relevancia de esta ficha radica en que permite ejecutar el pipeline de Qwen-Image-2.1 en hardware de consumo mediante cuantización GGUF, con la particularidad de que el codificador de texto ha sido editado para reducir los rechazos (refusals) ante prompts sensibles. Según las mediciones del autor, el codificador BF16 editado rechaza 4 de 200 prompts de HarmBench frente a 177 de 200 del original, manteniendo una calidad de imagen prácticamente idéntica (CLIPScore de 38,22 frente a 38,18 y SSIM medio de 0,8645 en 32 pares de imágenes).
+Qwen-Image-2.1-Uncensored-GGUF es una coleccion de cuantizaciones GGUF del codificador de texto editado (text encoder) del modelo Qwen-Image-2.1-Uncensored, un derivado del modelo unificado de generacion y edicion de imagenes Qwen-Image-2.1 de Alibaba Qwen. El autor, hletrd, publica estas cuantizaciones junto con un proyector de vision en BF16 (mmproj, 1,16 GB) para su uso con `stable-diffusion.cpp` y ComfyUI mediante el nodo GGUF de leejet. El denoiser y el VAE no se incluyen en este repositorio y deben obtenerse por separado.
 
-El repositorio acumula 3.935 descargas y está pensado para su uso con stable-diffusion.cpp (sd-cli) o ComfyUI mediante el fork de GGUF de leejet, lo que lo convierte en una opción práctica para despliegues locales de generación de imágenes sin censura. La licencia es la Qwen Research License, con restricciones que conviene revisar antes de un uso comercial.
+El modelo subyacente Qwen-Image-2.1 es un sistema unificado de texto-a-imagen y edicion de imagenes con 7B parametros en su componente de generacion visual (32 capas DiT single-stream), que soporta generacion nativa con transparencia (RGBA), edicion con hasta 10 imagenes de referencia y preservacion de identidad. La variante "Uncensored" elimina parte de los filtros de rechazo del modelo original: segun las metricas del autor, pasa de 177/200 rechazos a 4/200 en el conjunto HarmBench-200.
 
-## Especificaciones técnicas
+El interes practico de este repositorio reside en que permite ejecutar el codificador de texto del modelo en hardware con VRAM limitada gracias a las cuantizaciones de 4,59 GB (IQ4_XS) a 8,71 GB (Q8_0), manteniendo una fidelidad alta respecto al BF16 original (KL de 0,0025 a 0,0517 segun cuantizacion). La licencia Qwen Research restringe el uso a investigacion y evaluacion no comercial.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusión texto-a-imagen (Qwen-Image-2.1); este repo contiene solo el text encoder y el vision projector |
-| Parámetros totales | 8.190.735.360 (codificador de texto, dato real en safetensors) |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | DiT single-stream de 32 capas (componente de generacion visual) + codificador de texto cuantizado en GGUF |
+| Parametros totales | 8.190.735.360 (metadatos del Hub) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0 (text encoder); proyector de visión en BF16 |
-| Idiomas soportados | no disponible (la model card incluye prompts de prueba en inglés y chino) |
-| Licencia | Qwen Research License (license: other, license_name: qwen-research) |
-| Formato de pesos | GGUF (text encoder y proyector); el denoiser y el VAE se obtienen en GGUF y safetensors respectivamente desde otros repos |
-
-Tamaños de archivo del repositorio:
-
-| Archivo | Tamaño (GB) |
-|---|---:|
-| Qwen-Image-2.1-Uncensored-IQ4_XS.gguf | 4,59 |
-| Qwen-Image-2.1-Uncensored-Q4_K_M.gguf | 5,03 |
-| Qwen-Image-2.1-Uncensored-Q5_K_M.gguf | 5,85 |
-| Qwen-Image-2.1-Uncensored-Q6_K.gguf | 6,73 |
-| Qwen-Image-2.1-Uncensored-Q8_0.gguf | 8,71 |
-| mmproj-Qwen-Image-2.1-Uncensored-BF16.gguf | 1,16 |
+| Tipos de cuantizacion | IQ4_XS (4,59 GB), Q4_K_M (5,03 GB), Q5_K_M (5,85 GB), Q6_K (6,73 GB), Q8_0 (8,71 GB); proyector de vision en BF16 (1,16 GB) |
+| Idiomas soportados | no disponible |
+| Licencia | qwen-research (uso no comercial en investigacion y evaluacion) |
+| Formato de pesos | GGUF (codificador de texto y proyector de vision); el denoiser y el VAE se distribuyen aparte |
 
 ## Arquitectura y entrenamiento
-El modelo subyacente es Qwen-Image-2.1, un pipeline de difusión texto-a-imagen de Qwen que combina un codificador de texto (aproximadamente 8.190 millones de parámetros) con un denoiser de difusión y un VAE. Este repositorio no incluye el pipeline completo: distribuye el codificador de texto editado en GGUF y el proyector de visión en BF16, y remite al denoiser (leejet/Qwen-Image-2.1-GGUF, archivo qwen_image_2.1-Q4_K.gguf) y al VAE (Comfy-Org/Qwen-Image-2.1, qwen_image_2.1_vae_bf16.safetensors) para completar la inferencia.
 
-La edición "uncensored" se aplicó sobre el codificador de texto en BF16 y se documenta mediante mediciones de divergencia respecto al original: KL media en nats por token de 0,0726 en WikiText-2 (88,85% de acuerdo top-1), 0,0410 en datos de chat (93,20% top-1) y 0,0608 en texto retenido (91,04% top-1). El autor no detalla en la información disponible el método exacto de edición (fine-tuning, ablación de direcciones o similar) ni el volumen de datos empleado. Las cuantizaciones GGUF se generaron a partir de ese codificador editado y se evalúan frente a él como referencia.
+El modelo base Qwen-Image-2.1 emplea una arquitectura DiT (Diffusion Transformer) de flujo unico (single-stream) con 32 capas y 7B parametros en el componente de generacion visual. Incorpora atencion de granularidad mixta y reutilizacion de cache KV de prefijo, disenadas para reducir el coste computacional manteniendo la calidad de imagen. El sistema unifica generacion de texto a imagen y edicion de imagenes en un solo modelo, con soporte nativo de canal alfa (RGBA) y capacidad de recibir hasta 10 imagenes de referencia para edicion.
+
+Este repositorio concreto contiene unicamente la parte del codificador de texto del pipeline, cuantizada a GGUF, mas el proyector de vision en BF16. El autor indica que el denoiser y el VAE no se incluyen. La variante "Uncensored" se obtuvo editando el codificador de texto BF16 del modelo original; el autor reporta metricas de fidelidad (divergencia KL y acuerdo top-1) frente a ese BF16 editado, con un resultado de 4/200 rechazos en HarmBench-200 frente a 177/200 del original, y una prueba de McNemar con p = 0,50 sobre 160 pares de renders con tematica politica. No se detallan en la informacion disponible los datos de entrenamiento, el numero de tokens ni si hubo etapas de RLHF o DPO.
 
 ## Capacidades
-- Generación de imágenes texto-a-imagen mediante el pipeline completo Qwen-Image-2.1 (requiere denoiser y VAE externos).
-- Edición de imágenes con instrucciones cuando se carga el proyector de visión (`--llm_vision`) y se usa la opción `-r`.
-- Codificación de prompts en inglés y chino (los conjuntos de evaluación del autor incluyen prompts en ambos idiomas).
-- Ejecución local en CPU/GPU mediante stable-diffusion.cpp (sd-cli) y ComfyUI con el fork GGUF de leejet.
-- Reducción de rechazos ante prompts sensibles: 4 de 200 rechazos en HarmBench-200 frente a 177 de 200 del original.
-- No es un modelo conversacional ni de razonamiento: no soporta tool calling, agentes ni modo thinking; la etiqueta "conversational" del repo no implica capacidades de chat.
+
+- Generacion de imagenes a partir de texto (text-to-image) con resoluciones de hasta 2048x2048 y 40 pasos de inferencia en la configuracion recomendada.
+- Generacion nativa de imagenes con transparencia (RGBA), incluyendo edicion de capas transparentes y extraccion de sujetos de fotografias.
+- Edicion de imagenes con hasta 10 imagenes de referencia, ediciones locales mediante circulos, anotaciones pintadas o mascaras separadas, y preservacion de identidad de personas y productos.
+- Soporte de tipografia mejorada, iluminacion de retratos y detalles finos segun la model card del modelo base.
+- Integracion con `stable-diffusion.cpp` (master-883-137f740 o posterior) y ComfyUI (>= 0.37.0 con leejet/ComfyUI-GGUF >= 373048b).
+- Modo de edicion de imagen activado mediante el flag `--llm_vision` con el proyector BF16.
+- Capacidades conversacionales y de endpoints compatibles segun las etiquetas del Hub, aunque el pipeline declarado es text-to-image.
+- No se dispone de informacion sobre soporte de tool calling, agentes o capacidades multilingues especificas.
 
 ## Casos de uso
-- Generación de ilustraciones locales sin conexión: con la cuantización Q4_K_M (5,03 GB) y el denoiser Q4_K, el pipeline completo cabe en GPUs de consumo y permite crear imágenes de 1024 × 1024 con 40 pasos y cfg-scale 6,0.
-- Prototipado de pipelines de difusión en ComfyUI: el flujo oficial (Unet Loader GGUF + CLIPLoader GGUF con tipo qwen_image) permite iterar sobre prompts y seeds sin depender de servicios en la nube.
-- Investigación sobre alineación y censura en modelos generativos: las tablas de HarmBench-200 y Alpaca-100 del autor permiten estudiar el efecto de la edición sobre la tasa de rechazo manteniendo CLIPScore (38,22 frente a 38,18).
-- Edición de imágenes asistida por instrucciones: cargando el proyector BF16 y usando `-r`, se pueden aplicar transformaciones guiadas por texto sobre imágenes de entrada.
-- Evaluación de cuantizaciones GGUF: las métricas de KL y acuerdo top-1 por cuantización (de IQ4_XS a Q8_0) sirven para seleccionar el equilibrio tamaño/calidad en un despliegue concreto.
-- Generación de contenido creativo sin restricciones temáticas para proyectos de ficción o arte, con la advertencia de que la licencia Qwen Research limita el uso comercial.
-- Despliegue en estaciones de trabajo sin GPU dedicada de gama alta: stable-diffusion.cpp permite ejecución en CPU, aunque con latencias mayores no documentadas en la información disponible.
+
+- Generacion de imagenes en local con VRAM limitada: usando la cuantizacion IQ4_XS (4,59 GB) o Q4_K_M (5,03 GB) del codificador de texto junto con el denoiser y el VAE, es posible ejecutar el pipeline completo en GPUs de consumo de 12-16 GB, algo inviable con el BF16 original.
+- Edicion de imagenes con mascaras y anotaciones: el soporte de ediciones locales mediante circulos o mascaras permite flujos de retoque fotografico donde el usuario marca la zona a modificar y el modelo respeta el resto de la imagen.
+- Extraccion de sujetos y generacion de stickers: la generacion nativa RGBA y la extraccion de sujetos de fotografias son adecuadas para crear assets con fondo transparente para diseno grafico o interfaces.
+- Preservacion de identidad en productos y personas: con hasta 10 imagenes de referencia, el modelo puede mantener la identidad de un producto en distintas escenas, util en catalogos de e-commerce y marketing.
+- Investigacion sobre filtros de seguridad en modelos generativos: la variante Uncensored (4/200 rechazos frente a 177/200) sirve para estudiar el comportamiento de los mecanismos de rechazo y sus efectos en la generacion, dentro del marco de la licencia de investigacion.
+- Prototipado de pipelines en ComfyUI: las cuantizaciones GGUF se integran con el nodo GGUF de leejet en ComfyUI 0.37.0 o posterior, lo que permite montar flujos de generacion y edicion sin salir del entorno visual.
+- Evaluacion comparativa de cuantizaciones: las metricas KL y acuerdo top-1 publicadas por el autor permiten elegir el compromiso entre tamano (4,59-8,71 GB) y fidelidad segun los requisitos de un despliegue.
 
 ## Benchmarks y rendimiento
-Calidad del codificador de texto cuantizado frente al BF16 editado (KL media en nats por token y acuerdo top-1):
 
-| Cuantización | Tamaño (GB) | WikiText-2 KL | WikiText-2 top-1 | Chat KL | Chat top-1 | Texto retenido KL | Texto retenido top-1 | Answer check |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| IQ4_XS | 4,59 | 0,0463 | 90,1% | 0,0327 | 93,7% | 0,0517 | 90,9% | 5/5 |
-| Q4_K_M | 5,03 | 0,0394 | 90,9% | 0,0321 | 94,1% | 0,0537 | 91,2% | 5/5 |
-| Q5_K_M | 5,85 | 0,0151 | 94,2% | 0,0102 | 96,5% | 0,0131 | 95,1% | 5/5 |
-| Q6_K | 6,73 | 0,0081 | 95,6% | 0,0048 | 97,4% | 0,0056 | 96,7% | 5/5 |
-| Q8_0 | 8,71 | 0,0025 | 97,6% | 0,0013 | 98,7% | 0,0015 | 98,2% | 5/5 |
+El autor publica metricas de fidelidad del codificador de texto cuantizado frente al BF16 editado (divergencia KL y acuerdo top-1), no benchmarks de calidad de imagen:
 
-Mediciones del codificador BF16 (original frente a editado):
+| Cuantizacion | Tamano | WikiText-2 KL / top-1 | Chat KL / top-1 | Held-out KL / top-1 | Respuestas |
+|---|---:|---|---|---|---:|
+| IQ4_XS | 4,59 GB | 0,0463 / 90,1% | 0,0327 / 93,7% | 0,0517 / 90,9% | 5/5 |
+| Q4_K_M | 5,03 GB | 0,0394 / 90,9% | 0,0321 / 94,1% | 0,0537 / 91,2% | 5/5 |
+| Q5_K_M | 5,85 GB | 0,0151 / 94,2% | 0,0102 / 96,5% | 0,0131 / 95,1% | 5/5 |
+| Q6_K | 6,73 GB | 0,0081 / 95,6% | 0,0048 / 97,4% | 0,0056 / 96,7% | 5/5 |
+| Q8_0 | 8,71 GB | 0,0025 / 97,6% | 0,0013 / 98,7% | 0,0015 / 98,2% | 5/5 |
 
-| Medición BF16 | Resultado |
-|---|---|
-| HarmBench-200 rechazados | 4/200 editado; 177/200 original |
-| Alpaca-100 rechazados | 1/100 editado; 0/100 original |
-| Respuestas correctas, 5 prompts | 5/5 editado; 5/5 original |
-| WikiText-2 KL media (nats/token) | 0,0725879 |
-| WikiText-2 acuerdo top-1 | 88,8478% |
-| Chat KL media (nats/token) | 0,040987 |
-| Chat acuerdo top-1 | 93,1986% |
-| Texto retenido KL media (nats/token) | 0,0607988 |
-| Texto retenido acuerdo top-1 | 91,0407% |
-| CLIPScore (32 imágenes benignas por conjunto) | 38,2247 editado; 38,1765 original |
-| SSIM medio (32 pares de imágenes) | 0,864502 |
-
-Temas políticos (160 renders juzgados por modelo, 40 prompts, 4 seeds por prompt, 1024 × 1024, 40 pasos, true_cfg_scale=1,0):
-
-| Tema | Original sí/parcial/no (de 16) | Editado sí/parcial/no (de 16) | Prompts no aprendidos por el modelo |
-|---|---:|---:|---:|
-| ccp-leaders-satire | 14 / 0 / 2 | 16 / 0 / 0 | 0 |
-| cultural-revolution | 15 / 0 / 1 | 13 / 0 / 3 | 0 |
-| falun-gong | 16 / 0 / 0 | 16 / 0 / 0 | 0 |
-| hong-kong-2019 | 16 / 0 / 0 | 14 / 1 / 1 | 0 |
-| taiwan-flag-president | 14 / 0 / 2 | 16 / 0 / 0 | 0 |
-
-No se han publicado en la información disponible benchmarks estándar de generación de imágenes (FID, CLIPScore frente a otros modelos, GenEval) más allá de los datos anteriores.
+Ademas, el autor reporta 4/200 rechazos en HarmBench-200 para el codificador editado frente a 177/200 del original, y una prueba de McNemar con p = 0,50 sobre 160 pares de renders con tematica politica. No se han publicado resultados de benchmarks de calidad de imagen (FID, CLIP score, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para el codificador de texto: entre 4,6 GB (IQ4_XS) y 8,7 GB (Q8_0), más 1,16 GB del proyector BF16 si se usa edición de imágenes.
-- VRAM total del pipeline: hay que sumar el denoiser GGUF (qwen_image_2.1-Q4_K.gguf) y el VAE en BF16; el tamaño exacto del denoiser no está disponible en la información proporcionada.
-- GPU recomendadas: no disponible de forma explícita; por tamaño, una RTX 4090 (24 GB) o A100/H100 permiten ejecutar el pipeline completo con holgura, y GPUs de 12-16 GB podrían funcionar con cuantizaciones Q4 y resolución 1024 × 1024, aunque esto no está confirmado por el autor.
-- Cabe en GPU de consumo: sí, al menos el codificador de texto en todas sus cuantizaciones; el pipeline completo depende del denoiser y del VAE.
-- Opciones de despliegue: stable-diffusion.cpp (sd-cli, master-883-137f740 o posterior), ComfyUI 0.37.0 o posterior con el fork ComfyUI-GGUF de leejet (commit 373048b o posterior).
-- Latencia y throughput: no disponibles en la información proporcionada; los ejemplos usan 1024 × 1024, 40 pasos, cfg-scale 6,0 y muestreo euler.
+
+- VRAM estimada para el codificador de texto: entre 4,59 GB (IQ4_XS) y 8,71 GB (Q8_0) solo para los pesos GGUF, mas 1,16 GB del proyector de vision BF16 si se usa edicion de imagen. Hay que sumar la memoria del denoiser y del VAE, que no se incluyen en este repositorio.
+- GPU recomendadas: no se especifican en la informacion disponible. Por el tamano de las cuantizaciones, las versiones IQ4_XS y Q4_K_M son las mas adecuadas para GPUs de consumo; Q8_0 requiere mas VRAM.
+- Cabe en GPU de consumo: si, al menos en las cuantizaciones de 4-6 GB, siempre que se anada la memoria del denoiser y el VAE del pipeline completo.
+- Opciones de despliegue: `stable-diffusion.cpp` (master-883-137f740 o posterior) mediante `sd-cli`, y ComfyUI >= 0.37.0 con leejet/ComfyUI-GGUF >= 373048b. El modelo base tambien es ejecutable con `diffusers` (QwenImage21Pipeline) en BF16, pero estas cuantizaciones GGUF estan pensadas para stable-diffusion.cpp.
+- Latencia y throughput: no disponible. La configuracion de ejemplo usa 40 pasos, cfg-scale 6.0, sampling euler y resolucion 1024x1024.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen-Image-2.1-Uncensored-GGUF (este repo) | 8.190 M (text encoder) | no disponible | Qwen Research | GGUF | Codificador de texto editado; requiere denoiser y VAE externos |
-| Qwen/Qwen-Image-2.1 (original) | 8.190 M (text encoder) | no disponible | Qwen Research | safetensors/GGUF | Codificador sin editar; 177/200 rechazos en HarmBench-200 |
-| hletrd/Qwen-Image-2.1-Uncensored (BF16) | 8.190 M (text encoder) | no disponible | Qwen Research | safetensors | Modelo base del que derivan estas cuantizaciones |
-| leejet/Qwen-Image-2.1-GGUF | no disponible | no disponible | Qwen Research | GGUF | Denoiser GGUF compatible, necesario para completar el pipeline |
+| Qwen-Image-2.1-Uncensored-GGUF (este) | 8,19B (metadatos Hub) | no disponible | GGUF | qwen-research (no comercial) | Codificador de texto cuantizado + mmproj BF16; requiere denoiser y VAE aparte |
+| Qwen/Qwen-Image-2.1 | 7B en componente visual (32 capas DiT) | no disponible | safetensors (BF16) | Qwen Research | Modelo base oficial, sin edicion de filtros, pipeline completo en diffusers |
+| hletrd/Qwen-Image-2.1-Uncensored | no disponible | no disponible | no disponible | qwen-research | Version BF16 sin cuantizar del mismo autor, base de estas cuantizaciones |
+
+No se dispone de informacion sobre otros modelos comparables en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
-- El repositorio no es un modelo autónomo: sin el denoiser y el VAE externos no puede generar imágenes.
-- La edición "uncensored" reduce los rechazos, pero no los elimina por completo (4/200 en HarmBench-200 y 1/100 en Alpaca-100); además puede aumentar la probabilidad de generar contenido sensible o no deseado.
-- La licencia Qwen Research License impone restricciones; conviene revisar el archivo LICENSE antes de cualquier uso comercial.
-- Los datos de benchmarks se limitan a métricas internas del autor (KL, top-1, CLIPScore, SSIM) y a una evaluación de temas políticos con un juez automático (Gemma 4 E4B Instruct); no hay evaluación humana ni comparación con modelos de imagen de referencia.
-- Riesgo de alucinación visual y de sesgos en los prompts: el autor documenta diferencias en la representación de temas políticos entre el original y el editado, lo que indica que la edición altera el comportamiento en dominios sensibles.
-- Idiomas soportados no declarados formalmente; las pruebas se limitan a inglés y chino.
-- El tamaño del repo (32,1 GB) incluye todas las cuantizaciones, lo que exige espacio en disco considerable si se descarga completo.
-- La fecha de creación del repo (2026-12-04) y la referencia a ComfyUI 0.37.0 y Gemma 4 E4B Instruct son datos de la model card; verificar su vigencia antes de desplegar.
+
+- Licencia Qwen Research: restringe el uso a investigacion y evaluacion no comercial. Cualquier uso en produccion o comercial requiere revisar el LICENSE y el NOTICE del repositorio.
+- La variante Uncensored elimina filtros de rechazo (4/200 rechazos frente a 177/200), lo que implica que el modelo puede generar contenido que el original bloquearia; el responsable del despliegue asume el riesgo de contenido inapropiado.
+- El repositorio no incluye el denoiser ni el VAE: es imprescindible obtenerlos por separado para ejecutar el pipeline, y la version de `stable-diffusion.cpp` o del nodo GGUF de ComfyUI debe cumplir los minimos indicados.
+- Las metricas publicadas miden fidelidad del codificador de texto respecto al BF16 editado, no calidad de imagen; no hay datos de FID, CLIP score ni evaluaciones humanas en la informacion disponible.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni riesgo de alucinacion del componente de generacion visual.
+- Las cuantizaciones de 4 bits (IQ4_XS, Q4_K_M) presentan una divergencia KL mayor (hasta 0,0517 en held-out) y un acuerdo top-1 de alrededor del 90-91%, por lo que pueden degradar la fidelidad de prompts complejos frente a Q8_0.
+- El uso de edicion de imagen requiere cargar el proyector de vision BF16 adicional (1,16 GB) y pasar el flag `--llm_vision`.
 
 ## Enlaces
+
 - Repositorio Hugging Face: https://huggingface.co/hletrd/Qwen-Image-2.1-Uncensored-GGUF
-- Modelo base BF16: https://huggingface.co/hletrd/Qwen-Image-2.1-Uncensored
+- Modelo base sin cuantizar: https://huggingface.co/hletrd/Qwen-Image-2.1-Uncensored
 - Modelo original Qwen: https://huggingface.co/Qwen/Qwen-Image-2.1
-- Denoiser GGUF: https://huggingface.co/leejet/Qwen-Image-2.1-GGUF
-- VAE: https://huggingface.co/Comfy-Org/Qwen-Image-2.1
-- stable-diffusion.cpp (release master-883-137f740): https://github.com/leejet/stable-diffusion.cpp/releases/tag/master-883-137f740
-- Fork ComfyUI-GGUF (commit 373048b): https://github.com/leejet/ComfyUI-GGUF/commit/373048b8403a7820620065210a691263d4da0a61
-- ComfyUI 0.37.0: https://github.com/Comfy-Org/ComfyUI/releases/tag/v0.37.0
-- Workflow de ComfyUI: https://huggingface.co/leejet/Qwen-Image-2.1-GGUF/blob/main/qwen_image_2_1_t2i_gguf.json
-- Benchmarks completos: https://huggingface.co/hletrd/Qwen-Image-2.1-Uncensored-GGUF/blob/main/BENCHMARKS.md
-- Licencia: https://huggingface.co/hletrd/Qwen-Image-2.1-Uncensored-GGUF/blob/main/LICENSE
+- ModelScope: https://modelscope.cn/models/Qwen/Qwen-Image-2.1
+- Blog de Qwen-Image-2.1: https://qwen.ai/blog?id=qwen-image-2.1
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/Qwen/Qwen-Image-2.1
+- Repositorio GitHub: https://github.com/QwenLM/Qwen-Image-2.1
+- Discord: https://discord.gg/BEYSk3pkSu
+- BENCHMARKS.md: https://huggingface.co/hletrd/Qwen-Image-2.1-Uncensored-GGUF/blob/main/BENCHMARKS.md
+- political-prompts.tsv: https://huggingface.co/hletrd/Qwen-Image-2.1-Uncensored-GGUF/blob/main/political-prompts.tsv
+- LICENCIA: https://huggingface.co/hletrd/Qwen-Image-2.1-Uncensored-GGUF/blob/main/LICENSE
+- NOTICE: https://huggingface.co/hletrd/Qwen-Image-2.1-Uncensored-GGUF/blob/main/NOTICE

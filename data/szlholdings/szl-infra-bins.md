@@ -2,78 +2,82 @@
 
 ## Resumen
 
-`SZLHOLDINGS/szl-infra-bins` no es un modelo de inteligencia artificial entrenado, sino un repositorio de artefactos operativos ("estate tooling repository") publicado en Hugging Face bajo la organizacion SZLHOLDINGS. La propia model card, generada por una auditoria interna ("LAP105 estate-wide model audit", con fecha 2026-12-06), indica explicitamente que se trata de ficheros operativos y no de un modelo entrenable. La auditoria recursiva del arbol de ficheros no encontro ningun fichero de pesos.
+`szl-infra-bins` es un repositorio alojado en Hugging Face bajo la organizacion SZLHOLDINGS, etiquetado como `szl-estate`, `estate` y `tooling`. No se trata de un modelo de inteligencia artificial entrenado, sino de un repositorio de ficheros operativos de infraestructura, segun la propia model card, que lo clasifica explicitamente como "ESTATE TOOLING REPOSITORY (operational files, not a trainable model)". La auditoria interna del 6 de diciembre de 2026 confirma que el repositorio contiene 4 ficheros y ningun fichero de pesos de modelo en el arbol recursivo.
 
-El repositorio contiene 4 ficheros y ocupa 1,9 GB. No declara pipeline, licencia, idiomas ni etiquetas de tarea mas alla de `region:us`. En el momento de la auditoria registraba 0 descargas y 0 likes, algo que el propio autor describe como esperado por tratarse de un artefacto interno de linaje, tooling o canary.
+Con un tamano de repositorio de 1,9 GB y licencia Apache 2.0, el activo forma parte de la gobernanza interna del "estate" de SZL Holdings, con trazabilidad de procedencia gestionada a traves de su indice de gobernanza y su repositorio en GitHub. No tiene pipeline declarado, no registra descargas ni likes, y no dispone de idiomas declarados.
 
-Por tanto, esta ficha documenta un repositorio de artefactos y no un modelo con arquitectura, parametros o capacidades de inferencia. Cualquier evaluacion de rendimiento, contexto o cuantizacion carece de objeto en este caso, y se indica como "no disponible" en las secciones correspondientes.
+Su relevancia es limitada fuera del contexto de la organizacion propietaria: no existe arquitectura de red neuronal, parametros, contexto ni capacidad de inferencia asociada. Se documenta aqui para que desarrolladores e investigadores puedan descartarlo rapidamente como modelo candidato.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo entrenado; repositorio de artefactos operativos) |
-| Parametros totales | no disponible (ningun fichero de pesos encontrado en la auditoria) |
-| Parametros activos | no aplica |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (sin ficheros de pesos; repositorio de 4 ficheros, 1,9 GB) |
+| Arquitectura | No disponible (repositorio de ficheros operativos, no es un modelo entrenado) |
+| Parametros totales | No disponible (la auditoria no encuentra ficheros de pesos) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | No disponible (sin ficheros de pesos en el repositorio) |
+| Tamano del repositorio | 1,9 GB |
+| Numero de ficheros | 4 |
+| Pipeline | No disponible |
 
 ## Arquitectura y entrenamiento
 
-No existe arquitectura de red neuronal ni proceso de entrenamiento asociado. La model card describe el repositorio como "ESTATE TOOLING REPOSITORY (operational files, not a trainable model)" y confirma mediante auditoria recursiva del arbol de ficheros que no hay ficheros de pesos. No se documentan datos de entrenamiento, tokens procesados, tecnicas de alineacion (RLHF/DPO) ni innovaciones de inferencia.
+No existe arquitectura de modelo. La model card indica que se trata de un repositorio de tooling operativo del estate de SZL Holdings, auditado el 6 de diciembre de 2026 mediante el proceso LAP105 (receipt en `SZLHOLDINGS/wave-logs`, ruta `mesh/2026-12-06/ouroboros/lap105-model-audit/`). La auditoria verifico que no hay ficheros de pesos de modelo en el arbol recursivo.
 
-El contenido declarado corresponde a artefactos internos de la organizacion: linaje de modelos, herramientas de soporte, canaries e historicos. La card sustituye un texto placeholder o stub previo y conserva, si existia, el README original debajo del aviso de auditoria.
+No se dispone de informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset, RLHF, DPO ni innovaciones tecnicas de inferencia, porque no hay modelo subyacente que entrenar ni evaluar. El contenido del repositorio son ficheros operativos de infraestructura, presumiblemente binarios o artefactos de despliegue, cuyo detalle no se especifica en la informacion disponible.
 
 ## Capacidades
 
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas o vision.
-- No se declara soporte de tool calling ni function calling.
-- No se declara soporte de agentes ni razonamiento multi-paso.
-- No se declaran capacidades multilingues.
-- No se declara modo thinking, vision, audio ni ninguna capacidad especial de inferencia.
-- La unica funcion verificada es la de almacenar artefactos operativos internos de la organizacion SZLHOLDINGS.
+- No es un modelo de lenguaje: no genera texto, codigo, matematicas ni razonamiento.
+- No soporta tool calling ni function calling en el sentido de un LLM.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingues declaradas.
+- No dispone de modo thinking, vision, audio ni ninguna capacidad de inferencia.
+- Su unica funcion documentada es servir como repositorio de ficheros operativos de tooling dentro del estate de SZL Holdings.
 
 ## Casos de uso
 
-- Archivado de linaje de modelos: el repositorio puede servir como registro historico de artefactos internos de la organizacion, dado que la card lo describe como repositorio de linaje.
-- Distribucion interna de herramientas: al tratarse de un "estate tooling repository", puede alojar binarios o utilidades de soporte para los flujos internos del estate, sin proposito de inferencia.
-- Canaries de infraestructura: la card menciona repositorios canary como uno de los tipos esperados; este repositorio podria emplearse para verificar rutas de publicacion y descarga dentro de la organizacion.
-- Auditoria y cumplimiento: los metadatos de la auditoria LAP105 (recibo en `SZLHOLDINGS/wave-logs`) permiten trazar el estado del repositorio en una fecha concreta para revisiones internas.
-- Conservacion de historicos: util para preservar contenido historico sustituido por la card unificada, ya que esta indica que el README original se conserva debajo del aviso.
-- Verificacion de integridad de artefactos: con 1,9 GB y 4 ficheros, puede usarse para probar pipelines de checksum y replicacion de artefactos binarios dentro de la infraestructura de la organizacion.
-- No es adecuado para ningun caso de uso de inferencia, generacion o despliegue de IA, al no contener pesos ni pipeline declarado.
+- Inventario de infraestructura interna: el repositorio actua como contenedor versionado de ficheros operativos del estate, util para trazabilidad y auditoria interna de SZL Holdings.
+- Trazabilidad de procedencia: la model card referencia un recibo de auditoria y un indice de gobernanza, por lo que el activo sirve para documentar el linaje de artefactos internos.
+- Referencia de gobernanza: el sello de gobernanza apunta a `SZLHOLDINGS/commander-bridge` y a `github.com/szl-holdings`, lo que permite a auditores internos localizar la fuente de registro.
+- Distribucion de tooling entre equipos internos: al estar en Hugging Face con licencia Apache 2.0, los equipos de la organizacion pueden descargar los 1,9 GB de artefactos mediante los mecanismos estandar de descarga de repositorios.
+- Archivo historico o canary: la propia card menciona que los repositorios de linaje, tooling, canary e historicos pueden tener cero descargas de forma esperada, por lo que este caso de uso es coherente con su proposito declarado.
+- Exclusivamente como referencia negativa en evaluaciones: un investigador que filtre candidatos en Hugging Face puede usar este repositorio como ejemplo de activo que no debe seleccionarse como modelo, dado que la auditoria confirma ausencia de pesos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. Al no existir un modelo entrenado ni ficheros de pesos, no hay metricas de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion aplicable.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; no hay pesos ni pipeline de inferencia declarado.
+- VRAM estimada para inferencia: no aplica, no hay modelo que ejecutar.
 - GPU recomendadas: no aplica.
 - Compatibilidad con GPU de consumo: no aplica.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no aplica.
-- Latencia y throughput: no disponibles.
-- Almacenamiento: el repositorio ocupa 1,9 GB y contiene 4 ficheros, por lo que su descarga requiere ese espacio en disco, sin requisitos de computo acelerado.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no aplica; el repositorio no contiene pesos en ningun formato de inferencia.
+- Latencia y throughput: no disponibles, no aplica.
+- Almacenamiento: 1,9 GB para descargar el repositorio completo, segun el tamano reportado por Hugging Face.
 
 ## Comparativa con modelos similares
 
-No disponible. Este repositorio no es un modelo de IA y no existe una categoria de modelos comparable. Los repositorios de artefactos operativos de otras organizaciones no se han identificado en la informacion proporcionada.
+No disponible. No se identifican modelos comparables en la informacion proporcionada, ya que el activo no es un modelo de IA sino un repositorio de tooling interno. Cualquier comparacion con LLM de la misma categoria carece de sentido tecnico.
 
 ## Limitaciones y advertencias
 
-- No contiene ficheros de pesos: la auditoria recursiva del arbol de ficheros no encontro ninguno, por lo que no puede cargarse en ningun framework de inferencia.
-- Sin licencia declarada: no se especifican terminos de uso, lo que impide determinar si el uso comercial esta permitido.
+- No es un modelo entrenado: la model card lo declara explicitamente como repositorio de tooling operativo, no como modelo entrenable ni inferible.
+- Ausencia de pesos: la auditoria recursiva del 6 de diciembre de 2026 no encuentra ficheros de pesos, por lo que no puede cargarse en ningun runtime de inferencia.
+- Cero descargas y cero likes: coherente con un artefacto interno, pero indica ausencia de validacion externa.
 - Sin idiomas ni pipeline declarados: no hay metadatos que permitan clasificarlo funcionalmente.
-- Repositorio interno: la card indica que las 0 descargas son esperadas por tratarse de un artefacto interno, lo que sugiere que no esta pensado para consumo externo.
-- Fechas futuras en los metadatos (creacion 2026-12-04, actualizacion 2026-12-06): conviene verificar la coherencia temporal antes de citar el repositorio en documentacion.
-- Riesgo de confusion: su presencia en Hugging Face bajo una organizacion puede llevar a interpretarlo erroneamente como un modelo; la propia card advierte de que no es entrenable.
-- Sin garantias de soporte ni mantenimiento: no se documenta politica de actualizacion, versionado ni retirada.
+- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion, pero al no haber modelo subyacente la licencia solo cubre los ficheros operativos.
+- Dependencia de gobernanza interna: la fuente de registro apunta a infraestructura de SZL Holdings (`commander-bridge`, `github.com/szl-holdings`), por lo que la interpretacion correcta del contenido depende de documentacion interna no disponible publicamente.
+- Riesgo de confusion: el nombre y la ubicacion en Hugging Face pueden llevar a error a herramientas de descubrimiento de modelos que lo indexen como candidato; conviene filtrarlo explicitamente.
+- Contenido no auditado en detalle: la informacion disponible no describe que contienen los 4 ficheros ni los 1,9 GB, por lo que no se puede garantizar su idoneidad para reutilizacion fuera del estate.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/SZLHOLDINGS/szl-infra-bins
-- Recibo de auditoria citado en la card: SZLHOLDINGS/wave-logs, ruta `mesh/2026-12-06/ouroboros/lap105-model-audit/` (no se proporciona URL directa en la informacion disponible)
+- Indice de gobernanza del estate: https://huggingface.co/datasets/SZLHOLDINGS/commander-bridge
+- Fuente de registro en GitHub: https://github.com/szl-holdings

@@ -1,0 +1,154 @@
+{
+  "schema": 2,
+  "id": "RISys-Lab/RedSage-K-GRPO",
+  "slug": "risys-lab-redsage-k-grpo",
+  "author": "RISys-Lab",
+  "url": "https://huggingface.co/RISys-Lab/RedSage-K-GRPO",
+  "created_at": "2026-09-30T09:08:25.000Z",
+  "updated_at": "2026-12-18T12:26:36.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3",
+    "text-generation",
+    "redsage",
+    "kalibench",
+    "cybersecurity",
+    "kali-linux",
+    "tool-use",
+    "natural-language-to-command",
+    "grpo",
+    "rlvr",
+    "conversational",
+    "en",
+    "dataset:RISys-Lab/KaliBench",
+    "arxiv:2610.02206",
+    "base_model:RISys-Lab/RedSage-Qwen3-8B-Ins",
+    "base_model:finetune:RISys-Lab/RedSage-Qwen3-8B-Ins",
+    "license:apache-2.0",
+    "model-index",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 34,
+  "trending_score": 0,
+  "parameters": 8190735360,
+  "parameters_human": "8.19B",
+  "storage_bytes": 16392939748,
+  "storage_human": "16.4 GB",
+  "context_length": null,
+  "base_model": "RISys-Lab/RedSage-Qwen3-8B-Ins",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Natural-language-to-command generation",
+      "dataset": "KaliBench",
+      "metric": "Unrestricted Exact command match (%)",
+      "value": 28.1
+    },
+    {
+      "task": "Natural-language-to-command generation",
+      "dataset": "KaliBench",
+      "metric": "Unrestricted Tool accuracy (%)",
+      "value": 76.5
+    },
+    {
+      "task": "Natural-language-to-command generation",
+      "dataset": "KaliBench",
+      "metric": "Unrestricted Optional-argument F1 (%)",
+      "value": 51.7
+    },
+    {
+      "task": "Natural-language-to-command generation",
+      "dataset": "KaliBench",
+      "metric": "Unrestricted Positional-argument F1 (%)",
+      "value": 73.9
+    },
+    {
+      "task": "Natural-language-to-command generation",
+      "dataset": "KaliBench",
+      "metric": "Unrestricted Total Score (%)",
+      "value": 67.4
+    },
+    {
+      "task": "Natural-language-to-command generation",
+      "dataset": "KaliBench",
+      "metric": "Restricted Exact command match (%)",
+      "value": 33
+    },
+    {
+      "task": "Natural-language-to-command generation",
+      "dataset": "KaliBench",
+      "metric": "Restricted Tool accuracy (%)",
+      "value": 93.3
+    },
+    {
+      "task": "Natural-language-to-command generation",
+      "dataset": "KaliBench",
+      "metric": "Restricted Optional-argument F1 (%)",
+      "value": 53.7
+    },
+    {
+      "task": "Natural-language-to-command generation",
+      "dataset": "KaliBench",
+      "metric": "Restricted Positional-argument F1 (%)",
+      "value": 77
+    },
+    {
+      "task": "Natural-language-to-command generation",
+      "dataset": "KaliBench",
+      "metric": "Restricted Total Score (%)",
+      "value": 74.6
+    },
+    {
+      "task": "Natural-language-to-command generation",
+      "dataset": "KaliBench",
+      "metric": "Hinted Exact command match (%)",
+      "value": 66.7
+    },
+    {
+      "task": "Natural-language-to-command generation",
+      "dataset": "KaliBench",
+      "metric": "Hinted Tool accuracy (%)",
+      "value": 93.1
+    },
+    {
+      "task": "Natural-language-to-command generation",
+      "dataset": "KaliBench",
+      "metric": "Hinted Optional-argument F1 (%)",
+      "value": 84.8
+    },
+    {
+      "task": "Natural-language-to-command generation",
+      "dataset": "KaliBench",
+      "metric": "Hinted Positional-argument F1 (%)",
+      "value": 88.4
+    },
+    {
+      "task": "Natural-language-to-command generation",
+      "dataset": "KaliBench",
+      "metric": "Hinted Total Score (%)",
+      "value": 88.8
+    }
+  ],
+  "sources": []
+}

@@ -5,7 +5,7 @@
   "author": "WaveCut",
   "url": "https://huggingface.co/WaveCut/Qwen4-35B-A3B-QUASAR-IQ2_S-NInfer-all",
   "created_at": "2026-12-15T03:10:49.000Z",
-  "updated_at": "2026-12-15T08:42:55.000Z",
+  "updated_at": "2026-12-17T18:47:51.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

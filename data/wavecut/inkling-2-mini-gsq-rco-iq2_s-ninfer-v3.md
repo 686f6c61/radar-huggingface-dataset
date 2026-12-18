@@ -2,98 +2,105 @@
 
 ## Resumen
 
-Inkling-2-Mini-GSQ-RCO-IQ2_S-NInfer-v3 es un artefacto cuantizado del modelo Inkling 2 Mini de Thinking Machines, preparado por WaveCut para su motor de inferencia NInfer-all. Se trata de una cuantización IQ2_S (2,75 bits por peso) generada mediante las técnicas GSQ (asignación de rejillas y escalas aprendidas) y RCO (selección del tipo ggml por tensor bajo un presupuesto de tamaño) de ISTA-DASLab, que conserva el torre de visión en Q8_0 y los proyectores relativos en BF16.
+Inkling-2-Mini-GSQ-RCO-IQ2_S-NInfer-v3 es un artefacto de inferencia en formato NInfer v3 (no GGUF estándar) publicado por WaveCut a partir del modelo base Inkling 2 Mini de Thinking Machines, un transformer con arquitectura de bucle (looped transformer) y mezcla de expertos (MoE) de 26.400 millones de parámetros totales con 3.400 millones activos por token. El artefacto parte de la cuantización GSQ-RCO IQ2_S de ISTA-DASLab (2,75 bits por peso) y la empaqueta para NInfer-all, un fork del motor NInfer.
 
-El modelo subyacente es un transformer con bucles (looped transformer) de arquitectura mixta de expertos (MoE) con 26.400 millones de parámetros totales y 3.400 millones activos por token. Las 24 capas almacenadas se ejecutan como 48 visitas: un preludio de 6 capas, un núcleo de 12 capas repetido tres veces con los mismos pesos y una coda de 6 capas. Incluye soporte de visión, tool calling, razonamiento y decodificación especulativa mediante los borradores DSpark y DFlash2.
+La relevancia de esta ficha es doble: por un lado, documenta una técnica de cuantización de bajo bit (GSQ con asignaciones de rejilla aprendidas y RCO que selecciona el tipo ggml de cada tensor bajo un presupuesto de tamaño); por otro, deja claro que el artefacto **solo se ejecuta en NInfer-all**, no en el NInfer upstream ni en llama.cpp, vLLM u Ollama. El repositorio ocupa 10,5 GB e incluye la torre de visión en Q8_0, el drafter DSpark de la release y el drafter DFlash2 de incoai.
 
-Su relevancia radica en que permite ejecutar un modelo MoE multimodal de 26,4B parámetros en hardware con recursos limitados gracias a la cuantización agresiva (2,75 bits/peso) y a un motor especializado que multiplica los bloques ggml in situ sin recuantizar. Según ISTA-DASLab, esta cuantización conserva el 94,3 % del rendimiento medio del modelo original en AIME25, GPQA-Diamond y LiveCodeBench v6.
+La cuantización IQ2_S es la más pequeña de las cuatro variantes GSQ-RCO y, según ISTA-DASLab, conserva el 94,3 % del rendimiento medio de la release en AIME25, GPQA-Diamond y LiveCodeBench v6. El modelo soporta razonamiento, tool calling, visión, decodificación especulativa y hasta ocho peticiones concurrentes con reutilización de prefijo de prompt.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Looped transformer con arquitectura MoE (24 capas almacenadas, 48 visitas) |
-| Parámetros totales | 26,4B |
-| Parámetros activos | 3,4B por token |
-| Longitud de contexto | No disponible (atención completa en capas 5, 11, 17 y 23; ventana de 1.024 posiciones en el resto) |
-| Tipos de cuantización | IQ2_S (2,75 bits/peso) en matrices; torre de visión Q8_0; proyectores relativos BF16; DFlash2 en Q8_G32 |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (artefacto NInfer v3) |
+| Arquitectura | Looped transformer MoE con atención por ventana y sinks; 24 capas almacenadas que se ejecutan como 48 visitas (preludio 0-5, núcleo 6-17 tres veces con los mismos pesos, coda 18-23) |
+| Parametros totales | 26,4 B |
+| Parametros activos | 3,4 B por token |
+| Longitud de contexto | no disponible de forma explícita; la atención usa ventana de 1.024 posiciones en la mayoría de capas y atención completa en las capas 5, 11, 17 y 23, con una tabla aprendida de 1.024 distancias |
+| Tipos de cuantizacion | IQ2_S (2,75 bits por peso) para las matrices GSQ-RCO; torre de visión en Q8_0; proyecciones de atención en IQ4_XS, Q4_K, Q5_K, Q6_K y Q8_0 según el tensor; bancos [gate; up] de expertos en IQ1_S (7 capas), IQ1_M (3), IQ2_XXS (5), IQ2_XS (6) e IQ2_S (3); bancos down en Q2_0; drafter DFlash2 en Q8_G32; tabla de tokens y proyecciones relativas en BF16 |
+| Idiomas soportados | no disponibles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Artefacto NInfer v3 (bloques ggml del GGUF original conservados byte a byte); no es un GGUF cargable por llama.cpp |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer con bucles que ejecuta 24 capas almacenadas como 48 visitas: un preludio (capas 0-5), un núcleo (capas 6-17) repetido tres veces con los mismos pesos y una coda (capas 18-23), cada visita con sus propias claves, valores e historiales de convolución. La atención usa 24 cabezas de consulta sobre 8 cabezas KV de dimensión 128, sin rotación posicional, con una tabla aprendida de 1.024 distancias y sinks; las capas 5, 11, 17 y 23 atienden sobre todas las posiciones y el resto sobre una ventana de 1.024.
+El modelo es un transformer con pesos compartidos por bucle: 24 capas almacenadas se ejecutan como 48 visitas, de modo que el núcleo (capas 6-17) se recorre tres veces con los mismos pesos, cada visita con sus propias claves, valores e historiales de convolución. La atención usa 24 cabezas de consulta sobre 8 cabezas KV de dimensión 128, sin rotación posicional, con una tabla aprendida de 1.024 distancias y sinks de atención; las capas 5, 11, 17 y 23 atienden sobre todas las posiciones y el resto sobre una ventana de 1.024.
 
-La capa MoE dispone de 128 expertos enrutados, 8 por token, con puntuaciones sigmoideas más sesgo de selección y activación SiTU sobre [gate; up] de anchura 1152, sin experto compartido. Los bancos [gate; up] están cuantizados en IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS e IQ2_S según la capa, y los bancos down en Q2_0 e IQ4_NL. La cuantización GSQ aprende rejillas y escalas por tensor y RCO elige el tipo ggml de cada tensor bajo un presupuesto de tamaño. No se dispone de datos sobre el número de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO.
+La capa MoE tiene 128 expertos enrutados, 8 por token, con puntuaciones sigmoideas más un sesgo de selección, activación SiTU sobre la concatenación [gate; up] de anchura 1.152 y sin experto compartido. La cuantización GSQ asigna a cada tensor rejillas y escalas aprendidas, y RCO elige el tipo ggml de cada tensor bajo un presupuesto de tamaño; el artefacto no recuantiza nada del GGUF de origen salvo el drafter DFlash2. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto con modo de razonamiento en bloques propios (etiquetas think).
-- Comprensión de imágenes mediante la torre de visión del release (pipeline image-text-to-text).
-- Tool calling y function calling con bloques JSON convertidos a llamadas OpenAI, salida estructurada y argumentos estrictos de herramienta.
-- Razonamiento multi-paso y soporte de agentes.
-- Decisiones tipadas y reranking.
-- Decodificación especulativa con los borradores DSpark (por defecto con una petición) y DFlash2 (`--spec dflash2`), o por búsqueda en contexto.
-- Capacidades multilingües: no disponible.
-- Ejecución de hasta 8 peticiones concurrentes con reutilización de prefijo de prompt.
+- Generación de texto y razonamiento, con el razonamiento del modelo en bloques propios (etiquetas think).
+- Generación de código y matemáticas, evaluado en LiveCodeBench v6, AIME25 y GPQA-Diamond.
+- Visión: pipeline image-text-to-text con la torre de visión de la release en Q8_0.
+- Tool calling y function calling: los bloques JSON de llamada a herramienta se devuelven como tool calls en formato OpenAI, con argumentos estrictos.
+- Salida estructurada y decisiones tipadas, además de reranking.
+- Decodificación especulativa con el drafter DSpark de la release (activo por defecto con una sola petición), con el drafter DFlash2 de incoai mediante `--spec dflash2`, o por búsqueda en contexto.
+- Concurrencia de una a ocho peticiones con reutilización de prefijo de prompt.
+- Enrutado de expertos configurable: en GPU, en memoria de host fijada o leídos directamente del archivo.
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
 
-- Atención al cliente multimodal: el modelo puede procesar imágenes junto con texto en conversaciones multi-turno, gestionando hasta 8 peticiones concurrentes con reutilización de prefijo para reducir latencia en diálogos repetitivos.
-- Agentes autónomos con tool calling: los bloques JSON de llamada a herramientas se devuelven como llamadas OpenAI estándar, lo que facilita integrarlo en frameworks de agentes que necesitan argumentos estrictos y salida estructurada.
-- Asistente de código con razonamiento: el modo de razonamiento en bloques propios y la evaluación en LiveCodeBench v6 lo hacen adecuado para tareas de generación y revisión de código donde se requiere traza de razonamiento.
-- Análisis de documentos con imágenes: la torre de visión en Q8_0 permite extraer información de capturas, diagramas o formularios escaneados en pipelines de procesamiento documental.
-- Reranking y clasificación tipada: las capacidades de decisiones tipadas y reranking permiten usarlo como componente de ordenación en sistemas de recuperación aumentada (RAG).
-- Despliegue en hardware limitado: con 2,75 bits por peso y 3,4B parámetros activos, es viable ejecutar inferencia en GPU de consumo o en memoria host fijada, con los expertos enrutados en GPU, en RAM fijada o leídos desde el archivo.
-- Servicio de inferencia de baja latencia: la decodificación especulativa con DSpark o DFlash2 acelera la generación en escenarios de una sola petición, útil para asistentes interactivos.
+- Asistente de razonamiento con tool calling en producción: el motor devuelve los bloques JSON como tool calls OpenAI y aplica argumentos estrictos, lo que permite integrar el modelo en agentes que encadenan llamadas a APIs sin postprocesado propio.
+- Atención al cliente multi-turno: la reutilización de prefijo de prompt y la concurrencia de hasta ocho peticiones reducen el coste de conversaciones largas con un system prompt compartido.
+- Análisis de documentos e imágenes: el pipeline image-text-to-text con torre de visión en Q8_0 permite extraer información de capturas, diagramas o documentos escaneados dentro del mismo flujo de chat.
+- Generación de código asistida: con 3,4 B de parámetros activos por token y decodificación especulativa, es adecuado para autocompletado y revisión de código en entornos con VRAM limitada.
+- Reranking y clasificación en pipelines de recuperación: las decisiones tipadas y el reranking permiten usarlo como etapa de ordenación en un sistema RAG.
+- Evaluación de cuantizaciones de bajo bit: el artefacto sirve como referencia reproducible para medir la pérdida de calidad de IQ2_S frente a IQ3_S y las variantes Unsloth (UD-IQ1_M a UD-Q8_K_XL) sobre el mismo modelo base.
+- Despliegue en un único equipo con memoria de host: la opción de mantener los expertos enrutados en memoria de host fijada o leerlos del archivo permite ejecutar el modelo cuando la VRAM no cubre los 26,4 B de parámetros.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado |
-|---|---|
-| AIME25, GPQA-Diamond y LiveCodeBench v6 (media) | 94,3 % del rendimiento medio del release original |
+No se han publicado resultados de benchmarks detallados en la información disponible. El único dato aportado por el autor es que ISTA-DASLab midió, para la cuantización GSQ-RCO IQ2_S, el 94,3 % del rendimiento medio de la release sobre AIME25, GPQA-Diamond y LiveCodeBench v6.
 
-No se han publicado resultados desglosados por benchmark en la información disponible.
+| Metrica | Valor |
+|---|---|
+| AIME25 | no disponible (solo el porcentaje agregado del 94,3 % frente a la release) |
+| GPQA-Diamond | no disponible (solo el porcentaje agregado del 94,3 % frente a la release) |
+| LiveCodeBench v6 | no disponible (solo el porcentaje agregado del 94,3 % frente a la release) |
+| MMLU / HumanEval / GSM8K | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 10,5 GB; con cuantización IQ2_S (2,75 bits/peso) y 26,4B parámetros, el peso en disco ronda los 9-10 GB, más overhead de contexto y torre de visión.
-- GPU recomendadas: no disponible de forma explícita; el motor NInfer-all permite colocar los expertos enrutados en GPU, en memoria host fijada o leerlos desde el archivo, lo que habilita configuraciones con VRAM reducida.
-- GPU de consumo: no disponible de forma explícita, pero el tamaño del artefacto (10,5 GB) sugiere que puede caber en GPU de 12-16 GB con los expertos en RAM fijada.
-- Opciones de despliegue: NInfer-all (fork de NInfer, rama `master` de iamwavecut/ninfer-all), imagen Docker `ghcr.io/iamwavecut/ninfer-all`. El NInfer upstream no soporta este artefacto.
-- Latencia y throughput: no disponible; se menciona decodificación especulativa con DSpark y DFlash2 y hasta 8 peticiones concurrentes con reutilización de prefijo.
+- VRAM estimada para inferencia: el repositorio ocupa 10,5 GB, por lo que los pesos en disco caben en una GPU de 12 GB si se cargan completos; con expertos en memoria de host fijada o leídos del archivo, el requisito de VRAM puede bajar del tamaño total de los pesos.
+- GPU recomendadas: no disponible; el autor no publica una lista de GPU probadas.
+- Cabe en GPU de consumo: sí, previsiblemente en tarjetas de 12 GB o más con los pesos completos en VRAM, y en tarjetas menores si se descargan expertos a memoria de host; no hay mediciones publicadas que lo confirmen.
+- Opciones de despliegue: exclusivamente NInfer-all (rama `master` de iamwavecut/ninfer-all), instalable desde sus releases de GitHub o mediante la imagen Docker `ghcr.io/iamwavecut/ninfer-all`. El NInfer upstream no lo soporta; no hay soporte para llama.cpp, vLLM, TGI ni Ollama.
+- Latencia y throughput estimados: no disponibles. El motor soporta decodificación especulativa con DSpark (por defecto con una petición) o DFlash2, y de una a ocho peticiones concurrentes con reutilización de prefijo, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Inkling-2-Mini-GSQ-RCO-IQ2_S-NInfer-v3 | 26,4B totales / 3,4B activos | No disponible | Apache-2.0 | Hugging Face (NInfer-all) |
-| Inkling-2-Mini-GSQ-RCO-IQ3_S-NInfer-all | 26,4B totales / 3,4B activos | No disponible | Apache-2.0 | Hugging Face (NInfer-all) |
-| Inkling-2-Mini-UD-Q2_K_XL-NInfer-all (Unsloth) | 26,4B totales / 3,4B activos | No disponible | Apache-2.0 | Hugging Face (NInfer-all) |
-| Inkling-2-Mini-UD-Q8_K_XL-NInfer-all (Unsloth) | 26,4B totales / 3,4B activos | No disponible | Apache-2.0 | Hugging Face (NInfer-all) |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Inkling-2-Mini-GSQ-RCO-IQ2_S-NInfer-v3 | 26,4 B totales, 3,4 B activos (MoE) | no disponible (ventana de 1.024 en la mayoría de capas) | 94,3 % del medio de la release en AIME25, GPQA-Diamond y LiveCodeBench v6 | Apache 2.0 | Solo NInfer-all |
+| Inkling-2-Mini-GSQ-RCO-IQ3_S-NInfer-all | 26,4 B totales, 3,4 B activos | igual que el modelo base | no disponible | Apache 2.0 | Solo NInfer-all |
+| Inkling-2-Mini-UD-IQ1_M-NInfer-all (Unsloth) | 26,4 B totales, 3,4 B activos | igual que el modelo base | no disponible | Apache 2.0 | Solo NInfer-all |
+| Inkling-2-Mini-UD-Q8_K_XL-NInfer-all (Unsloth) | 26,4 B totales, 3,4 B activos | igual que el modelo base | no disponible | Apache 2.0 | Solo NInfer-all |
 
-Todas las alternativas comparten el mismo modelo base (thinkingmachines/Inkling-2-Mini) y difieren en el esquema de cuantización y el tamaño resultante. No se dispone de comparativas con modelos de otros autores en la información proporcionada.
+Todas las alternativas comparadas son cuantizaciones del mismo modelo base Inkling 2 Mini y comparten su licencia y su dependencia del motor NInfer-all. La diferencia entre ellas es el tamaño en disco y la pérdida de calidad asociada al número de bits por peso; IQ2_S es la variante más pequeña de las cuatro GSQ-RCO, y las variantes Unsloth cubren desde UD-IQ1_M hasta UD-Q8_K_XL.
 
 ## Limitaciones y advertencias
 
-- El artefacto solo funciona en NInfer-all (fork de NInfer); el NInfer upstream no lo soporta.
-- La cuantización IQ2_S (2,75 bits/peso) implica pérdida de precisión: se conserva el 94,3 % del rendimiento medio del release en los benchmarks citados, pero no hay datos por tarea.
-- No se dispone de información sobre sesgos, idiomas soportados ni riesgos de alucinación específicos.
-- La longitud de contexto no está documentada; la atención es completa solo en 4 capas y de 1.024 posiciones en el resto, lo que limita el contexto efectivo.
-- Licencia Apache-2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base y de los componentes de terceros (borradores DSpark y DFlash2).
-- El autor solicita patrocinio para mantener las GPU de desarrollo, lo que puede afectar a la continuidad del mantenimiento del motor.
-- No hay datos de latencia ni throughput publicados, por lo que el dimensionamiento en producción requiere pruebas propias.
+- Dependencia de motor: el artefacto solo funciona en NInfer-all, un fork mantenido por un único autor; el NInfer upstream no lo soporta. Esto implica riesgo de mantenimiento y de compatibilidad con futuras versiones.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base (thinkingmachines/Inkling-2-Mini) y de la cuantización de ISTA-DASLab antes de desplegar en producción.
+- Cuantización agresiva: IQ2_S corresponde a 2,75 bits por peso, con bancos de expertos en IQ1_S, IQ1_M, IQ2_XXS y IQ2_XS; aunque se conserva el 94,3 % del rendimiento medio en tres benchmarks, no hay datos publicados sobre otros dominios ni sobre degradación en tareas de visión o tool calling.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad ni de tasas de alucinación para esta cuantización.
+- Contexto: la atención por ventana de 1.024 posiciones en la mayoría de capas limita el alcance efectivo del contexto largo, aunque las capas 5, 11, 17 y 23 atienden sobre todas las posiciones; no se publica la longitud máxima soportada.
+- Idiomas: no se dispone de la lista de idiomas soportados, por lo que no se puede garantizar el rendimiento en castellano.
+- Sesgos: no se han publicado análisis de sesgos del modelo base ni de la cuantización.
+- Producción: el autor pide patrocinadores para costear las GPU de desarrollo de NInfer-all, lo que sugiere un proyecto con recursos limitados y sin garantías de soporte continuado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/WaveCut/Inkling-2-Mini-GSQ-RCO-IQ2_S-NInfer-v3
+- Modelo en Hugging Face: https://huggingface.co/WaveCut/Inkling-2-Mini-GSQ-RCO-IQ2_S-NInfer-v3
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Cuantización GSQ-RCO de ISTA-DASLab: https://huggingface.co/ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF
-- NInfer-all (GitHub): https://github.com/iamwavecut/ninfer-all
-- Releases de NInfer-all: https://github.com/iamwavecut/ninfer-all/releases/latest
-- NInfer upstream: https://github.com/Neroued/ninfer
+- Cuantización GGUF de origen: https://huggingface.co/ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF
 - Variante IQ3_S: https://huggingface.co/WaveCut/Inkling-2-Mini-GSQ-RCO-IQ3_S-NInfer-all
-- Cuantizaciones Unsloth: https://huggingface.co/WaveCut/Inkling-2-Mini-UD-IQ1_M-NInfer-all, https://huggingface.co/WaveCut/Inkling-2-Mini-UD-Q2_K_XL-NInfer-all, https://huggingface.co/WaveCut/Inkling-2-Mini-UD-Q3_K_XL-NInfer-all, https://huggingface.co/WaveCut/Inkling-2-Mini-UD-IQ4_XS-NInfer-all, https://huggingface.co/WaveCut/Inkling-2-Mini-UD-Q8_K_XL-NInfer-all
-- APEX-I MiniPlus V2.1: https://huggingface.co/WaveCut/Inkling-2-Mini-APEX-I-MiniPlus-V2.1-NInfer-all
-- Artículo arXiv referenciado: arxiv:2604.18556
+- Variantes Unsloth: https://huggingface.co/WaveCut/Inkling-2-Mini-UD-IQ1_M-NInfer-all, https://huggingface.co/WaveCut/Inkling-2-Mini-UD-Q2_K_XL-NInfer-all, https://huggingface.co/WaveCut/Inkling-2-Mini-UD-Q3_K_XL-NInfer-all, https://huggingface.co/WaveCut/Inkling-2-Mini-UD-IQ4_XS-NInfer-all, https://huggingface.co/WaveCut/Inkling-2-Mini-UD-Q8_K_XL-NInfer-all
+- Variante APEX-I MiniPlus V2.1: https://huggingface.co/WaveCut/Inkling-2-Mini-APEX-I-MiniPlus-V2.1-NInfer-all
+- Motor NInfer-all: https://github.com/iamwavecut/ninfer-all
+- Build compatible: https://github.com/iamwavecut/ninfer-all/releases/tag/2026-12-17.4
+- Motor NInfer upstream: https://github.com/Neroued/ninfer
+- Imagen Docker: ghcr.io/iamwavecut/ninfer-all
+- Paper referenciado en los tags: arxiv:2604.18556
+- Contacto del autor: https://selit.ski/#contact

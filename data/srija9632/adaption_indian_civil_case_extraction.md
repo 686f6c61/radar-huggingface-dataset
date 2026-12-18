@@ -2,110 +2,114 @@
 
 ## Resumen
 
-PARISIMA Limitation Reader 4B es un adaptador LoRA sobre el modelo base Qwen/Qwen3.5-4B, desarrollado por Srija9632 (proyecto PARISIMA), orientado a la extraccion de informacion estructurada en disputas civiles indias. El modelo lee la narracion de un cliente (en ingles, hindi, marathi, tamil, telugu, kannada o bengali) y produce un expediente en JSON con el procedimiento, el articulo del Schedule de la Limitation Act de 1963, los eventos que inician, pausan o reinician el plazo, las fechas de presentacion y los hechos faltantes.
+PARISIMA Limitation Reader 4B es un adaptador LoRA publicado por Srija9632 (proyecto PARISIMA) sobre el modelo base Qwen/Qwen3.5-4B. Su tarea concreta es leer la descripción en lenguaje natural de un litigio civil indio (en inglés o en una de seis lenguas indias) y extraer un fichero de caso estructurado en JSON con el procedimiento, el artículo de la Schedule de la Limitation Act de 1963 aplicable, el evento que inicia el cómputo del plazo, los eventos que lo pausan o reinician, las fechas relevantes y los hechos que faltan.
 
-El modelo no calcula plazos: esa tarea la realiza el PARISIMA Reckoner, un motor determinista que cubre 16 articulos del Schedule, las secciones 3 a 19 y la orden COVID-19 del Tribunal Supremo de la India. Un "grounding guard" verifica que las fechas y el tribunal mencionados aparezcan realmente en las palabras del cliente. Es relevante porque combina un modelo pequeno (4B) con un motor simbolico para reducir errores peligrosos (plazos posteriores a los que permite la ley), algo critico en un dominio legal.
+El adaptador no calcula plazos: esa parte la resuelve un motor determinista externo (PARISIMA Reckoner) que implementa 16 artículos de la Schedule, las secciones 3 a 19 y la orden COVID-19 del Tribunal Supremo de la India. Un "grounding guard" comprueba antes que las fechas y el tribunal citados aparecen realmente en las palabras del cliente. El modelo está pensado para un flujo híbrido: el LLM lee y estructura, el motor cuenta.
 
-El adaptador se entreno con Adaption AutoScientist sobre 1.390 casos sinteticos generados "structure first", con LoRA r=64 y alpha=128. El autor recomienda una version posterior de 1.927 filas (Srija9632/adaption_indian_civil_dispute_extract) que alcanza un 99,7% de acierto exacto en el ultimo dia frente al 94,3% de esta.
+Es relevante porque demuestra que un adaptador pequeño (LoRA r=64 sobre un 4B, repo de 0,4 GB) entrenado con datos sintéticos generados "structure first" puede superar ampliamente a modelos hospedados mucho mayores en una tarea legal acotada: 94,3% de acierto exacto en el último día de plazo frente al 58,2% del mejor de nueve modelos grandes evaluados en el mismo conjunto de 299 casos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (adaptador LoRA sobre Qwen3.5-4B, clase Qwen3_5ForConditionalGeneration) |
-| Parametros totales | No disponible (adaptador LoRA r=64, alpha=128; tamano del repo 0,4 GB) |
+| Arquitectura | Adaptador LoRA (r=64, alpha=128) sobre Qwen/Qwen3.5-4B (clase `Qwen3_5ForConditionalGeneration`) |
+| Parametros totales | No disponible para el adaptador; el modelo base es de 4B |
 | Parametros activos | No disponible (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible en la ficha; se menciona una version GGUF de 4 bits en el benchmark de 49 casos |
-| Idiomas soportados | Ingles, hindi, marathi, tamil, telugu, kannada, bengali |
+| Tipos de cuantizacion | No disponible en la ficha; existe una version GGUF de 4 bits en el repo `Srija9632/parisima-reader-4b-GGUF` |
+| Idiomas soportados | Inglés, hindi, marathi, tamil, telugu, kannada y bengalí (la metadata de HF solo declara `en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PEFT/LoRA) |
+| Formato de pesos | PEFT / safetensors (librería `peft`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA (r=64, alpha=128) montado sobre Qwen/Qwen3.5-4B, con instruction tuning realizado mediante Adaption AutoScientist. El entrenamiento se hizo con 1.390 casos sinteticos construidos "structure first": el Reckoner generaba el expediente y su etiqueta, y Qwen3.5-397B en Adaption redactaba la narracion del cliente a partir de el, verificando caracter a caracter cada fecha. No se usaron personas reales.
+El modelo es un adaptador LoRA de rango 64 y alpha 128 entrenado mediante instruction tuning con Adaption AutoScientist sobre el modelo base Qwen/Qwen3.5-4B. La tarea es de extracción de información estructurada: dada una narración libre de un cliente, producir un JSON con campos legales normalizados.
 
-Las reescrituras de Adaptive Data de Adaption se descartaron porque modificaban o borraban el articulo legal en el 34% de las filas (473 de 1.390). Se realizo una auditoria completa de descontaminacion de las 3.317 filas publicadas frente a los 299 casos de test, sin coincidencias identicas ni solapamiento superior al 20% de 8-gramas.
+Los datos de entrenamiento son 1.390 casos sintéticos construidos con enfoque "structure first": el Reckoner determinista generó primero el fichero de caso y su etiqueta, y después Qwen3.5-397B en Adaption redactó la narración del cliente a partir de ese fichero. Cada fecha de cada narración se verificó carácter a carácter contra el fichero de caso. No hay personas reales en los datos. Las reescrituras de Adaption Adaptive Data se descartaron porque alteraban o borraban el artículo legal en el 34% de las filas (473 de 1.390). Se realizó una auditoría de descontaminación completa de las 3.317 filas publicadas frente a los 299 casos de test: 0 cuentas idénticas y ninguna con más del 20% de sus 8-gramas de palabras en el conjunto de test.
+
+No se menciona en la información disponible el uso de RLHF, DPO u otras técnicas de alineación, ni detalles del dataset de preentrenamiento del modelo base.
 
 ## Capacidades
 
-- Extraccion de informacion legal estructurada en JSON a partir de texto libre en siete idiomas.
-- Identificacion del procedimiento, articulo del Schedule de la Limitation Act, evento que inicia el plazo y eventos que lo pausan o reinician (reconocimientos firmados, pagos parciales, tiempo en tribunal incorrecto, copia certificada, discapacidad legal).
-- Deteccion de fechas de presentacion, fecha de referencia y hechos faltantes.
-- Generacion de texto conversacional (pipeline text-generation).
-- No calcula plazos: delega en el PARISIMA Reckoner.
-- No se documenta soporte de tool calling, agentes ni modo de razonamiento extendido.
+- Extracción de información legal estructurada: genera un fichero de caso en JSON con procedimiento, artículo de la Schedule de la Limitation Act de 1963, evento de inicio del cómputo, eventos de pausa o reinicio (reconocimientos firmados, pagos parciales, tiempo en tribunal incorrecto, tiempo de copia certificada, discapacidad legal), fecha de presentación, fecha de referencia y hechos faltantes.
+- Generación de texto conversacional (pipeline `text-generation`).
+- Soporte multilingüe en inglés, hindi, marathi, tamil, telugu, kannada y bengalí según la model card.
+- No calcula plazos: delega el cómputo en el motor determinista PARISIMA Reckoner.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento en la información disponible.
 
 ## Casos de uso
 
-- Evaluacion inicial de plazos de prescripcion en despachos: el modelo extrae los hechos y fechas relevantes de la narracion del cliente para que el Reckoner determine si la accion esta dentro de plazo.
-- Atencion al cliente legal multilingue: al cubrir ingles, hindi, marathi, tamil, telugu, kannada y bengali, permite atender consultas en la lengua del usuario sin traduccion previa.
-- Clasificacion de articulos del Schedule: identifica el articulo aplicable (por ejemplo 116(a) frente a 116(b)) para derivar el caso al abogado correspondiente.
-- Deteccion de hechos faltantes: si falta una fecha necesaria, el sistema pregunta al cliente en lugar de inventarla.
-- Generacion de expedientes estructurados para integracion con sistemas de gestion de casos: salida JSON validada al 100% en los benchmarks publicados.
-- Auditoria de calidad en pipelines legales: el grounding guard verifica que las fechas y el tribunal citados esten en el texto original, reduciendo alucinaciones.
-- Despliegue en entornos con recursos limitados: la version GGUF de 4 bits funciona en CPU de 4 hilos con un 95,9% de acierto exacto en 49 casos.
+- Evaluación de admisibilidad de demandas civiles: el adaptador lee la descripción del cliente y extrae el artículo de la Limitation Act y el evento que inicia el plazo; el Reckoner calcula el último día y el sistema responde si la acción está dentro de plazo.
+- Asistencia a abogados en despachos pequeños: el modelo estructura la narración del cliente en un fichero JSON que el abogado revisa antes de decidir la estrategia procesal, con el grounding guard marcando fechas no verificables.
+- Atención al público en lenguas indias: al cubrir inglés, hindi, marathi, tamil, telugu, kannada y bengalí, permite atender consultas de usuarios que describen su disputa en su lengua materna.
+- Sistemas de triaje legal: integrado en un pipeline que clasifica consultas entrantes y las deriva a abogado o a respuesta automática según si faltan fechas o hechos.
+- Detección de hechos faltantes: el campo de hechos faltantes del JSON permite al sistema pedir al usuario la información que falta en lugar de inventar una fecha.
+- Auditoría de calidad de expedientes: comparar el fichero extraído por el modelo con el expediente real para detectar discrepancias en fechas o artículos.
+- Investigación en extracción de información legal multilingüe: el adaptador y los datasets publicados (PARISIMA-Bench y los datos de entrenamiento) sirven como referencia reproducible para tareas de extracción estructurada en derecho civil indio.
 
 ## Benchmarks y rendimiento
 
-Resultados en los 299 casos de PARISIMA-Bench (Kaggle T4, decodificacion greedy):
+Resultados publicados en la model card sobre los 299 casos de PARISIMA-Bench (Kaggle T4, decodificación greedy):
 
-| Modelo | Ultimo dia exacto | Intervalo 95% | JSON valido | Articulo correcto | Errores peligrosos | Segundos por caso |
+| Modelo | Último día exacto | Intervalo 95% | JSON válido | Artículo correcto | Errores peligrosos | Segundos por caso |
 |---|---|---|---|---|---|---|
 | Qwen3.5-4B base (sin entrenar) | 0,0% | 0,0 a 1,3 | 96,7% | 1,7% | 0 | 12,53 |
-| PARISIMA 4B, 1.390 filas | 94,3% | 91,1 a 96,4 | 100,0% | 93,3% | 0 | 7,15 |
-| PARISIMA 4B, 1.927 filas | 99,7% | 98,2 a 100,0 | 100,0% | 99,3% | 0 | 7,11 |
-| Ablacion: reescrituras Adaptive Data | 50,2% | 44,6 a 55,8 | 100,0% | 50,5% | 1 | 11,03 |
+| PARISIMA 4B, verified 1.390 | 94,3% | 91,1 a 96,4 | 100,0% | 93,3% | 0 | 7,15 |
+| PARISIMA 4B, verified 1.927 | 99,7% | 98,1 a 99,9 | 100,0% | 99,3% | 0 | 7,11 |
+| Ablación: reescrituras Adaptive Data | 50,2% | 44,5 a 55,8 | 100,0% | 50,5% | 1 | 11,03 |
 
-Resultados adicionales:
+Otras medidas publicadas:
 
 | Medida | Resultado |
 |---|---|
-| Ultimo dia exacto, 49 casos (7 por idioma), GGUF 4 bits en CPU de 4 hilos | 95,9% (mejor de 9 modelos grandes alojados en los mismos 49: 59,2%) |
-| Articulo correcto / JSON valido (mismos 49) | 91,8% / 100% |
-| Errores peligrosos | 0 |
+| Último día exacto, 49 cuentas (7 por idioma), GGUF de 4 bits en CPU de 4 hilos | 95,9% (mejor de 9 modelos grandes hospedados: 59,2%) |
+| Artículo correcto / JSON válido (mismas 49) | 91,8% / 100% |
+| Errores peligrosos (plazo posterior al que permite la ley) | 0 |
 | Con grounding guard | 46 de 46 respuestas correctas, 3 retenidas para abogado (116(a) vs 116(b)) |
-| Tasa de victoria de AutoScientist frente al base | 68,6% (59 victorias, 13 derrotas, 52 empates en 124 filas) |
+| Win rate de AutoScientist frente al modelo base | 68,6% (59 victorias, 13 derrotas, 52 empates en 124 filas held-out) |
+| Base vs entrenado en los 299 casos, McNemar exacto | 282 casos corregidos, 0 rotos (p = 2,6e-85) |
 
-Prueba de McNemar exacta base frente a entrenado en los 299 casos: el modelo de 1.927 filas corrigio 298 y rompio 0 (p = 3,9e-90); el de 1.390 filas corrigio 282 y rompio 0 (p = 2,6e-85). El mejor de 9 modelos grandes alojados en los mismos 299 casos fue DeepSeek V4 Flash con un 58,2%.
+El mejor de nueve modelos grandes hospedados en los mismos 299 casos fue DeepSeek V4 Flash con 58,2%. Con el grounding guard, el modelo de 1.927 filas dio 258 plazos y los 258 fueron correctos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el adaptador pesa 0,4 GB y el modelo base Qwen3.5-4B en bfloat16 requiere aproximadamente 8 GB de VRAM.
-- GPU recomendadas: no disponible; los benchmarks se ejecutaron en Kaggle T4.
-- Cabe en GPU de consumo: si, en tarjetas con al menos 8 GB de VRAM (por ejemplo RTX 3070, RTX 4060 Ti) en bfloat16, o menos con cuantizacion.
-- Opciones de despliegue: transformers con PEFT (PeftModel), y version GGUF para llama.cpp u Ollama (existe Srija9632/parisima-reader-4b-GGUF).
-- Latencia y throughput: 7,15 segundos por caso en Kaggle T4 con decodificacion greedy; 95,9% de acierto con GGUF 4 bits en CPU de 4 hilos.
+- VRAM estimada para inferencia: no disponible de forma explícita; el modelo base es de 4B, por lo que en bf16 ronda los 8-10 GB y en 4 bits aproximadamente 2,5-3 GB.
+- GPU recomendadas: no se especifican; los benchmarks se ejecutaron en Kaggle T4.
+- Cabe en GPU de consumo: la model card reporta ejecución en CPU de 4 hilos con GGUF de 4 bits, por lo que cabe en GPUs de consumo con cuantización.
+- Opciones de despliegue: PEFT + transformers (código de ejemplo en la model card), GGUF mediante llama.cpp u Ollama (repo `Srija9632/parisima-reader-4b-GGUF`). No se documenta vLLM ni TGI.
+- Latencia y throughput: 7,15 segundos por caso en T4 con decodificación greedy; 12,53 segundos para el modelo base sin entrenar en las mismas condiciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Ultimo dia exacto (299 casos) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Último día exacto (299 casos) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PARISIMA 4B (1.390 filas) | 4B (base) + LoRA | No disponible | 94,3% | Apache 2.0 | Hugging Face |
-| PARISIMA 4B (1.927 filas) | 4B (base) + LoRA | No disponible | 99,7% | No disponible | Hugging Face |
-| Qwen3.5-4B base | 4B | No disponible | 0,0% | No disponible | Hugging Face |
-| DeepSeek V4 Flash | No disponible | No disponible | 58,2% | No disponible | Alojado |
+| PARISIMA 4B (este adaptador, 1.390 filas) | 4B base + LoRA | No disponible | 94,3% | Apache 2.0 | Hugging Face (PEFT y GGUF) |
+| PARISIMA 4B (1.927 filas, versión recomendada) | 4B base + LoRA | No disponible | 99,7% | Apache 2.0 | Hugging Face |
+| Qwen3.5-4B base sin entrenar | 4B | No disponible | 0,0% | Apache 2.0 (según el adaptador) | Hugging Face |
+| DeepSeek V4 Flash (mejor de 9 hospedados) | No disponible | No disponible | 58,2% | No disponible | Hospedado |
+
+La model card recomienda usar la versión de 1.927 filas (`Srija9632/adaption_indian_civil_dispute_extract`), que obtiene 99,7% frente al 94,3% de este adaptador.
 
 ## Limitaciones y advertencias
 
-- El autor recomienda usar la version posterior de 1.927 filas (adaption_indian_civil_dispute_extract), con 99,7% frente al 94,3% de esta.
-- Los datos de entrenamiento son sinteticos; no se han validado con casos reales de personas.
-- El modelo no calcula plazos: depende del PARISIMA Reckoner y del grounding guard para evitar errores peligrosos.
-- Riesgo de alucinacion en fechas y articulos si se usa sin el grounding guard; el modelo base sin entrenar obtiene un 0,0% de acierto exacto.
-- La version con reescrituras Adaptive Data cae al 50,2% de acierto exacto y produce 1 error peligroso.
-- El modelo puede retener casos ambiguos (por ejemplo 116(a) frente a 116(b)) para revision de un abogado.
-- La model card no documenta sesgos conocidos ni restricciones de uso comercial mas alla de la licencia Apache 2.0.
-- Longitud de contexto no documentada; no se recomienda para narraciones muy extensas sin verificar el limite del modelo base.
+- El adaptador no calcula plazos por sí mismo; requiere el motor determinista PARISIMA Reckoner para producir un último día de plazo.
+- El grounding guard es una pieza externa del sistema; sin él, el modelo puede citar fechas o tribunales que no aparecen en las palabras del cliente.
+- La metadata de Hugging Face declara solo `en` como idioma, aunque la model card lista siete; conviene verificar el comportamiento en las lenguas indias declaradas.
+- Los datos de entrenamiento son sintéticos; no se ha evaluado con casos reales de clientes.
+- Existe una versión posterior con mejor rendimiento (99,7% frente a 94,3%); este adaptador está superado por ella.
+- No hay información sobre sesgos, riesgo de alucinación fuera del dominio legal, ni sobre el comportamiento con contextos largos.
+- La licencia Apache 2.0 permite uso comercial, pero el uso en producción legal exige revisión humana: la propia model card retiene casos para un abogado cuando el grounding guard detecta ambigüedad (por ejemplo, 116(a) frente a 116(b)).
+- No se documentan resultados de benchmarks generales (MMLU, HumanEval, GSM8K) para este adaptador.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Srija9632/adaption_indian_civil_case_extraction
+- Repositorio GitHub: https://github.com/SrijaMalhar/PARISIMA
 - Demo en vivo: https://srijamalhar.github.io/PARISIMA/
-- GitHub: https://github.com/SrijaMalhar/PARISIMA
 - GGUF offline: https://huggingface.co/Srija9632/parisima-reader-4b-GGUF
 - Dataset PARISIMA-Bench: https://huggingface.co/datasets/Srija9632/parisima-bench
-- Dataset de entrenamiento: https://huggingface.co/datasets/Srija9632/adaption-indian-civil-case-extraction
-- Version posterior (1.927 filas): https://huggingface.co/Srija9632/adaption_indian_civil_dispute_extract
-- Resultados completos: https://github.com/SrijaMalhar/PARISIMA/blob/main/results/headtohead_summary.md
+- Datos de entrenamiento: https://huggingface.co/datasets/Srija9632/adaption-indian-civil-case-extraction
+- Versión recomendada (1.927 filas): https://huggingface.co/Srija9632/adaption_indian_civil_dispute_extract
+- Tablas de resultados: https://github.com/SrijaMalhar/PARISIMA/blob/main/results/headtohead_summary.md
+- Auditoría de descontaminación: https://github.com/SrijaMalhar/PARISIMA/blob/main/results/decontamination_audit.md
 - Notebook de benchmark: https://www.kaggle.com/code/srijamalhar/parisima-headtohead-benchmark
-- Auditoria de descontaminacion: https://github.com/SrijaMalhar/PARISIMA/blob/main/results/decontamination_audit.md

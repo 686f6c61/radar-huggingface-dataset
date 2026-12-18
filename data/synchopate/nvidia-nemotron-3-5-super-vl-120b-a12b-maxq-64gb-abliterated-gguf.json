@@ -1,0 +1,80 @@
+{
+  "schema": 2,
+  "id": "Synchopate/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-MaxQ-64GB-Abliterated-GGUF",
+  "slug": "synchopate-nvidia-nemotron-3-5-super-vl-120b-a12b-maxq-64gb-abliterated-gguf",
+  "author": "Synchopate",
+  "url": "https://huggingface.co/Synchopate/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-MaxQ-64GB-Abliterated-GGUF",
+  "created_at": "2026-12-18T04:51:22.000Z",
+  "updated_at": "2026-12-18T04:59:50.000Z",
+  "license": "nvidia-open-model-license",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": null,
+  "languages": [
+    "en",
+    "it",
+    "de",
+    "es",
+    "fr",
+    "ja"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "llama-modchip",
+    "nemotron",
+    "nemotron-h",
+    "moe",
+    "multimodal",
+    "vision",
+    "abliterated",
+    "cybersecurity",
+    "local-ai",
+    "image-text-to-text",
+    "en",
+    "it",
+    "de",
+    "es",
+    "fr",
+    "ja",
+    "base_model:nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16",
+    "base_model:quantized:nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 120668707840,
+  "parameters_human": "120.67B",
+  "storage_bytes": 61509870624,
+  "storage_human": "61.5 GB",
+  "context_length": 1048576,
+  "base_model": "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Supermarchés Lidl en France",
+      "url": "https://www.lidl.fr/s/fr-FR/supermarches/",
+      "snippet": "Trouver les offres et prospectus du supermarché Lidl le plus proche."
+    },
+    {
+      "title": "Supermarchés et Horaires - Lidl.fr",
+      "url": "https://www.lidl.fr/c/supermarches-et-horaires/s10019824",
+      "snippet": "Supermarchés et Horaires Retrouvez les horaires de nos supermarchés et les différentes équipements à votre disposition en …"
+    }
+  ]
+}

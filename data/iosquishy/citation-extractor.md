@@ -2,81 +2,84 @@
 
 ## Resumen
 
-citation-extractor es un modelo publicado por el usuario ioSquishy en Hugging Face, orientado por su nombre y etiquetas a la extraccion de citas bibliograficas. Esta construido sobre arquitectura ModernBERT, un transformer encoder de la familia BERT con mejoras en eficiencia y longitud de contexto, y cuenta con 16.863.746 parametros totales segun los metadatos del Hub. El repositorio ocupa 0,1 GB y los pesos se distribuyen en formato safetensors.
+El modelo `citation-extractor` es un encoder de tipo ModernBERT desarrollado por el usuario ioSquishy, obtenido mediante fine-tuning del modelo base `jhu-clsp/ettin-encoder-17m`. Su propósito, inferido a partir del nombre y del dataset de entrenamiento (`ioSquishy/s2orc-inline-citation-mask`), es la extracción o detección de citas en línea dentro de texto cientifico en ingles. Con 16,86 millones de parametros, se trata de un modelo muy ligero (repo de 0,1 GB) pensado para tareas de clasificacion o etiquetado de tokens a bajo coste computacional.
 
-El modelo se publica bajo licencia ODC-BY (Open Data Commons Attribution License), lo que permite uso y redistribucion con atribucion. No obstante, la model card no aporta informacion sobre datos de entrenamiento, rendimiento, idiomas o casos de uso, y el repositorio no registra descargas ni interacciones en el momento de la consulta. Su relevancia actual es limitada por la ausencia de documentacion y evaluacion publicadas, aunque la tarea de extraccion de citas es de interes practico en pipelines academicos y de gestion bibliografica.
+Su relevancia practica radica en que permite procesar grandes volumenes de articulos cientificos (por ejemplo, corpus tipo S2ORC) en hardware modesto, identificando referencias incrustadas en el cuerpo del texto para tareas de indexacion, analisis bibliometrico o limpieza de corpus. La licencia ODC-BY facilita su reutilizacion y redistribucion con atribucion.
+
+No obstante, la model card publicada es practicamente vacia: solo declara la licencia, el dataset de entrenamiento, el idioma (ingles) y la metrica (F1), sin detalles sobre hiperparametros, resultados numericos ni instrucciones de uso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (transformer encoder) |
+| Arquitectura | ModernBERT (encoder) |
 | Parametros totales | 16.863.746 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | ODC-BY |
+| Idiomas soportados | ingles (en) |
+| Licencia | odc-by |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea ModernBERT, una evolucion de la arquitectura BERT que incorpora mejoras como atencion con rotacion posicional (RoPE), capas de atencion alternadas local/global y un diseno optimizado para eficiencia en GPU. Al tratarse de un encoder de 16,8 millones de parametros, es coherente con una variante pequena de ModernBERT destinada a tareas de clasificacion o etiquetado de secuencias, como la identificacion de referencias bibliograficas dentro de texto.
+El modelo se basa en `jhu-clsp/ettin-encoder-17m`, un encoder de la familia ModernBERT con aproximadamente 17 millones de parametros. ModernBERT es una arquitectura transformer encoder que incorpora mejoras como rotatory positional embeddings y atencion optimizada, orientada a tareas de comprension y clasificacion de texto. Al ser un fine-tuning, el modelo hereda la arquitectura del base y se especializa en la tarea de extraccion de citas.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de tecnicas de ajuste fino supervisado o preferencias (RLHF/DPO), ni sobre innovaciones tecnicas especificas aplicadas por el autor. La model card no documenta el proceso de entrenamiento.
+El entrenamiento se realizo sobre el dataset `ioSquishy/s2orc-inline-citation-mask`, cuyo nombre sugiere datos derivados de S2ORC (Semantic Scholar Open Research Corpus) con mascaras de citas en linea. La metrica declarada es F1. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, hiperparametros, ni sobre si se aplico RLHF/DPO (poco probable en un encoder de clasificacion). Tampoco se documentan innovaciones tecnicas adicionales.
 
 ## Capacidades
 
-- Extraccion de citas bibliograficas (inferida del nombre del modelo; no documentada en la model card).
-- Procesamiento de texto mediante encoder bidireccional (ModernBERT).
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas ni vision.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte para agentes o razonamiento multi-paso.
-- Capacidades multilingues: no disponibles.
-- No se documentan modos especiales (thinking mode, audio, etc.).
+- Deteccion y extraccion de citas en linea en texto cientifico en ingles (segun el nombre y el dataset de entrenamiento).
+- Clasificacion o etiquetado a nivel de token/secuencia propia de un encoder ModernBERT.
+- Procesamiento de texto en ingles unicamente.
+- No se documenta soporte de tool calling, function calling ni capacidades de agente.
+- No se documenta modo de razonamiento, vision ni audio.
+- No se documenta generacion de texto libre (es un encoder, no un modelo generativo).
 
 ## Casos de uso
 
-- Extraccion de referencias en articulos academicos: el modelo podria emplearse para identificar y aislar citas bibliograficas dentro de documentos PDF convertidos a texto, facilitando la construccion de bases de datos de referencias.
-- Gestion bibliografica automatizada: integrado en herramientas tipo gestor de referencias, permitiria detectar citas en manuscritos y normalizarlas antes de su exportacion a formatos BibTeX o RIS.
-- Enriquecimiento de repositorios documentales: en pipelines de digitalizacion de archivos, el modelo podria etiquetar fragmentos que contienen citas para su posterior indexacion y busqueda.
-- Analisis de redes de citacion: al extraer citas de forma estructurada, se podria alimentar un grafo de citas para estudios bibliometricos.
-- Control de calidad editorial: revision automatica de manuscritos para verificar la presencia y formato de citas antes de la publicacion.
-- Preprocesado para sistemas RAG academicos: separar citas del cuerpo del texto para mejorar la recuperacion y el grounding en asistentes de investigacion.
-
-En todos los casos, al no existir documentacion ni evaluacion publicadas, el uso en produccion requeriria validacion propia por parte del equipo adoptante.
+- Indexacion de corpus cientifico: el modelo puede procesar articulos en ingles y marcar las citas en linea, facilitando la construccion de grafos de citas y la recuperacion de referencias para bases de datos academicas.
+- Limpieza y normalizacion de texto para NLP: al detectar citas incrustadas, permite eliminar o aislar ruido bibliografico antes de alimentar el texto a otros modelos de analisis.
+- Analisis bibliometrico: identificar donde se citan trabajos dentro del cuerpo del articulo (no solo en la bibliografia) para estudiar patrones de citacion.
+- Extraccion de entidades en pipelines de investigacion: integrado como paso previo en un pipeline de mineria de texto cientifico para separar contenido sustantivo de referencias.
+- Procesamiento a gran escala en hardware modesto: con 17M de parametros y 0,1 GB de repo, puede ejecutarse en CPU o en GPUs consumer para procesar millones de documentos sin coste elevado.
+- Filtrado de calidad de corpus: detectar documentos con exceso de citas en linea para tareas de seleccion de datos de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo declara la metrica F1 sin valores numericos ni conjuntos de evaluacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de 16,8 millones de parametros, la inferencia en precision completa (fp32) requiere aproximadamente 67 MB de pesos, y en fp16 unos 34 MB; el consumo real dependera del tamano de lote y de la longitud de secuencia.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; no se requieren aceleradores de datacenter como A100 o H100.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 1 GB de VRAM, e incluso en CPU.
-- Opciones de despliegue: al ser un modelo basado en ModernBERT con pesos safetensors, es compatible con la libreria Transformers de Hugging Face; para despliegue en produccion podrian usarse TGI, vLLM (si soporta la arquitectura) o inferencia directa con PyTorch. No se documenta soporte de GGUF ni de llama.cpp.
+- VRAM estimada para inferencia: inferior a 1 GB en precision completa (17M de parametros en fp32 ocupan aproximadamente 68 MB, mas overhead de activaciones), por lo que cabe en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU consumer (RTX 3060, RTX 4090) o incluso CPU; tambien compatible con A100/H100 aunque no son necesarias.
+- Cabe en GPU consumer: si, en practicamente cualquier modelo.
+- Opciones de despliegue: al ser un encoder ModernBERT con pesos safetensors, es compatible con la libreria `transformers` de Hugging Face; el despliegue en vLLM, llama.cpp u Ollama no esta documentado y depende de la conversion a formatos soportados.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia |
 |---|---|---|---|---|
-| citation-extractor (ioSquishy) | 16,86 M | no disponible | ODC-BY | Hugging Face |
-| ModernBERT-base | ~149 M | hasta 8192 tokens (segun documentacion publica de ModernBERT) | Apache 2.0 | Hugging Face |
-| BERT-base-uncased | ~110 M | 512 tokens | Apache 2.0 | Hugging Face |
+| ioSquishy/citation-extractor | 16,9M | no disponible | Extraccion de citas (fine-tuning) | odc-by |
+| jhu-clsp/ettin-encoder-17m | ~17M | no disponible | Encoder general (base) | no disponible |
+| ModernBERT-base | ~149M | hasta 8192 tokens (segun documentacion publica del base) | Encoder general | no disponible |
 
-La comparativa se ofrece a nivel de arquitectura base; no hay datos de rendimiento del modelo evaluado que permitan una comparacion cuantitativa.
+El modelo es un fine-tuning especializado del encoder Ettin-17M; frente al base, aporta especializacion en citas pero sin documentacion de mejoras cuantificadas. Frente a encoders mas grandes como ModernBERT-base, sacrifica capacidad general a cambio de un tamano mucho menor y un coste de inferencia minimo.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al no haber informacion sobre el dataset de entrenamiento, no es posible evaluar sesgos.
-- Riesgo de alucinacion: al ser un encoder de clasificacion/etiquetado, el riesgo de generacion de texto inventado es bajo, pero la precision de la extraccion de citas no esta medida.
-- Limitaciones de contexto o idioma: no disponibles; se desconoce la longitud maxima de secuencia soportada y los idiomas cubiertos.
-- Restricciones de licencia: ODC-BY exige atribucion; permite uso comercial con atribucion, pero conviene revisar los terminos exactos de la licencia para el caso de uso concreto.
-- Caveats para produccion: el repositorio no registra descargas ni likes, la model card carece de documentacion tecnica y no hay evaluacion publicada; se recomienda validar el modelo con datos propios antes de adoptarlo.
-- No se documenta el pipeline de la tarea en el Hub, lo que dificulta su uso directo con la API de inferencia de Hugging Face.
+- La model card es practicamente vacia: no hay instrucciones de uso, ejemplos de inferencia ni resultados de evaluacion, lo que dificulta su adopcion en produccion sin validacion propia.
+- Solo soporta ingles; no hay evidencia de rendimiento en otros idiomas.
+- Al ser un encoder de 17M de parametros, su capacidad de generalizacion es limitada y puede fallar en dominios distintos al de entrenamiento (S2ORC).
+- Riesgo de sesgo derivado del corpus S2ORC, que puede sobrerrepresentar ciertas disciplinas o estilos de citacion.
+- Riesgo de alucinacion no aplica en sentido generativo, pero si puede producir falsos positivos o negativos en la deteccion de citas.
+- La licencia ODC-BY permite uso comercial con atribucion, pero conviene verificar las condiciones del modelo base `jhu-clsp/ettin-encoder-17m`, cuya licencia no se detalla en la informacion disponible.
+- No se documenta la longitud de contexto soportada, lo que es critico para procesar articulos largos.
+- El modelo tiene 35 descargas y 0 likes, lo que indica una validacion comunitaria muy escasa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ioSquishy/citation-extractor
+- Hugging Face: https://huggingface.co/ioSquishy/citation-extractor
+- Modelo base: https://huggingface.co/jhu-clsp/ettin-encoder-17m
+- Dataset de entrenamiento: https://huggingface.co/datasets/ioSquishy/s2orc-inline-citation-mask

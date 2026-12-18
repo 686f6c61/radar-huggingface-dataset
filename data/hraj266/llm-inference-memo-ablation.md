@@ -2,74 +2,86 @@
 
 ## Resumen
 
-`hraj266/llm-inference-memo-ablation` es un repositorio publicado en Hugging Face por el usuario hraj266 bajo licencia MIT. Por el nombre del identificador ("llm-inference-memo-ablation") y por la ausencia total de contenido en la model card (que solo contiene la declaracion de licencia), se trata de un artefacto experimental orientado a la ablacion de tecnicas de inferencia de modelos de lenguaje, presumiblemente un memorando o conjunto de pruebas sobre optimizaciones de inferencia.
+`hraj266/llm-inference-memo-ablation` es un repositorio de investigación publicado por Harish Raj (ORCID 0009-0007-1459-9658) que acompaña a un preprint enviado a Research Square titulado "Inference-Time Memory Ablation: Local Delta-GD Limits and Generational Quarantine for Self-Versioning Hypernetworks". No es un modelo nuevo entrenado desde cero, sino un conjunto de notebooks, figuras y el manuscrito completo que documentan experimentos de adaptación continua sobre GPT-2-small (124M parámetros) congelado.
 
-No hay informacion publicada sobre arquitectura, numero de parametros, longitud de contexto, datos de entrenamiento ni capacidades. El repositorio no registra descargas ni interacciones, y su fecha de creacion (diciembre de 2026) indica que es un experimento reciente sin adopcion conocida.
+El trabajo aborda dos problemas acoplados del aprendizaje continuo auto-supervisado: cómo asignar señal de aprendizaje útil a actualizaciones locales de pesos rápidos y cómo evitar que pseudo-objetivos erróneos contaminen el estado persistente de adaptación. Para ello emplea un flujo de tres fases (Automotive-Battery-Automotive) en el que el 15% de los prompts de la fase 1 son alucinaciones aleatorias no recurrentes con pseudo-objetivos deliberadamente incorrectos.
 
-Por tanto, esta ficha no puede describir un modelo con especificaciones verificables: se limita a documentar lo que el autor ha publicado y a marcar explicitamente como "no disponible" todo aquello que no consta. No debe utilizarse como base para decisiones de produccion sin contactar previamente con el autor o inspeccionar los ficheros del repositorio.
+Su relevancia es metodológica: documenta un resultado negativo (las reglas Delta-GD locales sin retropropagación no mejoran la predicción a nivel de vocabulario sobre un Transformer congelado) y un resultado positivo (un hypernetwork guiado por gradiente combinado con memoria episódica, enrutamiento por embeddings centrados en media, un buffer generacional EdenQuarantine, consolidación por replay y un guard de rollback adaptativo alcanza un 100% de rechazo de ruido y reduce la pérdida de retención de la tarea 1 un 62,8%). El repositorio no contiene pesos del modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | GPT-2-small (Transformer decoder-only) congelado, con hypernetwork guiado por gradiente y memoria episódica externa |
+| Parametros totales | 124M (GPT-2-small base) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | no disponible (el repositorio contiene notebooks `.ipynb`, figuras PNG y un PDF; tamano del repo 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. El identificador del repositorio sugiere que el contenido esta relacionado con experimentos de ablacion sobre inferencia de LLM (posiblemente mediciones de memoria o de tecnicas de optimizacion), pero la model card no incluye ningun detalle tecnico, ni descripcion de la arquitectura, ni numero de tokens de entrenamiento, ni proceso de alineacion (RLHF, DPO u otros).
+El sustrato es GPT-2-small con 124M parámetros, mantenido congelado durante todo el proceso. Sobre él se añaden dos mecanismos: por un lado, reglas de fast-weights locales de estilo Delta-GD sin retropropagación (Pillar 1, resultado negativo); por otro, un hypernetwork Φ guiado por gradiente que genera actualizaciones, combinado con memoria episódica MeMo, enrutamiento por embeddings centrados en media, un buffer generacional EdenQuarantine inspirado en el recolector de basura de Java, consolidación periódica por replay (Sleep Consolidation con K=10) y un guard de rollback adaptativo (Pillar 2, resultado positivo).
 
-Tampoco consta si el repositorio contiene pesos de un modelo entrenado, artefactos de evaluacion, scripts de inferencia o documentacion de resultados. Cualquier afirmacion sobre el entrenamiento seria especulativa y, por tanto, se omite.
+El régimen de entrenamiento es de adaptación continua auto-supervisada sobre un flujo de tres fases denominado Automotive-Battery-Automotive, con un 15% de prompts de la fase 1 sustituidos por alucinaciones aleatorias no recurrentes que portan pseudo-objetivos incorrectos. La cuarentena generacional distingue entre alucinaciones puntuales (edad=1, que se descartan) y desplazamientos de dominio recurrentes (edad=3, que se promueven a memoria permanente). No se especifican en la información disponible el número total de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- No se han documentado capacidades de generacion de texto, razonamiento, codigo, matematicas o vision.
-- No consta soporte de tool calling ni de function calling.
-- No consta soporte para agentes ni razonamiento multi-paso.
-- No consta informacion sobre capacidades multilingues.
-- No consta ningun modo especial (thinking mode, vision, audio u otros).
+- Adaptación continua en tiempo de inferencia sobre un Transformer congelado mediante memoria episódica y hypernetwork.
+- Rechazo de ruido en pseudo-etiquetas: 30/30 alucinaciones rechazadas (100% de rechazo de ruido) sin rollbacks falsos positivos.
+- Mitigación del olvido catastrófico: reducción del 62,8% en la pérdida máxima de retención de la tarea 1 (de 31,749 a 11,814).
+- Consolidación por replay periódico (Sleep Consolidation, K=10) de memorias promovidas.
+- Guard de rollback adaptativo para revertir actualizaciones dañinas.
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni multilingüismo más allá del propio GPT-2-small subyacente.
 
 ## Casos de uso
 
-- Evaluacion de tecnicas de inferencia: el repositorio podria servir como referencia para reproducir experimentos de ablacion de memoria en inferencia de LLM, siempre que el autor haya incluido los scripts y la configuracion correspondientes; no consta que lo haya hecho.
-- Analisis de artefactos experimentales: util para investigadores que quieran inspeccionar el contenido del repositorio antes de reutilizarlo, dado que la model card no describe su contenido.
-- Docencia sobre publicacion de modelos: puede usarse como ejemplo de repositorio con documentacion minima y de la importancia de una model card completa.
-- Integracion en pipelines de investigacion: solo si se verifica previamente que el repositorio contiene pesos o codigo utilizables, lo cual no esta confirmado.
-- Comparacion de metodologias de ablacion: si el repositorio incluye resultados de mediciones, podria emplearse como punto de partida para replicar experimentos de memoria de inferencia.
-- Auditoria de licencias: al estar bajo MIT, el contenido puede reutilizarse con atribucion, lo que facilita su incorporacion en proyectos internos una vez verificado su contenido real.
+- Investigación en aprendizaje continuo: reproducir el resultado negativo de Delta-GD local sobre GPT-2-small ejecutando `1-llm-delta-gd-failure.ipynb`, útil para validar la barrera de asignación de crédito en actualizaciones lineales sin retropropagación.
+- Reproducción del resultado positivo: ejecutar `2-llm-eden-memo-success.ipynb` para verificar el rechazo del 100% de ruido y la reducción del 62,8% de olvido con el hypernetwork Φ y EdenQuarantine.
+- Diseño de filtros de memoria ante datos ruidosos: el esquema de cuarentena generacional (edad=1 descarte, edad=3 promoción) sirve como referencia para pipelines de adaptación con flujos auto-supervisados que contienen pseudo-etiquetas erróneas.
+- Evaluación de mecanismos anti-olvido: la Sleep Consolidation con K=10 y el guard de rollback son patrones reutilizables en sistemas que actualizan estado persistente sin reentrenamiento completo.
+- Revisión académica y docencia: el manuscrito PDF y las figuras (`fig1_causal_isolation.png`, `fig2_negative_delta_gd_flatline.png`) permiten estudiar la barrera de asignación de crédito y el aislamiento causal de cada componente del pipeline.
+- Base para experimentos comparativos: al ser GPT-2-small congelado, el coste computacional es bajo y permite iterar sobre variantes de hypernetwork y políticas de cuarentena en hardware modesto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos cuantitativos reportados son los del experimento de adaptación continua:
+
+| Metrica | Resultado |
+|---|---|
+| Rechazo de ruido (alucinaciones) | 100,0% (30/30) |
+| Perdida de retencion tarea 1 (pico) | 31,749 → 11,814 (−62,8%) |
+| Rollbacks falsos positivos | 0 |
+| Perdida con Delta-GD puro | ~17,5 (explota) |
+| Perdida con Phi + EdenQuarantine | ~0,0 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el tamano del modelo.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; al tratarse de GPT-2-small (124M parámetros) el modelo base cabe en menos de 1 GB en precisión completa y en torno a unos cientos de MB en cuantización de 8 bits.
+- GPU recomendadas: no se especifican; por tamaño del modelo, cualquier GPU consumer reciente (por ejemplo RTX 3060 o superior) es suficiente para ejecutar los notebooks.
+- Cabe en GPU consumer: sí, con margen amplio, dado que el sustrato es GPT-2-small.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; el material se distribuye como notebooks de Jupyter con la librería `transformers`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse la naturaleza ni el tamano del artefacto, no es posible identificar modelos comparables de la misma categoria.
+No disponible. El repositorio no es un modelo desplegable con pesos publicados, sino un artefacto de investigación sobre GPT-2-small; no se han encontrado en la información proporcionada alternativas comparables de la misma categoría (adaptación continua con cuarentena generacional y hypernetworks sobre GPT-2-small).
 
 ## Limitaciones y advertencias
 
-- La model card no contiene descripcion tecnica alguna; solo la declaracion de licencia MIT.
-- Se desconoce si el repositorio contiene pesos de un modelo, codigo, resultados o documentacion.
-- No hay informacion sobre sesgos, riesgo de alucinacion ni limitaciones de contexto o idioma.
-- La licencia MIT permite uso comercial y modificacion con atribucion, pero la ausencia de documentacion impide verificar la procedencia de los datos o pesos, si los hubiera.
-- No debe utilizarse en produccion sin una inspeccion previa del contenido del repositorio y sin confirmacion del autor.
-- El repositorio no registra descargas ni interacciones, lo que indica ausencia de validacion por parte de la comunidad.
+- El repositorio no contiene pesos del modelo; el tamaño del repo es 0.0 GB y solo incluye notebooks, figuras y el PDF del manuscrito.
+- Los resultados provienen de un único experimento sobre GPT-2-small (124M) con un flujo sintético de tres fases (Automotive-Battery-Automotive) y un 15% de ruido; no hay evidencia de generalización a modelos de mayor escala ni a otros dominios.
+- El preprint está enviado a Research Square y no consta como revisado por pares en la información disponible.
+- No se especifican idiomas soportados ni longitud de contexto; las capacidades multilingües heredadas de GPT-2-small no están documentadas en esta ficha.
+- Licencia CC-BY-4.0: permite uso comercial con atribución, pero al no haber pesos publicados no aplica a un despliegue de inferencia real.
+- Riesgo de alucinación: el propio trabajo mide y mitiga pseudo-objetivos erróneos en el flujo de adaptación, pero no evalúa la calidad generativa del modelo resultante.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/hraj266/llm-inference-memo-ablation
-- No se han encontrado papers, blogs, repositorios de codigo ni demos adicionales en la informacion disponible.
+- Hugging Face: https://huggingface.co/hraj266/llm-inference-memo-ablation
+- ORCID del autor: https://orcid.org/0009-0007-1459-9658
+- Preprint (Research Square): no disponible (se indica envío, sin URL en la información proporcionada)
+- Repositorio de código adicional: no disponible

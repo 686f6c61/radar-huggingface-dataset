@@ -56,8 +56,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "Phoonnx/mosstts-multi-openmoss_team-nano_100m-unicode",
-  "renamed_at": "2026-11-17T04:00:19.221Z",
+  "renamed_to": "OpenVoiceOS-Model-Exports/mosstts-multi-openmoss_team-nano_100m-unicode",
+  "renamed_at": "2026-12-18T06:25:51.550Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,102 +2,101 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-GSQ-RCO-Uncensored-GGUF es una cuantizacion GGUF publicada por el usuario alesha-pro sobre el modelo Qwen4-35B-A3B de Qwen y sobre la variante GSQ-RCO de ISTA-DASLab. El modelo es un transformer de tipo mixture-of-experts (MoE) con 35.000 millones de parametros nominales y aproximadamente 3.000 millones activos por token, disenado para generacion de texto y con una ventana de contexto que la model card situa en 256K tokens. La publicacion incluye ademas un vector de control de rechazo (refusal control vector) que desactiva por defecto los mecanismos de rechazo del modelo base, de ahi la etiqueta "uncensored".
+Qwen4-35B-A3B-GSQ-RCO-Uncensored-GGUF es una cuantización GGUF publicada por el usuario alesha-pro sobre el modelo base Qwen/Qwen4-35B-A3B, un transformer de tipo Mixture-of-Experts (MoE) con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token. La variante GSQ-RCO aplica una cuantización de pesos de 3,25 bits por peso (bpw) con un tamaño resultante de 14,03 GB, junto con una técnica de "abliteration" y un vector de control de rechazo que elimina los mecanismos de negativa del modelo sin modificar los pesos originales.
 
-La relevancia de esta ficha radica en su enfoque de despliegue: el autor empaqueta cuantizaciones de baja precision (IQ3_XXS e IQ3_S, en torno a 3,25 bits por peso y 14,03 GB) junto con una tabla n-gram de 11 GB mapeada en RAM, un proyector de vision F16 que se ejecuta en CPU sin consumir VRAM, un drafter de decodificacion especulativa DFlash 2 y perfiles de expertos precalculados. El objetivo declarado es ejecutar el modelo completo con KV cache int8 de 256K y los 10.240 expertos residentes en VRAM en una unica RTX 3090.
+El modelo está pensado para ejecutarse en una única GPU de consumo (RTX 3090) manteniendo una ventana de contexto de 256K tokens con caché KV en int8, todos los expertos residentes en VRAM y decodificación especulativa DFlash 2. La relevancia actual radica en que demuestra que un MoE de 35B puede servirse con latencia y throughput competitivos en hardware consumer, con 360.801 descargas y 418 likes acumulados en Hugging Face.
 
-El modelo se distribuye bajo licencia Apache 2.0 y esta pensado para entornos de investigacion y desarrollo que necesiten un MoE de gran contexto en hardware de consumo, asi como para experimentacion con tecnicas de abliteration y control vectors. No se dispone de informacion sobre la composicion del dataset de entrenamiento ni sobre los idiomas soportados.
+El autor recomienda su propio motor de inferencia, Strata (fork de llama.cpp con kernels CUDA sm_86 para GSQ-RCO), aunque el modelo también puede cargarse en llama.cpp, LM Studio u Ollama mediante un shard adicional enlazado simbólicamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture-of-experts), segun tags del repo |
-| Parametros totales | 79.872 (dato de safetensors); nominal 35B segun nombre del modelo |
-| Parametros activos | Aproximadamente 3B (inferido del sufijo A3B; no confirmado en la model card) |
-| Longitud de contexto | 256K tokens (segun model card, con KV cache int8) |
-| Tipos de cuantizacion | IQ3_XXS e IQ3_S (GSQ-RCO, ~3,25 bpw); tabla n-gram en IQ4_NL; proyector de vision F16; drafter DFlash 2 en q4_0 |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) |
+| Parametros totales | 35B (35.000 millones) |
+| Parametros activos | ~3B (3.000 millones) |
+| Longitud de contexto | 256K tokens (con caché KV int8) |
+| Tipos de cuantizacion | GSQ-RCO IQ3_XXS e IQ3_S (3,25 bpw, 14,03 GB); también disponible el pack n-gram en IQ4_NL |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (multi-shard, split en dos ficheros) |
+| Formato de pesos | GGUF (safetensors no disponible en este repo) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que el modelo base es un transformer con arquitectura mixture-of-experts: el nombre Qwen4-35B-A3B sugiere 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, aunque la model card no detalla el numero de expertos ni la estrategia de enrutamiento. El repositorio incluye un perfil de expertos de 40x256 (expert-profile-40x256.bin) y la model card menciona "10.240/10.240 experts resident", lo que apunta a una capa MoE con 256 expertos por capa en 40 capas, si bien esta interpretacion no se confirma explicitamente.
+El modelo base Qwen4-35B-A3B emplea una arquitectura Mixture-of-Experts con 35B parámetros totales y ~3B activos, lo que reduce el coste computacional por token a cambio de un mayor footprint de memoria. La variante GSQ-RCO (Grouped Sparse Quantization - Rate-Constrained Optimization) cuantiza los pesos a 3,25 bpw y reorganiza los expertos para que los 10.240 expertos queden residentes en VRAM en una sola RTX 3090. La cuantización se acompaña de un vector de control de rechazo (`qwen4-35b-a3b-cvec-nht.gguf`) que actúa sobre las activaciones para suprimir respuestas de rechazo, y de una técnica de abliteration que elimina direcciones de representación asociadas a la censura.
 
-La variante GSQ-RCO procede de ISTA-DASLab e incorpora, segun los tags, tecnicas de control-vector y abliteration. La model card afirma que los pesos no se han modificado ("weights untouched") y que el comportamiento sin censura se consigue mediante un vector de control de rechazo (qwen4-35b-a3b-cvec-nht.gguf) que se aplica en tiempo de inferencia con --control-vector-scaled y queda activado por defecto. El autor no documenta el proceso de entrenamiento original (numero de tokens, composicion del dataset, RLHF/DPO) ni las innovaciones del modelo base. La publicacion anade infraestructura propia: decodificacion especulativa DFlash 2, tabla n-gram para lookup de tokens, kernels nativos IQ2/IQ3 en el fork Strata y un encoder de vision que se ejecuta en CPU.
+El pack incluye además una tabla n-gram de 11,52 GB mapeada en RAM, un proyector de visión F16 (`mmproj-F16.gguf`) que se ejecuta en CPU con 0 MiB de VRAM, un borrador DFlash 2 preempaquetado para decodificación especulativa y un perfil de expertos (`expert-profile-40x256.bin`). Los detalles completos de entrenamiento del modelo base (número de tokens, composición del dataset, fases de RLHF/DPO) no están disponibles en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en contextos largos (hasta 256K tokens con KV cache int8).
-- Procesamiento de vision: el pack incluye un proyector mmproj-F16 que, segun la model card, se ejecuta en CPU con 0 MiB de VRAM.
-- Comportamiento sin censura por defecto mediante vector de control de rechazo, reversible por peticion con "experimental_speed_projection": false.
-- Decodificacion especulativa con drafter DFlash 2 empaquetado (dflash2-q4_0-sel4.pack).
-- Servidor compatible con la API OpenAI (/v1/chat/completions), lo que permite conectar clientes como Claude Code, OpenCode, Cursor, Cline, OpenWebUI o SillyTavern.
-- Soporte de batching concurrente: 32 slots a 967 tok/s o 48 slots a 1.026 tok/s en 2x RTX 3090.
-- Tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
+- Generación de texto en modo chat completions con API compatible OpenAI (`/v1/chat/completions`).
+- Razonamiento y generación de código, con soporte de tool calling y function calling.
+- Capacidades multimodales de visión mediante el proyector `mmproj-F16.gguf`, ejecutado en CPU.
+- Modo "uncensored" activado por defecto mediante vector de control escalado; puede desactivarse por petición con `"experimental_speed_projection": false`.
+- Decodificación especulativa DFlash 2 con borrador preempaquetado.
+- Soporte de contexto largo (256K tokens) con caché KV en int8.
+- Compatibilidad con harnesses de agentes como Claude Code, OpenCode, Cursor, Cline, OpenWebUI y SillyTavern.
+- Multilingüe: no disponible (no se especifican idiomas).
 
 ## Casos de uso
 
-- Analisis de documentos extensos: con 256K tokens de contexto y KV cache int8 en una sola RTX 3090, el modelo puede procesar contratos, informes o bases de codigo completas sin fragmentacion, manteniendo coherencia entre secciones distantes.
-- Servicio de chat self-hosted para equipos pequenos: el modo batching en 2x RTX 3090 ofrece 32-48 slots concurrentes a cerca de 1.000 tok/s, suficiente para dar servicio a un grupo de desarrollo con la API compatible con OpenAI.
-- Experimentacion en seguridad y alineamiento: el vector de control de rechazo y la tecnica de abliteration permiten estudiar el comportamiento del modelo con y sin mecanismos de rechazo, comparando respuestas bajo la misma configuracion de inferencia.
-- Asistente de codigo en IDE: al exponer un endpoint compatible con OpenAI, herramientas como Cursor, Cline o Claude Code pueden conectarse directamente sin adaptadores, aprovechando el contexto largo para incluir varios ficheros del proyecto en cada consulta.
-- Procesamiento de imagenes con presupuesto de VRAM ajustado: el proyector de vision en CPU permite incorporar capturas, diagramas o documentos escaneados sin desplazar los expertos del modelo fuera de la GPU.
-- Investigacion sobre cuantizacion extrema: los formatos IQ3_XXS e IQ3_S con kernels nativos en el fork Strata sirven para evaluar la degradacion de calidad de un MoE de 35B a ~3,25 bpw frente a cuantizaciones de mayor precision como UD-Q4_K_XL.
-- Prototipado de agentes conversacionales multi-turno: el contexto largo y el batching permiten mantener sesiones extensas con varios usuarios simultaneos en hardware de consumo.
+- Atención al cliente multi-turno: el modelo puede gestionar conversaciones largas con 256K tokens de contexto y caché KV en int8, lo que permite mantener historial extenso sin reentrenamiento ni truncado agresivo en una sola RTX 3090.
+- Generación de código en producción: soporta tool calling y API compatible OpenAI, por lo que puede integrarse en pipelines de CI/CD o en asistentes de IDE (Cursor, Cline) apuntando a `http://127.0.0.1:18451/v1`.
+- Agentes autónomos multi-paso: la combinación de razonamiento, tool calling y contexto largo permite construir agentes que planifican, ejecutan herramientas y mantienen estado entre pasos.
+- Servicio de batching en 2× RTX 3090: con la configuración `strata-qwen4-gsq-iq3xxs-batch-uncensored.json` se alcanzan 967 tok/s con 32 slots concurrentes o 1.026 tok/s con 48 slots, adecuado para servir a varios usuarios simultáneamente.
+- Análisis de documentos con imágenes: el proyector de visión en CPU permite procesar capturas, diagramas o PDFs escaneados sin consumir VRAM adicional.
+- Investigación sobre alineación y censura: el vector de control y la abliteration permiten estudiar cómo se comporta el modelo con y sin mecanismos de rechazo, útil para trabajos de interpretabilidad.
+- Generación creativa sin filtros: el modo uncensored por defecto resulta adecuado para escritura creativa, roleplay (SillyTavern) o generación de contenido que los modelos alineados rechazan.
+- Despliegue en hardware consumer: una sola RTX 3090 con 24 GB de VRAM es suficiente para inferencia interactiva con 256K de contexto y todos los expertos residentes.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una imagen de benchmarks (benchmarks.png) y afirmaciones cualitativas, pero no presenta una tabla con resultados numericos de MMLU, HumanEval, GSM8K u otras pruebas estandar. Los unicos datos cuantitativos publicados son de throughput:
+La información proporcionada no incluye resultados numéricos de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.). Solo se reportan métricas de throughput del motor Strata:
 
-| Metrica | Valor declarado |
-|---|---|
-| Throughput en 2x RTX 3090 (32 slots) | 967 tok/s |
-| Throughput en 2x RTX 3090 (48 slots) | 1.026 tok/s |
-| Tamano de la cuantizacion IQ3_XXS | 14,03 GB (~3,25 bpw) |
-| Comparacion declarada | supera a UD-Q4_K_XL de 23 GB con solo 14 GB |
+| Metrica | Valor | Configuracion |
+|---|---|---|
+| Throughput batching | 967 tok/s | 2× RTX 3090, 32 slots concurrentes, KV int8 |
+| Throughput batching | 1.026 tok/s | 2× RTX 3090, 48 slots concurrentes, KV int8 |
+| Tamano del quant | 14,03 GB | GSQ-RCO IQ3_XXS, 3,25 bpw |
+| Contexto maximo | 256K tokens | 1× RTX 3090, KV int8 + DFlash 2 |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: la cuantizacion IQ3_XXS ocupa 14,03 GB; con KV cache int8 para 256K y los 10.240 expertos residentes, la model card afirma que cabe en una unica RTX 3090 (24 GB).
-- GPU recomendadas: RTX 3090 (sm_86) como objetivo principal; el fork Strata permite compilar para sm_89 (RTX 4090) y sm_120 (RTX 5090). Para batching se recomiendan 2x RTX 3090.
-- GPU de consumo: si, en RTX 3090 con 24 GB; el autor no confirma otras GPU de consumo con menos VRAM.
-- Opciones de despliegue: motor Strata (fork CUDA propio, recomendado por el autor), llama.cpp, LM Studio y Ollama (con la salvedad del renombrado del segundo shard). vLLM y TGI no se mencionan.
-- Notas de despliegue: el segundo shard debe enlazarse o renombrarse a *-00002-of-00002.gguf para llama.cpp, LM Studio y Ollama; se requiere descargar con hf download o git lfs pull para obtener los binarios reales.
-- Latencia y throughput: 967-1.026 tok/s en 2x RTX 3090 segun la model card; no se publican cifras de latencia por peticion ni de una sola GPU.
+- VRAM estimada para inferencia: ~14 GB para los pesos del quant IQ3_XXS, más la caché KV en int8 para 256K tokens (el autor indica que cabe en una RTX 3090 de 24 GB con todos los expertos residentes).
+- GPU recomendadas: RTX 3090 (sm_86) como objetivo principal; el motor Strata soporta también sm_89 (RTX 4090) y sm_120 (RTX 5090) mediante `CMAKE_CUDA_ARCHITECTURES`.
+- Cabe en GPU consumer: sí, en RTX 3090 (24 GB) en configuración solo; en 2× RTX 3090 para batching concurrente.
+- Opciones de despliegue: motor Strata (recomendado, fork de llama.cpp con kernels CUDA sm_86 para GSQ-RCO), llama.cpp, LM Studio y Ollama (requieren enlazar el shard n-gram como `*-00002-of-00002.gguf`).
+- Latencia y throughput: 967 tok/s con 32 slots en 2× RTX 3090; 1.026 tok/s con 48 slots. Latencia individual no disponible.
+- Requisitos adicionales: CUDA 12.8+, CMake 3.24+, Ninja, Python 3.10+ con numpy y regex; 11,52 GB de RAM para la tabla n-gram mapeada; proyector de visión en CPU con 0 MiB de VRAM.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion comparada | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-GSQ-RCO-Uncensored (este) | 35B nominales, ~3B activos | 256K | IQ3_XXS, IQ3_S (~14 GB) | Apache 2.0 | Hugging Face, motor Strata, llama.cpp |
-| Qwen4-35B-A3B (base) | 35B nominales, ~3B activos | no disponible | segun repositorio original | no disponible | Hugging Face |
-| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | 35B nominales, ~3B activos | no disponible | GSQ-RCO GGUF | no disponible | Hugging Face |
-| UD-Q4_K_XL (cuantizacion citada por el autor) | 35B nominales | no disponible | ~23 GB | no disponible | no disponible |
+| Qwen4-35B-A3B-GSQ-RCO-Uncensored (este) | 35B totales / ~3B activos | 256K | Apache 2.0 | GGUF IQ3_XXS/IQ3_S | Cuantizado a 3,25 bpw, uncensored por defecto, 14,03 GB |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / ~3B activos | no disponible | Apache 2.0 | safetensors (original) | Modelo base sin cuantizar ni modificar |
+| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | 35B totales / ~3B activos | no disponible | Apache 2.0 | GGUF | Variante GSQ-RCO sin el componente uncensored |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada; la unica comparacion es la afirmacion del autor de que la cuantizacion de 14 GB supera a UD-Q4_K_XL de 23 GB.
+No se dispone de datos de benchmarks comparativos entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo aplica por defecto un vector de control que desactiva los rechazos; esto puede producir contenido inapropiado, inseguro o legalmente problematico en produccion y requiere revision adicional.
-- La model card no documenta sesgos conocidos, tasas de alucinacion ni evaluaciones de seguridad; el modelo base Qwen4-35B-A3B tampoco los detalla en la informacion disponible.
-- Los idiomas soportados no estan especificados; no se puede garantizar calidad fuera del ingles o el chino sin evaluacion previa.
-- El contexto de 256K depende del motor Strata y de la configuracion de KV cache int8; en llama.cpp, LM Studio u Ollama el comportamiento puede diferir y el autor no lo garantiza.
-- El repositorio depende de un fork CUDA propio (Strata) con compilacion manual (CUDA 12.8+, CMake 3.24+, Ninja); no es un despliegue estandar y anade coste de mantenimiento.
-- El segundo shard se comparte entre cuantizaciones mediante enlace simbolico; un uso incorrecto en llama.cpp u Ollama puede provocar fallos de carga.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento sin censura ni sobre el cumplimiento normativo en jurisdicciones concretas.
-- No hay datos publicados de calidad (benchmarks estandar), por lo que la idoneidad para tareas de razonamiento o codigo debe validarse empiricamente.
+- El modo uncensored está activado por defecto mediante vector de control; puede generar contenido que otros modelos rechazarían, lo que exige revisión en despliegues de cara al público.
+- El modelo es una cuantización agresiva (3,25 bpw), por lo que puede degradar la calidad respecto al modelo base en tareas sensibles a precisión numérica.
+- No se especifican idiomas soportados; el rendimiento multilingüe no está verificado.
+- El vector de control de rechazo y la abliteration pueden introducir sesgos o comportamientos no deseados no documentados.
+- La integración con llama.cpp, LM Studio u Ollama requiere enlazar manualmente el shard n-gram (`ngram/Qwen4-35B-A3B-ngram-IQ4_NL.gguf`) como `*-00002-of-00002.gguf`; sin este paso la carga falla.
+- El motor Strata es un fork mantenido por el mismo autor del modelo; la dependencia de un motor no estándar puede suponer un riesgo de mantenimiento en producción.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen4-35B-A3B antes de desplegar.
+- Riesgo de alucinación no cuantificado en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/alesha-pro/Qwen4-35B-A3B-GSQ-RCO-Uncensored-GGUF
+- Hugging Face: https://huggingface.co/alesha-pro/Qwen4-35B-A3B-GSQ-RCO-Uncensored-GGUF
+- Repositorio del motor Strata: https://github.com/alesha-pro/Strata
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante GSQ-RCO de ISTA-DASLab: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
-- Motor Strata (fork CUDA del autor): https://github.com/alesha-pro/Strata
-- Paper referenciado arxiv:2604.18556: https://arxiv.org/abs/2604.18556
-- Paper referenciado arxiv:2605.00649: https://arxiv.org/abs/2605.00649
+- Modelo base cuantizado (ISTA-DASLab): https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Paper GSQ-RCO (referencia en tags): arxiv:2604.18556
+- Paper DFlash 2 (referencia en tags): arxiv:2605.00649
